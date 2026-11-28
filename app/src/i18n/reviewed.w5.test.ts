@@ -1,4 +1,3 @@
-import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CATALOGS, type Key } from "./catalog";
 
@@ -14,8 +13,10 @@ type Reviewed = Record<(typeof LOCALES)[number], Record<string, string>>;
 const current = (): Reviewed =>
   Object.fromEntries(LOCALES.map((locale) => [locale, Object.fromEntries(Object.keys(CATALOGS.en).sort().map((k) => [k, CATALOGS[locale][k as Key]]))])) as Reviewed;
 
-if (process.env.W5_REVIEWED === "write") writeFileSync(FIXTURE, JSON.stringify(current(), null, 1) + "\n");
-const reviewed = JSON.parse(readFileSync(FIXTURE, "utf8")) as Reviewed;
+const fs = (await import("node:fs" as string)) as { readFileSync: (path: URL, encoding: string) => string; writeFileSync: (path: URL, text: string) => void };
+const WRITE = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env["W5_REVIEWED"] === "write";
+if (WRITE) fs.writeFileSync(FIXTURE, JSON.stringify(current(), null, 1) + "\n");
+const reviewed = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as Reviewed;
 
 describe.each(LOCALES)("reviewed %s text", (locale) => {
   it("is unchanged since a person read it", () => {

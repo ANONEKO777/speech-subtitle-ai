@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HTML_LANG } from "./locale";
 
-const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const fs = (await import("node:fs" as string)) as { readFileSync: (path: URL, encoding: string) => string };
+
+const css = fs.readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 /** A selector list split at its top-level commas, so `:is(:lang(a), :lang(b))` stays one selector. */
 function splitList(list: string): string[] {
   const out: string[] = [];
@@ -18,7 +19,7 @@ function splitList(list: string): string[] {
   });
   return [...out, list.slice(start)].map((s) => s.trim());
 }
-const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => splitList(m[1])).filter((s) => s.includes(":lang("));
+const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => splitList(m[1] ?? "")).filter((s) => s.includes(":lang("));
 
 describe("the lang-aware font rules in styles.css", () => {
   it("scope every :lang() rule to the root or to an element that declares its own language", () => {
