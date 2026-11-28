@@ -65,12 +65,36 @@ def _value(lines: list[str], indent: str, key: str) -> str | None:
     return None
 
 
+def _reads_secrets(line: str) -> bool:
+    """Whether the line reads the secrets context: secrets.X, secrets['X'] or toJSON(secrets)."""
+    return re.search(r"\bsecrets\s*[.\[)]", line) is not None
+
+
 def test_the_release_is_a_draft_of_a_tag_that_exists() -> None:
-    commands = " ".join(_lines()).replace("\\ ", " ").split("gh release create")[1:]
+    text = " ".join(_lines()).replace("\\ ", " ")
+    commands = text.split("gh release create")[1:]
     assert commands, "release.yml creates no release"
     for command in commands:
         assert re.search(r"\s--draft(\s|$)", command), "the release must stay a draft"
         assert re.search(r"\s--verify-tag(\s|$)", command), "the release must name an existing tag"
+    assert not re.search(r"--draft=|draft\W*(=|:)\W*false", text, re.IGNORECASE), "undrafts"
+    assert "gh release edit" not in text, "only the operator publishes the draft"
+
+
+def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:
+    draft = _jobs()["draft"]
+    assert _value(draft, JOB_KEY, "continue-on-error") is None
+    (step,) = [s for s in _steps(draft) if any("gh release create" in line for line in s)]
+    assert _value(step, STEP_KEY, "continue-on-error") is None
+    assert _value(step, STEP_KEY, "shell") is None, "the default bash -e stops at a failed check"
+    run = [line.strip() for line in step]
+    check = next(i for i, line in enumerate(run) if "check_release_files.py" in line)
+    create = next(i for i, line in enumerate(run) if "gh release create" in line)
+    assert check < create
+    assert re.fullmatch(
+        r'[A-Z_]+=\$\(python3 scripts/check_release_files\.py dist "\$VERSION"\)', run[check]
+    ), "a plain assignment fails the step when the check fails; signed, so no --unsigned"
+    assert not any(re.search(r"set \+e|\|\||trap ", line) for line in run[: create + 1])
 
 
 def test_the_workflow_runs_only_on_v_tags_and_pull_requests() -> None:
@@ -82,21 +106,23 @@ def test_the_workflow_runs_only_on_v_tags_and_pull_requests() -> None:
 def test_only_jobs_in_the_release_environment_see_the_secrets() -> None:
     top = _blocks(_lines(), 0)
     outside = [line for key, lines in top.items() if key != "jobs" for line in lines]
-    assert not [line for line in outside if "secrets." in line]
+    assert not [line for line in outside if _reads_secrets(line)]
     assert not [line for line in _lines() if re.search(r"secrets:\s*inherit", line)]
-    seeing = {name: job for name, job in _jobs().items() if any("secrets." in s for s in job)}
+    seeing = {name: job for name, job in _jobs().items() if any(_reads_secrets(s) for s in job)}
     assert seeing, "no job reads the signing secrets"
     for name, job in seeing.items():
-        assert _value(job, JOB_KEY, "environment") in {"release", RELEASE_ON_PUSH}, name
+        environment = _value(job, JOB_KEY, "environment")
+        push_job = _value(job, JOB_KEY, "if") == PUSH_ONLY
+        assert environment == RELEASE_ON_PUSH or (push_job and environment == "release"), name
 
 
 def test_no_pull_request_run_reaches_the_secrets() -> None:
     for name, job in _jobs().items():
         job_if = _value(job, JOB_KEY, "if") or ""
         for step in _steps(job):
-            if any("secrets." in line for line in step):
-                step_if = _value(step, STEP_KEY, "if") or ""
-                assert PUSH_ONLY in f"{job_if} {step_if}", f"{name}: {step[0].strip()}"
+            if any(_reads_secrets(line) for line in step):
+                step_if = _value(step, STEP_KEY, "if")
+                assert PUSH_ONLY in {job_if, step_if}, f"{name}: {step[0].strip()}"
 
 
 POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
