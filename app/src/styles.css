@@ -2038,6 +2038,16 @@ header:has(.settings) .field input {
   column-gap: var(--space-3);
 }
 
+/* the Japanese words are wider still (ファイルを選択, インポート, 繁体字中国語): without this the toolbar takes a second row from 1160 to 1170 px and at 960 to 980 px with the queue chip, and cuts the name to 繁体 from 1180 to 1200 px */
+:root:lang(ja) header .seg button,
+:root:lang(ja) header .import button {
+  padding-inline: 7px;
+}
+
+:root:lang(ja) header {
+  column-gap: var(--space-3);
+}
+
 /* narrow window: the toolbar stays on one row. Collapsed words stay as tooltips and accessible names. */
 @media (max-width: 1150px) {
   header {
