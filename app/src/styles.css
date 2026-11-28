@@ -2856,12 +2856,12 @@ header:has(.settings) .field input {
    Traditional Chinese ones have four, and the experimental mark adds five more */
 :root:lang(ja) .target-pick select,
 :root:lang(zh-Hans) .target-pick select {
-  width: 104px;
+  min-width: 104px;
 }
 
 :root:lang(ja) .target-pick select[data-experimental="true"],
 :root:lang(zh-Hans) .target-pick select[data-experimental="true"] {
-  width: 168px;
+  min-width: 168px;
 }
 
 .progress-note {
