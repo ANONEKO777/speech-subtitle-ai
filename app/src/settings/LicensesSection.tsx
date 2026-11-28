@@ -9,9 +9,9 @@ import type { LicenseEntry } from "../manage/types";
 import { type Said, said, word } from "../i18n/notice";
 
 export const PROJECT_URL = "https://github.com/ANONEKO777/speech-subtitle-ai";
-const FFMPEG_SOURCE_URL = "https://github.com/FFmpeg/FFmpeg/tree/a35157abb96167fd7308edc92b55408d5bb084b0";
+const FFMPEG_SOURCE_URL = "https://github.com/FFmpeg/FFmpeg/tree/8dca1586f468bfcbb78ae3ed618af1361d9f140a";
 const FFMPEG_BUILD_URL = "https://github.com/BtbN/FFmpeg-Builds";
-const FFMPEG_SOURCE_LABEL = "FFmpeg a35157abb9";
+const FFMPEG_SOURCE_LABEL = "FFmpeg 8dca1586f4";
 const FFMPEG_LEGAL_URL = "https://ffmpeg.org/legal.html";
 const LGPL_URL = "https://spdx.org/licenses/LGPL-3.0-or-later.html";
 const AGPL_URL = "https://spdx.org/licenses/AGPL-3.0-or-later.html";
@@ -90,16 +90,18 @@ export function LicensesSection({ backend }: { backend: Backend }) {
                   </td>
                   <td title={e.version}>{shortVersion(e.version)}</td>
                   <td data-testid={`lic-${e.id}-name`}>{e.license}</td>
-                  <td className="links">
-                    <ExternalLink href={e.licenseUrl} testId={`lic-${e.id}-link`}>
-                      {t("lic.fullText")}
-                    </ExternalLink>
-                    {e.parts.map((p) => (
-                      <ExternalLink key={p.id} href={p.url}>
-                        {p.id}
+                  <td>
+                    <div className="links">
+                      <ExternalLink href={e.licenseUrl} testId={`lic-${e.id}-link`}>
+                        {t("lic.fullText")}
                       </ExternalLink>
-                    ))}
-                    <ExternalLink href={e.sourceUrl}>{t("lic.source")}</ExternalLink>
+                      {e.parts.map((p) => (
+                        <ExternalLink key={p.id} href={p.url}>
+                          {p.id}
+                        </ExternalLink>
+                      ))}
+                      <ExternalLink href={e.sourceUrl}>{t("lic.source")}</ExternalLink>
+                    </div>
                   </td>
                 </tr>
               ))}
