@@ -265,3 +265,18 @@ def test_a_y_with_no_curve_point_does_not_decode() -> None:
     off_curve = next(y for y in range(2, 100) if pow(x_squared(y), (P - 1) // 2, P) == P - 1)
     assert _point(off_curve, 0) is None  # pyright: ignore[reportPrivateUsage]
     assert _point(4 * pow(5, P - 2, P) % P, 0) is not None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_version_that_is_not_semver_must_match_letter_for_letter(tmp_path: Path) -> None:
+    installer = "Video-Subtitle-Translator_1.2_x64-setup.exe"
+    (tmp_path / installer).write_bytes(CONTENT)
+    text = sign(SIGNER, CONTENT, "timestamp:1\tfile:x\tversion:v1.2").text()
+    (tmp_path / f"{installer}.sig").write_text(text, encoding="utf-8")
+    windows = {"signature": text, "url": f"https://x/{installer}"}
+    latest = {"version": "1.2", "platforms": {"windows-x86_64": windows}}
+    (tmp_path / "latest.json").write_text(json.dumps(latest), encoding="utf-8")
+    _write_sums(tmp_path)
+    assert problems(tmp_path, "1.2", trusted_key=OUR_KEY) == [
+        f"{installer}.sig was signed for version v1.2, but latest.json announces 1.2:"
+        " every installed copy would refuse this update"
+    ]
