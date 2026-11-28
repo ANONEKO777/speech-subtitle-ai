@@ -50,7 +50,7 @@ import { fetchModelStates } from "./manage/api";
 import { SettingsPage } from "./settings/SettingsPage";
 import { UpdateBanner } from "./settings/UpdateBanner";
 import { START_DELAY_MS, useUpdates } from "./settings/useUpdates";
-import { fetchBackendWork, windowWork } from "./settings/work";
+import { type Work, fetchBackendWork, windowWork } from "./settings/work";
 import { useUiLanguageSync } from "./settings/useUiLanguageSync";
 import { SettingsBar } from "./settings/SettingsBar";
 import { SKIPPED_KEY, needsWizard } from "./wizard/firstRun";
@@ -204,7 +204,12 @@ export function App() {
   }, []);
   const batch = useBatch(backend);
   const askWork = useCallback(() => (backend ? fetchBackendWork(backend) : Promise.resolve([])), [backend]);
-  const updates = useUpdates(windowWork(screen.kind === "importing", batch), START_DELAY_MS, backend ? askWork : null);
+  const [wizardHold, setWizardHold] = useState<Work>(null);
+  const updates = useUpdates(
+    windowWork(screen.kind === "importing", batch, firstRun === "wizard" ? wizardHold : null),
+    START_DELAY_MS,
+    backend ? askWork : null,
+  );
   const updateBanner = <UpdateBanner updates={updates} />;
   useEffect(() => {
     if (backend) performance.mark("backend-ready");
@@ -424,7 +429,7 @@ export function App() {
       <div className="app wizard-app">
         <main>
           {updateBanner}
-          <Wizard backend={backend} onExit={leaveWizard} />
+          <Wizard backend={backend} onExit={leaveWizard} onWork={setWizardHold} />
         </main>
       </div>
     );

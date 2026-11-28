@@ -20,22 +20,40 @@ const REASON: Readonly<Record<Exclude<Work, null>, PlainKey>> = {
 
 export const workReason = (work: Exclude<Work, null>, t: Translate): string => t(REASON[work]);
 
+/** Why the install waits: the work that holds it, or a last click that could not learn what the backend does. */
+export function heldReason(work: Work, unsure: boolean, t: Translate): string | null {
+  if (work !== null) return workReason(work, t);
+  return unsure ? t("autoUpdate.busy.unknown") : null;
+}
+
 const isBackendWork = (v: unknown): v is BackendWork => BACKEND_WORK.some((w) => w === v);
 
-export function parseBackendWork(raw: unknown): readonly BackendWork[] {
+/** The backend's work list, or null for a body that is not one. */
+export function parseBackendWork(raw: unknown): readonly BackendWork[] | null {
   const list = asRecord(raw)?.["work"];
-  return Array.isArray(list) ? list.filter(isBackendWork) : [];
+  return Array.isArray(list) && list.every(isBackendWork) ? list : null;
 }
 
 /** A backend that does not answer within this time is taken to be doing what it last said. */
 const ASK_TIMEOUT_MS = 3000;
 
-export const fetchBackendWork = async (b: Backend): Promise<readonly BackendWork[]> =>
-  parseBackendWork(await call(b, "/api/work", { signal: AbortSignal.timeout(ASK_TIMEOUT_MS) }));
+export const fetchBackendWork = async (b: Backend): Promise<readonly BackendWork[]> => {
+  const work = parseBackendWork(await call(b, "/api/work", { signal: AbortSignal.timeout(ASK_TIMEOUT_MS) }));
+  if (work === null) throw new Error("GET /api/work did not answer with its work list");
+  return work;
+};
 
-/** The work the window follows itself: the video it is processing and the batch. */
-export function windowWork(importing: boolean, batch: Batch): Work {
+/**
+ * What the last ask before the installer learns when the backend does not answer. A refused
+ * connection means no backend runs, so it has no work to cut off. A timeout, an error status or a
+ * body that is not the work list proves nothing, so that click installs nothing.
+ */
+export const unanswered = (e: unknown): readonly BackendWork[] | "unknown" => (e instanceof TypeError ? [] : "unknown");
+
+/** The work the window follows itself: the video it is processing, the first-run wizard and the batch. */
+export function windowWork(importing: boolean, batch: Batch, wizard: Work): Work {
   if (importing) return "job";
+  if (wizard) return wizard;
   const running = batch.items.some((i) => i.state === "running");
   const waiting = !batch.paused && batch.items.some((i) => i.state === "queued");
   return running || waiting ? "batch" : null;

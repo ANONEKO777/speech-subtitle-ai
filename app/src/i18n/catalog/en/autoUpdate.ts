@@ -10,6 +10,7 @@ export const autoUpdate = {
   "autoUpdate.busy.download": "Models or runtimes are downloading. Install when the download is done, because installing stops it.",
   "autoUpdate.busy.move": "The models folder is being moved. Install when the move is done, because installing stops it.",
   "autoUpdate.busy.selftest": "The self-test is running. Install when it's done, because installing stops it.",
+  "autoUpdate.busy.unknown": "Couldn't tell whether work is still running, so the update was not installed. Click again to check once more.",
   "autoUpdate.retry": "To try again, click \"{button}\".",
   "autoUpdate.atStart": "Check for updates at startup",
   "autoUpdate.atStartHint": "When this is on, the app asks GitHub for a newer version in the background after it starts, at most once a day. It only tells you. Nothing installs until you click.",
