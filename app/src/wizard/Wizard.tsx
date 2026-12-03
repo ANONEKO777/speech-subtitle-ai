@@ -25,13 +25,28 @@ import { localBuildText, toBuild, toDownload } from "../manage/localBuild";
 import { profileBlurb, profileName } from "../manage/profileText";
 export const VC_REDIST_URL = "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist";
 import { downloadPlan } from "./plan";
-import { type WizardError, initialWizard, reduceWizard } from "./flow";
+import { type WizardError, initialWizard, reduceWizard, wizardWork } from "./flow";
+import type { Work } from "../settings/work";
 import { said, word } from "../i18n/notice";
 
 
-export function Wizard({ backend, onExit }: { backend: Backend; onExit: (how: "finished" | "skipped") => void }) {
+export function Wizard({
+  backend,
+  onExit,
+  onWork,
+}: {
+  backend: Backend;
+  onExit: (how: "finished" | "skipped") => void;
+  /** Told the work an update install would cut off, each time it changes. */
+  onWork?: (work: Work) => void;
+}) {
   const { t, locale } = useT();
   const [state, dispatch] = useReducer(reduceWizard, initialWizard);
+  const work = wizardWork(state);
+  useEffect(() => {
+    onWork?.(work);
+    return () => onWork?.(null);
+  }, [work, onWork]);
   const [licenses, setLicenses] = useState<ReadonlyMap<string, LicenseEntry>>(new Map());
   const downloads = useDownloads(backend);
   const testing = useRef(false);

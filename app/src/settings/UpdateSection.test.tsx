@@ -88,22 +88,28 @@ describe("UpdateSection", () => {
 describe("what holds the install", () => {
   const item = (state: BatchItem["state"]) => ({ state }) as BatchItem;
   it("names the window's running job, a running batch, or nothing", () => {
-    expect(windowWork(true, EMPTY_BATCH)).toBe("job");
-    expect(windowWork(false, EMPTY_BATCH)).toBeNull();
-    expect(windowWork(false, { ...EMPTY_BATCH, items: [item("running")] })).toBe("batch");
-    expect(windowWork(false, { ...EMPTY_BATCH, items: [item("queued")] })).toBe("batch");
-    expect(windowWork(false, { ...EMPTY_BATCH, paused: true, items: [item("queued")] })).toBeNull();
-    expect(windowWork(false, { ...EMPTY_BATCH, paused: true, items: [item("running")] })).toBe("batch");
-    expect(windowWork(false, { ...EMPTY_BATCH, items: [item("done"), item("failed"), item("cancelled"), item("paused")] })).toBeNull();
+    expect(windowWork(true, EMPTY_BATCH, null)).toBe("job");
+    expect(windowWork(true, EMPTY_BATCH, "download")).toBe("job");
+    expect(windowWork(false, { ...EMPTY_BATCH, items: [item("running")] }, "selftest")).toBe("selftest");
+    expect(windowWork(false, EMPTY_BATCH, "download")).toBe("download");
+    expect(windowWork(false, EMPTY_BATCH, null)).toBeNull();
+    expect(windowWork(false, { ...EMPTY_BATCH, items: [item("running")] }, null)).toBe("batch");
+    expect(windowWork(false, { ...EMPTY_BATCH, items: [item("queued")] }, null)).toBe("batch");
+    expect(windowWork(false, { ...EMPTY_BATCH, paused: true, items: [item("queued")] }, null)).toBeNull();
+    expect(windowWork(false, { ...EMPTY_BATCH, paused: true, items: [item("running")] }, null)).toBe("batch");
+    expect(windowWork(false, { ...EMPTY_BATCH, items: [item("done"), item("failed"), item("cancelled"), item("paused")] }, null)).toBeNull();
   });
 });
 
 describe("what the backend says it is doing", () => {
-  it("keeps the kinds it knows, in the backend's order, and drops the rest", () => {
+  it("reads the work list in the backend's order, and nothing else as one", () => {
     expect(parseBackendWork({ work: ["download", "selftest"] })).toEqual(["download", "selftest"]);
-    expect(parseBackendWork({ work: ["batch", "toString", 3, "move"] })).toEqual(["move"]);
-    expect(parseBackendWork(null)).toEqual([]);
-    expect(parseBackendWork({ work: "download" })).toEqual([]);
+    expect(parseBackendWork({ work: [] })).toEqual([]);
+    expect(parseBackendWork({ work: ["batch", "toString", 3, "move"] })).toBeNull();
+    expect(parseBackendWork({ work: ["downloading"] })).toBeNull();
+    expect(parseBackendWork(null)).toBeNull();
+    expect(parseBackendWork("<html>oops</html>")).toBeNull();
+    expect(parseBackendWork({ work: "download" })).toBeNull();
   });
 
   it("puts the window's own work first, then the backend's first kind", () => {

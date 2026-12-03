@@ -5,11 +5,13 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from minisign_support import L, P, Signer, b64, pubkey, sign
 
-from scripts.check_release_files import TAURI_CONF, main, problems
+from scripts.check_release_files import TAURI_CONF, _point, main, problems  # pyright: ignore[reportPrivateUsage]
 
 INSTALLER = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
 URL = f"https://github.com/o/r/releases/download/v1.2.3/{INSTALLER}"
@@ -160,3 +162,121 @@ def test_latest_json_with_a_byte_order_mark_is_a_problem_line(signed: Path) -> N
     found = problems(signed, "1.2.3", trusted_key=THROWAWAY_KEY)
     assert len(found) == 1
     assert found[0].startswith("latest.json is not JSON the updater can read: Unexpected UTF-8 BOM")
+
+
+# The cases below are signed with minisign_support's own signer, so each one can be made the
+# way the updater (tauri-plugin-updater 2.14.1 over minisign-verify 0.3.0) refuses it.
+SIGNER = Signer(b"\x01" * 32)
+OUR_KEY = pubkey(SIGNER.public)
+GOOD = "timestamp:1\tfile:x\tversion:1.2.3"
+NOT_MINISIGN = [f"{INSTALLER}.sig is not a minisign signature"]
+DAMAGED = [
+    f"{INSTALLER}.sig does not verify against key 8877665544332211:"
+    " the signature or file is damaged"
+]
+
+
+def _ours(folder: Path, text: str, key: str = OUR_KEY) -> list[str]:
+    _sign(folder, text)
+    return problems(folder, "1.2.3", trusted_key=key)
+
+
+def _spare_bits(line: str) -> str:
+    """The same bytes in base64 with a spare bit set, which only a lax decoder ignores."""
+    body = line.rstrip("=")
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    return body[:-1] + alphabet[alphabet.index(body[-1]) | 1] + line[len(body) :]
+
+
+@pytest.mark.parametrize(
+    "comment",
+    [GOOD, "timestamp:1\tfile:x\tversion:v1.2.3", "timestamp:1\tfile:x"],
+    ids=["version", "v-prefixed-version", "no-version"],
+)
+def test_a_signature_the_updater_accepts_passes(signed: Path, comment: str) -> None:
+    assert _ours(signed, sign(SIGNER, CONTENT, comment).text()) == []
+
+
+@pytest.mark.parametrize("signed_for", ["1.2.4", "1.2.3+build", "1.2.3 "])
+def test_a_signature_made_for_another_version_is_refused(signed: Path, signed_for: str) -> None:
+    text = sign(SIGNER, CONTENT, f"timestamp:1\tfile:x\tversion:{signed_for}").text()
+    assert _ours(signed, text) == [
+        f"{INSTALLER}.sig was signed for version {signed_for}, but latest.json announces 1.2.3:"
+        " every installed copy would refuse this update"
+    ]
+
+
+def _not_minisign() -> dict[str, str]:
+    good = sign(SIGNER, CONTENT, GOOD)
+    lines = [good.untrusted, b64(good.sig), good.trusted, b64(good.global_sig)]
+    outer = good.text(tail="")
+    return {
+        "global-signature-65-bytes": replace(good, global_sig=good.global_sig + b"\0").text(),
+        "signature-75-bytes": replace(good, sig=good.sig + b"\0").text(),
+        "trusted-comment-without-prefix": replace(good, trusted=GOOD).text(),
+        "signature-line-spare-bits": replace(good, sig_line=_spare_bits(b64(good.sig))).text(),
+        "global-line-spare-bits": replace(
+            good, global_line=_spare_bits(b64(good.global_sig))
+        ).text(),
+        "outer-base64-spare-bits": _spare_bits(outer) if outer.endswith("=") else outer + "x",
+        "lone-cr-between-lines": good.text(sep="\r", tail="\r"),
+        "form-feed-hides-a-line": b64(
+            (f"untrusted comment: x\f{lines[1]}\n{lines[2]}\n{lines[3]}\n").encode()
+        ),
+    }
+
+
+@pytest.mark.parametrize("name", list(_not_minisign()))
+def test_a_signature_the_updater_cannot_decode_is_refused(signed: Path, name: str) -> None:
+    assert _ours(signed, _not_minisign()[name]) == NOT_MINISIGN
+
+
+@pytest.mark.parametrize("field", ["sig", "global_sig"])
+def test_a_scalar_above_the_group_order_is_refused(signed: Path, field: str) -> None:
+    good = sign(SIGNER, CONTENT, GOOD)
+    raw: bytes = getattr(good, field)
+    head, s = raw[:-32], int.from_bytes(raw[-32:], "little")
+    stretched = replace(good, **{field: head + (s + L).to_bytes(32, "little")})
+    assert _ours(signed, stretched.text()) == DAMAGED
+
+
+@pytest.mark.parametrize(
+    ("key", "found"),
+    [
+        (OUR_KEY + "\n", "is not a minisign public key"),
+        (" " + OUR_KEY, "is not a minisign public key"),
+        (pubkey((1).to_bytes(32, "little")), "is a key minisign-verify refuses"),
+        (pubkey(bytes(32)), "is a key minisign-verify refuses"),
+    ],
+    ids=["trailing-newline", "leading-space", "identity-point", "all-zero"],
+)
+def test_a_pubkey_the_updater_refuses_is_named(signed: Path, key: str, found: str) -> None:
+    text = sign(SIGNER, CONTENT, GOOD).text()
+    assert _ours(signed, text, key) == [f"the updater pubkey in tauri.conf.json {found}"]
+
+
+def test_a_y_with_no_curve_point_does_not_decode() -> None:
+    """RFC 8032 section 5.1.3: decoding fails when no x satisfies the curve equation."""
+    d = -121665 * pow(121666, P - 2, P) % P
+
+    def x_squared(y: int) -> int:
+        return (y * y - 1) * pow(d * y * y + 1, P - 2, P) % P
+
+    off_curve = next(y for y in range(2, 100) if pow(x_squared(y), (P - 1) // 2, P) == P - 1)
+    assert _point(off_curve, 0) is None  # pyright: ignore[reportPrivateUsage]
+    assert _point(4 * pow(5, P - 2, P) % P, 0) is not None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_version_that_is_not_semver_must_match_letter_for_letter(tmp_path: Path) -> None:
+    installer = "Video-Subtitle-Translator_1.2_x64-setup.exe"
+    (tmp_path / installer).write_bytes(CONTENT)
+    text = sign(SIGNER, CONTENT, "timestamp:1\tfile:x\tversion:v1.2").text()
+    (tmp_path / f"{installer}.sig").write_text(text, encoding="utf-8")
+    windows = {"signature": text, "url": f"https://x/{installer}"}
+    latest = {"version": "1.2", "platforms": {"windows-x86_64": windows}}
+    (tmp_path / "latest.json").write_text(json.dumps(latest), encoding="utf-8")
+    _write_sums(tmp_path)
+    assert problems(tmp_path, "1.2", trusted_key=OUR_KEY) == [
+        f"{installer}.sig was signed for version v1.2, but latest.json announces 1.2:"
+        " every installed copy would refuse this update"
+    ]

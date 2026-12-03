@@ -1,5 +1,6 @@
 import type { DownloadJob, ProfileId, ProfileView, SelfTest } from "../manage/types";
 import type { Said } from "../i18n/said";
+import type { Work } from "../settings/work";
 
 /** What went wrong, as the screen words it: backend or shell text with its notices, or a failed download the screen names. */
 export type WizardError = Said | { readonly assetId: string; readonly message: Said | null };
@@ -46,6 +47,12 @@ export type WizardEvent =
   | { readonly type: "skip" };
 
 export const initialWizard: WizardState = { step: "detect" };
+
+/** What an update install would cut off: the wizard's downloads, then its self-test, up to the result. */
+export function wizardWork(state: WizardState): Work {
+  if (state.step === "selftest") return "selftest";
+  return state.step === "download" && (state.phase === "starting" || state.phase === "running") ? "download" : null;
+}
 
 /** Whether the self-test result lets the person go on: some device runs the profile. */
 export const passed = (test: SelfTest | null): boolean => test?.ok === true;

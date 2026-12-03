@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DownloadJob, ProfileOption, ProfileView, SelfTest } from "../manage/types";
 import { needsWizard } from "./firstRun";
 import { downloadPlan } from "./plan";
-import { type WizardEvent, type WizardState, initialWizard, reduceWizard } from "./flow";
+import { type WizardEvent, type WizardState, initialWizard, reduceWizard, wizardWork } from "./flow";
 import { plainText } from "../i18n/said";
 
 const option = (id: ProfileOption["id"], over: Partial<ProfileOption> = {}): ProfileOption => ({
@@ -60,6 +60,28 @@ describe("first-run wizard", () => {
       { type: "finish" },
     ]);
     expect(s.step).toBe("finished");
+  });
+
+  it("holds an update install from the first download until the self-test answers, with no gap between", () => {
+    const steps: WizardEvent[] = [
+      { type: "started", jobIds: ["1", "2"] },
+      { type: "polled", jobs: [job("1", "done"), job("2", "downloading")] },
+      { type: "polled", jobs: [job("1", "done"), job("2", "done")] },
+      { type: "selfTested", test: test() },
+    ];
+    let s = run([{ type: "loaded", view }]);
+    expect(wizardWork(s)).toBeNull();
+    s = reduceWizard(s, { type: "start" });
+    const held = [wizardWork(s)];
+    for (const event of steps) {
+      s = reduceWizard(s, event);
+      held.push(wizardWork(s));
+    }
+    expect(held).toEqual(["download", "download", "download", "selftest", null]);
+    expect(wizardWork(run([...toDownload, { type: "started", jobIds: [] }]))).toBe("selftest");
+    const failed = run([...toDownload, { type: "started", jobIds: ["1"] }, { type: "polled", jobs: [job("1", "failed")] }]);
+    expect(wizardWork(failed)).toBeNull();
+    expect(wizardWork(reduceWizard(failed, { type: "retry" }))).toBe("download");
   });
 
   it("skips the download when nothing is missing", () => {

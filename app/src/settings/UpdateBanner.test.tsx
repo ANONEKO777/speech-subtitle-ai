@@ -370,7 +370,9 @@ describe("in English", () => {
     click("update-banner-install");
     expect((await screen.findByTestId("update-banner-failed")).textContent).toBe(message);
     expect(screen.getByTestId("update-banner-retry").textContent).toBe('To try again, click "Download and install".');
-    expect(screen.getByTestId("update-retry").textContent).toBe('To try again, click "Download update".');
+    expect(screen.queryByTestId("update-retry")).toBeNull();
     expect(document.body.textContent).not.toMatch(NOT_ENGLISH);
+    click("update-banner-later");
+    expect(screen.getByTestId("update-retry").textContent).toBe('To try again, click "Download update".');
   });
 });

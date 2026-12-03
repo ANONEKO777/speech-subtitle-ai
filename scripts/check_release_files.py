@@ -12,9 +12,9 @@ file. Prints the installer's name. Standard library only.
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -81,9 +81,38 @@ def ed25519_verify(public: bytes, message: bytes, signature: bytes) -> bool:
     ) % _P == 0
 
 
+def _strict_b64(text: str) -> bytes:
+    """Base64 the updater's decoders accept: padded, and nothing in the spare bits."""
+    raw = base64.b64decode(text, validate=True)
+    if base64.b64encode(raw).decode("ascii") != text:
+        raise ValueError("not canonical base64")
+    return raw
+
+
 def _minisign_lines(text: str) -> list[str]:
-    """The lines of a Tauri key or signature string, which is a minisign file in base64."""
-    return base64.b64decode(text.strip(), validate=True).decode("utf-8").splitlines()
+    """The lines of a Tauri key or signature string, which is a minisign file in base64.
+
+    Split the way Rust's str::lines splits: only at a line feed, dropping one carriage return
+    before it.
+    """
+    *ended, tail = _strict_b64(text).decode("utf-8").split("\n")
+    return [line.removesuffix("\r") for line in ended] + ([tail] if tail else [])
+
+
+_SEMVER = re.compile(
+    r"(0|[1-9]\d{0,18})\.(0|[1-9]\d{0,18})\.(0|[1-9]\d{0,18})"
+    r"(-(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?"
+    r"(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?",
+    re.ASCII,
+)
+
+
+def _same_version(signed: str, announced: str) -> bool:
+    """tauri-plugin-updater's verify_signed_version: semver after stripping "v", else literal."""
+    a, b = signed.lstrip("v"), announced.lstrip("v")
+    if _SEMVER.fullmatch(a) and _SEMVER.fullmatch(b):
+        return a == b
+    return signed == announced
 
 
 def key_id(raw: bytes) -> str:
@@ -91,22 +120,35 @@ def key_id(raw: bytes) -> str:
     return f"{int.from_bytes(raw[2:10], 'little'):016X}"
 
 
-def signature_problems(data: bytes, signature: str, pubkey: str, name: str) -> list[str]:
-    """Why the app's updater would refuse `data` with this .sig, checked as minisign-verify does."""
+def signature_problems(
+    data: bytes, signature: str, pubkey: str, name: str, version: str
+) -> list[str]:
+    """Why the app's updater would refuse `data` with this .sig announced as `version`.
+
+    Checked as tauri-plugin-updater 2.14.1 and minisign-verify 0.3.0 check it.
+    """
     try:
-        key = base64.b64decode(_minisign_lines(pubkey)[1], validate=True)
-    except (binascii.Error, UnicodeDecodeError, IndexError):
+        key = _strict_b64(_minisign_lines(pubkey)[1])
+    except (ValueError, IndexError):
         return ["the updater pubkey in tauri.conf.json is not a minisign public key"]
     try:
         _, sig_line, trusted, global_line = _minisign_lines(signature)[:4]
-        sig = base64.b64decode(sig_line, validate=True)
-        global_sig = base64.b64decode(global_line, validate=True)
-    except (binascii.Error, UnicodeDecodeError, ValueError):
+        sig = _strict_b64(sig_line)
+        global_sig = _strict_b64(global_line)
+    except ValueError:
         return [f"{name} is not a minisign signature"]
     if len(key) != 42 or key[:2] != b"Ed":
         return ["the updater pubkey in tauri.conf.json is not an Ed25519 minisign key"]
+    point = int.from_bytes(key[10:], "little") & (2**255 - 1)
+    if point in (0, 1):
+        return ["the updater pubkey in tauri.conf.json is a key minisign-verify refuses"]
     comment = trusted.removeprefix("trusted comment: ")
-    if len(sig) != 74 or sig[:2] not in (b"Ed", b"ED") or comment == trusted:
+    if (
+        len(sig) != 74
+        or len(global_sig) != 64
+        or sig[:2] not in (b"Ed", b"ED")
+        or comment == trusted
+    ):
         return [f"{name} is not a minisign signature"]
     if sig[2:10] != key[2:10]:
         return [
@@ -119,6 +161,12 @@ def signature_problems(data: bytes, signature: str, pubkey: str, name: str) -> l
     ):
         damaged = "the signature or file is damaged"
         return [f"{name} does not verify against key {key_id(key)}: {damaged}"]
+    signed = next((f[8:] for f in comment.split("\t") if f.startswith("version:")), None)
+    if signed is not None and not _same_version(signed, version):
+        return [
+            f"{name} was signed for version {signed}, but latest.json announces {version}:"
+            " every installed copy would refuse this update"
+        ]
     return []
 
 
@@ -157,7 +205,7 @@ def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str
         return [*out, f"a signed build needs {signature.name} and latest.json"]
     sig_text = signature.read_text(encoding="utf-8").strip()
     out += signature_problems(
-        (folder / installer).read_bytes(), sig_text, trusted_key, signature.name
+        (folder / installer).read_bytes(), sig_text, trusted_key, signature.name, version
     )
     try:
         data = json.loads(latest.read_text(encoding="utf-8"))
