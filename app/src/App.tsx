@@ -206,7 +206,7 @@ export function App() {
   const askWork = useCallback(() => (backend ? fetchBackendWork(backend) : Promise.resolve([])), [backend]);
   const [wizardHold, setWizardHold] = useState<Work>(null);
   const updates = useUpdates(
-    windowWork(screen.kind === "importing", batch, firstRun === "wizard" ? wizardHold : null),
+    windowWork(screen.kind === "importing", batch, wizardHold),
     START_DELAY_MS,
     backend ? askWork : null,
   );

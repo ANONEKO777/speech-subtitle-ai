@@ -43,7 +43,10 @@ export function Wizard({
   const { t, locale } = useT();
   const [state, dispatch] = useReducer(reduceWizard, initialWizard);
   const work = wizardWork(state);
-  useEffect(() => onWork?.(work), [work, onWork]);
+  useEffect(() => {
+    onWork?.(work);
+    return () => onWork?.(null);
+  }, [work, onWork]);
   const [licenses, setLicenses] = useState<ReadonlyMap<string, LicenseEntry>>(new Map());
   const downloads = useDownloads(backend);
   const testing = useRef(false);
