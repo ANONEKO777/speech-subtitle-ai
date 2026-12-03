@@ -1,4 +1,5 @@
 import type { Key } from "../index";
+import { autoUpdate } from "./autoUpdate";
 import { batch } from "./batch";
 import { editor } from "./editor";
 import { errors } from "./errors";
@@ -18,4 +19,4 @@ import { summary } from "./summary";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const zhTW = { ...batch, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...settings, ...shell, ...summary, ...update, ...wizard } satisfies Record<Key, string>;
+export const zhTW = { ...autoUpdate, ...batch, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...settings, ...shell, ...summary, ...update, ...wizard } satisfies Record<Key, string>;
