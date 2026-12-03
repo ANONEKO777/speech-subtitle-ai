@@ -29,12 +29,21 @@ def test_a_self_test_that_crashes_stops_holding(rig: Rig) -> None:
         raise RuntimeError("boom")
 
     rig.probe = crash
-    runner = threading.Thread(target=lambda: rig.client.post("/api/runtimes/selftest"))
+    crashed: list[BaseException] = []
+
+    def post() -> None:
+        try:
+            rig.client.post("/api/runtimes/selftest")
+        except RuntimeError as e:
+            crashed.append(e)
+
+    runner = threading.Thread(target=post)
     runner.start()
     assert entered.wait(10)
     assert _work(rig) == ["selftest"]
     release.set()
     runner.join(10)
+    assert len(crashed) == 1
     assert _work(rig) == []
 
 
