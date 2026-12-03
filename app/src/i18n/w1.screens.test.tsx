@@ -15,8 +15,8 @@ import { HardwareSection } from "../settings/HardwareSection";
 import { LicensesSection } from "../settings/LicensesSection";
 import { LlmSection } from "../settings/LlmSection";
 import { SettingsBar } from "../settings/SettingsBar";
-import { SettingsPage } from "../settings/SettingsPage";
-import { UpdateSection } from "../settings/UpdateSection";
+import { SettingsPageAlone } from "../settings/updateTestkit";
+import { UpdateSectionAlone } from "../settings/updateTestkit";
 import { DEFAULTS } from "../settings/settings";
 import { licenses, macView, windowsView } from "../manage/screens.fixture";
 import type { DownloadJob, LlmTest, ProfileView, SelfTest, SettingsView } from "../manage/types";
@@ -186,7 +186,7 @@ const llmView = (over: Partial<SettingsView["llm"]> = {}, problem: string | null
   uiLanguage: "zh-TW",
   llm: { source: "builtin", ollamaUrl: "http://127.0.0.1:11434", ollamaModel: "", cloudUrl: "", cloudModel: "", cloudConsent: false, apiKeySet: false, ...over },
   consentText: "",
-  problem,
+  problem: problem === null ? null : plainText(problem),
   storage: { userData: "C:/u", modelsDir: "C:/m", runtimesDir: "C:/r", defaultModelsDir: "C:/m", usingDefault: true } as unknown as SettingsView["storage"],
 });
 
@@ -202,7 +202,7 @@ const wrap = (locale: Locale, node: ReactNode) => <I18nProvider initial={locale}
 const SCREENS: Record<string, Screen> = {
   "hardware on a PC: switching, downloading and the self-test": async (shot, locale) => {
     mocks.profile = windowsView();
-    mocks.change = { profile: withActive(windowsView(), "cpu"), warnings: ["Low disk space"] };
+    mocks.change = { profile: withActive(windowsView(), "cpu"), warnings: [plainText("Low disk space")] };
     mocks.jobs = [job];
     mocks.selfTests = [
       run({ stages: [stage("asr", true), stage("llm", false)], fallback: { reason: plainText("CUDA failed to start") } }),
@@ -281,7 +281,7 @@ const SCREENS: Record<string, Screen> = {
     shot("table", container);
   },
   "updates: every phase": async (shot, locale) => {
-    const { container } = render(wrap(locale, <UpdateSection />));
+    const { container } = render(wrap(locale, <UpdateSectionAlone />));
     shot("idle", container);
     let finish: (v: unknown) => void = () => undefined;
     mocks.check = new Promise((r) => (finish = r));
@@ -310,7 +310,7 @@ const SCREENS: Record<string, Screen> = {
   "update checks that fail": async (shot, locale) => {
     for (const mode of ["nonsense", "unknown"] as const) {
       mocks.checkMode = mode;
-      const { container, unmount } = render(wrap(locale, <UpdateSection />));
+      const { container, unmount } = render(wrap(locale, <UpdateSectionAlone />));
       click("update-check");
       await screen.findByTestId("update-failed");
       shot(mode, container);
@@ -320,7 +320,7 @@ const SCREENS: Record<string, Screen> = {
   "the settings page frame": async (shot, locale) => {
     mocks.licenses = [];
     mocks.settings = llmView();
-    const { container } = render(wrap(locale, <SettingsPage backend={backend} initial="update" />));
+    const { container } = render(wrap(locale, <SettingsPageAlone backend={backend} initial="update" />));
     shot("update", container);
     click("section-language");
     const names = container.cloneNode(true) as Element;

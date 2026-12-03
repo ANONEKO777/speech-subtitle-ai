@@ -29,7 +29,7 @@ templates! {
     BACKEND_EXITED_EARLY: "shell.backend.exitedEarly", ["detail"], "The backend stopped before it was ready.\n{detail}";
     BACKEND_STOPPED: "shell.backend.stopped", [], "The backend stopped, and restarting it several times didn't help. Close the app and open it again.";
     UPDATE_UNSUPPORTED: "shell.update.unsupported", [], "This platform doesn't have automatic updates yet. Download the new installer from the project page and replace the app you have.";
-    UPDATE_STALLED: "shell.update.stalled", [], "The download stopped receiving data partway, so the app gave up on it. Check your internet connection, then click \"Download update\" again.";
+    UPDATE_STALLED: "shell.update.stalled", [], "The download stopped receiving data partway, so the app gave up on it. Check your internet connection.";
     UPDATE_NO_SOURCE: "shell.update.noSource", [], "This version has no update source set up, so it can't check for updates.";
     UPDATE_TIMEOUT: "shell.update.timeout", [], "The update server didn't respond within 10 seconds. Try again later.";
     UPDATE_UNREACHABLE: "shell.update.unreachable", [], "Can't reach the update server. Check your internet connection, then try again later.";
@@ -39,6 +39,14 @@ templates! {
     UPDATE_BAD_URL: "shell.update.badUrl", [], "VST_UPDATE_URL isn't a valid address.";
     UPDATE_CHECK_FIRST: "shell.update.checkFirst", [], "Check for updates first.";
     UPDATE_NOT_DOWNLOADED: "shell.update.notDownloaded", [], "The update hasn't finished downloading yet.";
+    FILE_UNREADABLE: "shell.file.unreadable", ["path", "error"], "cannot read {path}: {error}";
+    FILE_NOT_MEDIA: "shell.file.notMedia", ["path"], "{path} is not a video or audio file";
+    FILE_BAD_NAME: "shell.file.badName", ["name"], "{name} is not a file name";
+    FILE_UNWRITABLE: "shell.file.unwritable", ["path", "error"], "cannot write {path}: {error}";
+    FOLDER_NOT_OURS: "shell.folder.notOurs", ["path"], "{path} is not in a folder this app writes to";
+    FOLDER_MISSING: "shell.folder.missing", ["path"], "{path} does not exist";
+    LINK_NOT_PLAIN: "shell.link.notPlain", ["address"], "{address} is not a plain https address in its canonical form";
+    LINK_HOST_NOT_ALLOWED: "shell.link.hostNotAllowed", ["host"], "{host} is not a host this app opens links to";
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

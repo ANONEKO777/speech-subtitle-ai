@@ -213,3 +213,38 @@ Here the English came first and `zh-TW` is new text.
 | locked by another program | 被其他程式鎖定 | 被其他程序锁定 | 別のプログラムによってロック | locked by another program |  |
 | File Explorer | 檔案總管 | 文件资源管理器 | エクスプローラー | File Explorer | Microsoft's name. zh-CN: Microsoft's zh-CN name. |
 | command window | 命令列視窗 | 命令行窗口 | コマンドウィンドウ | command window |  |
+
+## W4b part 2: the remaining backend and shell messages
+
+| Term | zh-TW | zh-CN | ja | en | Notes |
+| --- | --- | --- | --- | --- | --- |
+| queued, running, paused, done, failed, cancelled (a batch item) | 等待中, 處理中, 已暫停, 完成, 失敗, 已取消 | 等待中, 处理中, 已暂停, 完成, 失败, 已取消 | 待機中, 処理中, 一時停止中, 完了, 失敗, キャンセル済み | queued, running, paused, done, failed, cancelled | `noticeWord.*`, as the batch list labels a state. |
+| batch item | 項目 | 队列项 | 項目 | item | A video and one subtitle language in the batch. zh-CN: 项目 is the video project, so a batch item is 队列项. |
+| API key | API 金鑰 | API 密钥 | API キー | API key |  |
+| registry URL | 遠端清單網址 | 远程清单网址 | リモート一覧の URL | registry_url | The backend sends the setting's name; the window names it. |
+| absolute path | 完整路徑 | 完整路径 | フルパス | absolute path | Said with an example: E:st-models. ja: フルパス, as the import screen says it, never 絶対パス or 完全なパス. |
+| move (models) | 搬移 | 移动 | 移動 | move | As the storage card's button: 移动现有模型并切换, 既存のモデルを移動して切り替える. |
+| VRAM | 顯示記憶體 | 显存 | VRAM | VRAM | One word for it on every page, as the hardware page labels it. |
+| self-test | 自檢 | 自检 | セルフテスト | self-test | When it falls back, the sentences say GPU (not the graphics card), so they are right on a Mac too. |
+| segment step | 斷句步驟 | 断句步骤 | 文の分割の手順 | segment step | As the progress screen names the step. |
+| burn in (an export) | 燒入 | 烧录 | 焼き込み | burn-in | As the menus say. ja: the export itself is エクスポート, never 書き出し. |
+| verify | 驗證 | 验证 | 検証 | verify | As in W2. |
+| job | 工作 | 任务 | ジョブ | job | 匯出工作 for a burn-in export. zh-CN: 导出任务. ja: エクスポート for a burn-in export. |
+| a profile's id (gpu-24gb) | the profile's name (24 GB 顯示卡) | the profile's name (24 GB 显卡) | the profile's name (24 GB の GPU) | the id | `noticeWord.<id>`. English keeps the id the backend sent. |
+| cloud LLM | 雲端 LLM | 云端 LLM | クラウド LLM | cloud LLM | As the LLM page's notice and the hardware advice say it. The source choice itself says 雲端服務. |
+| glossary (sent to the LLM) | 詞彙表 | 术语表 | 用語集 | glossary | In the consent sentence: the list of names and terms the translation keeps. zh-CN keeps 术语表 on purpose. |
+| transcript (sent to the LLM) | 逐字稿 | 逐字稿 | 文字起こし | transcript | The glossary's word, not 转录文本. |
+| summary prompt | 摘要提示詞 | 摘要提示词 | 要約のプロンプト | summary prompt |  |
+| provider (of a cloud LLM) | 服務供應商 | 服务提供商 | 提供元 | provider |  |
+| the app (in a backend or shell sentence) | App | 软件 | アプリ | the app | The machine pass left the English word App. zh-CN 软件 or 本软件, ja アプリ. |
+| runtime (in a sentence) | 執行檔 | 运行环境 | 実行ファイル | runtime | A runtime and the add-on it needs. zh-CN: 可执行文件 only for one named program. |
+
+## R2 (update check at start)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| check at start | 啟動時檢查 | 启动时检查 | 起動時に確認 | check at startup | The switch is 啟動時檢查更新 / 启动时检查更新 / 起動時に更新を確認. |
+| download and install (one click) | 下載並安裝 | 下载并安装 | ダウンロードしてインストール | Download and install | The banner's button. The settings page keeps 下載更新 and 安裝並重新啟動 as two steps. |
+| later (until the next start) | 稍後 | 稍后 | 後で | Later |  |
+| skip this version | 略過此版本 | 跳过此版本 | このバージョンをスキップ | Skip this version | Skips that one version only. |
+| what's new (release notes) | 更新內容 | 更新内容 | 更新内容 | What's new | The notes are data from `latest.json` and are not translated. |
