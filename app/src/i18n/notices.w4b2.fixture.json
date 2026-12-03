@@ -824,7 +824,7 @@
         "message": "it redirected to 'https://elsewhere.test/'; redirects are not followed"
       }
     ],
-    "zh": "無法使用 http://127.0.0.1:9/api/tags：它要求轉址到 'https://elsewhere.test/'，App 不會跟著轉址"
+    "zh": "無法使用 http://127.0.0.1:9/api/tags：伺服器要求轉址到 'https://elsewhere.test/'，App 不會跟著轉址"
   },
   "llmTest.keyRejected": {
     "before": "could not use http://127.0.0.1:9/api/tags: the server rejected the API key (HTTP 401)",
@@ -846,7 +846,7 @@
         "message": "the server rejected the API key (HTTP 401)"
       }
     ],
-    "zh": "無法使用 http://127.0.0.1:9/api/tags：伺服器拒絕了這把 API 金鑰（HTTP 401）"
+    "zh": "無法使用 http://127.0.0.1:9/api/tags：伺服器拒絕了這組 API 金鑰（HTTP 401）"
   },
   "llmTest.couldNotUse": {
     "before": "could not use http://127.0.0.1:9/api/tags: HTTP 500 Server Error",
@@ -881,7 +881,7 @@
         "message": "the answer is not JSON, so this is not that kind of server"
       }
     ],
-    "zh": "無法使用 http://127.0.0.1:9/api/tags：回應的內容不是 JSON，這個位址應該不是這種服務"
+    "zh": "無法使用 http://127.0.0.1:9/api/tags：回應的內容不是 JSON，這個位址可能不是 LLM 服務"
   },
   "llmTest.modelMissing": {
     "before": "connected to http://127.0.0.1:9/api/tags, but model 'qwen3:8b' is not installed there",
@@ -978,7 +978,7 @@
         "message": "<user>/settings.json was not used: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
       }
     ],
-    "zh": "<user>/settings.json 沒有被採用：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+    "zh": "<user>/settings.json 無法使用，已略過：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
   },
   "secrets.needDpapi": {
     "before": "storing the API key needs Windows DPAPI",
@@ -1080,7 +1080,7 @@
         "message": "cloud_consent must be true to use a cloud LLM. A cloud LLM receives your transcript text, glossary and the summary prompt over the internet. The content of your video leaves this machine and is handled under the provider's terms. Local models never send it anywhere."
       }
     ],
-    "zh": "要先勾選同意，才能使用雲端 LLM。雲端 LLM 會透過網路收到你的逐字稿、術語表和摘要提示詞。影片的內容會離開這台電腦，並依照服務供應商的條款處理。本機模型不會把內容傳送到任何地方。"
+    "zh": "要先勾選同意，才能使用雲端 LLM。雲端 LLM 會透過網路收到你的逐字稿、詞彙表和摘要提示詞。影片的內容會離開這台電腦，並依照服務供應商的條款處理。本機模型不會把內容傳送到任何地方。"
   },
   "settings.keyRequired": {
     "before": "an API key is required for a cloud LLM",
@@ -1284,7 +1284,7 @@
         "message": "This machine has 8192 MiB; gpu-24gb needs 16000 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it."
       }
     ],
-    "zh": "這台電腦的顯示卡記憶體是 8192 MiB，「24 GB 顯示卡」需要 16000 MiB。如果顯示卡跑不動，自檢會改用 CPU。"
+    "zh": "這台電腦的顯示記憶體是 8192 MiB，「24 GB 顯示卡」需要 16000 MiB。如果 GPU 跑不動，自檢會改用 CPU。"
   },
   "switch.noGpu": {
     "before": "This machine has no NVIDIA GPU; gpu-8gb needs 7168 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
@@ -1299,7 +1299,7 @@
         "message": "This machine has no NVIDIA GPU; gpu-8gb needs 7168 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it."
       }
     ],
-    "zh": "這台電腦沒有 NVIDIA 顯示卡，「8 GB 顯示卡」需要 7168 MiB 的顯示卡記憶體。自檢會改用 CPU。"
+    "zh": "這台電腦沒有 NVIDIA 顯示卡，「8 GB 顯示卡」需要 7168 MiB 的顯示記憶體。自檢會改用 CPU。"
   },
   "switch.lowMemory": {
     "before": "This machine has 16384 MiB of memory; metal-32gb needs 32000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
@@ -1315,7 +1315,7 @@
         "message": "This machine has 16384 MiB of memory; metal-32gb needs 32000 MiB. The self-test will fall back to the CPU if the GPU cannot run it."
       }
     ],
-    "zh": "這台電腦的記憶體是 16384 MiB，「Apple 晶片 32 GB 以上」需要 32000 MiB。如果顯示卡跑不動，自檢會改用 CPU。"
+    "zh": "這台電腦的記憶體是 16384 MiB，「Apple 晶片 32 GB 以上」需要 32000 MiB。如果 GPU 跑不動，自檢會改用 CPU。"
   },
   "switch.unknownMemory": {
     "before": "This machine has unknown memory of memory; metal-16gb needs 15000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
@@ -1330,7 +1330,7 @@
         "message": "This machine's memory is unknown; metal-16gb needs 15000 MiB. The self-test will fall back to the CPU if the GPU cannot run it."
       }
     ],
-    "zh": "無法得知這台電腦的記憶體大小，「Apple 晶片 16 GB」需要 15000 MiB。如果顯示卡跑不動，自檢會改用 CPU。"
+    "zh": "無法得知這台電腦的記憶體大小，「Apple 晶片 16 GB」需要 15000 MiB。如果 GPU 跑不動，自檢會改用 CPU。"
   },
   "manage.verifyRuntime": {
     "before": "whispercpp-b5454-win-cuda12.4 is a runtime; its archive was checked when it was downloaded",
