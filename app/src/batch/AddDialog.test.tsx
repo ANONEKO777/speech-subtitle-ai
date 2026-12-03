@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "../i18n/I18nProvider";
+import type { UiLanguage } from "../i18n/locale";
 import { AddDialog, rowsFor } from "./AddDialog";
 
 const target = (code: string, nativeName: string, experimental = false) => ({ code, name: code, nativeName, experimental });
@@ -229,5 +231,42 @@ describe("the add dialog and the video language", () => {
       open(["D:/clips"]);
       expect(fetchImpl).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("the skipped list after adding", () => {
+  const skippedBody = {
+    added: [],
+    skipped: [
+      {
+        path: "D:/a.txt",
+        reason: "not a media file extension",
+        reason_notices: [{ code: "batch.notMedia", params: {}, message: "not a media file extension" }],
+      },
+      {
+        path: "D:/b.mp4",
+        reason: "already in the batch as b.mp4 (running)",
+        reason_notices: [{ code: "batch.alreadyIn", params: { item: "b.mp4", state: "running" }, message: "already in the batch as b.mp4 (running)" }],
+      },
+    ],
+  };
+  const addAndRead = async (ui: UiLanguage) => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(skippedBody), { status: 201 }))));
+    render(
+      <I18nProvider initial={ui}>
+        <AddDialog backend={backend} languages={languages} initial={rowsFor(["D:/a.txt", "D:/b.mp4"], ["zh-TW"], "en")} onClose={() => undefined} onAdded={() => undefined} />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByTestId("add-submit"));
+    const list = await screen.findByTestId("add-skipped");
+    return [...list.querySelectorAll("li")].map((li) => li.textContent);
+  };
+
+  it("words each reason in Traditional Chinese, and a state in the words of the batch list", async () => {
+    expect(await addAndRead("zh-TW")).toEqual(["a.txt：副檔名不是影片或音訊格式", "b.mp4：已經在佇列中（項目 b.mp4，處理中）"]);
+  });
+
+  it("shows the English reasons in an English window", async () => {
+    expect(await addAndRead("en")).toEqual(["a.txt: not a media file extension", "b.mp4: already in the batch as b.mp4 (running)"]);
   });
 });

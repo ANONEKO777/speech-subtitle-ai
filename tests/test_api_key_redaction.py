@@ -286,6 +286,24 @@ def test_the_connection_test_hides_a_key_the_server_cut_off(
         assert "***" in shown
 
 
+@pytest.mark.parametrize("spelling", SPELLINGS)
+def test_the_connection_test_names_an_address_that_holds_the_key_without_it(
+    monkeypatch: pytest.MonkeyPatch, spelling: str
+) -> None:
+    def refuse(_url: str, _key: str | None) -> object:
+        raise urllib.error.HTTPError("u", 500, "Server Error", Message(), io.BytesIO())
+
+    monkeypatch.setattr(llm_check, "_get_json", refuse)
+    url = f"https://api.example.test/v1/models?key={SPELLINGS[spelling]}"
+    found = llm_check._probe(LlmSource.CLOUD, url, KEY, "data", "id")  # pyright: ignore[reportPrivateUsage]
+
+    sent = [n for n in found.detail_notices if n.code == "llmTest.couldNotUse"]
+    assert len(sent) == 1
+    shown = found.detail + json.dumps(to_json(found.detail_notices))
+    assert SPELLINGS[spelling] not in shown, shown
+    assert sent[0].params["url"] == "https://api.example.test/v1/models?key=***"
+
+
 @pytest.mark.parametrize("route", ["/api/settings", "/api/llm/test"])
 def test_a_key_no_header_can_carry_is_refused_when_saved_or_tested(rig: Rig, route: str) -> None:
     llm = {

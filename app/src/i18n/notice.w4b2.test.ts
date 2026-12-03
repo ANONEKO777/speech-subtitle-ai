@@ -3,6 +3,7 @@
  * window shows unchanged, and what a window in Traditional Chinese shows in its place.
  */
 import { describe, expect, it } from "vitest";
+import { CATALOGS } from "./catalog";
 import { parseNotices, word } from "./notice";
 import type { Said } from "./said";
 import fixture from "./notices.w4b2.fixture.json";
@@ -138,5 +139,19 @@ describe("a move status", () => {
 
     expect(word(status.warnings[0]!, "zh-TW")).toBe(remove.zh);
     expect(word(status.error!, "zh-TW")).toBe(failed.zh);
+  });
+});
+
+describe("the state of a batch item inside a sentence", () => {
+  const STATES = ["queued", "running", "paused", "done", "failed", "cancelled"] as const;
+  const entry = (locale: keyof typeof CATALOGS, key: string) => (CATALOGS[locale] as Record<string, string>)[key];
+
+  it.each(["zh-TW", "zh-CN", "ja"] as const)("is worded in %s as the batch list labels it", (locale) => {
+    for (const state of STATES) expect(entry(locale, `noticeWord.${state}`), state).toBe(entry(locale, `batch.state.${state}`));
+  });
+
+  it("reads 處理中 for a running item in Traditional Chinese", () => {
+    const taken = { text: "already in the batch as a.mp4 (running)", notices: [{ code: "batch.alreadyIn", params: { item: "a.mp4", state: "running" }, message: "already in the batch as a.mp4 (running)" }] };
+    expect(word(taken, "zh-TW")).toBe("已經在佇列中（項目 a.mp4，處理中）");
   });
 });
