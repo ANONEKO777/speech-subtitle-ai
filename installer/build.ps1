@@ -139,7 +139,8 @@ if (-not $Unsigned) {
         $latest = [ordered]@{
             version  = $version
             notes    = $Notes
-            pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            # The invariant culture: another one writes its own time separator or its own calendar.
+            pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
             platforms = [ordered]@{
                 'windows-x86_64' = [ordered]@{
                     signature = (Get-Content $signature -Raw).Trim()
