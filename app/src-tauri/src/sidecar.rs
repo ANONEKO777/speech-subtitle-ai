@@ -102,6 +102,15 @@ impl BackendState {
         tell(News::Failed(said));
     }
 
+    /// Whether no backend process runs: the one started has exited, or none is held. A process that
+    /// is starting, hung or cannot be asked about still counts as running.
+    pub fn ended(&self) -> bool {
+        match &mut self.0.lock().unwrap().child {
+            None => true,
+            Some(child) => matches!(child.try_wait(), Ok(Some(_))),
+        }
+    }
+
     /// Ends the backend and all of its children. Safe to call more than once.
     pub fn stop(&self) {
         let mut inner = self.0.lock().unwrap();
@@ -553,6 +562,25 @@ mod tests {
         let mut kept = inner.child.take().unwrap();
         let _ = kept.kill();
         let _ = kept.wait();
+    }
+
+    #[test]
+    fn the_backend_counts_as_ended_only_once_its_process_has_exited_or_none_is_held() {
+        let state = BackendState::default();
+        assert!(state.ended(), "no process is held");
+
+        assert!(adopt(&mut state.0.lock().unwrap(), long_lived().spawn().unwrap()));
+        assert!(!state.ended(), "it runs, and has not said it is ready");
+
+        state.0.lock().unwrap().child.as_mut().unwrap().kill().unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !state.ended() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(state.ended(), "the process exited and is still held, as before a restart");
+
+        state.stop();
+        assert!(state.ended(), "stopped");
     }
 
     #[cfg(unix)]

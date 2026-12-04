@@ -143,10 +143,11 @@ def test_a_backend_whose_shell_was_killed_ends_by_itself(tmp_path: Path) -> None
     with pid_file.open("w") as sink:
         subprocess.run([sys.executable, "-c", shell], stdout=sink, timeout=30, check=True)
     assert int(pid_file.read_text().strip()) > 1
+    ended = tmp_path / "ended"
     deadline = time.monotonic() + 10
-    while not (tmp_path / "ended").exists() and time.monotonic() < deadline:
+    while not (ended.exists() and ended.read_text()) and time.monotonic() < deadline:
         time.sleep(0.05)
-    assert (tmp_path / "ended").read_text() == "ok"
+    assert ended.read_text() == "ok"
 
 
 class _FakeServer:
