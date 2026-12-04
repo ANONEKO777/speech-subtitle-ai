@@ -464,6 +464,10 @@ mod tests {
             assert!(adopt(&mut state.0.lock().unwrap(), long_lived().spawn().unwrap()));
             state
         }
+
+        pub(crate) fn held_process(&self) -> Option<u32> {
+            self.0.lock().unwrap().child.as_ref().map(Child::id)
+        }
     }
 
     #[test]

@@ -279,13 +279,15 @@ mod tests {
     fn an_install_that_fails_before_the_installer_is_about_to_start_leaves_the_backend_running() {
         let app = downloaded_with_a_backend();
         let handle = app.handle();
+        let held = handle.state::<BackendState>().held_process();
 
         let refused = update_install(handle.clone(), handle.state::<Pending>()).unwrap_err();
 
-        let ended = handle.state::<BackendState>().ended();
-        handle.state::<BackendState>().stop();
+        let backend = handle.state::<BackendState>();
+        let after = (backend.held_process(), backend.ended());
+        backend.stop();
         assert_eq!(refused.notices[0].code, "shell.update.incomplete");
-        assert!(!ended, "the backend was stopped for an installer that never started");
+        assert_eq!(after, (held, false), "the backend was stopped for an installer that never started");
     }
 
     /// No test can have Windows refuse an installer, so this one stops the backend as the updater's
