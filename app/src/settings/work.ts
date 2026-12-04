@@ -1,3 +1,4 @@
+import { backendEnded } from "../api/backend";
 import { type Backend, asRecord, call } from "../api/client";
 import type { Batch } from "../batch/model";
 import type { PlainKey, Translate } from "../i18n";
@@ -44,11 +45,12 @@ export const fetchBackendWork = async (b: Backend): Promise<readonly BackendWork
 };
 
 /**
- * What the last ask before the installer learns when the backend does not answer. A refused
- * connection means no backend runs, so it has no work to cut off. A timeout, an error status or a
- * body that is not the work list proves nothing, so that click installs nothing.
+ * What the last ask before the installer learns when it fails. No failure shows that no backend
+ * runs: the page's fetch rejects a refused connection and a reset one with the same TypeError. The
+ * shell holds the process, and only one that has exited has no work to cut off. Otherwise that
+ * click installs nothing.
  */
-export const unanswered = (e: unknown): readonly BackendWork[] | "unknown" => (e instanceof TypeError ? [] : "unknown");
+export const unanswered = async (): Promise<readonly BackendWork[] | "unknown"> => ((await backendEnded()) ? [] : "unknown");
 
 /** The work the window follows itself: the video it is processing, the first-run wizard and the batch. */
 export function windowWork(importing: boolean, batch: Batch, wizard: Work): Work {
