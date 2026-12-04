@@ -89,6 +89,17 @@ def read_text_file(path: Path) -> str:
         raise FormatError(f"{path}: not valid UTF-8 ({exc.reason} at byte {exc.start})") from exc
 
 
+def read_text_during_replace(path: Path) -> str:
+    """The UTF-8 text of a file that `write_text_file` may be replacing at this moment. Windows
+    refuses to open it for that moment, so a refused read is tried again."""
+    for delay in _REPLACE_DELAYS_S:
+        try:
+            return path.read_text(encoding="utf-8")
+        except PermissionError:
+            time.sleep(delay)
+    return path.read_text(encoding="utf-8")
+
+
 def _replace_with_retry(src: Path, dst: Path) -> None:
     for delay in (*_REPLACE_DELAYS_S, None):
         try:

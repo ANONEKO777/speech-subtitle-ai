@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -29,6 +28,7 @@ from backend.core.notices import (
     noticed,
     notices_of,
 )
+from backend.core.subtitle_io import read_text_during_replace, write_text_file
 from backend.manager.profiles import ProfileId
 
 log = logging.getLogger(__name__)
@@ -190,12 +190,7 @@ def settings_json(settings: AppSettings) -> dict[str, object]:
 
 def write_json_atomic(target: Path, payload: object) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_name(target.name + ".tmp")
-    with temp.open("w", encoding="utf-8") as sink:
-        json.dump(payload, sink, indent=2)
-        sink.flush()
-        os.fsync(sink.fileno())
-    os.replace(temp, target)
+    write_text_file(target, json.dumps(payload, indent=2))
 
 
 class SettingsStore:
@@ -220,7 +215,7 @@ class SettingsStore:
 
     def _load(self) -> AppSettings:
         try:
-            raw: object = json.loads(self._path.read_text(encoding="utf-8"))
+            raw: object = json.loads(read_text_during_replace(self._path))
             return parse_settings(raw)
         except FileNotFoundError:
             return AppSettings()
