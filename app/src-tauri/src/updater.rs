@@ -253,10 +253,9 @@ mod tests {
         format!("{base}/latest.json")
     }
 
-    /// The updater refuses the download as it unpacks it, so nothing is written and nothing starts.
+    /// A mock app that holds a running backend and has downloaded 9.9.0 from `serve_a_release`.
     #[cfg(windows)]
-    #[test]
-    fn an_install_that_fails_before_the_installer_is_about_to_start_leaves_the_backend_running() {
+    fn downloaded_with_a_backend() -> tauri::App<tauri::test::MockRuntime> {
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         let config = serde_json::json!({ "pubkey": TEST_PUBKEY, "endpoints": [serve_a_release()], "dangerousInsecureTransportProtocol": true });
         context.config_mut().plugins.0.insert("updater".into(), config);
@@ -271,6 +270,15 @@ mod tests {
             update_check(handle.clone(), handle.state::<Pending>()).await.map(drop).unwrap();
             update_download(handle.state::<Pending>()).await.unwrap();
         });
+        app
+    }
+
+    /// The updater refuses the download as it unpacks it, so nothing is written and nothing starts.
+    #[cfg(windows)]
+    #[test]
+    fn an_install_that_fails_before_the_installer_is_about_to_start_leaves_the_backend_running() {
+        let app = downloaded_with_a_backend();
+        let handle = app.handle();
 
         let refused = update_install(handle.clone(), handle.state::<Pending>()).unwrap_err();
 
@@ -278,6 +286,24 @@ mod tests {
         handle.state::<BackendState>().stop();
         assert_eq!(refused.notices[0].code, "shell.update.incomplete");
         assert!(!ended, "the backend was stopped for an installer that never started");
+    }
+
+    /// No test can have Windows refuse an installer, so this one stops the backend as the updater's
+    /// step before that start does. The backend it then asks for is a program that does not exist.
+    #[cfg(windows)]
+    #[test]
+    fn an_install_that_fails_after_the_backend_was_stopped_starts_a_backend_again() {
+        let app = downloaded_with_a_backend();
+        let handle = app.handle();
+        std::env::set_var("VST_BACKEND_PYTHON", "no-such-backend");
+        handle.state::<BackendState>().stop();
+
+        let refused = update_install(handle.clone(), handle.state::<Pending>()).unwrap_err();
+
+        std::env::remove_var("VST_BACKEND_PYTHON");
+        assert_eq!(refused.notices[0].code, "shell.update.incomplete");
+        let started = handle.state::<BackendState>().failure().expect("no backend was started");
+        assert_eq!(started.notices[0].code, "shell.backend.spawnFailed");
     }
 
     #[test]
