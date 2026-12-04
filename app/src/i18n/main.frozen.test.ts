@@ -11,14 +11,39 @@ import { CATALOGS } from "./catalog";
 const fs = (await import("node:fs" as string)) as { readFileSync: (path: URL, encoding: string) => string };
 const read = (name: string) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
 
-/** Catalog keys that differ from main on purpose, each with the reason. Empty: W5 added no zh-TW or en text. */
-const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = { "zh-TW": {}, en: {} };
+/** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
+const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
+  "zh-TW": {
+    "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
+    "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
+    "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
+    "storage.confirm.body.one": "P67: no 它們 for a count of 1",
+    "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
+  },
+  en: {
+    "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
+    "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
+    "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
+    "noticeWord.gpu-8gb": "P67: a profile reads as its name, not as its id",
+    "noticeWord.metal-16gb": "P67: a profile reads as its name, not as its id",
+    "noticeWord.metal-32gb": "P67: a profile reads as its name, not as its id",
+    "noticeWord.metal-32gb-parallel": "P67: a profile reads as its name, not as its id",
+  },
+};
 
 /** Rules of main that W5 rewrote for every window, each with the reason. Their replacement is checked below. */
 const CSS_ALLOWANCE: Readonly<Record<string, { replacedBy: string; reason: string }>> = {
   ":lang(ja)": {
     replacedBy: ":where(:root:not(:lang(ja)) *):lang(ja)",
     reason: "the same declarations below the root of a window that is not Japanese; a Japanese window must not match its own root",
+  },
+};
+
+/** Rules added for every window on purpose, each with the reason. They touch zh-TW and en only where a value exceeds what a real label needs. */
+const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: string }>> = {
+  ".source-pick.target-pick select": {
+    body: "max-width: 240px; text-overflow: ellipsis;",
+    reason: "P67: a language name longer than any real one (92 characters) pushed the toolbar wider; the longest real label is about 220 px",
   },
 };
 
@@ -109,6 +134,7 @@ function leaks(css: string, mainCss: string): string[] {
   for (const rule of now) {
     for (const selector of rule.selectors) {
       if (beforeKeys.has(key(rule, selector)) || scoped(selector)) continue;
+      if (CSS_ADDED_ALLOWANCE[selector]?.body === rule.body && rule.context === "") continue;
       const replaces = Object.entries(CSS_ALLOWANCE).find(([, a]) => a.replacedBy === selector);
       const original = replaces && before.find((r) => r.selectors.includes(replaces[0]));
       if (original && original.body === rule.body && original.context === rule.context) continue;
