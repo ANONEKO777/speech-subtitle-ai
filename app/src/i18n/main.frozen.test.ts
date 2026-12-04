@@ -28,6 +28,10 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "noticeWord.metal-16gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.metal-32gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.metal-32gb-parallel": "P67: a profile reads as its name, not as its id",
+    "notice.switch.lowMemory": "P68: the profile's name is in quotes, as in the other three languages",
+    "notice.switch.lowVram": "P68: the profile's name is in quotes",
+    "notice.switch.noGpu": "P68: the profile's name is in quotes",
+    "notice.switch.unknownMemory": "P68: the profile's name is in quotes",
   },
 };
 

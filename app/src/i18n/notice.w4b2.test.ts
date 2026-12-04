@@ -45,10 +45,10 @@ const REWORDED: Readonly<Record<string, string>> = {
   "storage.unmoved": "1 installed model(s), 0.0 GiB, stay in <tmp>/data/models and are not moved. The app now looks for models in <tmp>/elsewhere, so they show as not installed there. To move them, set the folder back, then choose \"Move existing models and switch\".",
   "move.otherContent": "<tmp>/same/silero-vad-ggml-v6.2.0/ggml-silero-v6.2.0.bin holds other content than <tmp>/data/models/silero-vad-ggml-v6.2.0/ggml-silero-v6.2.0.bin; left alone",
   "move.wrongSize": "<tmp>/short/silero-vad-ggml-v6.2.0/ggml-silero-v6.2.0.bin has the wrong size after the move",
-  "switch.lowVram": "This machine has 8192 MiB; 24 GB GPU needs 16000 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
-  "switch.noGpu": "This machine has no NVIDIA GPU; 8 GB GPU needs 7168 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
-  "switch.lowMemory": "This machine has 16384 MiB of memory; Apple silicon, 32 GB or more needs 32000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
-  "switch.unknownMemory": "This machine's memory is unknown; Apple silicon, 16 GB needs 15000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
+  "switch.lowVram": "This machine has 8192 MiB; “24 GB GPU” needs 16000 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
+  "switch.noGpu": "This machine has no NVIDIA GPU; “8 GB GPU” needs 7168 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
+  "switch.lowMemory": "This machine has 16384 MiB of memory; “Apple silicon, 32 GB or more” needs 32000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
+  "switch.unknownMemory": "This machine's memory is unknown; “Apple silicon, 16 GB” needs 15000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
   "cues.noTranslation": "no Traditional Chinese subtitles yet: the translate step has not finished",
 };
 
@@ -168,9 +168,9 @@ describe("a hardware profile inside a sentence", () => {
   });
 
   it("reads 24 GB GPU, not the profile's id, in an English switch warning", () => {
-    const message = "This machine has 8192 MiB; gpu-24gb needs 20000 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.";
+    const message = "This machine has 8192 MiB; “gpu-24gb” needs 20000 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.";
     const warning: Said = { text: message, notices: [{ code: "switch.lowVram", params: { have: "8192", profile: "gpu-24gb", need: "20000" }, message }] };
 
-    expect(word(warning, "en")).toBe("This machine has 8192 MiB; 24 GB GPU needs 20000 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.");
+    expect(word(warning, "en")).toBe("This machine has 8192 MiB; “24 GB GPU” needs 20000 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.");
   });
 });
