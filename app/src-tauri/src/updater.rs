@@ -253,16 +253,18 @@ mod tests {
         format!("{base}/latest.json")
     }
 
-    /// A mock app that holds a running backend and has downloaded 9.9.0 from `serve_a_release`.
+    /// A mock app that manages `backend` and has downloaded 9.9.0 from `serve_a_release`. A backend
+    /// it starts is this test program, which ends at once on arguments it does not know.
     #[cfg(windows)]
-    fn downloaded_with_a_backend() -> tauri::App<tauri::test::MockRuntime> {
+    fn downloaded_with(backend: BackendState) -> tauri::App<tauri::test::MockRuntime> {
+        std::env::set_var("VST_BACKEND_PYTHON", std::env::current_exe().unwrap());
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         let config = serde_json::json!({ "pubkey": TEST_PUBKEY, "endpoints": [serve_a_release()], "dangerousInsecureTransportProtocol": true });
         context.config_mut().plugins.0.insert("updater".into(), config);
         let app = tauri::test::mock_builder()
             .plugin(tauri_plugin_updater::Builder::new().build())
             .manage(Pending::default())
-            .manage(BackendState::holding_a_process())
+            .manage(backend)
             .build(context)
             .unwrap();
         let handle = app.handle().clone();
@@ -277,7 +279,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn an_install_that_fails_before_the_installer_is_about_to_start_leaves_the_backend_running() {
-        let app = downloaded_with_a_backend();
+        let app = downloaded_with(BackendState::holding_a_process());
         let handle = app.handle();
         let held = handle.state::<BackendState>().held_process();
 
@@ -291,21 +293,30 @@ mod tests {
     }
 
     /// No test can have Windows refuse an installer, so this one stops the backend as the updater's
-    /// step before that start does. The backend it then asks for is a program that does not exist.
+    /// step before that start does.
     #[cfg(windows)]
     #[test]
     fn an_install_that_fails_after_the_backend_was_stopped_starts_a_backend_again() {
-        let app = downloaded_with_a_backend();
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tauri::Listener;
+        let app = downloaded_with(BackendState::default());
         let handle = app.handle();
-        std::env::set_var("VST_BACKEND_PYTHON", "no-such-backend");
-        handle.state::<BackendState>().stop();
+        let failures = std::sync::Arc::new(AtomicUsize::new(0));
+        let heard = std::sync::Arc::clone(&failures);
+        handle.listen("backend-failed", move |_| {
+            heard.fetch_add(1, Ordering::SeqCst);
+        });
+        sidecar::start(handle.clone());
+        let backend = handle.state::<BackendState>();
+        backend.stop();
 
         let refused = update_install(handle.clone(), handle.state::<Pending>()).unwrap_err();
 
-        std::env::remove_var("VST_BACKEND_PYTHON");
+        let after = (failures.load(Ordering::SeqCst), backend.held_process().is_some());
+        backend.stop();
         assert_eq!(refused.notices[0].code, "shell.update.incomplete");
-        let started = handle.state::<BackendState>().failure().expect("no backend was started");
-        assert_eq!(started.notices[0].code, "shell.backend.spawnFailed");
+        assert!(after.0 >= 1, "the next backend was started before the stopped one's thread had ended");
+        assert!(after.1, "no backend was started again");
     }
 
     #[test]
