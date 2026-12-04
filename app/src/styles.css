@@ -28,11 +28,8 @@
   --subtitle-shadow: 0 0 2px rgb(0 0 0 / 0.9), 0 1px 3px rgb(0 0 0 / 0.9), 0 2px 12px rgb(0 0 0 / 0.55);
 
   /* type */
-  --font-sans-hant: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Noto Sans TC", "Microsoft JhengHei UI",
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Noto Sans TC", "Microsoft JhengHei UI",
     "Microsoft JhengHei", system-ui, sans-serif;
-  --font-sans-hans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
-    "Noto Sans SC", system-ui, sans-serif;
-  --font-sans: var(--font-sans-hant);
   --font-display: "Inter Variable", "Inter", "Segoe UI Variable Display", "Segoe UI", "Noto Sans TC",
     "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
   --text-xs: 11.5px;
@@ -77,6 +74,14 @@
    A window in Japanese or Simplified Chinese names its own fonts before the Traditional Chinese ones above.
    Text that names its own language (a subtitle line, a language in the picker) takes that language's fonts
    further down, whatever the window speaks. */
+:root:lang(ja),
+:root:lang(zh-Hans) {
+  --font-sans-hant: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Noto Sans TC", "Microsoft JhengHei UI",
+    "Microsoft JhengHei", system-ui, sans-serif;
+  --font-sans-hans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Noto Sans SC", system-ui, sans-serif;
+}
+
 :root:lang(ja) {
   --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Noto Sans JP",
     system-ui, sans-serif;
@@ -2816,18 +2821,25 @@ header:has(.settings) .field input {
   font-size: var(--text-xs);
 }
 
-/* Text that declares its language takes that language's glyph forms. Not the root: a Japanese or Simplified
-   Chinese window already gets its fonts from --font-sans, and matching the root would override every
-   element's own stack (the display font of headings, Inter for buttons and inputs). */
-[lang]:not(:root):lang(ja) {
+/* Japanese text takes the Japanese glyph forms, which the Traditional Chinese fonts do not draw for kana.
+   Below the root of a window that is not Japanese this is the rule main has. In a Japanese window the root is
+   left out: it would override every element's own stack (the display font of headings, Inter for buttons). */
+:where(:root:not(:lang(ja)) *):lang(ja) {
   font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);
 }
 
-[lang]:not(:root):is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant)) {
+:root:lang(ja) [lang]:not(:root):lang(ja) {
+  font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);
+}
+
+/* only in the windows that are not Traditional Chinese or English: those draw a subtitle that names another Chinese as on main */
+:root:lang(ja) [lang]:not(:root):is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant)),
+:root:lang(zh-Hans) [lang]:not(:root):is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant)) {
   font-family: var(--font-sans-hant);
 }
 
-[lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)) {
+:root:lang(ja) [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)),
+:root:lang(zh-Hans) [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)) {
   font-family: var(--font-sans-hans);
 }
 

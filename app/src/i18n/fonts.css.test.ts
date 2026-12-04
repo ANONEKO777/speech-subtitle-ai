@@ -19,12 +19,14 @@ function splitList(list: string): string[] {
   });
   return [...out, list.slice(start)].map((s) => s.trim());
 }
+/** main's `:lang(ja)` rule, for text below the root of a window that is not Japanese. */
+const MAIN_JA_RULE = ":where(:root:not(:lang(ja)) *):lang(ja)";
 const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => splitList(m[1] ?? "")).filter((s) => s.includes(":lang("));
 
 describe("the lang-aware font rules in styles.css", () => {
-  it("scope every :lang() rule to the root or to an element that declares its own language", () => {
+  it("scope every :lang() rule to the root of a window, apart from the one rule main has", () => {
     // An unscoped :lang(ja) matches every element of a Japanese window and replaces each one's own font stack.
-    const loose = selectors.filter((s) => !/^(:root:lang\(|\[lang\]:not\(:root\):)/.test(s));
+    const loose = selectors.filter((s) => !s.startsWith(":root:lang(") && s !== MAIN_JA_RULE);
     expect(loose).toEqual([]);
   });
 
@@ -32,9 +34,14 @@ describe("the lang-aware font rules in styles.css", () => {
     for (const tag of [HTML_LANG.ja, HTML_LANG["zh-CN"]]) expect(css).toMatch(new RegExp(`:root:lang\\(${tag}\\)\\s*\\{[^}]*--font-sans:`));
   });
 
-  it("draw text that declares Japanese, Traditional or Simplified Chinese with that script's fonts in any window", () => {
-    expect(selectors).toContain("[lang]:not(:root):lang(ja)");
-    expect(css).toMatch(/\[lang\]:not\(:root\):is\([^)]*:lang\(zh-TW\)[^{]*\{\s*font-family: var\(--font-sans-hant\)/);
-    expect(css).toMatch(/\[lang\]:not\(:root\):is\([^)]*:lang\(zh-CN\)[^{]*\{\s*font-family: var\(--font-sans-hans\)/);
+  it("draw text that declares Japanese, Traditional or Simplified Chinese with that script's fonts in a Japanese or Simplified Chinese window", () => {
+    expect(selectors).toContain(MAIN_JA_RULE);
+    expect(selectors).toContain(":root:lang(ja) [lang]:not(:root):lang(ja)");
+    for (const root of [":root:lang(ja)", ":root:lang(zh-Hans)"]) {
+      expect(css).toContain(`${root} [lang]:not(:root):is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant))`);
+      expect(css).toContain(`${root} [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans))`);
+    }
+    expect(css).toMatch(/:lang\(zh-Hant\)\)\s*\{\s*font-family: var\(--font-sans-hant\)/);
+    expect(css).toMatch(/:lang\(zh-Hans\)\)\s*\{\s*font-family: var\(--font-sans-hans\)/);
   });
 });
