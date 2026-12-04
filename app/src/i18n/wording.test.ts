@@ -7,42 +7,39 @@ import { CATALOGS } from "./catalog";
  */
 
 /**
- * Every Han character a legacy national encoding holds, read from the decoder. Simplified Chinese writes the
- * characters of GB 2312 and Japanese those of Shift_JIS (CP932), so a character outside the set of its window
- * is another script's form. No list of pairs has to be kept up to date.
+ * The characters of one block of a legacy national encoding, read from the decoder. Simplified Chinese writes the
+ * Han characters of GB 2312 and everyday Japanese those of JIS X 0208 level 1, so a character outside the block of
+ * its window is another script's form or an old one. No list of pairs has to be kept up to date.
  */
-function charactersOf(encoding: string, leads: ReadonlyArray<readonly [number, number]>, trail: (byte: number) => boolean): ReadonlySet<string> {
+function charactersOf(encoding: string, first: number, last: number, trail: (byte: number) => boolean): ReadonlySet<string> {
   const decoder = new TextDecoder(encoding, { fatal: true });
   const found = new Set<string>();
-  for (const [first, last] of leads) {
-    for (let lead = first; lead <= last; lead++) {
-      for (let byte = 0x40; byte <= 0xfe; byte++) {
-        if (!trail(byte)) continue;
-        try {
-          found.add(decoder.decode(new Uint8Array([lead, byte])));
-        } catch {
-          continue;
-        }
-      }
+  for (let code = first; code <= last; code++) {
+    if (!trail(code & 0xff)) continue;
+    try {
+      found.add(decoder.decode(new Uint8Array([code >> 8, code & 0xff])));
+    } catch {
+      continue;
     }
   }
   return found;
 }
 
 /** The two Han levels of GB 2312, read as its superset GBK. */
-const GB2312 = charactersOf("gbk", [[0xb0, 0xf7]], (byte) => byte >= 0xa1);
-const SHIFT_JIS = charactersOf("shift_jis", [[0x81, 0x9f], [0xe0, 0xfc]], (byte) => byte !== 0x7f && byte <= 0xfc);
+const GB2312 = charactersOf("gbk", 0xb0a1, 0xf7fe, (byte) => byte >= 0xa1 && byte <= 0xfe);
+/** Level 1 in Shift_JIS. Level 2 holds the older forms (會, 體, 國) that a Traditional Chinese text would carry over. */
+const JIS_LEVEL_1 = charactersOf("shift_jis", 0x889f, 0x9872, (byte) => byte >= 0x40 && byte !== 0x7f && byte <= 0xfc);
 
 /** Traditional forms GB 2312 also holds. */
 const TRADITIONAL_IN_GB2312 = "後";
-/** Simplified forms Shift_JIS also holds, as rare or older characters that no text of this app needs. */
-const SIMPLIFIED_IN_SHIFT_JIS = "个从无网机后档";
+/** Simplified forms JIS level 1 also holds, as other Japanese words that no text of this app needs. */
+const SIMPLIFIED_IN_JIS_LEVEL_1 = "机后";
 
 const HAN = /\p{Script=Han}/u;
 const foreign = (text: string, own: ReadonlySet<string>, borrowed: string) => [...text].filter((c) => HAN.test(c) && (!own.has(c) || borrowed.includes(c)));
 
 const notSimplified = (text: string) => foreign(text, GB2312, TRADITIONAL_IN_GB2312);
-const notJapanese = (text: string) => foreign(text, SHIFT_JIS, SIMPLIFIED_IN_SHIFT_JIS);
+const notJapanese = (text: string) => foreign(text, JIS_LEVEL_1, SIMPLIFIED_IN_JIS_LEVEL_1);
 
 /** Terms of Taiwan that mainland usage words differently, written in simplified characters (glossary: Taiwan wording). */
 const TAIWAN_ONLY = ["软体", "硬体", "档案", "资料夹", "记忆体", "显示卡", "滑鼠", "视窗", "储存", "预设", "设定", "使用者", "资讯", "连线", "影片", "程式", "介面", "伺服器"];
@@ -72,7 +69,7 @@ describe("the ja catalog uses Japanese wording", () => {
 describe("the check itself", () => {
   it("reads whole character sets from the two decoders", () => {
     expect(GB2312.size).toBeGreaterThan(6700);
-    expect(SHIFT_JIS.size).toBeGreaterThan(6300);
+    expect(JIS_LEVEL_1.size).toBe(2965);
   });
 
   it("tells each script's own characters from another's", () => {
@@ -80,6 +77,7 @@ describe("the check itself", () => {
     expect(notSimplified("設會後関")).toEqual(["設", "會", "後", "関"]);
     expect(notJapanese("動画の設定と会議、国と学")).toEqual([]);
     expect(notJapanese("设视频个机")).toEqual(["设", "视", "频", "个", "机"]);
+    expect(notJapanese("會議の國と學、体と體")).toEqual(["會", "國", "學", "體"]);
   });
 
   it("tells a Taiwan term from the mainland word", () => {
