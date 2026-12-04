@@ -3071,6 +3071,11 @@ header:has(.settings) .field input {
   flex: 0 1 auto;
 }
 
+/* "Traditional Chinese (experimental)" is wider than the cap: it ends in an ellipsis, and the tooltip holds it whole */
+.side-langs select.lang-select {
+  text-overflow: ellipsis;
+}
+
 .side-langs {
   position: relative;
 }

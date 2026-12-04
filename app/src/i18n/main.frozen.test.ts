@@ -51,6 +51,10 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
     body: "max-width: 240px; text-overflow: ellipsis;",
     reason: "P67: a language name longer than any real one (92 characters) pushed the toolbar wider; the longest real label is about 220 px",
   },
+  ".side-langs select.lang-select": {
+    body: "text-overflow: ellipsis;",
+    reason: "P68: an experimental Chinese target in an English window needs up to 217 px in the 190 px side panel picker; a name that fits draws as before",
+  },
   ".field input": {
     body: "text-overflow: ellipsis;",
     reason: "P68: at 960 px the player's path box cut the placeholder in Traditional Chinese, English and Japanese; a text that fits draws as before",
