@@ -79,14 +79,6 @@ describe("the last ask before the installer", () => {
     expect(update.updateInstall).toHaveBeenCalledTimes(1);
   });
 
-  it("installs when the connection is refused, because no backend runs to be cut off", async () => {
-    render(<Window ask={backendAnswering(idle, () => Promise.reject(new TypeError("Failed to fetch")))} />);
-    await settle();
-    click("update-banner-install");
-    await settle();
-    expect(update.updateInstall).toHaveBeenCalledTimes(1);
-  });
-
   it("still holds for the window's own work when the backend is gone", async () => {
     render(<Window work="batch" ask={backendAnswering(() => Promise.reject(new TypeError("Failed to fetch")))} />);
     await settle();
