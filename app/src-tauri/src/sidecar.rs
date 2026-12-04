@@ -96,7 +96,7 @@ impl BackendState {
         if !self.0.lock().unwrap().stopped {
             return false;
         }
-        // A thread in its pause before a restart can start a successor while this one waits.
+        // A thread that was restarting the backend can keep its successor's thread while this waits.
         loop {
             let watcher = self.0.lock().unwrap().watcher.take();
             let Some(watcher) = watcher else { break };
@@ -474,7 +474,7 @@ mod tests {
     fn a_reopened_backend_hears_nothing_more_from_the_threads_of_the_stopped_one() {
         let state = Arc::new(BackendState::holding_a_process());
         state.set_ready(Backend { port: 1, token: "t".into() });
-        // As after a stop in the pause before a restart: the thread starts a successor, and that one reports late.
+        // As after a stop during a restart: the thread keeps a successor's thread, and that one reports late.
         let late = Arc::clone(&state);
         let first = std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(200));
