@@ -4,9 +4,11 @@ gating, and build.ps1's refusal of an FFmpeg zip whose hash is not the pinned on
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -267,8 +269,16 @@ def _fetch(tmp_path: Path, served: str, pin: str = "") -> str:
 
 
 LATEST_HARNESS = r"""
-param([string]$BuildPs1, [string]$Dir, [string]$Asset)
+param([string]$BuildPs1, [string]$Dir, [string]$Asset, [string]$Culture, [string]$Variant)
 $ErrorActionPreference = 'Stop'
+if ($Culture) {
+    $ci = [Globalization.CultureInfo]::new($Culture, $false)
+    if ($Variant -eq 'rocCalendar') {
+        $ci.DateTimeFormat.Calendar = [Globalization.TaiwanCalendar]::new()
+    }
+    if ($Variant -eq 'dotTime') { $ci.DateTimeFormat.TimeSeparator = '.' }
+    [Threading.Thread]::CurrentThread.CurrentCulture = $ci
+}
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($BuildPs1, [ref]$null, [ref]$null)
 $block = $ast.Find({
     param($n)
@@ -282,11 +292,25 @@ $release = $Dir
 $asset = $Asset
 $UpdateBaseUrl = 'https://github.com/o/r/releases/download/v1.2.3/'
 . ([scriptblock]::Create($block.Extent.Text))
+([datetime]'2026-01-02T03:04:05').ToString('yyyy HH:mm')
 """
 
 
+# The culture, a change to it, and how it writes 03:04 on 2 January 2026.
+CULTURES = [
+    ("", "", "2026 03:04"),
+    ("fi-FI", "", "2026 03.04"),
+    ("zh-TW", "dotTime", "2026 03.04"),
+    ("zh-TW", "rocCalendar", "115 03:04"),
+    ("th-TH", "", "2569 03:04"),
+]
+
+
 @pytest.mark.skipif(POWERSHELL is None, reason="build.ps1 needs PowerShell")
-def test_the_latest_json_the_build_writes_passes_the_release_check(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("culture", "variant", "written"), CULTURES)
+def test_the_latest_json_the_build_writes_passes_the_release_check(
+    tmp_path: Path, culture: str, variant: str, written: str
+) -> None:
     assert POWERSHELL
     release = tmp_path / "release"
     release.mkdir()
@@ -299,8 +323,18 @@ def test_the_latest_json_the_build_writes_passes_the_release_check(tmp_path: Pat
     script.write_text(LATEST_HARNESS, encoding="utf-8")
     args = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
     args += [str(script), "-BuildPs1", str(BUILD), "-Dir", str(release), "-Asset", asset]
+    if culture:
+        args += ["-Culture", culture]
+    if variant:
+        args += ["-Variant", variant]
+    before = datetime.now(UTC).replace(microsecond=0)
     result = subprocess.run(args, capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr
+    if culture:
+        assert result.stdout.splitlines()[-1] == written, "the culture was not in force"
+    pub_date = json.loads((release / "latest.json").read_text(encoding="utf-8"))["pub_date"]
+    stamped = datetime.strptime(pub_date, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    assert before <= stamped <= datetime.now(UTC), "the build time, in the Gregorian calendar"
     sums = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}" for p in release.iterdir()]
     (release / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
     assert problems(release, "1.2.3", trusted_key=pubkey(signer.public)) == []
