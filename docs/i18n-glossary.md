@@ -230,7 +230,7 @@ Here the English came first and `zh-TW` is new text.
 | burn in (an export) | 燒入 | 烧录 | 焼き込み | burn-in | As the menus say. ja: the export itself is エクスポート, never 書き出し. |
 | verify | 驗證 | 验证 | 検証 | verify | As in W2. |
 | job | 工作 | 任务 | ジョブ | job | 匯出工作 for a burn-in export. zh-CN: 导出任务. ja: エクスポート for a burn-in export. |
-| a profile's id (gpu-24gb) | the profile's name (24 GB 顯示卡) | the profile's name (24 GB 显卡) | the profile's name (24 GB の GPU) | the id | `noticeWord.<id>`. English keeps the id the backend sent. |
+| a profile's id (gpu-24gb) | the profile's name (24 GB 顯示卡) | the profile's name (24 GB 显卡) | the profile's name (24 GB の GPU) | the profile's name (24 GB GPU) | `noticeWord.<id>`, equal to `profile.name.<id>` in every language (a test pins it). English read the raw id until P67. |
 | cloud LLM | 雲端 LLM | 云端 LLM | クラウド LLM | cloud LLM | As the LLM page's notice and the hardware advice say it. The source choice itself says 雲端服務. |
 | glossary (sent to the LLM) | 詞彙表 | 术语表 | 用語集 | glossary | In the consent sentence: the list of names and terms the translation keeps. zh-CN keeps 术语表 on purpose. |
 | transcript (sent to the LLM) | 逐字稿 | 逐字稿 | 文字起こし | transcript | The glossary's word, not 转录文本. |
