@@ -61,3 +61,18 @@ describe("the stylesheet keeps the wizard's recommended title whole in English",
     expect(bodyOf(css, ":root:lang(en) .wizard-profiles .profile-title:has(.chip-tag)")).toContain("flex-wrap: wrap;");
   });
 });
+
+// At 960 px the Actions column, pinned to the right, covered the Size column in every language. The widths are the
+// ones that leave Size clear there. The table has 702 px: name 200 + status 115 + version 112 + size 100 (the
+// Japanese columns, the widest) end at 527, and actions of 170 begin at 532.
+describe("the stylesheet keeps the Size column clear of the Actions column in a narrow window", () => {
+  it.each([
+    ["table.inv .name-cell", "min-width: 200px;"],
+    ["table.inv .path-line", "max-width: 176px;"],
+    ["table.inv .actions-cell", "min-width: 170px;"],
+    ["table.inv .actions-cell .note-line.job-failure", "max-width: 146px;"],
+    ["table.inv .sub.ok", "white-space: normal;"],
+  ])("below 1100 px %s has %s", (selector, line) => {
+    expect(bodyOf(bodyOf(css, "@media (max-width: 1099px)"), selector)).toContain(line);
+  });
+});
