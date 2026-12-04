@@ -271,8 +271,7 @@ def test_a_y_with_no_curve_point_does_not_decode() -> None:
     assert _point(4 * pow(5, P - 2, P) % P, 0) is not None  # pyright: ignore[reportPrivateUsage]
 
 
-def _release(folder: Path, version: str, signed_for: str | None = None) -> list[str]:
-    """A folder whose names, signature and latest.json all carry `version`, checked."""
+def _problems_of_release(folder: Path, version: str, signed_for: str | None = None) -> list[str]:
     installer = f"Video-Subtitle-Translator_{version}_x64-setup.exe"
     (folder / installer).write_bytes(CONTENT)
     comment = f"timestamp:1\tfile:x\tversion:{signed_for or version}"
@@ -292,7 +291,7 @@ def _unread(version: str) -> str:
 
 def test_a_version_that_is_not_semver_must_match_letter_for_letter(tmp_path: Path) -> None:
     installer = "Video-Subtitle-Translator_1.2_x64-setup.exe"
-    assert _release(tmp_path, "1.2", signed_for="v1.2") == [
+    assert _problems_of_release(tmp_path, "1.2", signed_for="v1.2") == [
         f"{installer}.sig was signed for version v1.2, but latest.json announces 1.2:"
         " every installed copy would refuse this update",
         _unread("1.2"),
@@ -307,12 +306,12 @@ def test_a_version_that_is_not_semver_must_match_letter_for_letter(tmp_path: Pat
 def test_an_announced_version_the_updater_cannot_read_is_refused(
     tmp_path: Path, version: str
 ) -> None:
-    assert _release(tmp_path, version) == [_unread(version)]
+    assert _problems_of_release(tmp_path, version) == [_unread(version)]
 
 
 @pytest.mark.parametrize("version", ["1.2.3-rc.1", "1.2.3+build.7", "1.2.3-0.x", "10.0.0"])
 def test_an_announced_semver_passes(tmp_path: Path, version: str) -> None:
-    assert _release(tmp_path, version) == []
+    assert _problems_of_release(tmp_path, version) == []
 
 
 def _latest_with(folder: Path, change: Callable[[dict[str, Any]], object]) -> list[str]:
@@ -445,7 +444,7 @@ def test_a_latest_json_of_another_shape_is_a_problem_line(signed: Path, text: st
     ],
     ids=["version-twice", "nan-then-text", "url-twice", "infinity"],
 )
-def test_json_the_updater_reads_differently_is_refused(
+def test_json_with_a_repeated_key_or_a_non_json_number_is_refused(
     signed: Path, before: str, after: str
 ) -> None:
     latest = signed / "latest.json"

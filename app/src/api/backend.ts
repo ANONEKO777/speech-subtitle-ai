@@ -28,7 +28,7 @@ export async function watchBackend(onStatus: (status: BackendStatus) => void): P
   return () => stops.forEach((stop) => stop());
 }
 
-/** Whether the backend process the shell started has exited. False when the shell cannot say. */
+/** Whether no backend process runs: the one the shell started has exited, or it holds none. False when the shell cannot say. */
 export const backendEnded = (): Promise<boolean> =>
   invoke<unknown>("backend_ended").then(
     (ended) => ended === true,

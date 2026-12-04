@@ -47,7 +47,7 @@ export const fetchBackendWork = async (b: Backend): Promise<readonly BackendWork
 /**
  * What the last ask before the installer learns when it fails. No failure shows that no backend
  * runs: the page's fetch rejects a refused connection and a reset one with the same TypeError. The
- * shell holds the process, and only one that has exited has no work to cut off. Otherwise that
+ * shell holds the process, and only when none runs is there no work to cut off. Otherwise that
  * click installs nothing.
  */
 export const unanswered = async (): Promise<readonly BackendWork[] | "unknown"> => ((await backendEnded()) ? [] : "unknown");

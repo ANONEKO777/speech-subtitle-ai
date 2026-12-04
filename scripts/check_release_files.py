@@ -181,9 +181,7 @@ _ENTRY_KEYS = ["signature", "url"]
 _RFC3339 = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII
 )
-# Narrower than the updater's URL parser: https, a host name that is neither a number nor punycode,
-# and a path of unreserved characters and percent signs.
-_HTTPS = re.compile(
+_PLAIN_HTTPS = re.compile(
     r"https://(?!(?:[^/]*\.)?xn--)(?:[a-z0-9-]+\.)*[a-z][a-z0-9-]*(?::\d{1,4})?(?:/[a-z0-9._~%+-]+)+",
     re.ASCII | re.IGNORECASE,
 )
@@ -200,9 +198,7 @@ def _not_a_number(name: str) -> object:
     raise ValueError(f"{name} is not JSON")
 
 
-def _strict_json(text: str) -> object:
-    """json.loads without what it accepts and the updater's parser does not, even in a value that a
-    later copy of the same key would hide."""
+def _json_without_repeats_or_nan(text: str) -> object:
     return json.loads(text, object_pairs_hook=_once, parse_constant=_not_a_number)
 
 
@@ -226,7 +222,6 @@ def _is_time(value: object) -> bool:
 
 
 def _latest_problems(data: object, installer: str, signature: str, version: str) -> list[str]:
-    """Why the app's updater might refuse this latest.json, or read another release out of it."""
     top = _object(data)
     platforms = _object(top.get("platforms"))
     windows = _object(platforms.get(_PLATFORM))
@@ -252,7 +247,7 @@ def _latest_problems(data: object, installer: str, signature: str, version: str)
         out.append(f"latest.json pub_date is {pub_date!r}, not an RFC 3339 time")
     if not str(url).endswith(f"/{installer}"):
         out.append(f"latest.json points at {url!r}, not at {installer}")
-    elif not isinstance(url, str) or not _HTTPS.fullmatch(url):
+    elif not isinstance(url, str) or not _PLAIN_HTTPS.fullmatch(url):
         out.append(f"latest.json url {url!r} is not a plain https address")
     if windows.get("signature") != signature:
         out.append(f"latest.json holds a signature other than {installer}.sig")
@@ -297,7 +292,7 @@ def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str
         (folder / installer).read_bytes(), sig_text, trusted_key, signature.name, version
     )
     try:
-        data = _strict_json(latest.read_text(encoding="utf-8"))
+        data = _json_without_repeats_or_nan(latest.read_text(encoding="utf-8"))
     except (ValueError, RecursionError) as error:
         return [*out, f"latest.json is not JSON the updater can read: {error}"]
     return out + _latest_problems(data, installer, sig_text, version)

@@ -145,7 +145,6 @@ def test_a_backend_whose_shell_was_killed_ends_by_itself(tmp_path: Path) -> None
     assert int(pid_file.read_text().strip()) > 1
     ended = tmp_path / "ended"
     deadline = time.monotonic() + 10
-    # The child creates the file before it writes to it.
     while not (ended.exists() and ended.read_text()) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert ended.read_text() == "ok"

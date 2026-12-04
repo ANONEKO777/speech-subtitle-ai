@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The last ask before the installer over real HTTP: the page's own fetch against a local server
-// that refuses, resets or never answers. Only the shell's commands are stubbed.
 // @ts-expect-error the app compiles without Node's types, and vitest runs this file in Node
 import { createServer } from "node:net";
 import { invoke } from "@tauri-apps/api/core";
@@ -30,7 +28,6 @@ interface Socket {
   resetAndDestroy(): void;
 }
 
-/** A stand-in for the backend's port, which can also stop listening. */
 async function localBackend() {
   let mode: Mode = "idle";
   const open = new Set<Socket>();
@@ -65,13 +62,12 @@ async function localBackend() {
 }
 
 let backend: Awaited<ReturnType<typeof localBackend>>;
-/** What the shell answers when asked whether the backend process has ended. */
-let ended: () => Promise<unknown>;
+let shellSaysEnded: () => Promise<unknown>;
 
 beforeEach(async () => {
   localStorage.clear();
-  ended = () => Promise.resolve(false);
-  vi.mocked(invoke).mockImplementation((command) => (command === "backend_ended" ? ended() : Promise.reject(new Error(command))));
+  shellSaysEnded = () => Promise.resolve(false);
+  vi.mocked(invoke).mockImplementation((command) => (command === "backend_ended" ? shellSaysEnded() : Promise.reject(new Error(command))));
   vi.mocked(update.updateBuildInfo).mockResolvedValue({ supported: true, current: "0.1.0" });
   vi.mocked(update.updateCheck).mockResolvedValue({ state: "available", current: "0.1.0", version: "0.2.0", notes: null });
   vi.mocked(update.updateDownload).mockResolvedValue();
@@ -94,8 +90,7 @@ const settle = async () => {
 };
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));
 
-/** Opens the banner while the backend answers, then clicks install with the backend in `failure`. */
-async function clickWhile(failure: "refused" | "reset" | "silent") {
+async function renderThenInstallWhile(failure: "refused" | "reset" | "silent") {
   render(<Window ask={askServer} />);
   await settle();
   await backend.answer(failure);
@@ -105,7 +100,7 @@ async function clickWhile(failure: "refused" | "reset" | "silent") {
 
 describe.each(["refused", "reset", "silent"] as const)("a last ask that is %s", (failure) => {
   it("installs nothing while the backend process runs, says why, and asks again on the next click", async () => {
-    await clickWhile(failure);
+    await renderThenInstallWhile(failure);
     expect(update.updateInstall).not.toHaveBeenCalled();
     expect(screen.getByTestId("update-banner-blocked").textContent).toBe(UNSURE);
     await backend.answer("idle");
@@ -115,8 +110,8 @@ describe.each(["refused", "reset", "silent"] as const)("a last ask that is %s", 
   }, 10000);
 
   it("installs once the shell says the backend process has ended", async () => {
-    ended = () => Promise.resolve(true);
-    await clickWhile(failure);
+    shellSaysEnded = () => Promise.resolve(true);
+    await renderThenInstallWhile(failure);
     expect(update.updateInstall).toHaveBeenCalledTimes(1);
   }, 10000);
 });
@@ -126,8 +121,8 @@ describe("a failed last ask", () => {
     ["cannot say", () => Promise.reject(new Error("no such command"))],
     ["answers with something else", () => Promise.resolve("true")],
   ])("installs nothing when the shell %s", async (_, answer) => {
-    ended = answer;
-    await clickWhile("refused");
+    shellSaysEnded = answer;
+    await renderThenInstallWhile("refused");
     expect(update.updateInstall).not.toHaveBeenCalled();
     expect(screen.getByTestId("update-banner-blocked").textContent).toBe(UNSURE);
   });

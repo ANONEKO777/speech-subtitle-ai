@@ -28,7 +28,6 @@ fn backend_failure(state: tauri::State<'_, BackendState>) -> Option<Said> {
     state.failure()
 }
 
-/// The window asks this when the backend does not answer, before it starts an update.
 #[tauri::command]
 fn backend_ended(state: tauri::State<'_, BackendState>) -> bool {
     state.ended()

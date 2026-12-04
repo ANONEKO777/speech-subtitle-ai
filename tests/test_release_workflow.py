@@ -1,6 +1,5 @@
 """Guards in the release pipeline that only review protected before: release.yml's draft and secret
-gating, build.ps1's refusal of an FFmpeg zip whose hash is not the pinned one, and a latest.json
-from build.ps1 that the release check accepts."""
+gating, and build.ps1's refusal of an FFmpeg zip whose hash is not the pinned one."""
 
 from __future__ import annotations
 
@@ -82,13 +81,13 @@ def _reading_secrets() -> dict[str, list[str]]:
 
 
 def _commands() -> list[str]:
-    """Each shell command in release.yml, continuation lines joined and runs of spaces made one."""
     text = re.sub(r"[\\`]\n", " ", "\n".join(_lines()))
     return [" ".join(part.split()) for part in re.split(r"\n|;|&&|\$\(", text) if part.strip()]
 
 
-# The only `gh` calls the workflow may make: a read through the API, and creating the release.
-ALLOWED_GH = r"gh (release create |api (?!.*\s(-[XfF]|--method|--field|--raw-field|--input)))"
+RELEASE_CREATE = r"gh release create "
+API_READ = r"gh api (?!.*\s(-[XfF]|--method|--field|--raw-field|--input))"
+ALLOWED_GH = f"{RELEASE_CREATE}|{API_READ}"
 
 
 def test_the_release_is_a_draft_of_a_tag_that_exists() -> None:
@@ -222,7 +221,6 @@ def _fetch(tmp_path: Path, served: str, pin: str = "") -> str:
     return result.stdout
 
 
-# Runs build.ps1's own latest.json block, found by its parser, with the variables the build sets.
 LATEST_HARNESS = r"""
 param([string]$BuildPs1, [string]$Dir, [string]$Asset)
 $ErrorActionPreference = 'Stop'
