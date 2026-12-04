@@ -1,0 +1,3090 @@
+/* Design tokens. Later screens use these names, not raw values. */
+:root {
+  color-scheme: dark;
+
+  /* palette: graphite with one warm amber accent */
+  --bg: #0b0b0d;
+  --surface-1: #121215;
+  --surface-2: #19191d;
+  --surface-3: #222227;
+  --stage: #000;
+  --hairline: rgb(255 255 255 / 0.07);
+  --hairline-strong: rgb(255 255 255 / 0.12);
+  --text: #f2f2f3;
+  --text-muted: #a3a3ab;
+  --text-faint: #8a8a93;
+  --accent: #f0b23e;
+  --accent-text: #1a1206;
+  --accent-soft: rgb(240 178 62 / 0.12);
+  --accent-ring: rgb(240 178 62 / 0.45);
+  --focus-ring: rgb(240 178 62 / 0.9);
+  --on-accent-light: #ffd699;
+  --thumb: #fff;
+  --danger-line: rgb(255 138 122 / 0.25);
+  --hover: rgb(255 255 255 / 0.045);
+  --danger: #ff8a7a;
+  --danger-soft: rgb(255 138 122 / 0.1);
+  --ok: #5ad19a;
+  --subtitle-shadow: 0 0 2px rgb(0 0 0 / 0.9), 0 1px 3px rgb(0 0 0 / 0.9), 0 2px 12px rgb(0 0 0 / 0.55);
+
+  /* type */
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Noto Sans TC", "Microsoft JhengHei UI",
+    "Microsoft JhengHei", system-ui, sans-serif;
+  --font-display: "Inter Variable", "Inter", "Segoe UI Variable Display", "Segoe UI", "Noto Sans TC",
+    "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
+  --text-xs: 11.5px;
+  --text-sm: 12.5px;
+  --text-md: 14px;
+  --text-lg: 15.5px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --tracking-tight: -0.01em;
+  --tracking-caps: 0.08em;
+
+  /* space, radius, elevation, motion */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 8px 24px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.35);
+  --shadow-3: 0 24px 64px rgb(0 0 0 / 0.55), 0 4px 16px rgb(0 0 0 / 0.4);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 360ms;
+
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* The Han characters differ between Japanese, Simplified and Traditional Chinese, and a font draws only one form.
+   A window in Japanese or Simplified Chinese names its own fonts before the Traditional Chinese ones above. */
+:root:lang(ja) {
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Noto Sans JP",
+    system-ui, sans-serif;
+  --font-display: "Inter Variable", "Inter", "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Noto Sans JP",
+    system-ui, sans-serif;
+}
+
+:root:lang(zh-Hans) {
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Noto Sans SC", system-ui, sans-serif;
+  --font-display: "Inter Variable", "Inter", "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Noto Sans SC", system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.13);
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(255 255 255 / 0.24);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.75;
+}
+
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+  background: linear-gradient(to bottom, var(--surface-2), var(--surface-1));
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+  position: relative;
+  z-index: 1;
+}
+
+main {
+  min-height: 0;
+  background: radial-gradient(1200px 520px at 50% -12%, rgb(255 255 255 / 0.035), transparent 70%);
+  display: flex;
+  flex-direction: column;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
+}
+
+button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-3), white 6%);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent), white 12%), var(--accent));
+  border-color: color-mix(in srgb, var(--accent), black 15%);
+  color: var(--accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+button.primary:disabled {
+  opacity: 1;
+  background: var(--surface-2);
+  border-color: var(--hairline);
+  box-shadow: none;
+  color: var(--text-faint);
+}
+
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent), white 18%);
+}
+
+button.ghost {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+/* the toolbar's icon buttons: each is a square, so another one costs 32px and the toolbar stays on one row */
+.tool-icons {
+  display: flex;
+  gap: var(--space-1);
+}
+
+button.icon-only {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* import bar */
+.import {
+  display: flex;
+  gap: var(--space-2);
+  flex: 1 1 360px;
+  min-width: 320px;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+  color: var(--text-faint);
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+
+.field:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.field input::placeholder {
+  color: var(--text-faint);
+}
+
+/* subtitle settings */
+.settings {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+.seg button {
+  height: 26px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.seg button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.seg button[aria-pressed="true"],
+.seg button[aria-pressed="true"]:hover {
+  background: var(--surface-3);
+  border-color: var(--hairline-strong);
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 var(--space-1);
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.control + .control {
+  border-left: 1px solid var(--hairline);
+}
+
+.num {
+  min-width: 3ch;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider {
+  --fill: 50%;
+  appearance: none;
+  width: var(--toolbar-slider, 84px);
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* the queue chip adds 36px to the toolbar, which has no slack for it at 1280 or 960. The two sliders give it
+   back (18px each), so the row stays one row and the file box keeps its width. */
+header:has(.queue-chip) {
+  --toolbar-slider: 66px;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--text-muted) var(--fill), var(--surface-3) var(--fill));
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--thumb);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(0 0 0 / 0.3);
+  transition: transform var(--dur-1) var(--ease-out);
+}
+
+.slider:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.slider:focus-visible {
+  outline: none;
+}
+
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.swatch {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--hairline-strong), 0 0 0 3px var(--bg), 0 0 0 4px var(--hairline-strong);
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  width: 30px;
+  height: 18px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--thumb);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.switch:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.switch:checked::after {
+  transform: translateX(12px);
+}
+
+.toggle span {
+  color: var(--text);
+}
+
+/* empty, starting and error states */
+.empty {
+  margin: auto;
+  padding: var(--space-7) var(--space-5);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty h1 {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+}
+
+.empty p {
+  margin: 0;
+  max-width: 36em;
+  line-height: 1.6;
+}
+
+.empty-mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 22px;
+  background: radial-gradient(circle at 30% 20%, var(--surface-3), var(--surface-1));
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-2);
+  color: var(--accent);
+}
+
+.empty-mark svg {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.5;
+}
+
+.status-pill {
+  margin-top: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.spin {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.error {
+  margin: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-line);
+  color: var(--danger);
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.error .icon {
+  margin-top: 2px;
+}
+
+/* import progress */
+.importing {
+  margin: auto;
+  width: min(640px, 92%);
+}
+
+.card {
+  background: linear-gradient(to bottom, var(--surface-2), var(--surface-1));
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+}
+
+.importing-card {
+  padding: var(--space-5);
+  display: grid;
+  gap: var(--space-5);
+  justify-items: start;
+}
+
+.importing-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.badge-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.badge-icon svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.6;
+}
+
+.importing-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eyebrow {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  color: var(--accent);
+}
+
+.importing h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path {
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.step-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.percent {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+
+.bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(to right, color-mix(in srgb, var(--accent), black 25%), var(--accent));
+  box-shadow: 0 0 12px var(--accent-ring);
+  transition: width var(--dur-3) var(--ease-out);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(max-content, 1fr));
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.steps li {
+  max-width: 112px;
+  overflow-wrap: anywhere;
+  padding-top: var(--space-2);
+  border-top: 2px solid var(--surface-3);
+  color: var(--text-faint);
+  line-height: 1.4;
+}
+
+.steps li[data-state="done"] {
+  border-color: color-mix(in srgb, var(--accent), black 35%);
+  color: var(--text-muted);
+}
+
+.steps li[data-state="current"] {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+/* the seven English step names are wider than the Chinese ones the card was drawn for */
+:root:lang(en) .importing {
+  width: min(780px, 94%);
+}
+
+/* player */
+.player {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.stage {
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  background: var(--stage);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+
+.video-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--stage);
+}
+
+.stage video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--stage);
+  object-fit: contain;
+  display: block;
+}
+
+.notice {
+  padding: var(--space-2) var(--space-3);
+  background: var(--accent-soft);
+  color: var(--on-accent-light);
+  font-size: var(--text-sm);
+}
+
+/* The box is four lines tall in every mode, so switching the mode never resizes the video. The font shrinks, never the box, when four lines would pass 40% of the stage. */
+.subtitle {
+  flex: 0 0 auto;
+  box-sizing: content-box;
+  font-size: min(var(--sub-size), calc(40cqh / (var(--sub-lh) * 4)));
+  line-height: var(--sub-lh);
+  height: calc(1em * var(--sub-lh) * 4);
+  overflow: auto;
+  padding: var(--space-3) var(--space-5);
+  text-align: center;
+  background: linear-gradient(to bottom, var(--stage), color-mix(in srgb, var(--stage), var(--surface-1) 60%));
+  border-top: 1px solid var(--hairline);
+  white-space: pre-line;
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.01em;
+  text-shadow: var(--subtitle-shadow);
+}
+
+.subtitle p {
+  margin: 0;
+}
+
+.subtitle p[data-lang="src"] {
+  font-weight: var(--weight-regular);
+}
+
+/* side panel: tabs, then the cue list or the summary */
+.side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.tabs button {
+  height: 28px;
+  padding: 0 10px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+/* four tabs, undo and export share one row of the 340 px side column: at 10 px of padding the Traditional Chinese export button ends 19 px past it */
+:root:lang(zh-Hant) .tabs button {
+  padding: 0 6px;
+}
+
+.tabs button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tabs button[aria-selected="true"],
+.tabs button[aria-selected="true"]:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+  color: var(--on-accent-light);
+}
+
+.side-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.side-tools button.ghost {
+  height: 28px;
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+}
+
+.icon-button {
+  width: 28px;
+  justify-content: center;
+  padding: 0;
+}
+
+.lang-select {
+  width: 84px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.menu {
+  position: relative;
+}
+
+.chevron {
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+}
+
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-1));
+  z-index: 5;
+  min-width: 168px;
+  display: grid;
+  gap: 1px;
+  padding: var(--space-1);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-3);
+}
+
+.menu-list button {
+  justify-content: flex-start;
+  height: 30px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.menu-list button:hover:not(:disabled),
+.menu-list button:focus-visible {
+  background: var(--hover);
+}
+
+.side-foot {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--hairline);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.side-foot[data-has-note="true"] {
+  color: var(--on-accent-light);
+}
+
+.side-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.summary-notice {
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+/* summary */
+.summary {
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  font-size: var(--text-md);
+  line-height: 1.65;
+}
+
+.summary-h1 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.summary-h2 {
+  margin: var(--space-5) 0 var(--space-2);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.summary blockquote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--text-muted);
+}
+
+.summary p {
+  margin: 0 0 var(--space-2);
+}
+
+.summary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.summary li {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.summary li[data-chapter="true"] {
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+
+.summary li:not([data-chapter="true"]) {
+  position: relative;
+  padding-left: var(--space-4);
+}
+
+.summary li:not([data-chapter="true"])::before {
+  content: "";
+  position: absolute;
+  left: var(--space-1);
+  top: 1.05em;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.summary strong {
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+button.chapter-time {
+  display: inline-flex;
+  height: 22px;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+  border-radius: var(--radius-pill);
+  box-shadow: none;
+  color: var(--on-accent-light);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  vertical-align: 1px;
+}
+
+button.chapter-time:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.summary-empty {
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-faint);
+  text-align: center;
+}
+
+/* cue list */
+.cues {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-gutter: stable;
+}
+
+.cues li button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: var(--space-2);
+  align-items: start;
+  width: 100%;
+  height: auto;
+  margin: 1px 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-3);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  font-weight: var(--weight-regular);
+  white-space: normal;
+}
+
+.cues li button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cues li button:active:not(:disabled) {
+  transform: none;
+}
+
+.cues li[data-active="true"] button,
+.cues li[data-active="true"] button:hover {
+  background: var(--accent-soft);
+}
+
+.cues li[data-active="true"] button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-ring);
+}
+
+.cues .time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding-top: 2px;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.cues li[data-active="true"] .time {
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+.cues .text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  white-space: pre-line;
+}
+
+.cues .src {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.lang-mark {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+}
+
+.cues .zh {
+  color: color-mix(in srgb, var(--text), transparent 8%);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+}
+
+.cues .src:only-child {
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+.cues li[data-active="true"] .zh,
+.cues li[data-active="true"] .src:only-child {
+  color: var(--text);
+}
+
+.cues li[data-active="true"] .src {
+  color: color-mix(in srgb, var(--text-muted), var(--text) 35%);
+}
+
+.cues .edited-mark {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+  color: var(--accent);
+}
+
+/* inline editor */
+.cues li[data-editing="true"] {
+  margin: 2px 0;
+  background: var(--surface-2);
+  border: 1px solid var(--accent-ring);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+}
+
+.cues li[data-editing="true"]:has([data-invalid="true"]) {
+  border-color: var(--danger-line);
+}
+
+.editor {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.editor-times {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.editor-times label {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.editor input,
+.editor textarea {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+}
+
+.editor input {
+  height: 28px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.editor textarea {
+  resize: none;
+  padding: var(--space-2);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  field-sizing: content;
+}
+
+.editor input:focus,
+.editor textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.editor input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.editor p {
+  margin: 0;
+}
+
+.editor-src {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.editor-error {
+  padding: var(--space-1) var(--space-2);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-sm);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.editor-hint {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/* player controls, drawn over the bottom of the picture so the subtitle stays right under the video */
+.controls {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: grid;
+  /* an implicit auto column grows to the button row's own width and takes the time labels past the picture with it */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-3) var(--space-2);
+  /* dark enough behind the small time labels that white text keeps 4.5:1 over any frame */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.74) 70%, transparent);
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.stage[data-idle="true"] .controls:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage[data-idle="true"] .video-wrap {
+  cursor: none;
+}
+
+.seek-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.seek-row .num {
+  min-width: 4ch;
+  font-size: var(--text-xs);
+  color: var(--text);
+}
+
+.seek-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+}
+
+.slider.seek {
+  width: 100%;
+}
+
+.slider.seek::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--accent) var(--fill), rgb(255 255 255 / 0.22) var(--fill));
+}
+
+.loop-mark {
+  position: absolute;
+  top: 1px;
+  width: 3px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--on-accent-light);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.button-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.button-row .num {
+  color: var(--text);
+  font-size: var(--text-xs);
+}
+
+.button-row > .grow {
+  flex: 1;
+}
+
+/* in a narrow window the row is short by up to 23 px, which depends on the speed and the offset shown: only the volume slider gives way */
+.button-row > :not(.grow, .volume) {
+  flex: none;
+}
+
+.button-row button.ghost {
+  height: 28px;
+  padding: 0 var(--space-2);
+  color: var(--text);
+  position: relative;
+}
+
+.button-row button.icon-button {
+  width: 30px;
+  padding: 0;
+}
+
+.button-row button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.slider.volume {
+  flex: 0 1 64px;
+  min-width: 40px;
+  margin: 0 var(--space-2);
+}
+
+@container (max-width: 640px) {
+  .slider.volume {
+    margin: 0 var(--space-1);
+  }
+}
+
+.loop-badge {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  font-size: 9px;
+  font-weight: var(--weight-semibold);
+  color: var(--accent-text);
+  background: var(--accent);
+  border-radius: 4px;
+  padding: 0 3px;
+  line-height: 12px;
+}
+
+.pop-host {
+  position: relative;
+}
+
+.menu-list.up,
+.pop.up {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+  right: 0;
+}
+
+.menu-list.wide {
+  min-width: 270px;
+}
+
+.menu-list button[aria-checked="true"] {
+  color: var(--accent);
+}
+
+.menu-list .check {
+  display: inline-block;
+  width: 1.2em;
+}
+
+.folder-name {
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the English labels are longer than the Chinese ones: the side column's tabs get a row of their own, with undo and export under them, and the folder row gets room for its path */
+:root:lang(en) .side-head {
+  flex-wrap: wrap;
+}
+
+:root:lang(en) .side-head .tabs {
+  flex: 1 1 100%;
+}
+
+:root:lang(en) .side-tools {
+  margin-left: auto;
+}
+
+:root:lang(en) .folder-name {
+  max-width: 300px;
+}
+
+/* the export menu opens leftward from the right edge of the 340 px side column, which clips it: English entries wrap rather than push the menu past the column's left edge */
+:root:lang(en) .side-tools .menu-list {
+  width: max-content;
+  max-width: 320px;
+}
+
+:root:lang(en) .side .menu-list button {
+  height: auto;
+  min-height: 30px;
+  padding-block: var(--space-1);
+  white-space: normal;
+  text-align: start;
+}
+
+.pop {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  width: 230px;
+  padding: var(--space-2);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-3);
+}
+
+.pop .hint {
+  flex-basis: 100%;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.osd {
+  position: absolute;
+  top: var(--space-4);
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / 0.72);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(90%, 640px);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-3);
+  font-size: var(--text-sm);
+}
+
+.toast[data-error="true"] {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.toast-text {
+  overflow-wrap: anywhere;
+}
+
+.toast button.toast-action {
+  height: 26px;
+  flex: none;
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+  color: var(--on-accent-light);
+}
+
+.burn-card {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 4;
+  display: grid;
+  gap: var(--space-2);
+  width: 260px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-3);
+  font-size: var(--text-sm);
+}
+
+.burn-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.burn-error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.overlay-card {
+  width: min(560px, 92%);
+  max-height: 92%;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-3);
+}
+
+.overlay-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.overlay-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.keys {
+  display: grid;
+  margin: var(--space-3) 0 0;
+}
+
+.key-row {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: var(--space-3);
+  align-items: center;
+  padding: 5px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.key-row dt,
+.key-row dd {
+  margin: 0;
+}
+
+.key-row dd {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  margin-right: 3px;
+  border-radius: 5px;
+  border: 1px solid var(--hairline-strong);
+  border-bottom-width: 2px;
+  background: var(--surface-3);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.key-sep {
+  margin-right: 3px;
+  color: var(--text-faint);
+}
+
+/* fullscreen: the subtitle stays under the video, or floats over it when the person asks */
+.stage:fullscreen {
+  border: 0;
+  border-radius: 0;
+}
+
+.stage[data-overlay="true"]:fullscreen .subtitle {
+  position: absolute;
+  inset: auto 0 96px;
+  height: auto;
+  max-height: 40cqh;
+  background: none;
+  border: 0;
+  pointer-events: none;
+}
+
+/* media library and play queue */
+.home {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.home > .empty {
+  margin: 0 auto;
+  padding-block: var(--space-6) var(--space-4);
+}
+
+.home-library {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-6);
+}
+
+.library {
+  container-type: inline-size;
+  display: grid;
+  /* an implicit auto column grows to the longest title in the play queue, which does not wrap, and takes the cards out of the side column with it. The play queue's list below needs the same. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-3);
+}
+
+.home-library .library {
+  padding: 0;
+}
+
+.library h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.library h3 button {
+  margin-left: auto;
+  height: 26px;
+  font-size: var(--text-xs);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.lib-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-3);
+}
+
+.lib-card {
+  position: relative;
+  display: flex;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.lib-card[data-current="true"] {
+  border-color: var(--accent-ring);
+}
+
+.lib-card[data-missing="true"] {
+  opacity: 0.6;
+}
+
+.lib-card > .icon-button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgb(0 0 0 / 0.55);
+  color: var(--text);
+}
+
+.lib-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+  align-content: start;
+}
+
+.thumb {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-faint);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lib-meta {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  min-width: 0;
+}
+
+.lib-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-medium);
+}
+
+.lib-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.chip {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline);
+}
+
+.lib-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger);
+}
+
+.lib-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.lib-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.lib-play {
+  display: none;
+}
+
+.queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.queue li {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+}
+
+.queue li[data-current="true"] {
+  background: var(--accent-soft);
+}
+
+.queue-open {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.side-empty {
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-faint);
+  text-align: center;
+}
+
+@container (max-width: 520px) {
+  .lib-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lib-open {
+    grid-template-columns: 104px 1fr;
+    align-items: center;
+  }
+
+  .lib-meta {
+    padding: var(--space-2);
+  }
+
+  /* in the one-column list the add-to-queue button sits over the end of the title */
+  .lib-title {
+    padding-right: 28px;
+  }
+}
+
+.drop-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(11 11 13 / 0.78);
+  border: 2px dashed var(--accent-ring);
+  color: var(--on-accent-light);
+  font-size: var(--text-xl);
+  pointer-events: none;
+}
+
+/* The player's toolbar. It is built to fit a window of any width, so nothing here depends on how long a subtitle
+   language's name is. Each block says the least it takes, and what is left over is shared out. When the row is
+   short, things give way in this order, each down to its least before the next one starts:
+     1. the video path box, down to its floor (--path-floor, plus the field's 50 px of icon, gap, padding and border)
+     2. the two sliders
+     3. the name in the switch's words
+     4. the name on the middle button
+   When even those leasts do not fit on one line, the subtitle settings move to a second row, where the names are
+   whole again. The browser decides that from the leasts, which both blocks give as their flex basis (a basis of 0
+   held at min-width), so no breakpoint has to foresee it. The very large flex numbers make the order: with an
+   ordinary ratio a later part would lose a fraction of a pixel at once and show an ellipsis. */
+header:has(.settings) {
+  --path-floor: 66px;
+}
+
+@media (min-width: 1280px) {
+  header:has(.settings) {
+    --path-floor: 130px;
+  }
+}
+
+header:has(.settings) .import {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+header .settings {
+  flex: 100000 1 0;
+  min-width: min-content;
+  max-width: max-content;
+}
+
+header:has(.settings) .field {
+  min-width: calc(var(--path-floor) + 50px);
+}
+
+/* the queue chip needs 36 px more. Besides the shorter sliders above, it gets them from the spacing the narrow window has, in a window of any width */
+header:has(.settings):has(.queue-chip) {
+  column-gap: var(--space-3);
+}
+
+header:has(.queue-chip) .settings {
+  gap: var(--space-2);
+}
+
+header:has(.queue-chip) .control {
+  gap: 6px;
+  padding: 0 6px;
+}
+
+/* without a width of its own an input asks for about twenty characters, which would become the floor */
+header:has(.settings) .field input {
+  width: 0;
+}
+
+.settings .tools {
+  flex-shrink: 100000;
+}
+
+.settings .control.range {
+  flex-shrink: 100000;
+  display: grid;
+  grid-template-columns: auto minmax(34px, var(--toolbar-slider, 84px)) auto;
+}
+
+.settings .range .slider {
+  width: 100%;
+}
+
+/* an input with no appearance of its own has no least width, so flex would squeeze the switch with the words */
+.settings .switch {
+  flex: none;
+}
+
+/* a name in the toolbar. Its track is the whole text, so it takes no less. A name long enough to be worth shortening (CutName says which) may take as little as the part of it that is kept, plus the words around it. */
+.cut-name {
+  display: grid;
+  grid-template-columns: max-content;
+}
+
+.cut-name[data-shrinks] {
+  grid-template-columns: minmax(calc(var(--name-kept) + var(--name-rest)), max-content);
+}
+
+.cut-name > span {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* only a shortened name is clipped: a clipping box also takes the colour fringe before the first letter and the tail of a ç. The padding, taken back by the margin, keeps room for accents above and below. */
+.cut-name[data-cut] > span,
+.cut-name[data-cut] > span > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-block: 3px;
+  margin-block: -3px;
+}
+
+/* shortened: the name alone gives way, and the words around it ("on top", with its space) stay whole */
+.cut-name[data-cut] > span {
+  display: flex;
+  white-space: pre;
+}
+
+/* the English toolbar words are wider than the Chinese ones. These two give some of that back to the names and the path box */
+:root:lang(en) header .seg button,
+:root:lang(en) header .import button {
+  padding-inline: 7px;
+}
+
+:root:lang(en) header {
+  column-gap: var(--space-3);
+}
+
+/* narrow window: the toolbar stays on one row. Collapsed words stay as tooltips and accessible names. */
+@media (max-width: 1150px) {
+  header {
+    column-gap: var(--space-3);
+    --toolbar-slider: 56px;
+  }
+
+  .import {
+    flex-basis: 200px;
+    min-width: 0;
+  }
+
+  .settings {
+    gap: var(--space-2);
+  }
+
+  .collapsible {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .control {
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  header:has(.queue-chip) {
+    --toolbar-slider: 38px;
+  }
+}
+
+/* batch queue */
+/* the queue entries are icon buttons in .tool-icons, so the toolbar gets no wider than a square each */
+.queue-chip {
+  position: relative;
+  color: var(--text-muted);
+}
+
+.queue-chip[data-active="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+  color: var(--on-accent-light);
+}
+
+.chip-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -5px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* overall progress as a bar along the bottom edge of the chip */
+.chip-percent {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+/* a corner badge like the toolbar chip's: the side panel head has no room for 40px more, so the count must not widen it */
+.tabs button {
+  position: relative;
+}
+
+.tab-badge {
+  position: absolute;
+  top: -5px;
+  right: -9px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.home-batch {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.batch {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.home-batch .batch {
+  padding: var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-2);
+}
+
+.batch-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.batch-summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.batch-summary strong {
+  color: var(--text);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-eta {
+  margin-left: auto;
+  color: var(--on-accent-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.batch-bar {
+  height: 8px;
+}
+
+.batch-link,
+.batch-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.batch-link {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-line);
+  color: var(--danger);
+}
+
+.batch-note {
+  background: var(--accent-soft);
+  color: var(--on-accent-light);
+}
+
+.batch-empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.batch-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.batch-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "drag name lang acts"
+    ". status status status"
+    ". prog prog eta"
+    ". err err err";
+  align-items: center;
+  gap: 2px var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background var(--dur-1) var(--ease-out);
+}
+
+.batch-row[data-state="running"] {
+  border-color: var(--accent-ring);
+  background: color-mix(in srgb, var(--surface-2), var(--accent) 5%);
+}
+
+.batch-row[data-dragging="true"] {
+  border-color: var(--focus-ring);
+  box-shadow: var(--shadow-3);
+  position: relative;
+  z-index: 2;
+}
+
+.batch-list[data-dragging="true"] {
+  user-select: none;
+}
+
+.drag-handle {
+  grid-area: drag;
+  cursor: grab;
+  touch-action: none;
+}
+
+.drag-handle:disabled {
+  opacity: 0.2;
+  cursor: default;
+}
+
+.batch-name {
+  grid-area: name;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-1);
+  justify-content: flex-start;
+  border-color: transparent;
+  color: var(--text);
+}
+
+.batch-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--weight-medium);
+}
+
+.batch-name:disabled {
+  opacity: 1;
+  color: var(--text-muted);
+}
+
+.batch-row[data-state="done"] .batch-name {
+  color: var(--text);
+}
+
+.batch-row[data-state="done"] .batch-name:hover {
+  color: var(--accent);
+}
+
+.batch-lang {
+  grid-area: lang;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* English language names and tags ("Japanese + English", "Traditional Chinese") are wider than the Chinese ones: in the side column's narrow row the chip wraps instead of pushing the row past the column */
+:root:lang(en) .batch-lang {
+  flex-wrap: wrap;
+  white-space: normal;
+  border-radius: var(--radius-md);
+}
+
+.chip-exp {
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-ring);
+  color: var(--on-accent-light);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.batch-actions {
+  grid-area: acts;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.batch-status {
+  grid-area: status;
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.batch-state[data-state="running"] {
+  color: var(--accent);
+}
+
+.batch-state[data-state="done"] {
+  color: var(--ok);
+}
+
+.batch-state[data-state="failed"] {
+  color: var(--danger);
+}
+
+.batch-prog {
+  grid-area: prog;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.batch-prog .bar {
+  flex: 1;
+  display: block;
+}
+
+.batch-prog .bar-fill {
+  display: block;
+}
+
+.batch-prog .percent {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  min-width: 3ch;
+  text-align: right;
+}
+
+.batch-eta-item {
+  grid-area: eta;
+  font-size: var(--text-xs);
+  color: var(--on-accent-light);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.batch-error {
+  grid-area: err;
+  display: flex;
+  gap: var(--space-2);
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.batch-error .icon {
+  flex: none;
+}
+
+@container (min-width: 760px) {
+  .batch-row {
+    grid-template-columns: 28px minmax(0, 1.4fr) auto 150px minmax(120px, 1fr) 110px auto;
+    grid-template-areas:
+      "drag name lang status prog eta acts"
+      ". err err err err err err";
+  }
+
+  /* "Processing" beside "Recognizing speech (3/7)" is wider than the status column, so the English step has its own line */
+  :root:lang(en) .batch-status {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+/* In the one-column row (the side column) a language chip beside the file name leaves the name little or no width, in any window language, so the chip takes a line of its own. The English after-batch choice drops under its label for the same reason. */
+@container (max-width: 759.98px) {
+  .batch-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "drag name acts"
+      ". lang lang"
+      ". status status"
+      ". prog eta"
+      ". err err";
+  }
+
+  .batch-lang {
+    justify-self: start;
+  }
+
+  .batch-actions {
+    justify-self: end;
+  }
+
+  :root:lang(en) .ondone > label {
+    flex-wrap: wrap;
+  }
+}
+
+.ondone {
+  position: sticky;
+  bottom: calc(var(--space-3) * -1);
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 calc(var(--space-3) * -1) calc(var(--space-3) * -1);
+  padding: var(--space-3);
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-1);
+}
+
+.home-batch .ondone {
+  position: static;
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  background: none;
+}
+
+.ondone > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.ondone-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.ondone select {
+  width: auto;
+  min-width: 150px;
+}
+
+.ondone p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.ondone-armed {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--on-accent-light);
+}
+
+.ondone-warn {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+}
+
+.ondone-warn p {
+  color: var(--text);
+}
+
+.ondone-warn p .icon {
+  color: var(--danger);
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
+.ondone-agree {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.ondone-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.62);
+  backdrop-filter: blur(5px);
+}
+
+.modal-card {
+  width: min(720px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-3);
+}
+
+.add-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.add-tools .spacer {
+  flex: 1;
+}
+
+.add-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.modal .lang-select {
+  width: auto;
+  min-width: 96px;
+}
+
+.add-empty {
+  margin: 0;
+  padding: var(--space-5) 0;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.add-list,
+.add-skipped {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.add-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--text-muted);
+}
+
+.add-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.add-name b,
+.add-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add-name b {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.add-name small {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.add-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.add-skipped {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.add-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.countdown-card {
+  width: min(420px, 92vw);
+  justify-items: center;
+  text-align: center;
+  border-color: var(--danger-line);
+}
+
+.countdown-card h2,
+.countdown-card p {
+  margin: 0;
+}
+
+.countdown-card .bar {
+  width: 100%;
+}
+
+.countdown-icon {
+  width: 36px;
+  height: 36px;
+  color: var(--accent);
+}
+
+.countdown-num {
+  color: var(--accent);
+  font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-toast .toast {
+  position: fixed;
+  bottom: var(--space-5);
+  z-index: 30;
+}
+
+/* video language: a compact picker in the toolbar, and a one-line note under it */
+.source-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.source-pick select {
+  width: 64px;
+  height: 32px;
+  padding: 0 var(--space-1);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+/* a mixed talk names itself in full, so the picker grows for it. The other two keep the width they had. */
+.source-pick select[data-source="ja+en"] {
+  width: 128px;
+}
+
+/* the picker sits in the toolbar except in the player, where the toolbar has no spare width: there it moves into this bar, which only shows for 日文 */
+.source-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--accent-soft);
+}
+
+.source-bar .source-pick select {
+  height: 24px;
+  font-size: var(--text-xs);
+}
+
+/* the widths above fit two Chinese characters. English names are longer. */
+:root:lang(en) .source-pick select {
+  width: 96px;
+}
+
+:root:lang(en) .source-pick select[data-source="ja+en"] {
+  width: 200px;
+}
+
+.source-bar {
+  flex-wrap: wrap;
+}
+
+.detect-note,
+.detect-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.detect-note {
+  color: var(--on-accent-light);
+}
+
+.detect-note .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.detect-hint {
+  color: var(--text);
+}
+
+.detect-hint button,
+.add-detect button {
+  height: 22px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.add-detect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--on-accent-light);
+  font-size: var(--text-xs);
+}
+
+.add-detect .add-detect-hint {
+  color: var(--text);
+}
+
+.source-note {
+  margin: 0;
+  color: var(--on-accent-light);
+  font-size: var(--text-xs);
+}
+
+.add-note {
+  margin: 0;
+  color: var(--on-accent-light);
+  font-size: var(--text-xs);
+}
+
+.chip-src {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-ring);
+  color: var(--on-accent-light);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.lib-sub .chip-src {
+  padding: 1px 7px;
+  font-size: var(--text-xs);
+}
+
+/* Japanese text takes the Japanese glyph forms, which the Traditional Chinese fonts do not draw for kana */
+:lang(ja) {
+  font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);
+}
+
+/* the language the subtitles are translated into: a picker beside the video language picker */
+/* as wide as the language picked needs, and never narrower than these. An engine without field-sizing makes it as wide as its longest option, which cuts nothing either. */
+.target-pick select {
+  field-sizing: content;
+  width: auto;
+  min-width: 92px;
+}
+
+.target-pick select[data-experimental="true"] {
+  min-width: 128px;
+}
+
+:root:lang(en) .target-pick select {
+  width: auto;
+  min-width: 152px;
+}
+
+:root:lang(en) .target-pick select[data-experimental="true"] {
+  min-width: 190px;
+}
+
+.progress-note {
+  margin: 0;
+  color: var(--on-accent-light);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.steps li[data-kept="true"] {
+  opacity: 0.6;
+}
+
+/* several target languages for one video in the add dialog */
+.target-choice {
+  position: relative;
+}
+
+.target-choice-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: auto;
+  min-width: 112px;
+  cursor: pointer;
+}
+
+.target-choice-button:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.target-choice-list {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 1px;
+  min-width: 168px;
+  padding: var(--space-1);
+  background: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-3);
+}
+
+.target-choice-list label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.target-choice-list label:hover {
+  background: var(--hover);
+}
+
+/* the project view: adding a language, and the cues a translation could not do */
+.menu-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  max-width: 240px;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.add-target-list button {
+  gap: var(--space-2);
+}
+
+.failed-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.failed-note .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.failed-note span {
+  flex: 1;
+  min-width: 0;
+}
+
+.failed-note button {
+  flex: none;
+  height: 24px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.cues .failed-mark {
+  display: inline-flex;
+  color: var(--danger);
+}
+
+.cues .failed-mark .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.cues li[data-failed] > button {
+  box-shadow: inset 2px 0 0 var(--danger);
+}
+
+.cues .zh.missing {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+/* the targets of one video sit together: the later ones show the name softer */
+.batch-row[data-next-target="true"] .batch-name {
+  opacity: 0.55;
+}
+
+/* the languages of the project sit on a row of their own, so the tabs, undo and export keep the room they had */
+.side-langs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.side-langs .lang-select {
+  width: auto;
+  min-width: 128px;
+  max-width: 190px;
+  flex: 0 1 auto;
+}
+
+.side-langs {
+  position: relative;
+}
+
+.side-langs .menu {
+  position: static;
+}
+
+.side-langs .menu-list {
+  left: var(--space-2);
+  right: auto;
+  width: 250px;
+}
+
+/* The offer of a newer version found at start. It sits above the screen, in the flow, so nothing under it is covered. */
+.update-banner {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent-ring);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(to bottom, var(--surface-2), var(--surface-1));
+  box-shadow: var(--shadow-2);
+}
+
+.update-banner .badge-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.update-banner .badge-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.update-banner-body {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.update-banner-head {
+  margin: 0;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.update-banner-notes {
+  display: grid;
+  gap: 2px;
+}
+
+/* Four lines, then the notes scroll. Mixed scripts make lines taller than line-height, so no fixed height ends between two lines:
+   the bottom fades instead of slicing a line, and the bottom padding lets the last line scroll clear of the fade. The scrollbar column stays unfaded. */
+.update-banner-notes p,
+.update-notes {
+  --notes-fade: 1.4em;
+  margin: 0;
+  max-height: calc(4 * 1.55em + var(--notes-fade));
+  padding: 0 var(--space-2) var(--notes-fade) 0;
+  overflow-y: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  mask:
+    linear-gradient(#000, #000) right / 10px 100% no-repeat,
+    linear-gradient(to bottom, #000 calc(100% - var(--notes-fade)), transparent);
+}
+
+.update-banner-notes p::-webkit-scrollbar-thumb,
+.update-notes::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.32);
+}
+
+.update-banner-body > p {
+  margin: 0;
+}
+
+.update-banner-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.start-check {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.start-check p {
+  margin: 0;
+}
+
+.start-check .switch {
+  flex: none;
+}
+
+.start-check .consent > span {
+  display: grid;
+  gap: 2px;
+}
+
+.start-check-label {
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+/* A downloaded update that waits for the work to end: the sentence, the held button, then why. */
+.update-held {
+  flex-wrap: wrap;
+}
+
+.update-held > p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.update-held > p + button + p {
+  order: 1;
+}

@@ -12,7 +12,7 @@ export const update = {
   "update.availableFrom": "有新版 {version}（当前 {current}）。",
   "update.download": "下载更新",
   "update.downloading": "正在下载 {version}，请稍候…",
-  "update.downloaded": "{version} 已下载，签名验证通过。安装时程序会关闭并重新打开。",
+  "update.downloaded": "{version} 已下载，签名验证通过。安装时本软件会关闭并重新打开。",
   "update.install": "安装并重新启动",
   "update.installing": "正在启动安装程序…",
 } satisfies Record<keyof typeof en, string>;

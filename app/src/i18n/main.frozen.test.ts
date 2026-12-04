@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { CATALOGS } from "./catalog";
+
+/**
+ * Traditional Chinese and English look and read exactly as they did on main `bd8c6cd`, before W5 released
+ * Simplified Chinese and Japanese. Two fixtures hold main's text: `main.catalog.fixture.json` (every zh-TW and
+ * en entry) and `main.styles.fixture.css` (the whole stylesheet). A change that must reach those two languages
+ * means a person decides it, then refreshes the fixture from the new main with
+ * `git show <main>:app/src/styles.css` and the same extraction as `.catalog`.
+ */
+const fs = (await import("node:fs" as string)) as { readFileSync: (path: URL, encoding: string) => string };
+const read = (name: string) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
+
+/** Catalog keys that differ from main on purpose, each with the reason. Empty: W5 added no zh-TW or en text. */
+const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = { "zh-TW": {}, en: {} };
+
+/** Rules of main that W5 rewrote for every window, each with the reason. Their replacement is checked below. */
+const CSS_ALLOWANCE: Readonly<Record<string, { replacedBy: string; reason: string }>> = {
+  ":lang(ja)": {
+    replacedBy: ":where(:root:not(:lang(ja)) *):lang(ja)",
+    reason: "the same declarations below the root of a window that is not Japanese; a Japanese window must not match its own root",
+  },
+};
+
+const SCOPES = [":root:lang(ja)", ":root:lang(zh-Hans)"];
+
+describe("the zh-TW and en catalogs", () => {
+  const main = JSON.parse(read("main.catalog.fixture.json")) as Record<"zh-TW" | "en", Record<string, string>>;
+
+  it.each(["zh-TW", "en"] as const)("%s holds main's text, entry for entry", (locale) => {
+    const now = CATALOGS[locale] as Readonly<Record<string, string>>;
+    const allowed = CATALOG_ALLOWANCE[locale];
+    const changed = Object.keys({ ...main[locale], ...now }).filter((key) => !(key in allowed) && now[key] !== main[locale][key]);
+    expect(changed).toEqual([]);
+  });
+});
+
+interface Rule {
+  context: string;
+  selectors: string[];
+  body: string;
+}
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Top-level commas only, so `:is(:lang(a), :lang(b))` stays one selector. */
+function splitList(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  [...list].forEach((c, i) => {
+    if (c === "(" || c === "[") depth++;
+    if (c === ")" || c === "]") depth--;
+    if (c === "," && depth === 0) {
+      out.push(list.slice(start, i));
+      start = i + 1;
+    }
+  });
+  return [...out, list.slice(start)].map(squash).filter(Boolean);
+}
+
+/** Every style rule, with the conditional at-rules around it. A keyframes or font-face block is one rule. */
+function parse(source: string): Rule[] {
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules: Rule[] = [];
+  const contexts: string[] = [];
+  let prelude = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (c === ";") {
+      prelude = "";
+    } else if (c === "{") {
+      const head = squash(prelude);
+      let end = i + 1;
+      if (/^@(media|supports|container|layer)\b/.test(head)) {
+        contexts.push(head);
+      } else {
+        let depth = 1;
+        while (depth > 0 && end < text.length) {
+          const d = text.charAt(end++);
+          if (d === "{") depth++;
+          if (d === "}") depth--;
+        }
+        const body = squash(text.slice(i + 1, end - 1));
+        rules.push({ context: contexts.join(" > "), selectors: head.startsWith("@") ? [head] : splitList(head), body });
+        i = end - 1;
+      }
+      prelude = "";
+    } else if (c === "}") {
+      contexts.pop();
+      prelude = "";
+    } else {
+      prelude += c;
+    }
+  }
+  return rules;
+}
+
+const key = (rule: Rule, selector: string) => `${rule.context} | ${selector} | ${rule.body}`;
+const scoped = (selector: string) => SCOPES.some((scope) => selector === scope || selector.startsWith(`${scope} `) || selector.startsWith(`${scope}:`) || selector.startsWith(`${scope}.`));
+
+/** Findings for the stylesheet `css` against main's: what could change how a zh-TW or English window draws. */
+function leaks(css: string, mainCss: string): string[] {
+  const now = parse(css);
+  const before = parse(mainCss);
+  const nowKeys = new Set(now.flatMap((r) => r.selectors.map((s) => key(r, s))));
+  const beforeKeys = new Set(before.flatMap((r) => r.selectors.map((s) => key(r, s))));
+  const found: string[] = [];
+  for (const rule of now) {
+    for (const selector of rule.selectors) {
+      if (beforeKeys.has(key(rule, selector)) || scoped(selector)) continue;
+      const replaces = Object.entries(CSS_ALLOWANCE).find(([, a]) => a.replacedBy === selector);
+      const original = replaces && before.find((r) => r.selectors.includes(replaces[0]));
+      if (original && original.body === rule.body && original.context === rule.context) continue;
+      found.push(`added or changed, not scoped to a Japanese or Simplified Chinese window: ${key(rule, selector)}`);
+    }
+  }
+  for (const rule of before) {
+    for (const selector of rule.selectors) {
+      if (nowKeys.has(key(rule, selector)) || scoped(selector) || selector in CSS_ALLOWANCE) continue;
+      found.push(`main's rule is gone or changed: ${key(rule, selector)}`);
+    }
+  }
+  return found;
+}
+
+describe("the stylesheet", () => {
+  const css = read("../styles.css");
+  const mainCss = read("main.styles.fixture.css");
+
+  it("parses into the rules the checks below read", () => {
+    expect(parse(mainCss).length).toBeGreaterThan(400);
+    expect(parse(css).length).toBeGreaterThan(parse(mainCss).length);
+  });
+
+  it("keeps every rule of main, and scopes every rule it adds or rewrites to a Japanese or Simplified Chinese window", () => {
+    expect(leaks(css, mainCss)).toEqual([]);
+  });
+
+  it("reports an unscoped Japanese layout rule", () => {
+    const mutated = css.replace(":root:lang(ja) header .seg button,", "header .seg button,");
+    expect(mutated).not.toBe(css);
+    expect(leaks(mutated, mainCss).join("\n")).toContain("header .seg button");
+  });
+
+  it("reports an unscoped Simplified Chinese rule", () => {
+    const mutated = css.replace(":root:lang(zh-Hans) .tabs button {", ".tabs button {");
+    expect(mutated).not.toBe(css);
+    expect(leaks(mutated, mainCss).join("\n")).toContain(".tabs button");
+  });
+
+  it("reports a rule of main that changed", () => {
+    const mutated = css.replace(".tabs button:hover:not(:disabled) {", ".tabs button:hover:not(:disabled) {\n  margin-left: 1px;");
+    expect(mutated).not.toBe(css);
+    expect(leaks(mutated, mainCss).length).toBeGreaterThan(0);
+  });
+});
