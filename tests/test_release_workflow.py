@@ -1,5 +1,6 @@
 """Guards in the release pipeline that only review protected before: release.yml's draft and secret
-gating, and build.ps1's refusal of an FFmpeg zip whose hash is not the pinned one."""
+gating, build.ps1's refusal of an FFmpeg zip whose hash is not the pinned one, and a latest.json
+from build.ps1 that the release check accepts."""
 
 from __future__ import annotations
 
@@ -10,6 +11,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from minisign_support import Signer, pubkey, sign
+
+from scripts.check_release_files import problems
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
@@ -161,6 +165,47 @@ def _fetch(tmp_path: Path, served: str, pin: str = "") -> str:
     result = subprocess.run(args, capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr
     return result.stdout
+
+
+# Runs build.ps1's own latest.json block, found by its parser, with the variables the build sets.
+LATEST_HARNESS = r"""
+param([string]$BuildPs1, [string]$Dir, [string]$Asset)
+$ErrorActionPreference = 'Stop'
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($BuildPs1, [ref]$null, [ref]$null)
+$block = $ast.Find({
+    param($n)
+    $n -is [System.Management.Automation.Language.IfStatementAst] -and
+        $n.Clauses[0].Item1.Extent.Text -eq '$UpdateBaseUrl'
+}, $true)
+$version = '1.2.3'
+$Notes = "first line`nsecond line"
+$signature = Join-Path $Dir "$Asset.sig"
+$release = $Dir
+$asset = $Asset
+$UpdateBaseUrl = 'https://github.com/o/r/releases/download/v1.2.3/'
+. ([scriptblock]::Create($block.Extent.Text))
+"""
+
+
+@pytest.mark.skipif(POWERSHELL is None, reason="build.ps1 needs PowerShell")
+def test_the_latest_json_the_build_writes_passes_the_release_check(tmp_path: Path) -> None:
+    assert POWERSHELL
+    release = tmp_path / "release"
+    release.mkdir()
+    asset = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
+    signer = Signer(b"\x02" * 32)
+    signed = sign(signer, b"installer", "timestamp:1\tfile:x\tversion:1.2.3").text()
+    (release / asset).write_bytes(b"installer")
+    (release / f"{asset}.sig").write_text(signed, encoding="utf-8")
+    script = tmp_path / "harness.ps1"
+    script.write_text(LATEST_HARNESS, encoding="utf-8")
+    args = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
+    args += [str(script), "-BuildPs1", str(BUILD), "-Dir", str(release), "-Asset", asset]
+    result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    sums = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}" for p in release.iterdir()]
+    (release / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
+    assert problems(release, "1.2.3", trusted_key=pubkey(signer.public)) == []
 
 
 @pytest.mark.skipif(POWERSHELL is None, reason="build.ps1 needs PowerShell")

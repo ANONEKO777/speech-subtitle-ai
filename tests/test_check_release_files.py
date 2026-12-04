@@ -279,8 +279,8 @@ def _release(folder: Path, version: str, signed_for: str | None = None) -> list[
     text = sign(SIGNER, CONTENT, comment).text()
     (folder / f"{installer}.sig").write_text(text, encoding="utf-8")
     windows = {"signature": text, "url": f"https://x/{installer}"}
-    latest = {"version": version, "notes": "", "pub_date": PUB_DATE}
-    latest["platforms"] = {"windows-x86_64": windows}
+    platforms = {"windows-x86_64": windows}
+    latest = {"version": version, "notes": "", "pub_date": PUB_DATE, "platforms": platforms}
     (folder / "latest.json").write_text(json.dumps(latest), encoding="utf-8")
     _write_sums(folder)
     return problems(folder, version, trusted_key=OUR_KEY)
@@ -349,9 +349,7 @@ def test_a_pub_date_that_is_not_rfc_3339_is_refused(signed: Path, pub_date: obje
     ]
 
 
-@pytest.mark.parametrize(
-    "pub_date", ["2026-11-28T23:59:59.1234567Z", "2028-02-29T08:00:00+08:00"]
-)
+@pytest.mark.parametrize("pub_date", ["2026-11-28T23:59:59.1234567Z", "2028-02-29T08:00:00+08:00"])
 def test_an_rfc_3339_pub_date_passes(signed: Path, pub_date: str) -> None:
     assert _latest_with(signed, lambda d: d.update(pub_date=pub_date)) == []
 
