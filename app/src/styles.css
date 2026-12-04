@@ -2053,9 +2053,16 @@ header:has(.settings) .field input {
   column-gap: var(--space-3);
 }
 
-/* the player's path box is narrow at 960 px, so the long Japanese placeholder ends in an ellipsis and not in a cut character */
-:root:lang(ja) .field input {
+/* the player's path box is narrow at 960 px: a placeholder or a path that does not fit ends in an ellipsis and not in a cut character */
+.field input {
   text-overflow: ellipsis;
+}
+
+/* Japanese has no spaces, so a line may break inside a katakana word (インスト/ール). This breaks between phrases,
+   and inside a phrase only when it alone is wider than the line. WebKit ignores it and breaks as before. */
+:root:lang(ja) {
+  word-break: auto-phrase;
+  overflow-wrap: break-word;
 }
 
 /* narrow window: the toolbar stays on one row. Collapsed words stay as tooltips and accessible names. */
@@ -2751,6 +2758,15 @@ header:has(.settings) .field input {
 
 :root:lang(en) .source-pick select[data-source="ja+en"] {
   width: 200px;
+}
+
+/* 日本語 beside the arrow needs 68 px, and 日本語と英語の混在 137 px. The picker of the target language sizes itself. */
+:root:lang(ja) .source-pick:not(.target-pick) select {
+  width: 72px;
+}
+
+:root:lang(ja) .source-pick select[data-source="ja+en"] {
+  width: 144px;
 }
 
 .source-bar {

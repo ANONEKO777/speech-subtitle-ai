@@ -181,6 +181,12 @@ describe("the stylesheet", () => {
     expect(leaks(css, mainCss)).toEqual([]);
   });
 
+  it("still holds every rule it allows, so a lost fix is not a quiet return to main", () => {
+    const now = new Set(parse(css).flatMap((r) => r.selectors.map((s) => key(r, s))));
+    const missing = Object.entries(CSS_ADDED_ALLOWANCE).filter(([selector, a]) => !now.has(key({ context: "", selectors: [], body: a.body }, selector)));
+    expect(missing.map(([selector]) => selector)).toEqual([]);
+  });
+
   it("reports an unscoped Japanese layout rule", () => {
     const mutated = css.replace(":root:lang(ja) header .seg button,", "header .seg button,");
     expect(mutated).not.toBe(css);

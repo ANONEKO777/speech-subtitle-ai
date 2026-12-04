@@ -36,6 +36,20 @@ function rule(head, within) {
 const WIDE = "@media (min-width: 1280px)";
 const NARROW = "@media (max-width: 1150px)";
 
+describe("the stylesheet keeps the toolbar's words whole", () => {
+  // 日本語 needs 68 px beside the arrow and 日本語と英語の混在 137 px, measured as the width of a select holding only that option
+  it("widens the video language picker of a Japanese window, and leaves the target picker to size itself", () => {
+    expect(rule(":root:lang(ja) .source-pick:not(.target-pick) select")).toContain("width: 72px;");
+    expect(rule(':root:lang(ja) .source-pick select[data-source="ja+en"]')).toContain("width: 144px;");
+  });
+
+  it("breaks Japanese lines between phrases, not inside a katakana word", () => {
+    const japanese = blocks(css, ":root:lang(ja)").join("\n");
+    expect(japanese).toContain("word-break: auto-phrase;");
+    expect(japanese).toContain("overflow-wrap: break-word;");
+  });
+});
+
 describe("the stylesheet lets the player toolbar fit a window of any width", () => {
   it("keeps the video path box at least 66 px, and 130 from 1280 px, in every window language", () => {
     expect(rule("header:has(.settings)")).toContain("--path-floor: 66px;");
