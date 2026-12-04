@@ -4,7 +4,7 @@ import type { Locale } from "../i18n/locale";
 import { word } from "../i18n/notice";
 import { stalledDownload } from "./update";
 import type { Updates } from "./useUpdates";
-import { workReason } from "./work";
+import { heldReason } from "./work";
 
 const when = (at: number, locale: Locale) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(at);
 
@@ -49,6 +49,7 @@ export function UpdateSection({ updates }: { updates: Updates }) {
   const { t, locale } = useT();
   const { phase } = updates.state;
   const busy = phase.kind === "checking" || phase.kind === "downloading" || phase.kind === "installing";
+  const held = phase.kind === "downloaded" ? heldReason(updates.work, phase.unsure, t) : null;
   return (
     <section className="panel" data-testid="update-section" aria-labelledby="update-title">
       <div className="panel-head">
@@ -97,9 +98,9 @@ export function UpdateSection({ updates }: { updates: Updates }) {
               <RotateCw className="icon" aria-hidden />
               {t("update.install")}
             </button>
-            {updates.work && (
+            {held && (
               <p className="muted" data-testid="update-install-blocked">
-                {workReason(updates.work, t)}
+                {held}
               </p>
             )}
           </div>
@@ -110,7 +111,7 @@ export function UpdateSection({ updates }: { updates: Updates }) {
             {phase.reason ? word(phase.reason, locale) : t("errors.updateIncomplete")}
           </p>
         )}
-        {phase.kind === "failed" && stalledDownload(phase.reason) && (
+        {phase.kind === "failed" && stalledDownload(phase.reason) && !updates.state.banner && (
           <p className="muted" data-testid="update-retry">
             {t("autoUpdate.retry", { button: t("update.download") })}
           </p>

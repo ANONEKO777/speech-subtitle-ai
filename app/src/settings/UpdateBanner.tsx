@@ -3,7 +3,7 @@ import { useT } from "../i18n/I18nProvider";
 import { word } from "../i18n/notice";
 import { type Updates, bannerUpdate } from "./useUpdates";
 import { stalledDownload } from "./update";
-import { workReason } from "./work";
+import { heldReason } from "./work";
 
 /** The offer of a newer version that the check at start found. It installs nothing until a click. */
 export function UpdateBanner({ updates }: { updates: Updates }) {
@@ -11,7 +11,8 @@ export function UpdateBanner({ updates }: { updates: Updates }) {
   const update = bannerUpdate(updates.state);
   if (!update) return null;
   const { phase } = updates.state;
-  const blocked = updates.work !== null ? workReason(updates.work, t) : null;
+  const blocked = updates.work !== null;
+  const held = heldReason(updates.work, phase.kind === "downloaded" && phase.unsure, t);
   const headline =
     phase.kind === "installing"
       ? t("update.installing")
@@ -48,21 +49,21 @@ export function UpdateBanner({ updates }: { updates: Updates }) {
             {t("autoUpdate.retry", { button: t("autoUpdate.banner.install") })}
           </p>
         )}
-        {blocked && (offering || phase.kind === "downloaded") && (
+        {held && (offering || phase.kind === "downloaded") && (
           <p className="muted" data-testid="update-banner-blocked">
-            {blocked}
+            {held}
           </p>
         )}
       </div>
       <div className="update-banner-actions">
         {offering && (
-          <button type="button" className="primary" data-testid="update-banner-install" disabled={blocked !== null} onClick={() => void updates.downloadAndInstall()}>
+          <button type="button" className="primary" data-testid="update-banner-install" disabled={blocked} onClick={() => void updates.downloadAndInstall()}>
             <Download className="icon" aria-hidden />
             {t("autoUpdate.banner.install")}
           </button>
         )}
         {phase.kind === "downloaded" && (
-          <button type="button" className="primary" data-testid="update-banner-install-now" disabled={blocked !== null} onClick={() => void updates.install()}>
+          <button type="button" className="primary" data-testid="update-banner-install-now" disabled={blocked} onClick={() => void updates.install()}>
             <RotateCw className="icon" aria-hidden />
             {t("update.install")}
           </button>

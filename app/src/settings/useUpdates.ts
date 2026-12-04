@@ -4,7 +4,7 @@ import type { Said } from "../i18n/said";
 import { type Checked, reasonOf, updateBuildInfo, updateCheck, updateDownload, updateInstall } from "./update";
 import { type Available, type ThisBuild, type UpdatePrefs, UPDATES_KEY, offered, parsePrefs, planStart } from "./updatePrefs";
 import { readStored, writeStored } from "../storage";
-import { type BackendWork, type Work, holdingWork } from "./work";
+import { type BackendWork, type Work, holdingWork, unanswered } from "./work";
 
 /** The one update process of the window. The banner and the settings section are two views of it. */
 export type Phase =
@@ -14,7 +14,8 @@ export type Phase =
   /** `staged` is false for a version remembered from an earlier start, which the shell must check again before it downloads. */
   | { readonly kind: "available"; readonly update: Available; readonly staged: boolean }
   | { readonly kind: "downloading"; readonly update: Available }
-  | { readonly kind: "downloaded"; readonly update: Available }
+  /** `unsure` is true after a click that could not learn whether the backend works, so it installed nothing. */
+  | { readonly kind: "downloaded"; readonly update: Available; readonly unsure: boolean }
   | { readonly kind: "installing"; readonly update: Available }
   | { readonly kind: "failed"; readonly reason: Said | null; readonly update: Available | null };
 
@@ -32,6 +33,7 @@ export type UpdateEvent =
   | { readonly type: "offer"; readonly update: Available }
   | { readonly type: "downloading"; readonly update: Available }
   | { readonly type: "downloaded"; readonly update: Available }
+  | { readonly type: "unsure"; readonly update: Available }
   | { readonly type: "installing"; readonly update: Available }
   | { readonly type: "failed"; readonly reason: Said | null; readonly update: Available | null }
   | { readonly type: "later" }
@@ -67,7 +69,9 @@ export function reduceUpdates(state: UpdateState, event: UpdateEvent): UpdateSta
     case "downloading":
       return { ...state, phase: { kind: "downloading", update: event.update } };
     case "downloaded":
-      return { ...state, phase: { kind: "downloaded", update: event.update } };
+      return { ...state, phase: { kind: "downloaded", update: event.update, unsure: false } };
+    case "unsure":
+      return { ...state, phase: { kind: "downloaded", update: event.update, unsure: true } };
     case "installing":
       return { ...state, phase: { kind: "installing", update: event.update } };
     case "failed":
@@ -125,14 +129,15 @@ export function useUpdates(windowWork: Work, startDelayMs: number | null = null,
   const latest = useRef({ state, windowWork, work, asked, ask, t });
   latest.current = { state, windowWork, work, asked, ask, t };
 
-  /** What the backend is doing now. A backend that does not answer is taken to be doing what it last said. */
-  const askNow = useCallback(async (): Promise<readonly BackendWork[]> => {
-    const { ask, asked } = latest.current;
-    if (!ask) return [];
-    const now = await ask().catch(() => asked);
+  const remember = useCallback((now: readonly BackendWork[]) => {
     setAsked((a) => (a.length === now.length && a.every((w, i) => w === now[i]) ? a : now));
-    return now;
   }, []);
+
+  /** What the backend is doing now. A backend that does not answer is taken to be doing what it last said. */
+  const askNow = useCallback(async () => {
+    const { ask, asked } = latest.current;
+    if (ask) remember(await ask().catch(() => asked));
+  }, [remember]);
 
   const watching = ask !== null && installable(state.phase);
   useEffect(() => {
@@ -203,17 +208,29 @@ export function useUpdates(windowWork: Work, startDelayMs: number | null = null,
     }
   }, [t]);
 
-  /** The one place that starts the installer, so no view can start it while work runs. It asks the backend once more first. */
+  /**
+   * The one place that starts the installer, so no view can start it while work runs. It asks the
+   * backend once more first, and installs nothing on this click when the answer proves nothing.
+   */
   const installNow = useCallback(async (update: Available) => {
     if (latest.current.work !== null) return;
-    if (latest.current.ask && holdingWork(latest.current.windowWork, await askNow()) !== null) return;
+    const { ask } = latest.current;
+    if (ask) {
+      const now = await ask().catch(unanswered);
+      if (now === "unknown") {
+        dispatch({ type: "unsure", update });
+        return;
+      }
+      remember(now);
+      if (holdingWork(latest.current.windowWork, now) !== null) return;
+    }
     dispatch({ type: "installing", update });
     try {
       await updateInstall();
     } catch (e) {
       dispatch({ type: "failed", reason: reasonOf(e), update });
     }
-  }, [askNow]);
+  }, [remember]);
 
   const install = useCallback(async () => {
     const { phase } = latest.current.state;
