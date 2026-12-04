@@ -24,6 +24,9 @@ pub struct Backend {
 #[derive(Default)]
 struct Inner {
     ready: Option<Backend>,
+    /// Why the backend did not start or ended, kept for a window that was not listening yet when
+    /// `backend-failed` was sent. Cleared when a backend is ready.
+    failed: Option<Said>,
     /// Set once the window closes, so a backend that ends then is not started again.
     stopped: bool,
     /// How many times a backend that died after it was ready has been started again.
@@ -39,6 +42,22 @@ pub struct BackendState(Mutex<Inner>);
 impl BackendState {
     pub fn ready(&self) -> Option<Backend> {
         self.0.lock().unwrap().ready.clone()
+    }
+
+    pub fn failure(&self) -> Option<Said> {
+        self.0.lock().unwrap().failed.clone()
+    }
+
+    fn set_ready(&self, backend: Backend) {
+        let mut inner = self.0.lock().unwrap();
+        inner.ready = Some(backend);
+        inner.failed = None;
+    }
+
+    /// Keeps `said` for a window that does not listen yet, then tells the one that does.
+    fn fail(app: &AppHandle, said: Said) {
+        app.state::<BackendState>().0.lock().unwrap().failed = Some(said.clone());
+        let _ = app.emit("backend-failed", said);
     }
 
     /// Ends the backend and all of its children. Safe to call more than once.
@@ -217,8 +236,7 @@ pub fn start(app: AppHandle) {
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(e) => {
-            let said = notice::BACKEND_SPAWN_FAILED.with(&[("error", &e.to_string())]);
-            let _ = app.emit("backend-failed", said);
+            BackendState::fail(&app, notice::BACKEND_SPAWN_FAILED.with(&[("error", &e.to_string())]));
             return;
         }
     };
@@ -252,14 +270,14 @@ pub fn start(app: AppHandle) {
             }
             if let Some(backend) = parse_ready(String::from_utf8_lossy(&raw).trim_end()) {
                 ready_at.get_or_insert_with(std::time::Instant::now);
-                app.state::<BackendState>().0.lock().unwrap().ready = Some(backend.clone());
+                app.state::<BackendState>().set_ready(backend.clone());
                 let _ = app.emit("backend-ready", backend);
             }
         }
         if app.state::<BackendState>().ready().is_none() {
             std::thread::sleep(std::time::Duration::from_millis(200));
             let text = String::from_utf8_lossy(&tail.lock().unwrap()).into_owned();
-            let _ = app.emit("backend-failed", exited_early(&text));
+            BackendState::fail(&app, exited_early(&text));
             return;
         }
         let again = {
@@ -280,7 +298,7 @@ pub fn start(app: AppHandle) {
             std::thread::sleep(std::time::Duration::from_millis(500));
             start(app);
         } else if !app.state::<BackendState>().0.lock().unwrap().stopped {
-            let _ = app.emit("backend-failed", notice::BACKEND_STOPPED.say());
+            BackendState::fail(&app, notice::BACKEND_STOPPED.say());
         }
     });
 }
@@ -361,6 +379,19 @@ mod tests {
 
         assert_eq!(said.notices.len(), 1);
         assert!(said.message.ends_with("VST_NOTICE not json\n"));
+    }
+
+    #[test]
+    fn a_failure_is_kept_for_a_window_that_asks_late_and_a_ready_backend_clears_it() {
+        let state = BackendState::default();
+        assert!(state.failure().is_none());
+
+        state.0.lock().unwrap().failed = Some(notice::BACKEND_STOPPED.say());
+        assert_eq!(state.failure(), Some(notice::BACKEND_STOPPED.say()));
+
+        state.set_ready(Backend { port: 1, token: "t".into() });
+        assert!(state.failure().is_none());
+        assert_eq!(state.ready().map(|b| b.port), Some(1));
     }
 
     #[test]

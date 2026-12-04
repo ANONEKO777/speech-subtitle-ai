@@ -9,7 +9,11 @@ export type BackendStatus =
   | { readonly kind: "ready"; readonly backend: Backend }
   | { readonly kind: "failed"; readonly error: Said };
 
-/** Reports the sidecar state until it is ready or has failed. */
+/**
+ * Reports the sidecar state until it is ready or has failed. The shell may have said so before the
+ * window listened, so the window asks for the state it holds once it listens, and takes whichever
+ * comes first.
+ */
 export async function watchBackend(onStatus: (status: BackendStatus) => void): Promise<UnlistenFn> {
   const stops = [
     await listen<Backend>("backend-ready", (e) => onStatus({ kind: "ready", backend: e.payload })),
@@ -17,6 +21,10 @@ export async function watchBackend(onStatus: (status: BackendStatus) => void): P
   ];
   const known = await invoke<Backend | null>("backend_info");
   if (known) onStatus({ kind: "ready", backend: known });
+  else {
+    const failure = await invoke<unknown>("backend_failure");
+    if (failure) onStatus({ kind: "failed", error: said(failure) });
+  }
   return () => stops.forEach((stop) => stop());
 }
 

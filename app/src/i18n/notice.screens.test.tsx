@@ -258,6 +258,23 @@ describe("the window's own failure screens", () => {
   });
 });
 
+describe("a backend that failed before the window listened", () => {
+  it("leaves the window on the reason, not on the start-up line, and words it in both languages", async () => {
+    const stopped = "shell.backend.stopped";
+    const message = shell[stopped].english;
+    tauri.invoke.mockImplementation((command) =>
+      Promise.resolve(command === "backend_failure" ? { message, notices: [{ code: stopped, params: {}, message }] } : null),
+    );
+
+    show(<App />);
+
+    await screen.findByTestId("backend-failed");
+    expect(screen.getByTestId("backend-failed").textContent).toBe(shellBefore[stopped]);
+    switchTo("en");
+    expect(screen.getByTestId("backend-failed").textContent).toBe(message);
+  });
+});
+
 describe("the shell contract", () => {
   it("hands the window the backend-failed payload with its notices", async () => {
     tauri.invoke.mockResolvedValue(null);
