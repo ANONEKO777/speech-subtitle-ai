@@ -67,12 +67,17 @@ describe("the stylesheet keeps the wizard's recommended title whole in English",
 // Japanese columns, the widest) end at 527, and actions of 170 begin at 532.
 describe("the stylesheet keeps the Size column clear of the Actions column in a narrow window", () => {
   it.each([
-    ["table.inv .name-cell", "min-width: 200px;"],
-    ["table.inv .path-line", "max-width: 176px;"],
-    ["table.inv .actions-cell", "min-width: 170px;"],
-    ["table.inv .actions-cell .note-line.job-failure", "max-width: 146px;"],
-    ["table.inv .sub.ok", "white-space: normal;"],
+    ["table.inventory .name-cell", "min-width: 200px;"],
+    ["table.inventory .path-line", "max-width: 176px;"],
+    ["table.inventory .actions-cell", "min-width: 170px;"],
+    ["table.inventory .actions-cell .note-line.job-failure", "max-width: 146px;"],
+    ["table.inventory .sub.ok", "white-space: normal;"],
   ])("below 1100 px %s has %s", (selector, line) => {
     expect(bodyOf(bodyOf(css, "@media (max-width: 1099px)"), selector)).toContain(line);
+  });
+
+  it("narrows the models table only, not the license and wizard tables that share its look", () => {
+    const selectors = [...bodyOf(css, "@media (max-width: 1099px)").matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
+    expect(selectors.filter((s) => !s.startsWith("table.inventory "))).toEqual([]);
   });
 });

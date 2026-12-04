@@ -823,26 +823,27 @@ input[type="password"]::-ms-reveal {
 
 /*
  * In a narrow window the actions column, which stays on screen, covered the size column. The name and actions columns
- * give room and the buttons stack, so the size shows without scrolling. A wider window already showed it.
+ * give room and the buttons stack, so the size shows without scrolling. A wider window already showed it. The license
+ * and wizard tables share `.inv` and hide nothing, so only the models table is narrowed.
  */
 @media (max-width: 1099px) {
-  table.inv .name-cell {
+  table.inventory .name-cell {
     min-width: 200px;
   }
 
-  table.inv .path-line {
+  table.inventory .path-line {
     max-width: 176px;
   }
 
-  table.inv .actions-cell {
+  table.inventory .actions-cell {
     min-width: 170px;
   }
 
-  table.inv .actions-cell .note-line.job-failure {
+  table.inventory .actions-cell .note-line.job-failure {
     max-width: 146px;
   }
 
-  table.inv .sub.ok {
+  table.inventory .sub.ok {
     white-space: normal;
   }
 }
