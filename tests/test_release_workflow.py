@@ -21,8 +21,8 @@ PUSH_ONLY = "github.event_name == 'push'"
 RELEASE_ON_PUSH = "${{ github.event_name == 'push' && 'release' || '' }}"
 
 
-def _lines() -> list[str]:
-    text = WORKFLOW.read_text(encoding="utf-8")
+def _lines(text: str | None = None) -> list[str]:
+    text = WORKFLOW.read_text(encoding="utf-8") if text is None else text
     stripped = (re.sub(r"(^|\s)#.*$", "", line).rstrip() for line in text.splitlines())
     return [line for line in stripped if line.strip()]
 
@@ -80,27 +80,72 @@ def _reading_secrets() -> dict[str, list[str]]:
     return jobs
 
 
-def _commands() -> list[str]:
-    text = re.sub(r"[\\`]\n", " ", "\n".join(_lines()))
-    return [" ".join(part.split()) for part in re.split(r"\n|;|&&|\$\(", text) if part.strip()]
+def _joined(lines: list[str]) -> list[str]:
+    """The lines with each continued one joined, and their spaces made single."""
+    text = re.sub(r"[\\`]\n", " ", "\n".join(lines))
+    return [" ".join(line.split()) for line in text.split("\n")]
+
+
+def _commands(lines: list[str]) -> list[str]:
+    parts = (part for line in _joined(lines) for part in re.split(r";|&&|\|\|?|\$\(", line))
+    return [part.strip() for part in parts if part.strip()]
 
 
 RELEASE_CREATE = r"gh release create "
-API_READ = r"gh api (?!.*\s(-[XfF]|--method|--field|--raw-field|--input))"
+API_READ = r"gh api(?=\s)(?!.*\s(-[a-zA-Z]*[XfF]|--method|--field|--raw-field|--input))"
 ALLOWED_GH = f"{RELEASE_CREATE}|{API_READ}"
 
 
-def test_the_release_is_a_draft_of_a_tag_that_exists() -> None:
-    commands = _commands()
+def _calls(texts: list[str], command: str) -> list[str]:
+    """Each text from the first `command` in it to its end."""
+    return [found.group() for text in texts for found in re.finditer(rf"\b{command}\s.*", text)]
+
+
+def _assert_only_drafts(lines: list[str]) -> None:
+    """Of everything release.yml asks `gh` to do, only a draft release of an existing tag writes."""
+    commands = _commands(lines)
     creates = [c for c in commands if "gh release create " in c]
     assert creates, "release.yml creates no release"
     for create in creates:
         assert re.search(r"\s--draft(\s|$)", create), "the release must stay a draft"
         assert re.search(r"\s--verify-tag(\s|$)", create), "the release must name an existing tag"
-    for call in (found.group() for c in commands for found in re.finditer(r"\bgh\s.*", c)):
+    for call in _calls(commands, "gh"):
         assert re.match(ALLOWED_GH, call), f"only the operator changes a release: {call}"
+    # A `|` or `;` inside a quoted filter ends no command, so a write flag counts to the line's end.
+    for call in _calls(_joined(lines), "gh api"):
+        assert re.match(API_READ, call), f"only the operator changes a release: {call}"
     text = "\n".join(commands)
     assert not re.search(r"draft[\"']?\s*=|draft\W*:\W*false", text, re.IGNORECASE), "undrafts"
+
+
+def test_the_release_is_a_draft_of_a_tag_that_exists() -> None:
+    _assert_only_drafts(_lines())
+
+
+NEXT_LINE = "\n          "
+RELEASE_URL = '"repos/$GITHUB_REPOSITORY/releases/$ID"'
+# Writes a change to the draft step could add after its `gh release create`.
+WRITES = [
+    ' || gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY"',
+    ' || gh release create "$TAG" dist/*',
+    ' || gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber',
+    f'{NEXT_LINE}gh api {RELEASE_URL} | gh release delete "$TAG" --yes',
+    f"{NEXT_LINE}gh api -X DELETE {RELEASE_URL}",
+    f"{NEXT_LINE}gh api -iXDELETE {RELEASE_URL}",
+    f"{NEXT_LINE}gh api --method PATCH {RELEASE_URL}",
+    f"{NEXT_LINE}gh api --method=PATCH {RELEASE_URL}",
+    f'{NEXT_LINE}FIELD="$A=$B"; gh api -F "$FIELD" {RELEASE_URL}',
+    f"{NEXT_LINE}gh api {RELEASE_URL} --jq '.id | tostring' -X DELETE",
+]
+
+
+@pytest.mark.parametrize("write", WRITES)
+def test_a_write_added_to_the_draft_step_is_refused(write: str) -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    end = '--notes-file "$RUNNER_TEMP/notes.md"'
+    assert text.count(end) == 1
+    with pytest.raises(AssertionError, match="draft|existing tag|operator"):
+        _assert_only_drafts(_lines(text.replace(end, end + write)))
 
 
 def test_only_a_tag_push_drafts_a_release() -> None:
