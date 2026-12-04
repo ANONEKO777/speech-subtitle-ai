@@ -94,7 +94,7 @@ export interface Updates {
   /** The work that holds the install now, from the window and the backend. */
   readonly work: Work;
   readonly check: () => Promise<void>;
-  readonly download: () => Promise<Available | null>;
+  readonly download: () => Promise<void>;
   readonly install: () => Promise<void>;
   /** The banner's one click: download, then install unless work started meanwhile. */
   readonly downloadAndInstall: () => Promise<void>;
@@ -185,7 +185,7 @@ export function useUpdates(windowWork: Work, startDelayMs: number | null = null,
     }
   }, [t]);
 
-  const download = useCallback(async (): Promise<Available | null> => {
+  const fetchUpdate = useCallback(async (): Promise<Available | null> => {
     const { phase } = latest.current.state;
     const update = phase.kind === "available" || phase.kind === "failed" ? phase.update : null;
     if (!update) return null;
@@ -232,15 +232,38 @@ export function useUpdates(windowWork: Work, startDelayMs: number | null = null,
     }
   }, [remember]);
 
-  const install = useCallback(async () => {
-    const { phase } = latest.current.state;
-    if (phase.kind === "downloaded") await installNow(phase.update);
-  }, [installNow]);
+  /** True from a click that downloads or installs until that ends. */
+  const acting = useRef(false);
+  /** A click while another still runs does nothing: two clicks in one tick read the same phase. */
+  const alone = useCallback(async (act: () => Promise<unknown>) => {
+    if (acting.current) return;
+    acting.current = true;
+    try {
+      await act();
+    } finally {
+      acting.current = false;
+    }
+  }, []);
 
-  const downloadAndInstall = useCallback(async () => {
-    const update = await download();
-    if (update) await installNow(update);
-  }, [download, installNow]);
+  const download = useCallback(() => alone(fetchUpdate), [alone, fetchUpdate]);
+
+  const install = useCallback(
+    () =>
+      alone(async () => {
+        const { phase } = latest.current.state;
+        if (phase.kind === "downloaded") await installNow(phase.update);
+      }),
+    [alone, installNow],
+  );
+
+  const downloadAndInstall = useCallback(
+    () =>
+      alone(async () => {
+        const update = await fetchUpdate();
+        if (update) await installNow(update);
+      }),
+    [alone, fetchUpdate, installNow],
+  );
 
   return {
     state,

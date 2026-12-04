@@ -4,9 +4,11 @@ gating, and build.ps1's refusal of an FFmpeg zip whose hash is not the pinned on
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -21,8 +23,8 @@ PUSH_ONLY = "github.event_name == 'push'"
 RELEASE_ON_PUSH = "${{ github.event_name == 'push' && 'release' || '' }}"
 
 
-def _lines() -> list[str]:
-    text = WORKFLOW.read_text(encoding="utf-8")
+def _lines(text: str | None = None) -> list[str]:
+    text = WORKFLOW.read_text(encoding="utf-8") if text is None else text
     stripped = (re.sub(r"(^|\s)#.*$", "", line).rstrip() for line in text.splitlines())
     return [line for line in stripped if line.strip()]
 
@@ -80,27 +82,72 @@ def _reading_secrets() -> dict[str, list[str]]:
     return jobs
 
 
-def _commands() -> list[str]:
-    text = re.sub(r"[\\`]\n", " ", "\n".join(_lines()))
-    return [" ".join(part.split()) for part in re.split(r"\n|;|&&|\$\(", text) if part.strip()]
+def _joined(lines: list[str]) -> list[str]:
+    """The lines with each continued one joined, and their spaces made single."""
+    text = re.sub(r"[\\`]\n", " ", "\n".join(lines))
+    return [" ".join(line.split()) for line in text.split("\n")]
+
+
+def _commands(lines: list[str]) -> list[str]:
+    parts = (part for line in _joined(lines) for part in re.split(r";|&&|\|\|?|\$\(", line))
+    return [part.strip() for part in parts if part.strip()]
 
 
 RELEASE_CREATE = r"gh release create "
-API_READ = r"gh api (?!.*\s(-[XfF]|--method|--field|--raw-field|--input))"
+API_READ = r"gh api(?=\s)(?!.*\s(-[a-zA-Z]*[XfF]|--method|--field|--raw-field|--input))"
 ALLOWED_GH = f"{RELEASE_CREATE}|{API_READ}"
 
 
-def test_the_release_is_a_draft_of_a_tag_that_exists() -> None:
-    commands = _commands()
+def _calls(texts: list[str], command: str) -> list[str]:
+    """Each text from the first `command` in it to its end."""
+    return [found.group() for text in texts for found in re.finditer(rf"\b{command}\s.*", text)]
+
+
+def _assert_only_drafts(lines: list[str]) -> None:
+    """Of everything release.yml asks `gh` to do, only a draft release of an existing tag writes."""
+    commands = _commands(lines)
     creates = [c for c in commands if "gh release create " in c]
     assert creates, "release.yml creates no release"
     for create in creates:
         assert re.search(r"\s--draft(\s|$)", create), "the release must stay a draft"
         assert re.search(r"\s--verify-tag(\s|$)", create), "the release must name an existing tag"
-    for call in (found.group() for c in commands for found in re.finditer(r"\bgh\s.*", c)):
+    for call in _calls(commands, "gh"):
         assert re.match(ALLOWED_GH, call), f"only the operator changes a release: {call}"
+    # A `|` or `;` inside a quoted filter ends no command, so a write flag counts to the line's end.
+    for call in _calls(_joined(lines), "gh api"):
+        assert re.match(API_READ, call), f"only the operator changes a release: {call}"
     text = "\n".join(commands)
     assert not re.search(r"draft[\"']?\s*=|draft\W*:\W*false", text, re.IGNORECASE), "undrafts"
+
+
+def test_the_release_is_a_draft_of_a_tag_that_exists() -> None:
+    _assert_only_drafts(_lines())
+
+
+NEXT_LINE = "\n          "
+RELEASE_URL = '"repos/$GITHUB_REPOSITORY/releases/$ID"'
+# Writes a change to the draft step could add after its `gh release create`.
+WRITES = [
+    ' || gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY"',
+    ' || gh release create "$TAG" dist/*',
+    ' || gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber',
+    f'{NEXT_LINE}gh api {RELEASE_URL} | gh release delete "$TAG" --yes',
+    f"{NEXT_LINE}gh api -X DELETE {RELEASE_URL}",
+    f"{NEXT_LINE}gh api -iXDELETE {RELEASE_URL}",
+    f"{NEXT_LINE}gh api --method PATCH {RELEASE_URL}",
+    f"{NEXT_LINE}gh api --method=PATCH {RELEASE_URL}",
+    f'{NEXT_LINE}FIELD="$A=$B"; gh api -F "$FIELD" {RELEASE_URL}',
+    f"{NEXT_LINE}gh api {RELEASE_URL} --jq '.id | tostring' -X DELETE",
+]
+
+
+@pytest.mark.parametrize("write", WRITES)
+def test_a_write_added_to_the_draft_step_is_refused(write: str) -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    end = '--notes-file "$RUNNER_TEMP/notes.md"'
+    assert text.count(end) == 1
+    with pytest.raises(AssertionError, match="draft|existing tag|operator"):
+        _assert_only_drafts(_lines(text.replace(end, end + write)))
 
 
 def test_only_a_tag_push_drafts_a_release() -> None:
@@ -222,8 +269,16 @@ def _fetch(tmp_path: Path, served: str, pin: str = "") -> str:
 
 
 LATEST_HARNESS = r"""
-param([string]$BuildPs1, [string]$Dir, [string]$Asset)
+param([string]$BuildPs1, [string]$Dir, [string]$Asset, [string]$Culture, [string]$Variant)
 $ErrorActionPreference = 'Stop'
+if ($Culture) {
+    $ci = [Globalization.CultureInfo]::new($Culture, $false)
+    if ($Variant -eq 'rocCalendar') {
+        $ci.DateTimeFormat.Calendar = [Globalization.TaiwanCalendar]::new()
+    }
+    if ($Variant -eq 'dotTime') { $ci.DateTimeFormat.TimeSeparator = '.' }
+    [Threading.Thread]::CurrentThread.CurrentCulture = $ci
+}
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($BuildPs1, [ref]$null, [ref]$null)
 $block = $ast.Find({
     param($n)
@@ -237,11 +292,25 @@ $release = $Dir
 $asset = $Asset
 $UpdateBaseUrl = 'https://github.com/o/r/releases/download/v1.2.3/'
 . ([scriptblock]::Create($block.Extent.Text))
+([datetime]'2026-01-02T03:04:05').ToString('yyyy HH:mm')
 """
 
 
+# The culture, a change to it, and how it writes 03:04 on 2 January 2026.
+CULTURES = [
+    ("", "", "2026 03:04"),
+    ("fi-FI", "", "2026 03.04"),
+    ("zh-TW", "dotTime", "2026 03.04"),
+    ("zh-TW", "rocCalendar", "115 03:04"),
+    ("th-TH", "", "2569 03:04"),
+]
+
+
 @pytest.mark.skipif(POWERSHELL is None, reason="build.ps1 needs PowerShell")
-def test_the_latest_json_the_build_writes_passes_the_release_check(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("culture", "variant", "written"), CULTURES)
+def test_the_latest_json_the_build_writes_passes_the_release_check(
+    tmp_path: Path, culture: str, variant: str, written: str
+) -> None:
     assert POWERSHELL
     release = tmp_path / "release"
     release.mkdir()
@@ -254,8 +323,18 @@ def test_the_latest_json_the_build_writes_passes_the_release_check(tmp_path: Pat
     script.write_text(LATEST_HARNESS, encoding="utf-8")
     args = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
     args += [str(script), "-BuildPs1", str(BUILD), "-Dir", str(release), "-Asset", asset]
+    if culture:
+        args += ["-Culture", culture]
+    if variant:
+        args += ["-Variant", variant]
+    before = datetime.now(UTC).replace(microsecond=0)
     result = subprocess.run(args, capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr
+    if culture:
+        assert result.stdout.splitlines()[-1] == written, "the culture was not in force"
+    pub_date = json.loads((release / "latest.json").read_text(encoding="utf-8"))["pub_date"]
+    stamped = datetime.strptime(pub_date, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    assert before <= stamped <= datetime.now(UTC), "the build time, in the Gregorian calendar"
     sums = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}" for p in release.iterdir()]
     (release / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
     assert problems(release, "1.2.3", trusted_key=pubkey(signer.public)) == []

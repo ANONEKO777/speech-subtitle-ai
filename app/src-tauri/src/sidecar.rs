@@ -10,7 +10,8 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, Manager};
+use std::thread::JoinHandle;
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::notice::{self, Notice, Said};
 use crate::platform;
@@ -42,8 +43,10 @@ enum News {
 #[derive(Default)]
 struct Inner {
     status: Status,
-    /// Set once the window closes, so a backend that ends then is not started again.
+    /// Set by `stop()`, so a backend that ends then is not started again.
     stopped: bool,
+    /// The thread that follows the backend started last.
+    watcher: Option<JoinHandle<()>>,
     /// How many times a backend that died after it was ready has been started again.
     restarts: u32,
     child: Option<Child>,
@@ -117,6 +120,30 @@ impl BackendState {
         inner.stopped = true;
         inner.end_backend();
     }
+
+    /// Takes back `stop()`: waits for the threads that follow the stopped backend, so that none can
+    /// act on the next one, then forgets that backend. False when nothing was stopped.
+    fn reopen(&self) -> bool {
+        if !self.0.lock().unwrap().stopped {
+            return false;
+        }
+        // A thread that was restarting the backend can keep its successor's thread while this waits.
+        loop {
+            let watcher = self.0.lock().unwrap().watcher.take();
+            let Some(watcher) = watcher else { break };
+            let _ = watcher.join();
+        }
+        *self.0.lock().unwrap() = Inner::default();
+        true
+    }
+}
+
+/// Starts a backend again after `stop()`, for an installer that did not start after all. A backend
+/// that was not stopped is left as it is.
+pub fn revive<R: Runtime>(app: &AppHandle<R>) {
+    if app.state::<BackendState>().reopen() {
+        start(app.clone());
+    }
 }
 
 fn repo_root() -> PathBuf {
@@ -137,7 +164,7 @@ fn in_build_tree(exe: &Path) -> bool {
     canon(exe).starts_with(canon(&target))
 }
 
-fn packaged(app: &AppHandle) -> Option<Packaged> {
+fn packaged<R: Runtime>(app: &AppHandle<R>) -> Option<Packaged> {
     if std::env::current_exe().is_ok_and(|exe| in_build_tree(&exe)) {
         return None;
     }
@@ -160,7 +187,7 @@ fn dev_command(python: Option<std::ffi::OsString>, root: PathBuf) -> Command {
 
 /// `VST_BACKEND_PYTHON` wins (the drivers use it), then the packaged executable, then the
 /// repository's own virtual environment for `tauri dev`.
-fn command(app: &AppHandle) -> Command {
+fn command<R: Runtime>(app: &AppHandle<R>) -> Command {
     let mut cmd = match (std::env::var_os("VST_BACKEND_PYTHON"), packaged(app)) {
         (None, Some(p)) => {
             let mut cmd = Command::new(&p.exe);
@@ -260,14 +287,14 @@ fn adopt(inner: &mut Inner, mut child: Child) -> bool {
     true
 }
 
-fn announce(app: &AppHandle, news: News) {
+fn announce<R: Runtime>(app: &AppHandle<R>, news: News) {
     let _ = match news {
         News::Ready(backend) => app.emit("backend-ready", backend),
         News::Failed(said) => app.emit("backend-failed", said),
     };
 }
 
-pub fn start(app: AppHandle) {
+pub fn start<R: Runtime>(app: AppHandle<R>) {
     if app.state::<BackendState>().0.lock().unwrap().stopped {
         return;
     }
@@ -307,13 +334,17 @@ pub fn start(app: AppHandle) {
             }
         }
     });
-    std::thread::spawn(move || {
+    let handle = app.clone();
+    let state = handle.state::<BackendState>();
+    // Locked until the handle is kept, so the thread cannot start a successor before that.
+    let mut inner = state.0.lock().unwrap();
+    inner.watcher = Some(std::thread::spawn(move || {
         let again = watch(&app.state::<BackendState>(), BufReader::new(stdout), &tail, &mut |news| announce(&app, news));
         if again {
             std::thread::sleep(std::time::Duration::from_millis(500));
             start(app);
         }
-    });
+    }));
 }
 
 /// Follows one backend's stdout until it ends and reports each READY line. Returns true when the
@@ -540,6 +571,57 @@ mod tests {
         };
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
         cmd
+    }
+
+    impl BackendState {
+        /// A state that holds a running process, for the tests of what stops it.
+        pub(crate) fn holding_a_process() -> BackendState {
+            let state = BackendState::default();
+            assert!(adopt(&mut state.0.lock().unwrap(), long_lived().spawn().unwrap()));
+            state
+        }
+
+        pub(crate) fn held_process(&self) -> Option<u32> {
+            self.0.lock().unwrap().child.as_ref().map(Child::id)
+        }
+    }
+
+    #[test]
+    fn a_reopened_backend_hears_nothing_more_from_the_threads_of_the_stopped_one() {
+        let state = Arc::new(BackendState::holding_a_process());
+        state.set(Status::Ready(Backend { port: 1, token: "t".into() }));
+        // As after a stop during a restart: the thread keeps a successor's thread, and that one reports late.
+        let late = Arc::clone(&state);
+        let first = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let later = Arc::clone(&late);
+            late.0.lock().unwrap().watcher = Some(std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                later.set(Status::Failed(notice::BACKEND_STOPPED.say()));
+            }));
+        });
+        state.0.lock().unwrap().watcher = Some(first);
+        state.stop();
+
+        assert!(state.reopen());
+
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert_eq!(state.failure(), None);
+        assert!(state.ready().is_none(), "the stopped backend's address is gone");
+        assert!(adopt(&mut state.0.lock().unwrap(), long_lived().spawn().unwrap()), "a new backend is taken");
+        state.stop();
+    }
+
+    #[test]
+    fn a_backend_that_was_not_stopped_is_not_reopened() {
+        let state = BackendState::holding_a_process();
+        state.set(Status::Ready(Backend { port: 1, token: "t".into() }));
+
+        assert!(!state.reopen());
+
+        assert!(!state.ended());
+        assert_eq!(state.ready().map(|b| b.port), Some(1));
+        state.stop();
     }
 
     #[test]
