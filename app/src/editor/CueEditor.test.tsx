@@ -20,6 +20,7 @@ function Harness() {
     <CueEditor
       cue={cue}
       marks={false}
+      targetLang="zh-TW"
       hooks={{
         validate: (d) => editing.validate(cue.id, d),
         refusal: editing.refusal,

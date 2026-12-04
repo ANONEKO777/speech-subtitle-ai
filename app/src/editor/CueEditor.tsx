@@ -14,7 +14,7 @@ export interface EditorHooks {
 }
 
 /** Inline editor for one cue: the target language text and the two times. The source line is shown for reference and cannot be changed. */
-export function CueEditor({ cue, hooks, marks }: { readonly cue: Cue; readonly hooks: EditorHooks; readonly marks: boolean }) {
+export function CueEditor({ cue, hooks, marks, targetLang }: { readonly cue: Cue; readonly hooks: EditorHooks; readonly marks: boolean; readonly targetLang: string }) {
   const { t } = useT();
   const [zh, setZh] = useState(cue.zh);
   const [start, setStart] = useState(formatClock(cue.startMs));
@@ -97,6 +97,7 @@ export function CueEditor({ cue, hooks, marks }: { readonly cue: Cue; readonly h
       </div>
       <textarea
         data-testid="edit-text"
+        lang={targetLang}
         aria-label={t("editor.textAria")}
         value={zh}
         rows={Math.max(2, zh.split("\n").length)}

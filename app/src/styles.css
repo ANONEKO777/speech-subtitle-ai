@@ -2848,6 +2848,23 @@ header:has(.settings) .field input {
   font-family: var(--font-sans-hans);
 }
 
+/* the title of a summary names the display font itself, so it needs the other Chinese said again */
+:root:lang(ja) .summary-h1:is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant)),
+:root:lang(zh-Hans) .summary-h1:is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant)) {
+  font-family: var(--font-sans-hant);
+}
+
+:root:lang(ja) .summary-h1:is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)) {
+  font-family: var(--font-sans-hans);
+}
+
+/* the editor's text box inherits the window's font, so a Japanese translation in another window takes the Japanese one here */
+:root:lang(zh-Hant) .editor textarea:lang(ja),
+:root:lang(zh-Hans) .editor textarea:lang(ja),
+:root:lang(en) .editor textarea:lang(ja) {
+  font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);
+}
+
 /* the language the subtitles are translated into: a picker beside the video language picker */
 /* as wide as the language picked needs, and never narrower than these. An engine without field-sizing makes it as wide as its longest option, which cuts nothing either. */
 .target-pick select {

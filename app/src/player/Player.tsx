@@ -14,7 +14,7 @@ import { Controls } from "./Controls";
 import { BurnCard, HelpOverlay, Toast } from "./Overlays";
 import { SidePanel, type Tab } from "./SidePanel";
 import type { Cue } from "./cues";
-import { openFailures } from "./failures";
+import { openFailures, translationLang } from "./failures";
 import { languageName } from "../i18n/languageName";
 import { type Action, isArrow, keyAction } from "./shortcuts";
 import { adjacentCue, clampOffset, playClock, startOnVideo } from "./transport";
@@ -319,7 +319,7 @@ export function Player(props: Props) {
 
   const lines: Array<{ side: "src" | "zh"; lang: string; text: string }> = [];
   if (cue && settings.mode !== "zh") lines.push({ side: "src", lang: cue.lang, text: cue.src });
-  if (cue && settings.mode !== "en") lines.push({ side: "zh", lang, text: cue.zh });
+  if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.zh });
   if (settings.zhFirst) lines.reverse();
 
   const subtitleStyle = {

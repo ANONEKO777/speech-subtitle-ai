@@ -44,4 +44,15 @@ describe("the lang-aware font rules in styles.css", () => {
     expect(css).toMatch(/:lang\(zh-Hant\)\)\s*\{\s*font-family: var\(--font-sans-hant\)/);
     expect(css).toMatch(/:lang\(zh-Hans\)\)\s*\{\s*font-family: var\(--font-sans-hans\)/);
   });
+
+  const bodies = new Map([...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m) => splitList(m[1] ?? "").map((s) => [s, (m[2] ?? "").trim()] as const)));
+
+  it.each([":root:lang(ja)", ":root:lang(zh-Hans)"])("gives a summary title in another Chinese that script's fonts under %s, although the title names the display font", (root) => {
+    expect(bodies.get(`${root} .summary-h1:is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant))`)).toBe("font-family: var(--font-sans-hant);");
+    if (root === ":root:lang(ja)") expect(bodies.get(`${root} .summary-h1:is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans))`)).toBe("font-family: var(--font-sans-hans);");
+  });
+
+  it.each([":root:lang(zh-Hant)", ":root:lang(zh-Hans)", ":root:lang(en)"])("gives a Japanese translation in the editor the Japanese fonts under %s, although the text box inherits the window's", (root) => {
+    expect(bodies.get(`${root} .editor textarea:lang(ja)`)).toMatch(/^font-family: "Yu Gothic UI",/);
+  });
 });

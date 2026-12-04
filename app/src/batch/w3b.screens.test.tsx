@@ -104,6 +104,7 @@ function Editing({ id }: { readonly id: number }) {
         <CueEditor
           cue={cue}
           marks={false}
+          targetLang="zh-TW"
           hooks={{
             validate: (d) => editing.validate(id, d),
             refusal: editing.refusal,
@@ -343,10 +344,10 @@ const SCREENS: Record<string, Screen> = {
     shot("no summary", screen.getByTestId("export-result"));
   },
   "the summary and its empty state": async (shot, locale) => {
-    const full = render(wrap(locale, <SummaryView markdown={SUMMARY} onSeek={() => undefined} />));
+    const full = render(wrap(locale, <SummaryView markdown={SUMMARY} lang="zh-TW" onSeek={() => undefined} />));
     shot("summary", full.container);
     full.unmount();
-    const empty = render(wrap(locale, <SummaryView markdown={null} onSeek={() => undefined} />));
+    const empty = render(wrap(locale, <SummaryView markdown={null} lang="zh-TW" onSeek={() => undefined} />));
     shot("empty", empty.container);
   },
 };
@@ -538,7 +539,7 @@ describe("switching the window language", () => {
         <Switcher>
           <BatchPanel backend={backend} batch={loadedBatch({ items: ITEMS.slice(2, 3) })} languages={LANGUAGES} onOpen={() => undefined} onAdd={() => undefined} onError={() => undefined} />
           <Editing id={2} />
-          <SummaryView markdown={null} onSeek={() => undefined} />
+          <SummaryView markdown={null} lang="zh-TW" onSeek={() => undefined} />
         </Switcher>
       </I18nProvider>,
     );

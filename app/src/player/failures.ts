@@ -28,6 +28,15 @@ export function openFailures(
   return open;
 }
 
+/**
+ * The language of the text a cue shows where its translation goes. It is the target language, except for a
+ * failed cue that shows its English, and for a cue the translator left in the speaker's own words.
+ */
+export function translationLang(cue: Cue, target: string, failed: FailedKind | undefined): string {
+  if (failed === "english") return "en";
+  return cue.zh === cue.src ? cue.lang : target;
+}
+
 export const countKind = (open: ReadonlyMap<number, FailedKind>, kind: FailedKind): number =>
   [...open.values()].filter((k) => k === kind).length;
 

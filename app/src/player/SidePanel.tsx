@@ -137,6 +137,7 @@ export function SidePanel(p: Props) {
           failed={p.failed}
           onlyFailed={onlyFailed && p.failed.size > 0}
           target={target}
+          targetLang={p.lang}
           editingId={editing.editingId}
           editor={(cue) => ({
             validate: (draft) => editing.validate(cue.id, draft),
@@ -160,7 +161,7 @@ export function SidePanel(p: Props) {
                   {t("player.summaryDegraded")}
                 </p>
               )}
-              <SummaryView markdown={p.summary} onSeek={p.onSeekSeconds} />
+              <SummaryView markdown={p.summary} lang={p.lang} onSeek={p.onSeekSeconds} />
             </>
           )}
         </div>

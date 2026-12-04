@@ -43,11 +43,25 @@ const CSS_ALLOWANCE: Readonly<Record<string, { replacedBy: string; reason: strin
   },
 };
 
+const JAPANESE_TEXT = 'font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);';
+
 /** Rules added for every window on purpose, each with the reason. They touch zh-TW and en only where a value exceeds what a real label needs. */
 const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: string }>> = {
   ".source-pick.target-pick select": {
     body: "max-width: 240px; text-overflow: ellipsis;",
     reason: "P67: a language name longer than any real one (92 characters) pushed the toolbar wider; the longest real label is about 220 px",
+  },
+  ".field input": {
+    body: "text-overflow: ellipsis;",
+    reason: "P68: at 960 px the player's path box cut the placeholder in Traditional Chinese, English and Japanese; a text that fits draws as before",
+  },
+  ":root:lang(zh-Hant) .editor textarea:lang(ja)": {
+    body: JAPANESE_TEXT,
+    reason: "P68: a Japanese translation in the editor takes the Japanese glyphs; no other translation matches",
+  },
+  ":root:lang(en) .editor textarea:lang(ja)": {
+    body: JAPANESE_TEXT,
+    reason: "P68: as above, in an English window",
   },
 };
 
