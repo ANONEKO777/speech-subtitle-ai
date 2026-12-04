@@ -47,6 +47,12 @@ describe("the catalogs", () => {
     for (const key of keys) expect(CATALOGS[locale][key].trim(), `${locale} ${key}`).not.toBe("");
   });
 
+  it.each(LOCALES)("%s has no control character in any text, a newline apart", (locale) => {
+    // A path such as E:\\vst-models written with one backslash becomes a vertical tab and prints as E:<VT>st-models.
+    const control = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
+    expect(keys.filter((key) => control.test(CATALOGS[locale][key]))).toEqual([]);
+  });
+
   it.each(LOCALES)("%s has a .one and an .other for every plural key, with the same placeholders", (locale) => {
     const bases = keys.filter((k) => k.endsWith(".other")).map((k) => k.slice(0, -".other".length));
     expect(bases.length).toBeGreaterThan(0);

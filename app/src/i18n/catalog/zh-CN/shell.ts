@@ -22,7 +22,7 @@ export const shell = {
   "app.batch": "批量添加",
   "app.queue": "队列 {badge}",
   "app.queueEta": "队列 {badge}：剩余{eta}",
-  "app.settingsTitle": "设置：模型、硬件、LLM 来源、授权",
+  "app.settingsTitle": "设置：模型、硬件、LLM 来源、许可证",
   "app.settings": "设置",
   "app.switchLanguageFailed": "无法切换语言：{reason}",
   "app.addTargetFailed": "无法添加字幕语言：{reason}",

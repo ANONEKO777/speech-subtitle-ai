@@ -19,6 +19,11 @@ if (WRITE) fs.writeFileSync(FIXTURE, JSON.stringify(current(), null, 1) + "\n");
 const reviewed = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as Reviewed;
 
 describe.each(LOCALES)("reviewed %s text", (locale) => {
+  it("holds no control character, a newline apart", () => {
+    const control = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
+    expect(Object.entries(reviewed[locale]).filter(([, text]) => control.test(text)).map(([key]) => key)).toEqual([]);
+  });
+
   it("is unchanged since a person read it", () => {
     const now = current()[locale];
     const changed = Object.entries(reviewed[locale]).filter(([key, text]) => key in now && now[key] !== text);
