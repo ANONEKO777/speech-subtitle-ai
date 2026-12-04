@@ -29,6 +29,9 @@ const targetText = (target: Target, t: Translate, locale: Locale) => {
   return target.experimental ? t("import.targetExperimental", { name }) : name;
 };
 
+/** Longer than the longest real label ("Traditional Chinese (experimental)", 34 characters): the closed picker cuts it, so the full name goes in its tooltip. */
+const CUT_AT = 40;
+
 /**
  * The language the subtitles are translated into. One the backend has not judged says so in its option.
  * A video language with one target only (a mixed talk) has nothing to pick, so it shows the name as text and gives the room back to the path box.
@@ -37,11 +40,12 @@ export function TargetPick({ busy, targets, target, onTarget }: TargetProps) {
   const { t, locale } = useT();
   const chosen = targets.find((t) => t.code === target);
   const experimental = chosen?.experimental === true;
+  const chosenText = chosen ? targetText(chosen, t, locale) : target;
   if (targets.length < 2) {
     return (
       <span className="source-pick target-pick target-fixed" data-testid="target-lang" data-experimental={experimental} title={t("import.targetTitle")}>
         <span className="collapsible">{t("import.target")}</span>
-        <span>{chosen ? targetText(chosen, t, locale) : target}</span>
+        <span>{chosenText}</span>
       </span>
     );
   }
@@ -52,6 +56,7 @@ export function TargetPick({ busy, targets, target, onTarget }: TargetProps) {
         data-testid="target-lang"
         data-experimental={experimental}
         aria-label={t("import.targetAria")}
+        title={chosenText.length > CUT_AT ? chosenText : undefined}
         value={target}
         disabled={busy}
         onChange={(e) => onTarget(e.target.value)}

@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+import pytest
 from manage_support import Rig
 
 from backend.manager.profiles import WHISPER_TURBO
@@ -58,6 +59,32 @@ def test_a_running_self_test_holds_the_install_until_it_ends(rig: Rig) -> None:
     release.set()
     runner.join(10)
     assert replies == [200]
+    assert _work(rig) == []
+
+
+def test_a_self_test_refused_while_busy_holds_nothing(rig: Rig) -> None:
+    rig.jobs.running = True
+
+    reply = rig.client.post("/api/runtimes/selftest")
+
+    assert reply.status_code == 409
+    assert [n["code"] for n in reply.json()["notices"]] == ["manage.busy.selftest"]
+    rig.jobs.running = False
+    assert rig.ctx.selftest.running is False
+    assert _work(rig) == []
+
+
+def test_a_self_test_that_raises_ends_its_hold(rig: Rig) -> None:
+    rig.install_profile("gpu-24gb")
+
+    def boom(stage: str, program: Path, model: Path, device: Any, timeout_s: float) -> str:
+        raise RuntimeError("the probe failed")
+
+    rig.probe = boom
+    with pytest.raises(RuntimeError):
+        rig.client.post("/api/runtimes/selftest")
+
+    assert rig.ctx.selftest.running is False
     assert _work(rig) == []
 
 

@@ -45,6 +45,17 @@ describe("the language of the subtitles", () => {
     expect((screen.getByTestId("target-lang") as HTMLSelectElement).dataset["experimental"]).toBe("true");
   });
 
+  it("gives the full name as a tooltip only when the name is longer than any real one, since the closed picker cuts it", () => {
+    const long = "Brazilian Portuguese of the Far Northern Coastline and the Islands of the Amazon Delta Region";
+    const named = [...targets, { code: "xx", name: long, nativeName: long, experimental: false }];
+
+    const { rerender } = render(<TargetPick busy={false} targets={named} target="xx" onTarget={() => undefined} />);
+    expect((screen.getByTestId("target-lang") as HTMLSelectElement).title).toBe(long);
+
+    rerender(<TargetPick busy={false} targets={named} target="ko" onTarget={() => undefined} />);
+    expect((screen.getByTestId("target-lang") as HTMLSelectElement).title).toBe("");
+  });
+
   it("is plain text when the video language has one target only, as a mixed talk has, so it takes no room for a choice", () => {
     render(<TargetPick busy={false} targets={targets.slice(0, 1)} target="zh-TW" onTarget={() => undefined} />);
     const fixed = screen.getByTestId("target-lang");

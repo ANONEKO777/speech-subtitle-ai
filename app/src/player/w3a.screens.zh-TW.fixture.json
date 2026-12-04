@@ -470,7 +470,7 @@
     "attrs": []
    },
    "loop A": {
-    "text": "A 點 0:20",
+    "text": "已設定 A 點 0:20",
     "attrs": []
    },
    "loop A-B": {
@@ -482,23 +482,23 @@
     "attrs": []
    },
    "offset later": {
-    "text": "字幕 +0.1 秒",
+    "text": "字幕時間 +0.1 秒",
     "attrs": []
    },
    "offset later again": {
-    "text": "字幕 +0.2 秒",
+    "text": "字幕時間 +0.2 秒",
     "attrs": []
    },
    "offset earlier": {
-    "text": "字幕 +0.1 秒",
+    "text": "字幕時間 +0.1 秒",
     "attrs": []
    },
    "offset earlier, below zero": {
-    "text": "字幕 +0.0 秒",
+    "text": "字幕時間 +0.0 秒",
     "attrs": []
    },
    "offset earlier, further below zero": {
-    "text": "字幕 −0.1 秒",
+    "text": "字幕時間 −0.1 秒",
     "attrs": []
    },
    "next subtitle": {
@@ -974,7 +974,7 @@
     "attrs": []
    },
    "with a queue, recent and all": {
-    "text": "播放佇列1A talk with a very long title that keeps going and going on the same line.mp42b.mp43gone最近開啟A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔所有影片全部加入佇列A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔c.mp4—Chinese",
+    "text": "播放佇列1A talk with a very long title that keeps going and going on the same line.mp42b.mp43gone最近開啟A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔所有影片全部加入播放佇列A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔c.mp4—Chinese",
     "attrs": [
      "aria-label=播放佇列",
      "aria-label=移出播放佇列",
@@ -1006,7 +1006,7 @@
     ]
    },
    "without a queue": {
-    "text": "最近開啟A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔所有影片全部加入佇列A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔c.mp4—Chinese",
+    "text": "最近開啟A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔所有影片全部加入播放佇列A talk with a very long title that keeps going and going on the same line.mp410:00日文影片ChineseKoreanb.mp410:00日英混合Chinese找不到影片檔c.mp4—Chinese",
     "attrs": [
      "aria-label=最近開啟",
      "title=A talk with a very long title that keeps going and going on the same line.mp4",

@@ -2053,6 +2053,11 @@ header:has(.settings) .field input {
   column-gap: var(--space-3);
 }
 
+/* the player's path box is narrow at 960 px, so the long Japanese placeholder ends in an ellipsis and not in a cut character */
+:root:lang(ja) .field input {
+  text-overflow: ellipsis;
+}
+
 /* narrow window: the toolbar stays on one row. Collapsed words stay as tooltips and accessible names. */
 @media (max-width: 1150px) {
   header {
@@ -2849,6 +2854,12 @@ header:has(.settings) .field input {
   field-sizing: content;
   width: auto;
   min-width: 92px;
+}
+
+/* a name the backend sends that is longer than any real one ends in an ellipsis instead of pushing the toolbar wider */
+.source-pick.target-pick select {
+  max-width: 240px;
+  text-overflow: ellipsis;
 }
 
 .target-pick select[data-experimental="true"] {

@@ -22,6 +22,12 @@ fn backend_info(state: tauri::State<'_, BackendState>) -> Option<Backend> {
     state.ready()
 }
 
+/// Why the backend did not start or ended, when the window was not listening yet to `backend-failed`.
+#[tauri::command]
+fn backend_failure(state: tauri::State<'_, BackendState>) -> Option<Said> {
+    state.failure()
+}
+
 const MEDIA: [&str; 9] = ["mp4", "mkv", "mov", "webm", "m4v", "avi", "mp3", "wav", "m4a"];
 
 /// Paths the user chose in the native dialog, which this process opened itself.
@@ -221,7 +227,7 @@ pub fn run() {
         .manage(Picked::default())
         .manage(updater::Pending::default())
         .manage(Folders::new(folders::user_data()))
-        .invoke_handler(tauri::generate_handler![backend_info, pick_video, allow_video, save_export, pick_folder, open_folder, open_url, pick_videos, updater::update_build_info, updater::update_check, updater::update_download, updater::update_install])
+        .invoke_handler(tauri::generate_handler![backend_info, backend_failure, pick_video, allow_video, save_export, pick_folder, open_folder, open_url, pick_videos, updater::update_build_info, updater::update_check, updater::update_download, updater::update_install])
         .setup(|app| {
             sidecar::start(app.handle().clone());
             Ok(())
