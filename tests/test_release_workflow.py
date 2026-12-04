@@ -70,19 +70,76 @@ def _value(lines: list[str], indent: str, key: str) -> str | None:
 
 
 def _reads_secrets(line: str) -> bool:
-    """Whether the line reads the secrets context: secrets.X, secrets['X'] or toJSON(secrets)."""
-    return re.search(r"\bsecrets\s*[.\[)]", line) is not None
+    """Whether the line reads the secrets context: secrets.X, secrets['X'] or toJSON(secrets), in
+    any letter case, as GitHub reads context names."""
+    return re.search(r"\bsecrets\s*[.\[)]", line, re.IGNORECASE) is not None
+
+
+def _reading_secrets() -> dict[str, list[str]]:
+    jobs = {name: job for name, job in _jobs().items() if any(_reads_secrets(s) for s in job)}
+    assert jobs, "no job reads the signing secrets"
+    return jobs
+
+
+def _commands() -> list[str]:
+    """Each shell command in release.yml, continuation lines joined and runs of spaces made one."""
+    text = re.sub(r"[\\`]\n", " ", "\n".join(_lines()))
+    return [" ".join(part.split()) for part in re.split(r"\n|;|&&|\$\(", text) if part.strip()]
+
+
+# The only `gh` calls the workflow may make: a read through the API, and creating the release.
+ALLOWED_GH = r"gh (release create |api (?!.*\s(-[XfF]|--method|--field|--raw-field|--input)))"
 
 
 def test_the_release_is_a_draft_of_a_tag_that_exists() -> None:
-    text = " ".join(_lines()).replace("\\ ", " ")
-    commands = text.split("gh release create")[1:]
-    assert commands, "release.yml creates no release"
-    for command in commands:
-        assert re.search(r"\s--draft(\s|$)", command), "the release must stay a draft"
-        assert re.search(r"\s--verify-tag(\s|$)", command), "the release must name an existing tag"
-    assert not re.search(r"--draft=|draft\W*(=|:)\W*false", text, re.IGNORECASE), "undrafts"
-    assert "gh release edit" not in text, "only the operator publishes the draft"
+    commands = _commands()
+    creates = [c for c in commands if "gh release create " in c]
+    assert creates, "release.yml creates no release"
+    for create in creates:
+        assert re.search(r"\s--draft(\s|$)", create), "the release must stay a draft"
+        assert re.search(r"\s--verify-tag(\s|$)", create), "the release must name an existing tag"
+    for call in (found.group() for c in commands for found in re.finditer(r"\bgh\s.*", c)):
+        assert re.match(ALLOWED_GH, call), f"only the operator changes a release: {call}"
+    text = "\n".join(commands)
+    assert not re.search(r"draft[\"']?\s*=|draft\W*:\W*false", text, re.IGNORECASE), "undrafts"
+
+
+def test_only_a_tag_push_drafts_a_release() -> None:
+    assert _value(_jobs()["draft"], JOB_KEY, "if") == PUSH_ONLY
+
+
+def test_only_the_draft_job_may_write() -> None:
+    assert _blocks(_lines(), 0)["permissions"] == ["permissions: {}"]
+    for name, job in _jobs().items():
+        granted = _blocks(job, 4).get("permissions", [])
+        if name == "draft":
+            assert granted == ["    permissions:", "      contents: write"]
+        else:
+            assert not any("write" in line for line in granted), name
+
+
+# `!cancelled()` lets a pull request build with the tests skipped, so the results are checked here.
+SIGNING_IF = (
+    "${{ !cancelled() && needs.version.result == 'success'"
+    " && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}"
+)
+
+
+def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
+    tests = _jobs()["tests"]
+    assert _value(tests, JOB_KEY, "if") == PUSH_ONLY
+    assert _value(tests, JOB_KEY, "uses") == "./.github/workflows/ci.yml"
+    for name, job in _reading_secrets().items():
+        assert "tests" in re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or ""), name
+        assert _value(job, JOB_KEY, "if") == SIGNING_IF, name
+
+
+def test_every_action_is_pinned_to_a_commit() -> None:
+    used = [action for line in _lines() for action in re.findall(r"\buses\s*:\s*([^\s,}]+)", line)]
+    assert used
+    for action in used:
+        pinned = re.fullmatch(r"[\w.-]+(/[\w.-]+)+@[0-9a-f]{40}", action)
+        assert pinned or action.startswith("./"), action
 
 
 def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:
@@ -111,10 +168,8 @@ def test_only_jobs_in_the_release_environment_see_the_secrets() -> None:
     top = _blocks(_lines(), 0)
     outside = [line for key, lines in top.items() if key != "jobs" for line in lines]
     assert not [line for line in outside if _reads_secrets(line)]
-    assert not [line for line in _lines() if re.search(r"secrets:\s*inherit", line)]
-    seeing = {name: job for name, job in _jobs().items() if any(_reads_secrets(s) for s in job)}
-    assert seeing, "no job reads the signing secrets"
-    for name, job in seeing.items():
+    assert not [line for line in _lines() if re.search(r"secrets:\s*inherit", line, re.IGNORECASE)]
+    for name, job in _reading_secrets().items():
         environment = _value(job, JOB_KEY, "environment")
         push_job = _value(job, JOB_KEY, "if") == PUSH_ONLY
         assert environment == RELEASE_ON_PUSH or (push_job and environment == "release"), name
