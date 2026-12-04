@@ -11,6 +11,7 @@ use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 use crate::notice::{self, Said, Template};
 use crate::platform;
+use crate::sidecar::{self, BackendState};
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 /// A download is cut off when no data arrives for this long. The whole transfer has no limit, so a
@@ -86,7 +87,13 @@ fn build_info(os: platform::Os, current: String) -> BuildInfo {
 #[tauri::command]
 pub async fn update_check<R: Runtime>(app: AppHandle<R>, pending: tauri::State<'_, Pending>) -> Result<Checked, Said> {
     ensure_supported()?;
-    let mut builder = app.updater_builder().timeout(CHECK_TIMEOUT);
+    let handle = app.clone();
+    // The updater runs this once the installer is on disk, just before it asks Windows to start it.
+    // It replaces the plugin's own step there, which hides every window although that start can fail.
+    let mut builder = app
+        .updater_builder()
+        .timeout(CHECK_TIMEOUT)
+        .on_before_exit(move || handle.state::<BackendState>().stop());
     if let Some(url) = endpoint_override()? {
         builder = builder.endpoints(vec![url]).map_err(failed)?;
     }
@@ -146,20 +153,31 @@ async fn stalled(last_data: &Mutex<Instant>, limit: Duration) {
     }
 }
 
-/// Starts the downloaded installer, which closes this app. The backend is stopped first.
+/// Starts the downloaded installer, which closes this app. The backend runs until the installer is
+/// about to start (see `update_check`), and is started again when that start fails.
 #[tauri::command]
-pub fn update_install(app: AppHandle, pending: tauri::State<'_, Pending>) -> Result<(), Said> {
+pub fn update_install<R: Runtime>(app: AppHandle<R>, pending: tauri::State<'_, Pending>) -> Result<(), Said> {
     let slot = pending.0.lock().map_err(Said::plain)?;
     let Some(Staged { update, bytes: Some(bytes) }) = slot.as_ref() else {
         return Err(notice::UPDATE_NOT_DOWNLOADED.say());
     };
-    app.state::<crate::sidecar::BackendState>().stop();
-    update.install(bytes).map_err(failed)
+    update.install(bytes).map_err(|error| {
+        sidecar::revive(&app);
+        failed(error)
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A test program that builds the mock app imports `TaskDialogIndirect`, which only version 6 of
+    /// the common controls has. This asks the linker for the manifest line the app itself gets from
+    /// tauri-build; without it Windows does not start the test program (0xc0000139).
+    #[cfg(all(windows, target_env = "msvc"))]
+    #[used]
+    #[link_section = ".drectve"]
+    static COMMON_CONTROLS: [u8; 168] = *b" /MANIFESTDEPENDENCY:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\" ";
 
     #[test]
     fn each_library_failure_gets_its_own_sentence_without_the_library_wording() {
@@ -199,6 +217,67 @@ mod tests {
         assert_eq!(info(platform::Os::Windows), serde_json::json!({ "supported": true, "current": "0.2.0" }));
         assert_eq!(info(platform::Os::MacOs), serde_json::json!({ "supported": false, "current": "0.2.0" }));
         assert_eq!(info(platform::Os::Other), serde_json::json!({ "supported": false, "current": "0.2.0" }));
+    }
+
+    /// A throwaway key, and its signature of `NOT_A_PROGRAM` as version 9.9.0 (`tests/minisign_support.py`).
+    #[cfg(windows)]
+    const TEST_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IFgKUldRUklqTkVWV1ozaU9wS2JHUGluRklLdnZWUWV4TXV4Zm1WUjNhdXZyNTdra0llNm1rVVJ0SXMK";
+    #[cfg(windows)]
+    const TEST_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUklqTkVWV1ozaUJqQjZoKzRKK1JHL3RnTkl5VFpQZUgvOWN6L2hMWjVWQngrSm82Uzk3YVBzQS81bm9XbFg5bTRZS3J2c3d4V3M0RmIyZURXckUzWXpZSW81bElaRXdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxCWZpbGU6eAl2ZXJzaW9uOjkuOS4wCkdrQlg0Sm1ITUl6UnhCZmQ4ZWhkWGpBRFZERlgyN1lrQXdORXNFQzFQNlkyOUNEZkUxSkhTbEc4VUF2ekMvVDZVTzFVdDZ1aFlOejhValdnZXRNVUFBPT0K";
+    #[cfg(windows)]
+    const NOT_A_PROGRAM: &[u8] = b"signed, but not a program";
+
+    /// An update server with one release, 9.9.0, on this machine. Returns the address of its `latest.json`.
+    #[cfg(windows)]
+    fn serve_a_release() -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let latest = serde_json::json!({
+            "version": "9.9.0",
+            "platforms": { "windows-x86_64": { "signature": TEST_SIGNATURE, "url": format!("{base}/setup.exe") } },
+        })
+        .to_string();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().map_while(Result::ok) {
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") && matches!(stream.read(&mut byte), Ok(1)) {
+                    request.push(byte[0]);
+                }
+                let body = if request.starts_with(b"GET /latest.json ") { latest.as_bytes() } else { NOT_A_PROGRAM };
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+                let _ = stream.write_all(body);
+            }
+        });
+        format!("{base}/latest.json")
+    }
+
+    /// The updater refuses the download as it unpacks it, so nothing is written and nothing starts.
+    #[cfg(windows)]
+    #[test]
+    fn an_install_that_fails_before_the_installer_is_about_to_start_leaves_the_backend_running() {
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        let config = serde_json::json!({ "pubkey": TEST_PUBKEY, "endpoints": [serve_a_release()], "dangerousInsecureTransportProtocol": true });
+        context.config_mut().plugins.0.insert("updater".into(), config);
+        let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .manage(Pending::default())
+            .manage(BackendState::holding_a_process())
+            .build(context)
+            .unwrap();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async {
+            update_check(handle.clone(), handle.state::<Pending>()).await.map(drop).unwrap();
+            update_download(handle.state::<Pending>()).await.unwrap();
+        });
+
+        let refused = update_install(handle.clone(), handle.state::<Pending>()).unwrap_err();
+
+        let ended = handle.state::<BackendState>().ended();
+        handle.state::<BackendState>().stop();
+        assert_eq!(refused.notices[0].code, "shell.update.incomplete");
+        assert!(!ended, "the backend was stopped for an installer that never started");
     }
 
     #[test]
