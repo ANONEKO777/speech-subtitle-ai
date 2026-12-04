@@ -93,6 +93,20 @@ describe("the last ask before the installer", () => {
     expect(screen.getByTestId<HTMLButtonElement>("update-banner-install").disabled).toBe(true);
   });
 
+  it("shows the work a later poll reports instead of the unanswered click's reason", async () => {
+    const ask = vi.fn<AskBackend>().mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("500")).mockResolvedValue(["download"]);
+    render(<Window ask={ask} section />);
+    await settle();
+    click("update-banner-install");
+    await settle();
+    expect(screen.getByTestId("update-banner-blocked").textContent).toBe(UNSURE_ZH);
+    await act(() => new Promise((r) => setTimeout(r, WORK_POLL_MS + 100)));
+    expect(screen.getByTestId("update-banner-blocked").textContent).toContain("正在下載");
+    expect(screen.getByTestId("update-install-blocked").textContent).toContain("正在下載");
+    expect(screen.getByTestId<HTMLButtonElement>("update-banner-install-now").disabled).toBe(true);
+    expect(update.updateInstall).not.toHaveBeenCalled();
+  });
+
   it("says why in English, and on the settings page too", async () => {
     vi.mocked(update.updateCheck).mockResolvedValue({ state: "upToDate", current: "0.1.0" });
     render(
