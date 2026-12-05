@@ -85,6 +85,7 @@
       "endpoints": [
         "https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest/download/latest.json"
       ],
+      "requireSignedVersion": true,
       "windows": {
         "installMode": "passive"
       }
