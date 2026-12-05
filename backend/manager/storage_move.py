@@ -97,6 +97,11 @@ class MoveRunner:
         files = installed_models(self._registry, source)
         if not files:
             raise noticed(MoveError, notices.MOVE_NO_MODELS(folder=str(source)))
+        for model_id, path, _size in files:
+            dest = target / model_id / path.name
+            if _same_file_by_another_name(path, dest):
+                said = notices.MOVE_SAME_DIRECTORY(target=str(dest.parent), source=str(path.parent))
+                raise noticed(MoveError, said)
         clash = [m for m, p, s in files if _foreign(p, s, target / m / self._file_of(m))]
         if clash:
             raise noticed(MoveError, notices.MOVE_CLASH(target=str(target), models=clash))
@@ -192,6 +197,19 @@ class MoveRunner:
                 write.write(block)
                 self._set(bytes_done=self.status().bytes_done + len(block))
         os.replace(part, dest)
+
+
+def _same_file_by_another_name(source: Path, dest: Path) -> bool:
+    """Whether `dest` is `source` itself, so that removing the original would remove what was
+    moved: both names are in one directory, however its path is written (a long-path prefix, a
+    network share of this machine, a junction), or `dest` is a symbolic link to `source`. A hard
+    link in another directory, as an earlier run that stopped leaves, is a second name that
+    outlives the first."""
+    if not dest.parent.is_dir():
+        return False
+    if os.path.samefile(source.parent, dest.parent):
+        return True
+    return dest.is_symlink() and dest.exists() and os.path.samefile(source, dest)
 
 
 def _foreign(source: Path, size: int, dest: Path) -> bool:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -635,6 +636,21 @@ def _plan(
     return keys, fresh
 
 
+def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
+    """A run deletes the files of a step whose key changed and writes over the others. Refuse,
+    before anything is touched, when one of them is the input, or when `folder` is no project yet
+    and holds one of them, which makes it the person's own."""
+    written = (n for spec in STEPS for n in (*spec.outputs(settings), *spec.partials(settings)))
+    held = [name for name in dict.fromkeys(written) if (folder / name).exists()]
+    if video.exists() and any(os.path.samefile(video, folder / name) for name in held):
+        said = notices.RUN_INPUT_IS_OUTPUT(input=str(video), folder=str(folder))
+    elif held and not (folder / PROJECT_JSON).is_file():
+        said = notices.RUN_FOLDER_NOT_A_PROJECT(folder=str(folder), files=held)
+    else:
+        return
+    raise PipelineError(Step.AUDIO, said.message) from noticed(ValueError, said)
+
+
 def save_edited_cues(folder: Path, cues: Sequence[Cue], lang: Language) -> None:
     """Store cues a person corrected in `lang`: its translated cue file, every export built from
     it, and the export step's time in `project.json`, where `lang` becomes the active language.
@@ -658,6 +674,9 @@ def run(
 ) -> RunReport:
     """Bring `folder` up to date for `video`. Running again with nothing changed does no work.
 
+    Raises `PipelineError` before touching anything when a file the run writes is not its own to
+    write (`_refuse_to_destroy`).
+
     A step runs when it is not done under its current key, when a file it writes is missing, or
     when a step it reads ran in this call. When the key changed, its old files, and the partial
     files a resume would trust, are deleted before the new key is recorded. A step that stops
@@ -666,6 +685,7 @@ def run(
     """
     started = time.perf_counter()
     stop = cancel or threading.Event()
+    _refuse_to_destroy(video, folder, settings)
     store = _Store(folder, video)
     fingerprint = _video_fingerprint(video)
 
