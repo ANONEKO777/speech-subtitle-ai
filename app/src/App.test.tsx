@@ -46,15 +46,18 @@ const languages = {
       available: true,
       targets: [target("zh-TW", "Traditional Chinese", "繁體中文（台灣）"), target("en", "English", "English"), target("ko", "Korean", "한국어", true)],
     },
+    { code: "zh", available: true, default_target: "en", targets: [target("ko", "Korean", "한국어", true), target("en", "English", "English")] },
   ],
 };
+/** The video language of the project the fake backend holds. */
+let spoken = "ja";
 const steps = (lang: string) => ({ [lang]: { translate: { status: "done" } } });
 const project = (id: string) => ({
   id,
   video_path: `C:/invented/${id}.mp4`,
   active_job: null,
   active_lang: "zh-TW",
-  source_lang: "ja",
+  source_lang: spoken,
   steps: { translate: { status: "done" } },
   languages: { ...steps("zh-TW"), ...steps("en") },
   failed_cues: {},
@@ -75,6 +78,7 @@ const reply = (path: string, method: string): unknown => {
 };
 
 beforeEach(() => {
+  spoken = "ja";
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   batch = EMPTY_BATCH;
@@ -216,6 +220,26 @@ describe("adding a subtitle language to the open project", () => {
   it("is not blocked by a job of this video that has not started", async () => {
     batch = { ...EMPTY_BATCH, loaded: true, items: [item({ state: "queued", step: null })] };
     expect(((await openProject()) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("a translated Chinese project", () => {
+  const jobs = () => vi.mocked(fetch).mock.calls.filter(([url, init]) => String(url).endsWith("/jobs") && init?.method === "POST");
+
+  it("plays when imported with English picked, and adds a language as Chinese", async () => {
+    spoken = "zh";
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+    const add = await screen.findByTestId("add-target");
+    expect(jobs()).toEqual([]);
+
+    fireEvent.click(add);
+    fireEvent.click(screen.getByTestId("add-target-ko"));
+
+    await waitFor(() => expect(jobs()).toHaveLength(1));
+    expect(jobs()[0]?.[1]?.body).toBe('{"source_lang":"zh","target_lang":"ko"}');
   });
 });
 
