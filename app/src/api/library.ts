@@ -1,6 +1,7 @@
 import { ApiError, type Backend, asRecord, base, call } from "./client";
 import { type SourceLang, parseSourceLang } from "./sourceLang";
 import { type Said, saidField } from "../i18n/said";
+import { STEPS, type Step } from "../progress/job";
 
 export interface LibraryItem {
   readonly id: string;
@@ -14,6 +15,26 @@ export interface LibraryItem {
   readonly openedAtMs: number;
 }
 
+/** A video a run started on that has no translation yet: the app was closed in the middle, or the run failed. */
+export interface UnfinishedItem {
+  readonly id: string;
+  readonly videoPath: string;
+  readonly title: string;
+  readonly exists: boolean;
+  readonly sourceLang: SourceLang;
+  /** The language the run was translating into. */
+  readonly target: string;
+  /** The first step that did not finish. */
+  readonly step: Step;
+}
+
+export interface Projects {
+  readonly items: readonly LibraryItem[];
+  readonly unfinished: readonly UnfinishedItem[];
+}
+
+export const NO_PROJECTS: Projects = { items: [], unfinished: [] };
+
 export interface Playback {
   readonly positionS: number;
   readonly durationS: number;
@@ -24,27 +45,47 @@ export const NO_PLAYBACK: Playback = { positionS: 0, durationS: 0, offsetMs: 0 }
 
 const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
-export async function fetchLibrary(b: Backend): Promise<LibraryItem[]> {
-  const list = asRecord(await call(b, "/api/projects"))?.["projects"];
+export async function fetchLibrary(b: Backend): Promise<Projects> {
+  const body = asRecord(await call(b, "/api/projects"));
+  const list = body?.["projects"];
   if (!Array.isArray(list)) throw new ApiError(500, "unexpected library reply");
-  return list.flatMap((item): LibraryItem[] => {
-    const o = asRecord(item);
-    if (typeof o?.["id"] !== "string" || typeof o["video_path"] !== "string") return [];
-    const langs = Array.isArray(o["langs"]) ? o["langs"].filter((l): l is string => typeof l === "string") : [];
-    return [
-      {
-        id: o["id"],
-        videoPath: o["video_path"],
-        title: typeof o["title"] === "string" ? o["title"] : o["id"],
-        exists: o["exists"] === true,
-        langs,
-        sourceLang: parseSourceLang(o["source_lang"]),
-        durationS: num(o["duration_s"]),
-        positionS: num(o["position_s"]),
-        openedAtMs: num(o["opened_at_ms"]),
-      },
-    ];
-  });
+  const unfinished = Array.isArray(body?.["unfinished"]) ? (body["unfinished"] as unknown[]) : [];
+  return {
+    items: list.flatMap((item): LibraryItem[] => {
+      const o = asRecord(item);
+      if (typeof o?.["id"] !== "string" || typeof o["video_path"] !== "string") return [];
+      const langs = Array.isArray(o["langs"]) ? o["langs"].filter((l): l is string => typeof l === "string") : [];
+      return [
+        {
+          id: o["id"],
+          videoPath: o["video_path"],
+          title: typeof o["title"] === "string" ? o["title"] : o["id"],
+          exists: o["exists"] === true,
+          langs,
+          sourceLang: parseSourceLang(o["source_lang"]),
+          durationS: num(o["duration_s"]),
+          positionS: num(o["position_s"]),
+          openedAtMs: num(o["opened_at_ms"]),
+        },
+      ];
+    }),
+    unfinished: unfinished.flatMap((item): UnfinishedItem[] => {
+      const o = asRecord(item);
+      const step = STEPS.find((s) => s === o?.["step"]);
+      if (typeof o?.["id"] !== "string" || typeof o["video_path"] !== "string" || typeof o["target_lang"] !== "string" || !step) return [];
+      return [
+        {
+          id: o["id"],
+          videoPath: o["video_path"],
+          title: typeof o["title"] === "string" ? o["title"] : o["id"],
+          exists: o["exists"] === true,
+          sourceLang: parseSourceLang(o["source_lang"]),
+          target: o["target_lang"],
+          step,
+        },
+      ];
+    }),
+  };
 }
 
 const playback = (body: unknown): Playback => {

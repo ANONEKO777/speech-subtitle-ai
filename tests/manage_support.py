@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api import downloads, inventory, models, profile, runtimes, settings
-from backend.api.deps import locked_path_response, noticed_http_error
+from backend.api.deps import noticed_http_error, os_error_response
 from backend.core.notices import Notice
 from backend.manager import registry
 from backend.manager.context import ManagerContext, build_context
@@ -101,7 +101,7 @@ class Rig:
             fetch_remote=self.fetch_remote,
         )
         app = FastAPI()
-        app.add_exception_handler(OSError, locked_path_response)
+        app.add_exception_handler(OSError, os_error_response)
         app.add_exception_handler(StarletteHTTPException, noticed_http_error)
         app.state.manager = self.ctx
         app.state.jobs = self.jobs

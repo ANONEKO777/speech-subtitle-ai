@@ -107,6 +107,7 @@ function parseHardware(raw: unknown): Hardware {
     platform: str(o, "platform"),
     chip: strOrNull(o, "chip"),
     gpuName: strOrNull(o, "gpu_name"),
+    ...(o["gpu_probe_failed"] === true ? { gpuUnchecked: true } : {}),
     vramMib: numOrNull(o, "vram_mib"),
     driverVersion: strOrNull(o, "driver_version"),
     ramMib: numOrNull(o, "ram_mib"),

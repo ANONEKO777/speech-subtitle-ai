@@ -517,7 +517,9 @@ def serve(out: Path, work: Callable[[ChatFn], None]) -> None:
         log_path=out / f"llama-server-{os.getpid()}.log",
         ctx=8192,
     ) as running:
-        config = LlmConfig(running.base_url, "local", extra_body={**NO_THINK, "seed": LLM_SEED})
+        config = LlmConfig(
+            running.base_url, "local", running.api_key, extra_body={**NO_THINK, "seed": LLM_SEED}
+        )
         work(json_chat(config))
 
 
