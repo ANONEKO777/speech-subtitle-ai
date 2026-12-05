@@ -12,8 +12,9 @@ starts the backend inside it with the environment the window gives it and an emp
 reads the Models page and licence answers, downloads the speech model through the app, runs a whole
 job (the bundled whisper-cli transcribes; a stand-in on this machine plays the translator, so no
 translation quality is judged), burns Traditional Chinese and Japanese subtitles with the bundled
-FFmpeg, decodes AV1, VP9 and HEVC, opens the window, reads the first-run page from a photograph of
-the screen, and ends the window. `--out` receives report.txt and the pictures. Exit status 1 when a required check failed.
+FFmpeg, decodes AV1, VP9 and HEVC, runs whisper-cli on its own with Metal and on the processor,
+opens the window, reads the first-run page from a photograph of the screen, and ends the window.
+`--out` receives report.txt and the pictures. Exit status 1 when a required check failed.
 """
 
 from __future__ import annotations
