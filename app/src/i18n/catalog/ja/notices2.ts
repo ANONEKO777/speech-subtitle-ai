@@ -109,7 +109,7 @@ export const notices2 = {
   "notice.service.dataInUse": "別のアプリウィンドウかそのバックグラウンドサービスがフォルダー {folder} を使用中です。それを閉じてから、アプリを開き直してください",
   "notice.move.sameDirectory": "{target} と {source} は別の書き方をした同じフォルダーです。何も移動していません",
   "notice.storage.setAside": "{file} を読み込めなかったため {moved} に移動し、既定の設定を使います。モデルフォルダーは既定の場所に戻り、ダウンロードミラーも未設定です。モデルフォルダーを移動していた場合は、「設定」でもう一度選んでください。理由：{error}",
-  "notice.queue.setAside": "処理キュー {file} が壊れていたため {moved} に移動し、新しい空のキューを作りました。プロジェクトと字幕に影響はありません。待機中だった動画はもう一度追加してください。理由：{error}",
+  "notice.queue.setAside": "バッチ {file} が壊れていたため {moved} に移動し、新しい空のバッチを作りました。プロジェクトと字幕に影響はありません。待機中だった動画はもう一度追加してください。理由：{error}",
   "notice.run.folderNotAProject": "{folder} には project.json がないのに {files} がすでにあります。実行するとこれらが置き換えられるため、何もしませんでした。空のフォルダーかプロジェクトフォルダーを選んでください。",
   "notice.run.inputIsOutput": "{input} はこの実行で {folder} に書き出すファイルの一つのため、何もしませんでした。別のプロジェクトフォルダーを選んでください。",
   "notice.refuse.keyForOtherAddress": "保存されているクラウドの API キーは {url} 用に入力されたものではないため、そこへは送信しません。「設定」でこのアドレス用のキーを入力し直してください",

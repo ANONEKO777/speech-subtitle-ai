@@ -39,7 +39,7 @@ export const wizard = {
   "wizard.others.three": "三",
   "wizard.profiles": "配置方案",
   "wizard.recommendedTag": "推荐",
-  "wizard.mayNotFit": "本机性能可能不足",
+  "wizard.mayNotFit": "本机显存或内存可能不够",
   "wizard.assets.download": "将下载的组件",
   "wizard.assets.build": "需要自行构建的组件",
   "wizard.assets.both": "需要下载或自行构建的组件",

@@ -108,7 +108,7 @@ export const notices = {
   "notice.selftest.asrFailed": "语音识别（{runtime}）：{detail}",
   "notice.selftest.asrNote": "已对一秒静音完成语音识别",
   "notice.selftest.cudaSeen": "llama-server 检测到 CUDA 设备",
-  "notice.selftest.exited": "{program} 异常退出（代码 {code}）：{output}",
+  "notice.selftest.exited": "{program} 异常退出（退出代码 {code}）：{output}",
   "notice.selftest.exitedSilent": "{program} 异常退出（退出代码 {code}），没有任何输出",
   "notice.selftest.failed": "自检未通过（{failures}）。",
   "notice.selftest.fellBackPassed": "GPU 后端失败（{failures}），已改用 CPU 后端。CPU 自检通过。",

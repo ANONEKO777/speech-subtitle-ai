@@ -39,7 +39,7 @@ export const wizard = {
   "wizard.others.three": "3",
   "wizard.profiles": "プロファイル",
   "wizard.recommendedTag": "おすすめ",
-  "wizard.mayNotFit": "性能不足の可能性",
+  "wizard.mayNotFit": "メモリ不足の可能性",
   "wizard.assets.download": "ダウンロードする項目",
   "wizard.assets.build": "自分でビルドする項目",
   "wizard.assets.both": "ダウンロードまたはビルドする項目",

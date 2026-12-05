@@ -21,7 +21,7 @@ export const hardware = {
   "hw.profiles": "プロファイル",
   "hw.inUse": "使用中",
   "hw.recommendedTag": "おすすめ",
-  "hw.mayNotFit": "性能不足の可能性",
+  "hw.mayNotFit": "メモリ不足の可能性",
   "hw.useActive": "使用中",
   "hw.use": "このプロファイルを使う",
   "hw.auto": "自動に戻す：ハードウェアに合ったおすすめのプロファイルを使う",

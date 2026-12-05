@@ -262,5 +262,6 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | translate again without recognizing again | 不重新进行语音识别 | 音声認識は再実行しません | zh-CN: not 重跑. |
 | something is required first | 请先…，才能… | 先に… | zh-CN: not 要先…. |
 | check a connection | 检查网络连接 | | zh-CN: 确认 is the Taiwan use. |
+| may not fit this computer | 本机显存或内存可能不够 | メモリ不足の可能性 | The check compares only video memory or unified memory, so no wording about speed. |
 | mixed-language video | 日语与英语混合 | 日本語と英語が混在する動画 | The picker's words, also in backend sentences. |
 | count of models and items | 个, 项 | 件 | |
