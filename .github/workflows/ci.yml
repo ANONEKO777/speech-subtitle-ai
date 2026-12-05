@@ -100,7 +100,7 @@ jobs:
             echo "ok: $f"
           done
       - name: Mac code paths
-        run: uv run pytest tests/test_macos_*.py tests/test_parent_watch.py tests/test_process_guard.py
+        run: uv run pytest tests/test_macos_*.py tests/test_parent_watch.py tests/test_process_guard.py tests/test_service_lock.py
       - name: Preflight (read-only; its verdict about this runner is informational)
         run: |
           set +e

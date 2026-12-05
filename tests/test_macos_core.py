@@ -20,9 +20,11 @@ import pytest
 
 from backend.core import audio, fonts, process_guard, render
 from backend.core.fonts import FontMissing, burn_font, fonts_for, macos_coverage, target_font
+from backend.core.languages import DEFAULT_FONT, LANGUAGES, Wrap
 from backend.core.languages import get as get_language
 from backend.core.model import Cue
 from backend.core.notices import notices_of
+from backend.core.source_langs import get_source
 
 windows_host = pytest.mark.skipif(
     sys.platform != "win32", reason="asserts what the real Windows host does"
@@ -80,6 +82,8 @@ def collection(fonts_: list[tuple[list[str], list[tuple[int, int]]]]) -> bytes:
 HANGUL = [(0xAC00, 0xD7A3)]
 KANA_KANJI = [(0x3040, 0x30FF), (0x4E00, 0x9FFF)]
 CYRILLIC = [(0x0400, 0x04FF)]
+ARIAL_LIKE = [(0x20, 0x24F), (0x300, 0x36F), (0x1E00, 0x206F)]
+"""Latin letters with their marks, Vietnamese ones included, and general punctuation."""
 
 
 def folder_with(tmp_path: Path, **files: bytes) -> str:
@@ -243,7 +247,7 @@ def test_the_families_are_mapped_for_a_mac_and_left_alone_for_windows() -> None:
         "Meiryo",
         "MS Gothic",
     )
-    assert fonts_for(["Microsoft JhengHei"], "darwin") == ("PingFang TC",)
+    assert fonts_for(["Microsoft JhengHei"], "darwin") == ("Heiti TC",)
     assert fonts_for(["Malgun Gothic"], "darwin") == ("Apple SD Gothic Neo",)
     assert fonts_for(["Arial"], "darwin") == ("Arial",)
     assert fonts_for(["Yu Gothic", "Meiryo", "MS Gothic"], "darwin") == (
@@ -254,11 +258,137 @@ def test_the_families_are_mapped_for_a_mac_and_left_alone_for_windows() -> None:
     )
 
 
-def test_the_default_chinese_font_on_a_mac_is_pingfang_with_no_lookup(as_mac: None) -> None:
+def test_the_default_chinese_font_on_a_mac_is_heiti_with_no_lookup(as_mac: None) -> None:
     def boom(_chars: Any) -> Any:
         raise AssertionError("no lookup for the default font")
 
-    assert target_font(cues("x", "en", "你好"), get_language("zh-TW"), boom) == "PingFang TC"
+    assert target_font(cues("x", "en", "你好"), get_language("zh-TW"), boom) == "Heiti TC"
+
+
+@pytest.mark.parametrize(("code", "family"), [("ja", "Hiragino Sans"), ("zh-CN", "Heiti SC")])
+def test_japanese_and_simplified_chinese_on_a_mac_get_their_own_letter_forms(
+    as_mac: None, code: str, family: str
+) -> None:
+    assert (
+        target_font(cues("x", "en", "字"), get_language(code), lambda _c: lambda _f: None) == family
+    )
+
+
+LATIN_TARGETS = sorted(
+    code for code, lang in LANGUAGES.items()
+    if lang.fonts == (DEFAULT_FONT,) and lang.wrap is Wrap.SPACES
+)  # fmt: skip
+
+
+def arial_here(tmp_path: Path) -> fonts.Lookup:
+    folder = folder_with(tmp_path, **{"Arial.ttf": sfnt(["Arial"], ARIAL_LIKE)})
+    return lambda chars: macos_coverage(chars, [folder])
+
+
+@pytest.mark.parametrize("code", LATIN_TARGETS)
+def test_a_translation_in_latin_letters_burns_in_arial_on_a_mac(
+    code: str, tmp_path: Path, as_mac: None
+) -> None:
+    said = cues("x", "en", "Đây là “tiếng Việt”…")
+
+    assert target_font(said, get_language(code), arial_here(tmp_path)) == "Arial"
+
+
+@pytest.mark.parametrize("text", ["We reached 東京 at noon.", "Hello 안녕", "とても good"])
+def test_a_latin_translation_with_a_letter_arial_lacks_stays_in_heiti_tc(
+    text: str, tmp_path: Path, as_mac: None
+) -> None:
+    """On the runner, libass found no font to fall back to from Arial for kanji: empty boxes."""
+    said = cues("x", "ja", text)
+
+    assert target_font(said, get_language("en"), arial_here(tmp_path)) == "Heiti TC"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["We arrived.\u3000Then we left.", "Đã đến\u3000nơi"],
+    ids=["ascii apart from the space", "Vietnamese"],
+)
+def test_a_wide_space_that_arial_lacks_keeps_a_latin_translation_out_of_arial_on_a_mac(
+    text: str, tmp_path: Path, as_mac: None
+) -> None:
+    said = cues("x", "ja", text)
+
+    assert target_font(said, get_language("en"), arial_here(tmp_path)) == "Heiti TC"
+
+
+def test_a_space_that_arial_has_leaves_a_latin_translation_in_arial_on_a_mac(
+    tmp_path: Path, as_mac: None
+) -> None:
+    said = cues("x", "en", "Ça va\u00a0? Très bien\u202f!")
+
+    assert target_font(said, get_language("fr"), arial_here(tmp_path)) == "Arial"
+
+
+@pytest.mark.parametrize(
+    ("code", "text"),
+    [("vi", "Đã đến\u3000nơi"), ("vi", "OK\u3000OK"), ("ru", "привет\u3000мир")],
+)
+@pytest.mark.parametrize("source", ["en", "ja"])
+def test_a_route_that_names_arial_does_not_pick_it_for_a_wide_space_on_a_mac(
+    code: str, text: str, source: str, tmp_path: Path, as_mac: None
+) -> None:
+    lang = get_language(code)
+    screen = get_source(source).toward(lang).screen
+    folder = folder_with(tmp_path, **{"Arial.ttf": sfnt(["Arial"], ARIAL_LIKE + CYRILLIC)})
+
+    found = target_font(
+        cues("x", source, text),
+        lang,
+        lambda chars: macos_coverage(chars, [folder]),
+        wanted=screen.fonts if screen else (),
+    )
+
+    assert found == "Heiti TC"
+
+
+@windows_host
+def test_a_wide_space_changes_no_font_on_windows(tmp_path: Path) -> None:
+    folder = folder_with(tmp_path, **{"Arial.ttf": sfnt(["Arial"], CYRILLIC)})
+
+    found = target_font(
+        cues("x", "en", "привет\u3000мир"),
+        get_language("ru"),
+        lambda chars: macos_coverage(chars, [folder]),
+    )
+
+    assert found == "Arial"
+
+
+def test_a_latin_translation_stays_in_heiti_tc_on_a_mac_where_arial_is_not_found(
+    tmp_path: Path, as_mac: None
+) -> None:
+    folder = folder_with(tmp_path)
+
+    found = target_font(
+        cues("x", "en", "Đây"), get_language("vi"), lambda chars: macos_coverage(chars, [folder])
+    )
+
+    assert found == "Heiti TC"
+
+
+def test_a_translation_in_plain_ascii_burns_in_arial_on_a_mac_with_no_lookup(as_mac: None) -> None:
+    def boom(_chars: Any) -> Any:
+        raise AssertionError("no lookup for plain ASCII")
+
+    assert target_font(cues("x", "ja", "We arrived."), get_language("en"), boom) == "Arial"
+
+
+def test_the_latin_targets_are_the_ones_this_file_means() -> None:
+    assert LATIN_TARGETS == ["de", "en", "es", "fr", "id", "it", "pt", "vi"]
+
+
+@windows_host
+@pytest.mark.parametrize("code", ["ja", "zh-CN", "vi", "en"])
+def test_these_translations_on_windows_keep_the_default_font(code: str) -> None:
+    assert target_font(cues("x", "en", "字"), get_language(code), lambda _c: lambda _f: None) == (
+        "Microsoft JhengHei"
+    )
 
 
 @windows_host

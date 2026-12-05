@@ -61,6 +61,8 @@ export const hardware = {
   "localBuild.elsewhere": "Not built by the app. It was found in a PATH or Homebrew folder. The app will not delete it; remove it yourself if you want it gone.",
   "localBuild.noUpdate": "Runtimes you build yourself have no update check. To get a newer version, run {script} again.",
   "localBuild.elsewhereNoUpdate": "No update check",
+  "bundled.noUpdate": "No update check of its own. A newer app brings a newer one.",
+  "bundled.text": "Comes with the app. Nothing to install.",
   "download.state.queued": "Waiting",
   "download.state.resumed": "Downloading (resumed)",
   "download.state.downloading": "Downloading",

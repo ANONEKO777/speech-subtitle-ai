@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Backend } from "../api/client";
 import { useT } from "../i18n/I18nProvider";
-import { fetchLicenses } from "../manage/api";
+import { fetchFfmpegInApp, fetchLicenses } from "../manage/api";
 import { ExternalLink } from "../manage/ExternalLink";
 import { isMacShell } from "../platform";
 import { shortVersion } from "../manage/format";
@@ -16,7 +16,35 @@ const FFMPEG_LEGAL_URL = "https://ffmpeg.org/legal.html";
 const LGPL_URL = "https://spdx.org/licenses/LGPL-3.0-or-later.html";
 const AGPL_URL = "https://spdx.org/licenses/AGPL-3.0-or-later.html";
 
-function BundledNotice() {
+const LGPL21_URL = "https://spdx.org/licenses/LGPL-2.1-or-later.html";
+
+/** What the Mac app says about FFmpeg: its own copy when the app carries one, else the one the person
+ * installed (a build run from the source code). Nothing until the backend has answered. */
+function MacFfmpegNotice({ backend }: { backend: Backend }) {
+  const { t } = useT();
+  const [inApp, setInApp] = useState<boolean | null>(null);
+  useEffect(() => {
+    void fetchFfmpegInApp(backend).then(setInApp, () => setInApp(null));
+  }, [backend]);
+  if (inApp === null) return null;
+  return inApp ? (
+    <p data-testid="ffmpeg-notice">
+      {t("lic.ffmpegInApp.a")}
+      <ExternalLink href={LGPL21_URL}>LGPL-2.1-or-later</ExternalLink>
+      {t("lic.ffmpegInApp.b")}
+      <ExternalLink href={FFMPEG_SOURCE_URL}>{FFMPEG_SOURCE_LABEL}</ExternalLink>
+      {t("lic.ffmpegInApp.c")}
+    </p>
+  ) : (
+    <p data-testid="ffmpeg-notice">
+      {t("lic.ffmpegMac.a")}
+      <ExternalLink href={FFMPEG_LEGAL_URL}>ffmpeg.org/legal.html</ExternalLink>
+      {t("lic.ffmpegMac.b")}
+    </p>
+  );
+}
+
+function BundledNotice({ backend }: { backend: Backend }) {
   const { t } = useT();
   return (
     <div className="note" data-testid="bundled-notice">
@@ -29,11 +57,7 @@ function BundledNotice() {
         </ExternalLink>
       </p>
       {isMacShell() ? (
-        <p data-testid="ffmpeg-notice">
-          {t("lic.ffmpegMac.a")}
-          <ExternalLink href={FFMPEG_LEGAL_URL}>ffmpeg.org/legal.html</ExternalLink>
-          {t("lic.ffmpegMac.b")}
-        </p>
+        <MacFfmpegNotice backend={backend} />
       ) : (
         <p data-testid="ffmpeg-notice">
           {t("lic.ffmpeg.a")}
@@ -64,7 +88,7 @@ export function LicensesSection({ backend }: { backend: Backend }) {
           <p className="muted">{t("lic.hint")}</p>
         </div>
       </div>
-      <BundledNotice />
+      <BundledNotice backend={backend} />
       {error && (
         <p className="note bad" role="alert">
           {word(error, locale)}

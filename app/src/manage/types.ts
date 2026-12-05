@@ -39,6 +39,8 @@ export interface Asset {
   readonly localBuild: boolean;
   /** A local build found on PATH or in Homebrew: `path` says where. The app does not own it and refuses to delete it. */
   readonly foundOutsideRuntimes: boolean;
+  /** A program that came inside the app: nothing to download, build or delete. */
+  readonly bundled: boolean;
 }
 
 export interface Inventory {

@@ -24,6 +24,7 @@ const asset = (over: Partial<Asset> = {}): Asset => ({
   licenseUrl: "https://x",
   localBuild: false,
   foundOutsideRuntimes: false,
+  bundled: false,
   ...over,
 });
 const job = (state: DownloadJob["state"]): DownloadJob => ({
@@ -59,6 +60,7 @@ describe("row actions", () => {
 
   it("offers nothing for a program found on PATH or in Homebrew, because the app will not delete it", () => {
     expect(rowActions(asset({ type: "runtime", localBuild: true, foundOutsideRuntimes: true, state: "installed" }), undefined)).toEqual([]);
+    expect(rowActions(asset({ type: "runtime", localBuild: true, bundled: true, state: "installed" }), undefined)).toEqual([]);
   });
 
   it("offers only cancel while a job runs", () => {
