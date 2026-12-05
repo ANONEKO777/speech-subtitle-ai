@@ -18,7 +18,7 @@ from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Word
 from backend.core.notices import Template, noticed
 from backend.core.pipeline import LlmSession, Ports, ProgressCb, Settings
-from backend.core.source_langs import UnknownSource, default_target, get_source
+from backend.core.source_langs import UnknownSource, default_engine, default_target, get_source
 from backend.core.summarize import summary_chat
 from backend.core.translate import BATCH_SIZE, GlossaryEntry, glossary_for
 from backend.core.vad import Chunk
@@ -57,7 +57,8 @@ class SettingsError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class Request:
-    engine: str = AUTO_ENGINE
+    engine: str = ""
+    """Empty takes the source's own default, so after construction it is always a name."""
     asr_bin: Path | None = None
     asr_model: Path | None = None
     aligner: Path | None = None
@@ -81,6 +82,8 @@ class Request:
     """Leave the characters of the talk, and of the glossary, as they are."""
 
     def __post_init__(self) -> None:
+        if not self.engine:
+            object.__setattr__(self, "engine", default_engine(self.source_lang))
         if not self.target_lang:
             object.__setattr__(self, "target_lang", default_target(self.source_lang))
 
@@ -269,6 +272,7 @@ def resolve(
     def split_vad(wav: Path) -> list[Chunk]:
         return vad.split_at_pauses(wav, vad_path) if mixed else vad.split(wav, vad_path)
 
+    reply_tokens = get_source(request.source_lang).reply_tokens
     opener: Callable[[threading.Event], AbstractContextManager[LlmSession]]
     if request.llm.startswith(("http://", "https://")):
         config = _remote_config(request)
@@ -276,7 +280,7 @@ def resolve(
 
         @contextmanager
         def open_remote(cancel: threading.Event) -> Generator[LlmSession]:
-            yield LlmSession(json_chat(config), summary_chat(config))
+            yield LlmSession(json_chat(config, reply_tokens), summary_chat(config))
 
         opener = open_remote
     else:
@@ -298,7 +302,7 @@ def resolve(
                 config = LlmConfig(
                     running.base_url, "local", extra_body={**NO_THINK, "seed": LLM_SEED}
                 )
-                yield LlmSession(json_chat(config), summary_chat(config))
+                yield LlmSession(json_chat(config, reply_tokens), summary_chat(config))
 
         opener = open_local
     try:

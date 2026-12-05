@@ -23,9 +23,8 @@ from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE
 from backend.core.notices import UNKNOWN_PROJECT, VIDEO_GONE, noticed
 from backend.core.projects import UnknownProject
-from backend.core.source_langs import default_target, get_source
+from backend.core.source_langs import default_engine, default_target, get_source
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
-from backend.engines.table import AUTO_ENGINE
 from backend.manager.profiles import QWEN3_8B
 
 router = APIRouter(prefix="/api", tags=["jobs"])
@@ -42,7 +41,8 @@ class JobBody(BaseModel):
     did not change are skipped, so there is no list of steps to pick."""
 
     model_config = ConfigDict(extra="forbid")
-    engine: str = AUTO_ENGINE
+    engine: str | None = None
+    """None is the source's own default."""
     llm: str = QWEN3_8B
     llm_model: str | None = None
     cpu: bool = False
@@ -81,7 +81,7 @@ class JobBody(BaseModel):
 
     def options(self) -> JobOptions:
         return JobOptions(
-            self.engine,
+            self.engine or default_engine(self.source_lang),
             self.llm,
             self.llm_model,
             self.cpu,

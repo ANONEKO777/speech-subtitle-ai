@@ -133,6 +133,11 @@ class SourceLanguage:
     script: Conversion | None = None
     """The characters the recognised text is rewritten in before it is cut into cues, unless the
     job keeps the recogniser's own. None leaves it as it was recognised."""
+    engine: str = "whispercpp"
+    """The speech recognition engine a job gets when it names none (`default_engine`). "auto" lets
+    the profile of the machine pick one."""
+    reply_tokens: int | None = None
+    """The most tokens a reply to a translation request may have, or None for no limit."""
     screen: Screen | None = None
     """How the translated subtitles go on screen, for a route that cuts them into screens."""
 
@@ -376,6 +381,8 @@ _CHINESE_BEFORE_ITS_TARGETS = SourceLanguage(
     rejects_bare_punctuation=True,
     home=zh_routes.HOME_TARGET,
     script=TRADITIONAL,
+    engine="auto",
+    reply_tokens=2048,
 )
 """What a Mandarin talk is whatever it is translated into. Its home target is a row of
 `zh_routes` like the others, so the fields that change with the target are filled from there."""
@@ -413,6 +420,11 @@ SOURCES: Mapping[str, SourceLanguage] = MappingProxyType(
 def default_target(source: str) -> str:
     """The language a job on speech in `source` translates into when it names none."""
     return get_source(source).home
+
+
+def default_engine(source: str) -> str:
+    """The speech recognition engine a job on speech in `source` uses when it names none."""
+    return get_source(source).engine
 
 
 def is_spaced(code: str) -> bool:

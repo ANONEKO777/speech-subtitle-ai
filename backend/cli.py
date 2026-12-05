@@ -63,11 +63,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--engine",
-        default=AUTO_ENGINE,
         help=f"speech recognition engine: {', '.join(ENGINE_ALIASES)} or a full engine id "
-        f"(default: {AUTO_ENGINE}, which is whisper.cpp large-v3-turbo, except that a talk in "
-        "zh uses crispasr where the 24 GB profile has it installed). A talk in ja+en always uses "
-        "crispasr",
+        "(default: whispercpp, whisper.cpp large-v3-turbo). A talk in zh defaults to "
+        f"{AUTO_ENGINE}, which is whispercpp except that crispasr is used where the 24 GB profile "
+        "has it installed. A talk in ja+en always uses crispasr",
     )
     parser.add_argument(
         "--llm",
@@ -205,7 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     folder: Path = args.project or video.with_suffix(".vst")
     try:
         request = Request(
-            engine=args.engine,
+            engine=args.engine or "",
             asr_bin=args.asr_bin,
             asr_model=args.asr_model,
             aligner=args.aligner,
