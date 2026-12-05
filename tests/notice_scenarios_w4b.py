@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import stat
 import subprocess
 import sys
 import tarfile
@@ -373,6 +374,16 @@ def _downloads(found: dict[str, Entry], tmp: Path) -> None:
     disk("locked", PermissionError(13, "denied", "/vst/llama-server.exe"))
     disk("lockedMoving", PermissionError(13, "denied", "/vst/runtime", None, "/vst/runtime.old"))
     disk("lockedUnknown", PermissionError(13, "denied"))
+    sealed = tmp / "sealed.exe"
+    sealed.write_bytes(b"x")
+    sealed.chmod(stat.S_IREAD)
+    try:
+        disk("readOnly", PermissionError(13, "denied", str(sealed)))
+    finally:
+        sealed.chmod(stat.S_IREAD | stat.S_IWRITE)
+    found["download.readOnly"] = _replaced(
+        found["download.readOnly"], str(sealed), "/vst/llama-server.exe"
+    )
     disk("writeFailed", OSError(28, "No space left on device"))
 
     def held(src: object, _dst: object) -> None:

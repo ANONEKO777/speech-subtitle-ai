@@ -26,6 +26,7 @@ export const notices = {
   "notice.download.noEntryPoint": "压缩包中没有 {file}",
   "notice.download.noSpace": "{folder} 的磁盘空间不足：还需要 {needed}，目前仅剩 {free}。",
   "notice.download.rangeRefused": "服务器拒绝续传，重新下载",
+  "notice.download.readOnly": "{path} 是只读文件。请在文件的“属性”中取消勾选“只读”，然后重试。",
   "notice.download.unsafeLink": "压缩包中有不安全的链接：{name} -> {target}",
   "notice.download.unsafeLinkEntry": "压缩包中有不安全的链接：{name}",
   "notice.download.unsafePath": "压缩包中有不安全的路径：{name}",

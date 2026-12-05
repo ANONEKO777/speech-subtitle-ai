@@ -25,6 +25,7 @@ export const notices = {
   "notice.download.noEntryPoint": "壓縮檔裡沒有 {file}",
   "notice.download.noSpace": "{folder} 的磁碟空間不足：還需要 {needed}，目前只剩 {free}。",
   "notice.download.rangeRefused": "伺服器拒絕續傳，重新下載",
+  "notice.download.readOnly": "{path} 是唯讀檔案。請在檔案的「內容」中取消勾選「唯讀」，然後再試一次。",
   "notice.download.unsafeLink": "壓縮檔裡有不安全的連結：{name} -> {target}",
   "notice.download.unsafeLinkEntry": "壓縮檔裡有不安全的連結：{name}",
   "notice.download.unsafePath": "壓縮檔裡有不安全的路徑：{name}",

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# It fails whenever an anchor is gone, which every mutation makes happen, so no run counts it.
+ANCHOR_TEST = "tests/test_mutation_anchors.py"
 TARGET = ROOT / "backend" / "core" / "subtitle_io.py"
 MODEL = ROOT / "backend" / "core" / "model.py"
 
@@ -76,14 +78,14 @@ MUTATIONS = [
     Mutation(
         "VTT &amp; unescaped first, so references decode twice",
         TARGET,
-        "return _HTML_CHAR_REF.sub(lambda ref: html.unescape(ref.group()), untagged).strip()",
-        'return html.unescape(untagged.replace("&amp;", "&")).strip()',
+        "decoded = _HTML_CHAR_REF.sub(lambda ref: html.unescape(ref.group()), untagged)",
+        'decoded = html.unescape(untagged.replace("&amp;", "&"))',
     ),
     Mutation(
         "VTT bare ampersand decoded like a reference",
         TARGET,
-        "return _HTML_CHAR_REF.sub(lambda ref: html.unescape(ref.group()), untagged).strip()",
-        "return html.unescape(untagged).strip()",
+        "decoded = _HTML_CHAR_REF.sub(lambda ref: html.unescape(ref.group()), untagged)",
+        "decoded = html.unescape(untagged)",
     ),
     Mutation(
         "VTT strips every tag-like span",
@@ -125,8 +127,11 @@ MUTATIONS = [
 
 
 def killing_tests() -> list[str] | None:
+    """Runs the suite. None when it passed, else the tests that failed or raised. The list is empty
+    when pytest ended without naming one, which says nothing about the mutation."""
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE"]
     run = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rf", "--maxfail=50"],
+        [*command, "--maxfail=50", f"--ignore={ANCHOR_TEST}"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -134,7 +139,15 @@ def killing_tests() -> list[str] | None:
     )
     if run.returncode == 0:
         return None
-    return [line.split(" - ")[0] for line in run.stdout.splitlines() if line.startswith("FAILED ")]
+    named = [
+        line.split(" - ")[0].split(" ", 1)[1]
+        for line in run.stdout.splitlines()
+        if line.startswith(("FAILED ", "ERROR ")) and "::" in line
+    ]
+    if not named:
+        print(f"pytest exited {run.returncode} and named no test. Its output ended:")
+        print(*(run.stdout + run.stderr).splitlines()[-15:], sep="\n")
+    return named
 
 
 def main() -> int:
@@ -153,8 +166,11 @@ def main() -> int:
             if failed is None:
                 print(f"SURVIVED  {mutation.name}")
                 survivors += 1
+            elif not failed:
+                print(f"NO RESULT {mutation.name}: pytest failed and named no test")
+                survivors += 1
             else:
-                print(f"killed    {mutation.name} ({len(failed)} failing, e.g. {failed[0][7:]})")
+                print(f"killed    {mutation.name} ({len(failed)} failing, e.g. {failed[0]})")
     finally:
         for path, data in originals.items():
             path.write_bytes(data)

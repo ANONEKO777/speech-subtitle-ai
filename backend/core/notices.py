@@ -448,6 +448,11 @@ UNPACK_HELD = _template(
     target="text",
     seconds="text",
 )
+READ_ONLY = _template(
+    "download.readOnly",
+    "{path} is read-only. Clear the read-only setting in its properties, then try again.",
+    path="text",
+)
 DISK_WRITE_FAILED = _template("download.writeFailed", "disk write failed: {error}", error="text")
 DOWNLOAD_INTERRUPTED = _template(
     "download.interrupted",

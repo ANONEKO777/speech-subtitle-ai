@@ -38,10 +38,12 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
     "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
     "download.heldHint": "F3: new, as above",
+    "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
     ...ADDED_BY_F1,
-    "noticeWord.apple-cpu":"P67: a profile reads as its name (as profile.name.*), not as its id",
+    "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
+    "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-8gb": "P67: a profile reads as its name, not as its id",
@@ -87,6 +89,10 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
   ".add-target-list": {
     body: "overflow-y: auto;",
     reason: "J9: as above, for the menu of languages a project can still take",
+  },
+  ".editor p.editor-error": {
+    body: "overflow-wrap: anywhere;",
+    reason: "H1: a refused save names a file path, which pushed the time fields and the text box out of the side panel",
   },
   ".field input": {
     body: "text-overflow: ellipsis;",
