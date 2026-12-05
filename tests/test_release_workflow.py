@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -499,6 +500,19 @@ def test_build_refuses_to_run_with_the_updater_key_in_its_environment(
     assert "build.ps1 runs without the updater key" in result.stdout + result.stderr
     assert not (root / "installer" / "build").exists(), "it stopped before it did anything"
     assert "not-a-real-key" not in result.stdout + result.stderr
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the stand-in uv is a .cmd file")
+def test_build_names_an_uv_too_old_for_the_pinned_python(tmp_path: Path) -> None:
+    root = _checkout(tmp_path, "build.ps1", "release-sums.ps1", "python.json", "ffmpeg.json")
+    (tmp_path / "uv.cmd").write_text("@echo uv 0.8.3 (stand-in)\n", encoding="ascii")
+    path = f"{tmp_path}{os.pathsep}{os.environ['PATH']}"
+    # A home of its own: build.ps1 puts ~/.cargo/bin first on PATH.
+    env = {"PATH": path, "USERPROFILE": str(tmp_path), "HOME": str(tmp_path)}
+    result = _run_script(root / "installer" / "build.ps1", [], env)
+    assert result.returncode != 0
+    assert "uv self update" in result.stdout + result.stderr
+    assert not (root / "installer" / "build").exists(), "it stopped before it did anything"
 
 
 def _signing_checkout(tmp_path: Path) -> tuple[Path, Path, dict[str, str], Signer]:

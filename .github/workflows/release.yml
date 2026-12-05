@@ -175,8 +175,9 @@ jobs:
           python scripts/check_release_files.py dist $env:VERSION --pubkey "$dir/key.pub"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           # Installed copies trust the release key alone, so this signature must not pass for it.
-          python scripts/check_release_files.py dist $env:VERSION
-          if ($LASTEXITCODE -ne 1) { throw "a throwaway signature was not refused against tauri.conf.json (exit $LASTEXITCODE)" }
+          $refusal = "$(python scripts/check_release_files.py dist $env:VERSION 2>&1)"
+          if ($LASTEXITCODE -ne 1 -or $refusal -notmatch 'trusts key') { throw "tauri.conf.json's key did not refuse the throwaway signature (exit $LASTEXITCODE): $refusal" }
+          Write-Host "Refused, as it must be: $refusal"
           exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push'

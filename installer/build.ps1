@@ -27,7 +27,11 @@ $ProgressPreference = 'SilentlyContinue'
 . "$PSScriptRoot/release-sums.ps1"
 $pin = Get-Content "$PSScriptRoot/python.json" -Raw | ConvertFrom-Json
 $python = @()
-if (-not $AnyPython) { $python = @('--python', $pin.python, '--python-preference', 'only-managed') }
+if (-not $AnyPython) {
+    $uv = (uv --version) -replace '^uv (\S+).*', '$1'
+    if ([version]$uv -lt [version]$pin.uv) { throw "uv $uv does not know the Python installer/python.json pins: run 'uv self update $($pin.uv)', or pass -AnyPython for a local trial build" }
+    $python = @('--python', $pin.python, '--python-preference', 'only-managed')
+}
 
 # FFmpeg from BtbN's builds, the LGPL variant (no x264, no x265, no nonfree), pinned by hash in
 # installer/ffmpeg.json. BtbN deletes daily autobuild tags after a few weeks and keeps the month-end
