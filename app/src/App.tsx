@@ -276,7 +276,9 @@ export function App() {
       try {
         await allowVideo(videoPath);
         const project = await createProject(backend, videoPath);
-        const plan = planImport(project, chosen, wanted, languageSet);
+        // A language list that has not arrived yet would let a pick through that the video language cannot be translated into.
+        const known = languageSet.languages.length > 0 ? languageSet : await fetchLanguageSet(backend, t);
+        const plan = planImport(project, chosen, wanted, known);
         if (plan.kind === "play") {
           const differs = chosen !== null && chosen.lang !== project.source.lang;
           const notice = differs ? t("app.playedDirectly", { source: sourceLabel(project.source.lang, t) }) : null;

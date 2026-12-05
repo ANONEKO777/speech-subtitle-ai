@@ -56,10 +56,10 @@ const project = (id: string) => ({
   id,
   video_path: `C:/invented/${id}.mp4`,
   active_job: null,
-  active_lang: "zh-TW",
+  active_lang: spoken === "zh" ? "en" : "zh-TW",
   source_lang: spoken,
   steps: { translate: { status: "done" } },
-  languages: { ...steps("zh-TW"), ...steps("en") },
+  languages: spoken === "zh" ? steps("en") : { ...steps("zh-TW"), ...steps("en") },
   failed_cues: {},
 });
 const cue = { id: 1, start_ms: 0, end_ms: 1000, src: "こんにちは。", lang: "ja", zh: "你好。", en: "こんにちは。" };
@@ -240,6 +240,24 @@ describe("a translated Chinese project", () => {
 
     await waitFor(() => expect(jobs()).toHaveLength(1));
     expect(jobs()[0]?.[1]?.body).toBe('{"source_lang":"zh","target_lang":"ko"}');
+  });
+
+  it("plays when imported before the language list has arrived", async () => {
+    spoken = "zh";
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let held = false;
+    vi.mocked(fetch).mockImplementation((url, init) => {
+      if (held || !String(url).endsWith("/api/languages")) return answer(url, init);
+      held = true;
+      return new Promise<Response>(() => undefined);
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    pick("source-lang", "zh");
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+    await screen.findByTestId("add-target");
+    expect(jobs()).toEqual([]);
   });
 });
 
