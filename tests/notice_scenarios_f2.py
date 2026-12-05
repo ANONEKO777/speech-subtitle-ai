@@ -20,7 +20,8 @@ from notice_scenarios_f1 import Entry, _entry, _raised  # pyright: ignore[report
 from backend.core import data_lock
 from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderLock
-from backend.core.notices import to_json
+from backend.core.notices import BATCH_BAD_NAME, BATCH_FOLDER_UNREADABLE, to_json
+from backend.core.projects import ProjectStore
 from backend.core.queue_store import open_queue
 from backend.manager.secrets import LLM_KEY
 from backend.manager.storage import set_aside_unreadable_config
@@ -61,16 +62,18 @@ def _a_storage_file_naming_a_relative_folder(found: dict[str, Entry], tmp: Path)
     _problems(found, tmp, log)
 
 
-def _undated(value: Any) -> Any:
-    """The name of a file moved aside carries the time, which no fixture can hold."""
-    return json.loads(re.sub(r"damaged-[0-9]{8}-[0-9]{6}", "damaged-TIME", json.dumps(value)))
+def _steady(value: Any) -> Any:
+    """Without the time in the name of a file moved aside, and the id of a project, which follows
+    its video's path. No fixture can hold either."""
+    text = re.sub(r"damaged-[0-9]{8}-[0-9]{6}", "damaged-TIME", json.dumps(value))
+    return json.loads(re.sub(r"projects/[0-9a-f]{16}", "projects/ID", text))
 
 
 def _problems(found: dict[str, Entry], tmp: Path, log: ProblemLog) -> None:
     for told in log.all():
         first = told[0]
         if first.code in ("storage.partlyKept", "storage.folderLost"):
-            found[first.code] = _undated(_entry(first.message, to_json(told[:1]), tmp))
+            found[first.code] = _steady(_entry(first.message, to_json(told[:1]), tmp))
 
 
 def _denied(*_args: object) -> None:
@@ -93,8 +96,29 @@ def _a_damaged_queue_that_is_held(found: dict[str, Entry], tmp: Path) -> None:
         found["queue.cannotSetAside"] = _raised(opened, tmp)
 
 
+def _projects_that_cannot_be_used(found: dict[str, Entry], tmp: Path) -> None:
+    log = ProblemLog(tmp / "library")
+    store = ProjectStore(tmp / "library" / "projects", log)
+    video = tmp / "talk.mp4"
+    video.write_bytes(b"x")
+    stored = store.create(video)[0].folder / "project.json"
+    stored.write_bytes(b"")
+    store.create(video)
+    [told] = log.all()
+    found["project.setAside"] = _steady(_entry(told[0].message, to_json(told), tmp))
+    stored.write_text('{"schema_version": 99}', encoding="utf-8")
+    found["project.unreadable"] = _steady(_raised(lambda: store.create(video), tmp))
+
+
+def _a_folder_and_a_name_a_batch_cannot_take(found: dict[str, Entry], tmp: Path) -> None:
+    for said in (BATCH_FOLDER_UNREADABLE(error="Access is denied"), BATCH_BAD_NAME()):
+        found[said.code] = _entry(said.message, to_json((said,)), tmp)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
+    _projects_that_cannot_be_used(found, tmp)
+    _a_folder_and_a_name_a_batch_cannot_take(found, tmp)
     _a_key_with_no_recorded_address(found, tmp)
     _a_storage_file_with_a_bad_entry(found, tmp)
     _a_storage_file_naming_a_relative_folder(found, tmp)

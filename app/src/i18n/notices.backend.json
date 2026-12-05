@@ -89,6 +89,10 @@
       "state": "word"
     }
   },
+  "batch.badName": {
+    "english": "the file name holds characters that cannot be stored; rename the file",
+    "params": {}
+  },
   "batch.badOrder": {
     "english": "the order must list each known item once",
     "params": {}
@@ -121,6 +125,12 @@
     "english": "the folder did not answer within {seconds} s",
     "params": {
       "seconds": "text"
+    }
+  },
+  "batch.folderUnreadable": {
+    "english": "the folder could not be read: {error}",
+    "params": {
+      "error": "text"
     }
   },
   "batch.notAFile": {
@@ -938,6 +948,20 @@
     "params": {
       "extension": "text",
       "accepted": "text"
+    }
+  },
+  "project.setAside": {
+    "english": "{file} was damaged, so it was moved to {moved} and a new project was started for the video. The other files in that folder were kept.",
+    "params": {
+      "file": "text",
+      "moved": "text"
+    }
+  },
+  "project.unreadable": {
+    "english": "{file} could not be read and was left as it is: {error}. A newer version of the app may have written it.",
+    "params": {
+      "file": "text",
+      "error": "text"
     }
   },
   "queue.cannotSetAside": {

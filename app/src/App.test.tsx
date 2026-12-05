@@ -147,6 +147,16 @@ describe("a file of the data folder that was set aside at the start", () => {
     await waitFor(() => expect(screen.queryByTestId("problem-banner")).toBeNull());
   });
 
+  it("is said when an import finds such a file while the window is open", async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    problems = [reported];
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+
+    expect((await screen.findByTestId("problem-banner")).textContent).toContain(setAside.zh);
+  });
+
   it("shows nothing when the start went well", async () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());

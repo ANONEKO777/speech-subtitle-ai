@@ -6,8 +6,11 @@ import { word } from "../i18n/notice";
 import type { Said } from "../i18n/said";
 import { dismissProblems, fetchProblems } from "../manage/api";
 
-/** What the backend set aside in the data folder because it could not read it. It stays until dismissed. */
-export function ProblemBanner({ backend }: { backend: Backend }) {
+/**
+ * What the backend set aside because it could not read it. It stays until dismissed. It is asked for
+ * again whenever `after` changes, since opening or queueing a video can set a damaged project aside.
+ */
+export function ProblemBanner({ backend, after }: { backend: Backend; after: string }) {
   const { t, locale } = useT();
   const [problems, setProblems] = useState<readonly Said[]>([]);
 
@@ -20,7 +23,7 @@ export function ProblemBanner({ backend }: { backend: Backend }) {
     return () => {
       alive = false;
     };
-  }, [backend]);
+  }, [backend, after]);
 
   if (problems.length === 0) return null;
   return (

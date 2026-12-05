@@ -140,7 +140,7 @@ def create_app(config: AppConfig) -> FastAPI:
     held = DataFolderLock.acquire(config.user_data)
     problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
-    projects_store = ProjectStore(config.projects_dir or config.user_data / "projects")
+    projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)
     queue_store = open_queue(config.user_data / "queue.db", problems)
     set_aside_unreadable_config(config.user_data, problems)
     burns = BurnBook()

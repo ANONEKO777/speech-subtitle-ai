@@ -32,6 +32,10 @@ const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.storage.folderLost": "F2: a models folder that cannot be kept is named",
   "notice.service.dataUnusable": "F2: a data folder that cannot be locked ends the start with a reason",
   "notice.queue.cannotSetAside": "F2: a damaged queue that cannot be moved ends the start with a reason",
+  "notice.project.setAside": "F2: a damaged project.json is moved aside and the video imports again",
+  "notice.project.unreadable": "F2: a project.json from another version is refused, not touched",
+  "notice.batch.folderUnreadable": "F2: a folder that cannot be listed is named and the rest is queued",
+  "notice.batch.badName": "F2: a name that cannot be stored is skipped",
 };
 
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */

@@ -796,6 +796,12 @@ BATCH_NOT_A_FOLDER = _template("batch.notAFolder", "not a folder")
 BATCH_FOLDER_SLOW = _template(
     "batch.folderSlow", "the folder did not answer within {seconds} s", seconds="text"
 )
+BATCH_FOLDER_UNREADABLE = _template(
+    "batch.folderUnreadable", "the folder could not be read: {error}", error="text"
+)
+BATCH_BAD_NAME = _template(
+    "batch.badName", "the file name holds characters that cannot be stored; rename the file"
+)
 BATCH_NOT_A_FILE = _template("batch.notAFile", "not an existing file with an absolute path")
 BATCH_NOT_MEDIA = _template("batch.notMedia", "not a media file extension")
 BATCH_ALREADY_IN = _template(
@@ -1073,6 +1079,20 @@ PLAYER_VIDEO_GONE = _template(
     "player.videoGone", "the video is not at {path} any more", path="text"
 )
 PLAYER_PAST_END = _template("player.pastEnd", "start_s is past the end of the video")
+PROJECT_SET_ASIDE = _template(
+    "project.setAside",
+    "{file} was damaged, so it was moved to {moved} and a new project was started for the video. "
+    "The other files in that folder were kept.",
+    file="text",
+    moved="text",
+)
+PROJECT_UNREADABLE = _template(
+    "project.unreadable",
+    "{file} could not be read and was left as it is: {error}. A newer version of the app may "
+    "have written it.",
+    file="text",
+    error="text",
+)
 UNKNOWN_PROJECT = _template("player.unknownProject", "unknown project {id}", id="text")
 UNKNOWN_EXPORT = _template("player.unknownExport", "unknown export {id}", id="text")
 

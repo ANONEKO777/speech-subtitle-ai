@@ -9,8 +9,10 @@ files inside belong to the pipeline. This module reads them, and saves corrected
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
+import threading
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass, replace
 from pathlib import Path
@@ -18,6 +20,8 @@ from typing import Literal
 
 from backend.core import cue_edits, notices
 from backend.core.cue_edits import CueProblem
+from backend.core.damaged import ProblemLog, set_aside
+from backend.core.jsontext import parse_json
 from backend.core.languages import ENGLISH, LANGUAGES, get
 from backend.core.model import Cue, FormatError, Project, Step, StepStatus
 from backend.core.notices import noticed
@@ -37,6 +41,8 @@ from backend.core.subtitle_io import (
     write_text_file,
 )
 from backend.core.summarize import ENGLISH_SUMMARY_FILE, Lang
+
+log = logging.getLogger(__name__)
 
 SubFormat = Literal["srt", "vtt", "ass", "json"]
 _ID = re.compile(r"[0-9a-f]{16}")
@@ -61,6 +67,20 @@ _KNOWN_FILES = tuple(
 
 class UnknownProject(LookupError):
     pass
+
+
+class UnreadableProject(UnknownProject):
+    """There is a `project.json` here that this version cannot use. It is left as it is."""
+
+
+def _is_damaged(path: Path) -> bool:
+    """Whether `path` holds no project at all: bytes that are no JSON, or no object with a schema
+    version. A project that another version wrote is not damage."""
+    try:
+        raw = parse_json(read_text_file(path))
+    except ValueError:
+        return True
+    return not isinstance(raw, dict) or "schema_version" not in raw
 
 
 class NotReady(Exception):
@@ -89,19 +109,37 @@ class ProjectInfo:
 
 
 class ProjectStore:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, problems: ProblemLog | None = None) -> None:
         self.root = root
+        self._problems = problems
+        self._creating = threading.Lock()
 
     def create(self, video: Path) -> tuple[ProjectInfo, bool]:
-        """Make the project for `video`, or find it. Returns the project and whether it is new."""
+        """Make the project for `video`, or find it. Returns the project and whether it is new.
+
+        A `project.json` too damaged to read is moved aside, and a new project is started over the
+        files of the folder. One this version cannot use raises `UnreadableProject`."""
         pid = project_id(video)
         folder = self.root / pid
         path = folder / PROJECT_JSON
-        created = not path.is_file()
-        if created:
-            folder.mkdir(parents=True, exist_ok=True)
-            write_text_file(path, render_project(Project(str(video.absolute()))))
-        return self.info(pid), created
+        with self._creating:
+            if path.is_file() and _is_damaged(path):
+                self._set_aside(path)
+            created = not path.is_file()
+            if created:
+                folder.mkdir(parents=True, exist_ok=True)
+                write_text_file(path, render_project(Project(str(video.absolute()))))
+        try:
+            return self.info(pid), created
+        except UnknownProject as exc:
+            said = notices.PROJECT_UNREADABLE(file=str(path), error=str(exc.__cause__))
+            raise noticed(UnreadableProject, said) from exc
+
+    def _set_aside(self, path: Path) -> None:
+        said = notices.PROJECT_SET_ASIDE(file=str(path), moved=str(set_aside(path)))
+        log.warning("%s", said.message)
+        if self._problems:
+            self._problems.add(said)
 
     def folder(self, pid: str) -> Path:
         folder = self.root / pid
