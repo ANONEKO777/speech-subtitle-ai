@@ -215,6 +215,20 @@ def test_a_model_file_that_cannot_be_given_is_refused_with_what_to_do(
         resolve(Request(asr_model=model, user_data=tmp_path / "data"), tmp_path / "project")
 
 
+def test_such_a_model_file_is_not_refused_on_a_mac(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage = Storage(tmp_path / "data")
+    install(storage, WHISPERCPP_ID)
+    binary = engine_paths(WHISPERCPP_ID, storage).binary
+    model = tmp_path / "模型.bin"
+    model.write_bytes(b"x")
+    engine = create_engine(WHISPERCPP_ID, binary, model)
+    monkeypatch.setattr(sys, "platform", "darwin")
+
+    assert engine.is_available()
+
+
 def test_every_file_the_app_downloads_for_an_engine_has_an_ascii_name() -> None:
     """The app's own layout can always be given to a program only while this holds."""
     listed = registry.load()

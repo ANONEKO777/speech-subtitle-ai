@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import sys
 import tempfile
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
@@ -75,7 +76,10 @@ def _argument(path: Path, folder: Path | None) -> str | None:
 
 def unopenable(files: Sequence[Path]) -> Path | None:
     """The first of `files` that no working folder lets a speech program open, or None. It is
-    one with a non-ASCII name of its own, which no file the app downloads has."""
+    one with a non-ASCII name of its own, which no file the app downloads has. Always None off
+    Windows, where a program is given such a path as it is."""
+    if sys.platform != "win32":
+        return None
     folder = _working_folder(files)
     return next((file for file in files if _argument(file, folder) is None), None)
 
