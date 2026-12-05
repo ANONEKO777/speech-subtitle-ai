@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tZhTW } from "../i18n";
 import { BatchPanel } from "./BatchPanel";
-import { EMPTY_BATCH, type Batch, type BatchItem } from "./model";
+import { EMPTY_BATCH, type Batch, type BatchItem, parseItem } from "./model";
 
 const reorder = vi.fn<(ids: readonly string[]) => Promise<unknown>>();
 vi.mock("./api", async (orig) => ({
@@ -74,6 +75,42 @@ describe("dragging a queue row", () => {
     fireEvent.pointerMove(window, { clientY: 140 });
     fireEvent.pointerUp(window, { clientY: 140 });
     expect(reorder).not.toHaveBeenCalled();
+  });
+});
+
+describe("a failed queue row", () => {
+  const onOpen = vi.fn();
+  const show = (over: Partial<BatchItem>) => {
+    cleanup();
+    onOpen.mockReset();
+    const items = [{ ...item("a"), state: "failed", error: { text: "summarize: invented", notices: [] }, ...over } as BatchItem];
+    render(<BatchPanel backend={backend} batch={{ ...batch, items }} languages={[]} onOpen={onOpen} onAdd={() => undefined} onError={() => undefined} />);
+    return screen.getByTestId("qopen-a") as HTMLButtonElement;
+  };
+
+  it("opens when its subtitles are finished, and says the summary is missing", () => {
+    fireEvent.click(show({ subtitlesSummary: "missing" }));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("qstate-a").textContent).toBe(tZhTW("batch.state.noSummary"));
+    expect(screen.getByTestId("qerror-a").textContent).toContain("summarize: invented");
+  });
+
+  it("reads as done, without the old error, once the summary was made", () => {
+    expect(show({ subtitlesSummary: "done" }).disabled).toBe(false);
+    expect(screen.getByTestId("qstate-a").textContent).toBe(tZhTW("batch.state.done"));
+    expect(screen.queryByTestId("qerror-a")).toBeNull();
+  });
+
+  it("takes what the service says about its subtitles", () => {
+    const raw = { id: "a", video_path: "C:/v/a.mp4", target_lang: "zh-TW", state: "failed" };
+    expect(parseItem({ ...raw, subtitles_summary: "missing" })?.subtitlesSummary).toBe("missing");
+    expect(parseItem({ ...raw, subtitles_summary: null })?.subtitlesSummary).toBeUndefined();
+  });
+
+  it("cannot be opened without finished subtitles", () => {
+    expect(show({}).disabled).toBe(true);
+    expect(screen.getByTestId("qstate-a").textContent).toBe(tZhTW("batch.state.failed"));
   });
 });
 

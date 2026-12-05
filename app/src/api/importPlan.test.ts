@@ -22,6 +22,7 @@ const project = (over: Partial<ProjectView>): ProjectView => ({
   translatedLangs: ["zh-TW"],
   sourceLang: "ja",
   failedCues: {},
+  summaryFailed: [],
   ...over,
 });
 

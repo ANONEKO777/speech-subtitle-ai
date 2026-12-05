@@ -62,6 +62,12 @@ const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "errors.backendLost": "F5: the app restarts the service by itself, so the message no longer asks for an app restart",
 };
 
+const ADDED_BY_FU3: Readonly<Record<string, string>> = {
+  "batch.state.noSummary": "FU3: new, a failed batch row whose subtitles are finished",
+  "summary.failed": "FU3: new, the summary tab says that making the summary failed",
+  "app.summaryNotMade": "FU3: new, the player says on opening that the summary failed",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
@@ -69,6 +75,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F1,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
     "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
@@ -88,6 +95,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F1,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
