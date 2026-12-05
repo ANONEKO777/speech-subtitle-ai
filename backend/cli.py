@@ -107,8 +107,8 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CODE",
         help="the language the talk is spoken in: "
         + ", ".join(f"{source.code} ({source.name})" for source in SOURCES.values())
-        + f" (default: {DEFAULT_SOURCE}). Japanese can be translated into Traditional Chinese "
-        "(zh-TW) for now",
+        + f" (default: {DEFAULT_SOURCE}). Japanese can be translated into every other language "
+        "of --lang, a mixed talk into Traditional Chinese (zh-TW) only",
     )
     parser.add_argument(
         "--summary-en", action="store_true", help="also write summary.en.md in English"
