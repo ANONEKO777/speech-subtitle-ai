@@ -70,6 +70,10 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
     body: "text-overflow: ellipsis;",
     reason: "P68: an experimental Chinese target in an English window needs up to 217 px in the 190 px side panel picker; a name that fits draws as before",
   },
+  ".modal select.lang-select": {
+    body: "max-width: 240px; text-overflow: ellipsis;",
+    reason: "F8: a source that cannot be chosen says why in its option, which made each source select of the add dialog up to 643 px and the file names 0 px in English and Japanese; no choosable name is cut",
+  },
   ".target-choice-list": {
     body: "overflow-y: auto;",
     reason: "J9: thirteen languages ran off a 960 by 600 window; a list that fits draws as before",

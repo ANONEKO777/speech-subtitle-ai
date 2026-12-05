@@ -2598,6 +2598,12 @@ header:has(.settings) .field input {
   min-width: 96px;
 }
 
+/* A select is as wide as its longest option, and a source that cannot be chosen says why in its option: without a limit the file names get no width. */
+.modal select.lang-select {
+  max-width: 240px;
+  text-overflow: ellipsis;
+}
+
 .add-empty {
   margin: 0;
   padding: var(--space-5) 0;
