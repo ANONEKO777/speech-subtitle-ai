@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from manage_support import Rig
+from test_runtime_swap import exclusive_lock
 
 from backend.core.subtitle_io import write_text_file
 from backend.manager.download import os_error_said
@@ -180,6 +181,24 @@ def test_a_refused_read_only_file_is_called_read_only_unless_a_program_holds_it(
         target.chmod(stat.S_IREAD | stat.S_IWRITE)
 
     assert said == codes
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows lets a program hold a file alone")
+def test_a_read_only_file_that_cannot_even_be_read_is_not_blamed_on_the_setting(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "old"
+    target.write_bytes(b"old")
+    target.chmod(stat.S_IREAD)
+    try:
+        with exclusive_lock(target), pytest.raises(PermissionError) as refused:
+            target.read_bytes()
+        with exclusive_lock(target):
+            said = os_error_said(refused.value)[1][0]
+    finally:
+        target.chmod(stat.S_IREAD | stat.S_IWRITE)
+
+    assert said.code == "download.locked"
 
 
 def test_a_locked_folder_is_not_called_read_only(tmp_path: Path) -> None:
