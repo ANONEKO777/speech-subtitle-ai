@@ -1,6 +1,6 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { openSeams } from "./seams.mjs";
+import { openSeams, profileSeam } from "./seams.mjs";
 
 describe("open seams", () => {
   it("point both logs into the shots folder by default", () => {
@@ -14,5 +14,17 @@ describe("open seams", () => {
       VST_OPEN_URL_LOG: "x.log",
       VST_OPEN_FOLDER_LOG: "y.log",
     });
+  });
+});
+
+describe("profile seam", () => {
+  it("gives a run on its own data folder a webview profile beside that folder", () => {
+    const env = profileSeam({ VST_USER_DATA: "work/data/" });
+    expect(env).toEqual({ WEBVIEW2_USER_DATA_FOLDER: `${resolve("work/data")}.webview2` });
+  });
+
+  it("keeps a profile the caller chose, and sets none for a run on the default data folder", () => {
+    expect(profileSeam({ VST_USER_DATA: "work/data", WEBVIEW2_USER_DATA_FOLDER: "mine" })).toEqual({});
+    expect(profileSeam({})).toEqual({});
   });
 });

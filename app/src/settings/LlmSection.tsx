@@ -5,7 +5,7 @@ import type { PlainKey } from "../i18n";
 import { useT } from "../i18n/I18nProvider";
 import { fetchSettings, saveLlm, testLlm } from "../manage/api";
 import type { LlmSaved, LlmSource, LlmTest, SettingsView } from "../manage/types";
-import { type LlmDraft, draftFrom, toBody, validateLlm } from "./llm";
+import { type LlmDraft, draftFrom, leavesThisComputer, toBody, validateLlm } from "./llm";
 import { type Said, plainText, said, word } from "../i18n/notice";
 
 const SOURCES: readonly { id: LlmSource; label: PlainKey; hint: PlainKey }[] = [
@@ -140,6 +140,17 @@ export function LlmSection({ backend }: { backend: Backend }) {
 
         {draft.source === "ollama" && (
           <div className="fields">
+            {leavesThisComputer(draft.ollamaUrl) && (
+              <div className="callout warn" role="note" data-testid="ollama-warning">
+                <ShieldAlert className="icon" aria-hidden />
+                <div>
+                  <p>
+                    <strong>{t("llm.leavesTitle")}</strong>
+                  </p>
+                  <p>{t("llm.ollamaElsewhere")}</p>
+                </div>
+              </div>
+            )}
             <Field id="ollama-url" label={t("llm.ollamaUrl")} error={check.errors.ollamaUrl}>
               <input id="ollama-url" className="text-input" data-testid="ollama-url" value={draft.ollamaUrl} onChange={(e) => set({ ollamaUrl: e.target.value })} />
             </Field>
