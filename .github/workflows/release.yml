@@ -1,6 +1,7 @@
-# A v* tag builds the signed Windows installer and opens a draft release; the operator publishes it.
-# A pull request that touches the release files builds an unsigned installer with no secret and
-# keeps it as a workflow artifact. installer/README.md describes both.
+# A v* tag builds the signed Windows installer and the Mac app and opens a draft release; the
+# operator publishes it. A pull request that touches the release files or the app builds both with
+# no secret and keeps the release folder as a workflow artifact. The Mac app is built here, through
+# mac-bundle.yml, and nowhere else on a pull request. installer/README.md describes both.
 name: release
 
 on:
@@ -12,8 +13,11 @@ on:
       - installer/**
       - scripts/version.py
       - scripts/check_release_files.py
-      - app/src-tauri/tauri.conf.json
-      - app/src-tauri/Cargo.toml
+      - scripts/mac_release.py
+      - .github/workflows/mac-bundle.yml
+      - scripts/mac/**
+      - app/src-tauri/**
+      - backend/**
       - app/package.json
       - pyproject.toml
 
@@ -122,9 +126,63 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The disk image and the exact sources of what it carries; a tag compiles them with no cache.
+  mac:
+    needs: [version, tests]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mac-bundle.yml
+    with:
+      fresh: ${{ github.event_name == 'push' }}
+
+  # The folder a release uploads: what the installer job made, with the Mac files added.
+  files:
+    needs: [version, tests, installer, mac]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') && needs.installer.result == 'success' && needs.mac.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-${{ needs.version.outputs.version }}
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-app
+          path: mac/dmg
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-corresponding-source
+          path: mac/sources
+      - name: Add the disk image and the zip of its sources
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python3 -m scripts.mac_release dist "$VERSION" --dmg mac/dmg --sources mac/sources
+      - name: Check the folder of a tag build
+        if: github.event_name == 'push'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python3 scripts/check_release_files.py dist "$VERSION" --mac
+      - name: Check the folder of an unsigned build
+        if: github.event_name == 'pull_request'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python3 scripts/check_release_files.py dist "$VERSION" --unsigned --mac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
   draft:
     if: github.event_name == 'push'
-    needs: [version, installer]
+    needs: [version, files]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -134,7 +192,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: installer-${{ needs.version.outputs.version }}
+          name: release-${{ needs.version.outputs.version }}
           path: dist
       - name: Create the draft release
         env:
@@ -143,8 +201,10 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           NOTES: ${{ needs.version.outputs.notes }}
         run: |
-          INSTALLER=$(python3 scripts/check_release_files.py dist "$VERSION")
-          export INSTALLER
-          envsubst '${INSTALLER} ${NOTES}' < installer/release-notes.md > "$RUNNER_TEMP/notes.md"
+          INSTALLER=$(python3 scripts/check_release_files.py dist "$VERSION" --mac)
+          DMG="Video-Subtitle-Translator_${VERSION}_aarch64.dmg"
+          SOURCES="Video-Subtitle-Translator_${VERSION}_macos-sources.zip"
+          export INSTALLER DMG SOURCES
+          envsubst '${INSTALLER} ${DMG} ${SOURCES} ${NOTES}' < installer/release-notes.md > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
             --title "Video Subtitle Translator $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

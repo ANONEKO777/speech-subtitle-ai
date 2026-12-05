@@ -173,7 +173,7 @@ def test_only_the_draft_job_may_write() -> None:
 # `!cancelled()` lets a pull request build with the tests skipped, so the results are checked here.
 SIGNING_IF = (
     "${{ !cancelled() && needs.version.result == 'success'"
-    " && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}"
+    " && (needs.tests.result == 'success' || needs.tests.result == 'skipped')"
 )
 
 
@@ -183,7 +183,35 @@ def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
     assert _value(tests, JOB_KEY, "uses") == "./.github/workflows/ci.yml"
     for name, job in _reading_secrets().items():
         assert "tests" in re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or ""), name
-        assert _value(job, JOB_KEY, "if") == SIGNING_IF, name
+        _assert_runs_after_its_needs(name, job)
+
+
+def _assert_runs_after_its_needs(name: str, job: list[str]) -> None:
+    """`!cancelled()` alone would run a job after a failed need, so each one is named."""
+    needs = re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or "")
+    others = "".join(
+        f" && needs.{need}.result == 'success'"
+        for need in needs
+        if need not in ("version", "tests")
+    )
+    assert _value(job, JOB_KEY, "if") == f"{SIGNING_IF}{others} }}}}", name
+
+
+def test_the_draft_holds_the_mac_app_built_from_clean_after_the_tests() -> None:
+    jobs = _jobs()
+    mac, files = jobs["mac"], jobs["files"]
+    assert _value(mac, JOB_KEY, "uses") == "./.github/workflows/mac-bundle.yml"
+    assert "      fresh: ${{ github.event_name == 'push' }}" in mac
+    _assert_runs_after_its_needs("mac", mac)
+    _assert_runs_after_its_needs("files", files)
+    assert _value(files, JOB_KEY, "needs") == "[version, tests, installer, mac]"
+    assert _value(jobs["draft"], JOB_KEY, "needs") == "[version, files]"
+
+
+def test_the_mac_app_is_built_once_for_a_pull_request() -> None:
+    mac = (WORKFLOW.parent / "mac-bundle.yml").read_text(encoding="utf-8")
+    triggers = _blocks(_blocks(_lines(mac), 0)["on"][1:], 2)
+    assert set(triggers) == {"workflow_dispatch", "workflow_call"}
 
 
 USES_KEY = r"""(?<![\w-])["']?uses["']?[ \t]*:[ \t]*([^\s,}]*)"""
@@ -238,7 +266,7 @@ def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:
     create = next(i for i, line in enumerate(run) if "gh release create" in line)
     assert check < create
     assert re.fullmatch(
-        r'[A-Z_]+=\$\(python3 scripts/check_release_files\.py dist "\$VERSION"\)', run[check]
+        r'[A-Z_]+=\$\(python3 scripts/check_release_files\.py dist "\$VERSION" --mac\)', run[check]
     ), "a plain assignment fails the step when the check fails; signed, so no --unsigned"
     assert not any(re.search(r"set \+e|\|\||trap ", line) for line in run[: create + 1])
 

@@ -1,7 +1,8 @@
 # Builds the Mac app on a GitHub Apple-silicon runner: FFmpeg and whisper-cli from the pinned
 # sources in installer/mac-tools.json, then the app and disk image that carry them, then proof that
-# the programs inside the app work. It uses no secret and publishes nothing; the app is signed ad
-# hoc. docs/MACOS.md says what a runner cannot prove.
+# the programs inside the app work. release.yml calls it, for a tag and for a pull request that
+# touches the release files or the app. It uses no secret and publishes nothing; the app is signed
+# ad hoc. docs/MACOS.md says what a runner cannot prove.
 name: mac bundle
 
 on:
@@ -12,16 +13,6 @@ on:
         description: Compile everything again instead of reusing programs built from the same pins.
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - .github/workflows/mac-bundle.yml
-      - installer/mac-tools.json
-      - installer/sidecar.spec
-      - installer/tauri.bundle.mac.conf.json
-      - installer/THIRD_PARTY-macos.md
-      - scripts/mac/**
-      - app/src-tauri/**
-      - backend/**
 
 permissions:
   contents: read

@@ -1,12 +1,15 @@
 """Checks the folder installer/build.ps1 fills with the files to upload, before they are uploaded.
 
-    python scripts/check_release_files.py <folder> <version> [--unsigned]
+    python scripts/check_release_files.py <folder> <version> [--unsigned] [--mac]
 
 Every file is listed in SHA256SUMS.txt with its hash. There is one installer for the version, with
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
 version, the installer and that signature, in the shape installer/build.ps1 writes, and the .sig
 verifies against the updater public key in app/src-tauri/tauri.conf.json the way the app's updater
-checks it; an unsigned build has neither file. Prints the installer's name. Standard library only.
+checks it; an unsigned build has neither file. --mac is for the folder of a whole release: it also
+holds the Mac disk image and one zip with the exact sources of the programs inside it, each archive
+as installer/mac-tools.json pins it (scripts/mac_release.py adds both). Prints the installer's
+name. Standard library only.
 """
 
 from __future__ import annotations
@@ -16,12 +19,17 @@ import hashlib
 import json
 import re
 import sys
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
 SUMS = "SHA256SUMS.txt"
-TAURI_CONF = Path(__file__).resolve().parents[1] / "app" / "src-tauri" / "tauri.conf.json"
+ROOT = Path(__file__).resolve().parents[1]
+TAURI_CONF = ROOT / "app" / "src-tauri" / "tauri.conf.json"
+MAC_PINS = ROOT / "installer" / "mac-tools.json"
+# What scripts/mac/build_media_tools.py puts beside the archives.
+RECIPE = ("README.txt", "build_media_tools.py", "mac-tools.json")
 
 # Ed25519 verification as in RFC 8032 section 6, enough to check a minisign signature.
 _P = 2**255 - 19
@@ -254,8 +262,58 @@ def _latest_problems(data: object, installer: str, signature: str, version: str)
     return out
 
 
-def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str]:
-    """`trusted_key` is the updater pubkey a signed build must verify against; None for unsigned."""
+def mac_names(version: str) -> tuple[str, str]:
+    """The disk image and the zip of sources, as the release serves them."""
+    stem = f"Video-Subtitle-Translator_{version}"
+    return f"{stem}_aarch64.dmg", f"{stem}_macos-sources.zip"
+
+
+def pinned_sources() -> dict[str, str | None]:
+    """Each source archive of the Mac programs by file name, with its SHA-256 where one is pinned
+    (a source pinned by its commit has none), named as scripts/mac/build_media_tools.py names it."""
+    out: dict[str, str | None] = {}
+    for part in json.loads(MAC_PINS.read_text(encoding="utf-8"))["components"]:
+        if "commit" in part:
+            out[f"{part['name']}-{part['commit']}.tar.gz"] = None
+        else:
+            out[part["urls"][0].rsplit("/", 1)[-1]] = part["sha256"]
+    return out
+
+
+def _source_problems(archive: Path) -> list[str]:
+    try:
+        with zipfile.ZipFile(archive) as held:
+            names = set(held.namelist())
+            out = [
+                f"{archive.name} lacks {name}"
+                for name in [*pinned_sources(), *RECIPE]
+                if name not in names
+            ]
+            out += [
+                f"{archive.name}: {name} is not the archive installer/mac-tools.json pins"
+                for name, pin in pinned_sources().items()
+                if pin and name in names and hashlib.sha256(held.read(name)).hexdigest() != pin
+            ]
+    except (OSError, zipfile.BadZipFile) as error:
+        return [f"{archive.name} cannot be read: {error}"]
+    return out
+
+
+def _mac_problems(folder: Path, version: str, files: list[str]) -> list[str]:
+    dmg, sources = mac_names(version)
+    images = [n for n in files if n.endswith(".dmg")]
+    out = [] if images == [dmg] else [f"expected the one disk image {dmg}, found {images}"]
+    if sources not in files:
+        # The LGPL parts of the app may not be published without them.
+        return [*out, f"{sources} is missing: the Mac app is not released without its sources"]
+    return out + _source_problems(folder / sources)
+
+
+def problems(
+    folder: Path, version: str, *, trusted_key: str | None, mac: bool = False
+) -> list[str]:
+    """`trusted_key` is the updater pubkey a signed build must verify against; None for unsigned.
+    `mac` is for a release folder that also holds the Mac files."""
     out: list[str] = []
     files = sorted(p.name for p in folder.iterdir() if p.is_file())
     listed: dict[str, str] = {}
@@ -272,6 +330,8 @@ def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str
         if listed.get(name) != digest:
             out.append(f"{name}: its SHA-256 is not the one in {SUMS}")
     out += [f"{SUMS} lists {name}, which is not here" for name in listed.keys() - set(files)]
+    if mac:
+        out += _mac_problems(folder, version, files)
 
     installers = [n for n in files if n.endswith(f"_{version}_x64-setup.exe")]
     if len(installers) != 1:
@@ -305,7 +365,7 @@ def main(argv: list[str]) -> int:
         trusted_key = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["plugins"]["updater"][
             "pubkey"
         ]
-    errors = problems(Path(folder), version, trusted_key=trusted_key)
+    errors = problems(Path(folder), version, trusted_key=trusted_key, mac="--mac" in flags)
     for line in errors:
         print(line, file=sys.stderr)
     if errors:
