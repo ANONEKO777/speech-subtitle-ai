@@ -9,6 +9,7 @@ import time
 import unicodedata
 import uuid
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal, NamedTuple, cast
 
@@ -24,6 +25,7 @@ from backend.core.model import (
     StepStatus,
 )
 from backend.core.source_langs import UnknownSource, get_source
+from backend.core.target_routes import Screen
 
 MonoLang = Literal["en", "zh"]
 RenderLang = Literal["en", "zh", "bilingual"]
@@ -52,6 +54,13 @@ _ASS_SOFT_BREAK = "\\N{\\q0}"
 ASS_ZH_LINE_COLUMNS = 40
 _EXTRA_LINES = 3
 _NARROW = ("N", "Na", "A")
+SCREEN_LINES = 2
+MIN_SCREEN_MS = 1000
+"""A cue is not cut into screens that would each stay up for less than this."""
+SCREEN_RULES = 1
+"""Goes up when `to_screens` cuts the same cues differently, so that cached files are made again."""
+_SENTENCE_BREAKS = ".!?…"
+_CLAUSE_BREAKS = ",;:"
 _THAI_LEADING_VOWELS = "เแโใไ"
 _ASS_OPENERS = "(（[【「『《〈“‘"
 _ASS_CLOSERS = "，。？！、；：)）]】」』》〉”’…"
@@ -404,8 +413,111 @@ def wrap_line(line: str, wrap: Wrap = Wrap.CJK, limit: int = ASS_ZH_LINE_COLUMNS
     return [line[a:b] for a, b in itertools.pairwise(bounds)]
 
 
-def _ass_zh(text: str, wrap: Wrap) -> str:
-    return _ASS_SOFT_BREAK.join(_ass_escape(part) for part in wrap_line(text, wrap))
+def _width(text: str) -> int:
+    return sum(_columns(c) for c in text)
+
+
+def _screen_lines(text: str, wrap: Wrap, limit: int) -> list[str]:
+    return [line.strip() for line in wrap_line(text, wrap, limit)]
+
+
+def _is_screen(text: str, wrap: Wrap, limit: int) -> bool:
+    lines = _screen_lines(text, wrap, limit)
+    return len(lines) <= SCREEN_LINES and all(_width(line) <= limit for line in lines)
+
+
+def _screen_break_cost(before: str, wrap: Wrap) -> float:
+    """How bad it is to end a screen after `before`, on the scale of `_screen_texts`: a screen that
+    ends a sentence costs nothing, and one that ends inside a Thai word costs the most."""
+    last = before.rstrip()[-1:]
+    if last in _SENTENCE_BREAKS:
+        return 0.0
+    if last in _CLAUSE_BREAKS:
+        return 0.15
+    if wrap is Wrap.THAI:
+        return 0.15 if before[-1:].isspace() else 1.0
+    return 0.4
+
+
+def _screen_texts(text: str, wrap: Wrap, limit: int, most: int) -> list[str] | None:
+    """`text` cut into the fewest screens, `most` at the most, that each fit two lines of `limit`
+    columns. Among the cuts into that many, the one with screens of about one width that end where a
+    sentence or a clause ends. None when no cut fits."""
+    ends = [i for i in range(1, len(text)) if _can_break(text[i - 1], text[i], wrap)]
+    ends.append(len(text))
+    total = _width(text)
+    for count in range(max(2, -(-total // (SCREEN_LINES * limit))), most + 1):
+        best: dict[int, tuple[float, tuple[str, ...]]] = {0: (0.0, ())}
+        for number in range(count):
+            reached: dict[int, tuple[float, tuple[str, ...]]] = {}
+            for start, (cost, screens) in best.items():
+                for end in ends:
+                    if end <= start or (end == len(text)) != (number + 1 == count):
+                        continue
+                    screen = text[start:end].strip()
+                    width = _width(screen)
+                    if width > SCREEN_LINES * limit:
+                        break
+                    here = cost + ((width - total / count) / limit) ** 2
+                    if end < len(text):
+                        here += _screen_break_cost(text[:end], wrap)
+                    if end in reached and reached[end][0] <= here:
+                        continue
+                    if screen and _is_screen(screen, wrap, limit):
+                        reached[end] = (here, (*screens, screen))
+            best = reached
+        if len(text) in best:
+            return list(best[len(text)][1])
+    return None
+
+
+def _screen_starts(cue: Cue, screens: list[str]) -> list[int]:
+    """When each screen of `cue` begins, and then when the cue ends. A screen stays up in
+    proportion to its width and never for less than `MIN_SCREEN_MS`."""
+    widths = list(itertools.accumulate(map(_width, screens)))
+    span = cue.end_ms - cue.start_ms
+    starts = [cue.start_ms]
+    for number, width in enumerate(widths[:-1], start=1):
+        at = cue.start_ms + round(span * width / widths[-1])
+        at = max(at, starts[-1] + MIN_SCREEN_MS)
+        starts.append(min(at, cue.end_ms - (len(screens) - number) * MIN_SCREEN_MS))
+    return [*starts, cue.end_ms]
+
+
+def _screens_of(cue: Cue, wrap: Wrap, limit: int) -> list[Cue]:
+    """The screens the translation of `cue` takes, each with its share of the cue's time and its
+    text on one line."""
+    text = " ".join(part.strip() for part in cue.zh.split("\n")).strip()
+    screens: list[str] | None = [text]
+    if text and not _is_screen(text, wrap, limit):
+        screens = _screen_texts(text, wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
+    screens = screens or [text]
+    times = itertools.pairwise(_screen_starts(cue, screens))
+    return [
+        replace(cue, start_ms=start, end_ms=end, zh=part)
+        for part, (start, end) in zip(screens, times, strict=True)
+    ]
+
+
+def to_screens(cues: Iterable[Cue], wrap: Wrap, screen: Screen | None) -> list[Cue]:
+    """The cues as their translation goes on screen. Without a `screen` they are `cues` as they
+    are. With one, each translation is broken into lines, and a cue that needs more than two is
+    shown as several cues that share its time and its source text. A cue too short in time to be
+    cut keeps all its lines. The result is numbered from 1, so it is for files and pictures only,
+    never for a project."""
+    if screen is None:
+        return list(cues)
+    limit = screen.line_columns
+    shown = [
+        replace(part, zh="\n".join(_screen_lines(part.zh, wrap, limit)))
+        for cue in cues
+        for part in _screens_of(cue, wrap, limit)
+    ]
+    return [replace(cue, id=number) for number, cue in enumerate(shown, start=1)]
+
+
+def _ass_zh(text: str, wrap: Wrap, limit: int) -> str:
+    return _ASS_SOFT_BREAK.join(_ass_escape(part) for part in wrap_line(text, wrap, limit))
 
 
 def _ass_escape(text: str) -> str:
@@ -413,16 +525,25 @@ def _ass_escape(text: str) -> str:
     return text.replace("{", "\\{").replace("}", "\\}").replace("\n", "\\N")
 
 
-def render_ass(cues: Iterable[Cue], wrap: Wrap = Wrap.CJK) -> str:
+def _line_columns(screen: Screen | None) -> int:
+    return screen.line_columns if screen else ASS_ZH_LINE_COLUMNS
+
+
+def render_ass(cues: Iterable[Cue], wrap: Wrap = Wrap.CJK, screen: Screen | None = None) -> str:
+    """The bilingual ASS file. `screen` gives the width of a translated line and its font; the cues
+    are those `to_screens` made with it."""
+    limit = _line_columns(screen)
     events: list[str] = []
     for cue in _check_unique_ids(list(cues)):
-        zh = (
-            "\\N".join(_ass_zh(line, wrap) for line in cue.zh.split("\n")) + "\\N" if cue.zh else ""
-        )
+        lines = (_ass_zh(line, wrap, limit) for line in cue.zh.split("\n"))
+        zh = "\\N".join(lines) + "\\N" if cue.zh else ""
         text = f"{zh}{_ASS_EN_MARK}{_ass_escape(cue.src)}"
         start, end = _ass_time(cue.start_ms), _ass_time(cue.end_ms)
         events.append(f"Dialogue: 0,{start},{end},Zh,{cue.id},0,0,0,,{text}\n")
-    return _ASS_HEADER + "".join(events)
+    header = _ASS_HEADER
+    if screen and screen.fonts:
+        header = header.replace("Style: Zh,Microsoft JhengHei,", f"Style: Zh,{screen.fonts[0]},")
+    return header + "".join(events)
 
 
 BurnMode = Literal["en", "zh", "both"]
@@ -439,10 +560,12 @@ def render_burn_ass(
     color: str,
     source_font: str = "Arial",
     target_font: str = "Microsoft JhengHei",
+    screen: Screen | None = None,
 ) -> str:
     """ASS for burning into a video: `mode` picks the lines, `size_ratio` is the font height as a
     share of the picture height, `color` is `#rrggbb`, `source_font` the family of the spoken
     language's line and `target_font` that of the translation. A bilingual cue is one block."""
+    limit = _line_columns(screen)
     height = _BURN_RES[1]
     rgb = color.removeprefix("#")
     primary = f"&H00{rgb[4:6]}{rgb[2:4]}{rgb[0:2]}".upper()
@@ -453,7 +576,7 @@ def render_burn_ass(
     )
     events: list[str] = []
     for cue in _check_unique_ids(list(cues)):
-        zh = "\\N".join(_ass_zh(line, wrap) for line in cue.zh.split("\n")) if cue.zh else ""
+        zh = "\\N".join(_ass_zh(line, wrap, limit) for line in cue.zh.split("\n")) if cue.zh else ""
         en = _ass_escape(cue.src)
         order = [("Zh", zh), ("En", en)] if zh_first else [("En", en), ("Zh", zh)]
         parts = [(style, text) for style, text in order if text and _shows(mode, style)]
@@ -607,16 +730,28 @@ def render_subs(cues: Iterable[Cue]) -> str:
     )
 
 
-def render_api_subs(cues: Iterable[Cue]) -> str:
+def render_api_subs(
+    cues: Iterable[Cue], wrap: Wrap = Wrap.CJK, screen: Screen | None = None
+) -> str:
     """The cue JSON the HTTP API answers with. A cue of another language than English also carries
     its source text under `en`, because the UI reads that key. Temporary alias: P24 moves the UI to
-    `src` and deletes it. The files on disk never have it."""
-    return _dump_json(
-        {
-            "schema_version": SUBS_SCHEMA_VERSION,
-            "cues": [{**_cue_json(cue), "en": cue.src} for cue in _check_unique_ids(list(cues))],
-        }
-    )
+    `src` and deletes it. The files on disk never have it. With a `screen`, each cue also lists the
+    screens its translation goes on, for the player. Their lines are broken as in the exported
+    files, except Thai: the window knows where Thai words end and `wrap_line` does not."""
+    entries: list[dict[str, object]] = []
+    for cue in _check_unique_ids(list(cues)):
+        entry = {**_cue_json(cue), "en": cue.src}
+        if screen:
+            parts = (
+                _screens_of(cue, wrap, screen.line_columns)
+                if wrap is Wrap.THAI
+                else to_screens([cue], wrap, screen)
+            )
+            entry["screens"] = [
+                {"start_ms": part.start_ms, "end_ms": part.end_ms, "zh": part.zh} for part in parts
+            ]
+        entries.append(entry)
+    return _dump_json({"schema_version": SUBS_SCHEMA_VERSION, "cues": entries})
 
 
 def parse_subs(text: str) -> list[Cue]:

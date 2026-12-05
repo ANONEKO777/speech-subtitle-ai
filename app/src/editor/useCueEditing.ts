@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ApiError, type Backend, fetchEditedIds, putCues } from "../api/client";
+import { ApiError, type Backend, fetchCues, fetchEditedIds, putCues } from "../api/client";
 import type { Translate } from "../i18n";
 import { useT } from "../i18n/I18nProvider";
 import type { Cue } from "../player/cues";
@@ -95,9 +95,11 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
         setRefusal(reason(e, id, t, locale));
         return false;
       }
+      // the backend cuts the screens of a translation, so those of the new text are read back
+      const screens = before.screens && (await fetchCues(backend, projectId, lang).catch(() => [])).find((c) => c.id === id)?.screens;
       const marks = await fetchEditedIds(backend, projectId, lang).catch(() => null);
       setState((s) => {
-        const next = edited(s, before, after);
+        const next = edited(s, before, { ...after, screens });
         return marks ? withEdited(next, marks) : next;
       });
       setEditingId(null);

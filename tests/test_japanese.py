@@ -139,14 +139,15 @@ class TestSourceTable:
             get_source("xx")
 
     def test_japanese_is_translated_into_the_targets_of_its_table_and_no_others(self) -> None:
-        for code in ("zh-TW", "en", "zh-CN", "ko"):
+        for code in ("zh-TW", "en", "zh-CN", "ko", "es"):
             assert JAPANESE_SOURCE.supports(get_language(code))
-        assert not JAPANESE_SOURCE.supports(get_language("es"))
         assert not JAPANESE_SOURCE.supports(get_language("ja"))
         assert ENGLISH_SOURCE.supports(get_language("es"))
         assert not ENGLISH_SOURCE.supports(get_language("en"))
-        with pytest.raises(ValueError, match="zh-TW, zh-CN, en, ko, not es"):
-            ja_settings(target_lang="es")
+        with pytest.raises(
+            ValueError, match="zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id, not ja"
+        ):
+            ja_settings(target_lang="ja")
 
     def test_a_language_with_no_spaces_is_not_spaced(self) -> None:
         assert is_spaced("en") and not is_spaced("ja") and is_spaced("auto")
@@ -907,8 +908,11 @@ class TestJobBody:
 
         with pytest.raises(ValidationError, match="source language"):
             JobBody(source_lang="xx")
-        with pytest.raises(ValidationError, match="zh-TW, zh-CN, en, ko, not es"):
-            JobBody(source_lang="ja", target_lang="es")
+        with pytest.raises(
+            ValidationError,
+            match="zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id, not ja",
+        ):
+            JobBody(source_lang="ja", target_lang="ja")
         assert JobBody(source_lang="ja", target_lang="ko").options().target_lang == "ko"
         assert JobBody(source_lang="en", target_lang="ko").options().target_lang == "ko"
 

@@ -26,13 +26,18 @@ export function TargetChoice({ targets, value, onChange, label, testid }: Props)
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({});
-  /** The list is placed against the window, so the scrolling list of rows around it cannot cut it off. It opens upward when there is no room below. */
+  /** The list is placed against the window, so the scrolling list of rows around it cannot cut it off. It opens to the side with more room when it does not fit below, and scrolls when it fits on neither. */
   const openList = () => {
     const box = root.current?.getBoundingClientRect();
     if (box) {
       const below = window.innerHeight - box.bottom;
-      const room = 28 * targets.length + 16;
-      setPlace({ right: window.innerWidth - box.right, ...(below < room && box.top > room ? { bottom: window.innerHeight - box.top + 4 } : { top: box.bottom + 4 }) });
+      const height = 29 * targets.length + 10;
+      const up = below < height + 8 && box.top > below;
+      setPlace({
+        right: window.innerWidth - box.right,
+        maxHeight: (up ? box.top : below) - 8,
+        ...(up ? { bottom: window.innerHeight - box.top + 4 } : { top: box.bottom + 4 }),
+      });
     }
     setOpen((v) => !v);
   };
