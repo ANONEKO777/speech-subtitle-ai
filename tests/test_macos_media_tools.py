@@ -81,6 +81,13 @@ def test_the_programs_are_built_for_the_oldest_mac_the_app_accepts() -> None:
     assert any(minimum in f for f in tools.ffmpeg_configure_flags(PINS, Path("p")))
 
 
+def test_whisper_keeps_ggmls_blas_part_and_the_app_asks_for_the_macos_that_has_its_call() -> None:
+    """ggml's BLAS part calls `cblas_sgemm` of macOS 13.3 without asking. Without that part, the
+    same speech took about 40% longer on the processor of a runner."""
+    assert "-DGGML_BLAS=OFF" not in tools.whisper_cmake_flags(PINS)
+    assert not check_bundle.newer_than("13.3", PINS.macos_minimum)
+
+
 def test_whisper_is_not_tied_to_the_processor_of_the_machine_that_builds_it() -> None:
     assert "-DGGML_NATIVE=OFF" in tools.whisper_cmake_flags(PINS)
 

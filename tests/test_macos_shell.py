@@ -96,7 +96,7 @@ def test_the_mac_bundle_is_signed_ad_hoc_for_apple_silicon_and_names_a_floor() -
     mac: dict[str, Any] = CONF["bundle"]["macOS"]
 
     assert mac["signingIdentity"] == "-"
-    assert mac["minimumSystemVersion"] == "13.0"
+    assert mac["minimumSystemVersion"] == "13.3"
     assert {"app", "dmg"} <= set(CONF["bundle"]["targets"])
 
 
