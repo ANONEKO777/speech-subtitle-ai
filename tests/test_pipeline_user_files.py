@@ -4,6 +4,7 @@ project, and never the file it was given."""
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -14,7 +15,7 @@ from test_pipeline import SETTINGS, Fakes
 from backend import cli
 from backend.core import audio
 from backend.core.notices import notices_of
-from backend.core.pipeline import PipelineError, run
+from backend.core.pipeline import PipelineError, Ports, Settings, run
 
 
 def contents(folder: Path) -> dict[str, bytes]:
@@ -83,9 +84,11 @@ def test_an_input_that_is_a_file_the_run_writes_is_refused_and_survives(
     video = folder / "audio.wav"
     video.write_bytes(b"the only recording")
     before = contents(folder)
-    real_audio = replace(
-        Fakes().ports(), extract_audio=lambda v, w, c: audio.extract(v, w, cancel=c)
-    )
+
+    def extract(video: Path, wav: Path, cancel: threading.Event) -> None:
+        audio.extract(video, wav, cancel=cancel)
+
+    real_audio = replace(Fakes().ports(), extract_audio=extract)
 
     with pytest.raises(PipelineError) as refused:
         run(video, folder, SETTINGS, real_audio)
@@ -118,7 +121,11 @@ def test_the_command_line_says_why_and_fails_without_touching_the_folder(
     video.write_bytes(b"x")
     folder = own_files(tmp_path / "my videos", ("audio.wav",))
     before = contents(folder)
-    monkeypatch.setattr(cli, "resolve", lambda _request, _folder: (SETTINGS, Fakes().ports()))
+
+    def resolved(_request: object, _folder: Path) -> tuple[Settings, Ports]:
+        return SETTINGS, Fakes().ports()
+
+    monkeypatch.setattr(cli, "resolve", resolved)
 
     code = cli.main([str(video), "--project", str(folder)])
 
