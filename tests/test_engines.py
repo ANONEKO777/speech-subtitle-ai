@@ -651,34 +651,51 @@ def test_a_word_timed_past_its_chunk_into_silence_keeps_its_time() -> None:
     ]
 
 
+@pytest.mark.parametrize("shared_audio", [False, True])
 @pytest.mark.parametrize("seed", range(200))
-def test_chunks_that_share_no_audio_never_lose_a_word_to_late_timestamps(seed: int) -> None:
+def test_late_timestamps_never_lose_or_repeat_a_word_some_chunk_heard(
+    seed: int, shared_audio: bool
+) -> None:
     rng = random.Random(seed)
+    talk: list[Word] = []
+    at = 0
+    for index in range(60):
+        spoken = rng.randint(60, 500)
+        talk.append(w(f"w{index}", at, at + spoken))
+        at += spoken + rng.choice([0, 40, 200])
     chunks: list[Chunk] = []
     heard: list[list[Word]] = []
-    start = count = 0
+    start = 0
     for _ in range(rng.randint(2, 4)):
-        length = rng.randint(1500, 2500)
-        words: list[Word] = []
-        at = rng.randint(0, 100)
-        while at < length - 100:
-            spoken = rng.randint(40, 500)
-            words.append(w(f"w{count}", at, min(at + spoken, length)))
-            count += 1
-            at += spoken + rng.choice([0, 50, 300])
-        if rng.random() < 0.7:
-            words[-1] = replace(words[-1], end_ms=length + rng.randint(1, 3000))
-        if rng.random() < 0.2:
-            late = length + rng.randint(0, 1500)
-            words.append(w(f"w{count}", late, late + 200))
-            count += 1
-        chunks.append(Chunk(start, start + length))
-        heard.append(words)
-        start += length + rng.choice([0, 20, 154, 800])
+        end = start + rng.randint(1500, 2500)
+        words = [x for x in talk if x.start_ms >= start and x.end_ms <= end]
+        chunks.append(Chunk(start, end))
+        heard.append(
+            [replace(x, start_ms=x.start_ms - start, end_ms=x.end_ms - start) for x in words]
+        )
+        if words and rng.random() < 0.7:
+            heard[-1][-1] = replace(heard[-1][-1], end_ms=end - start + rng.randint(1, 3000))
+        start = end - rng.randint(1, 500) if shared_audio else end + rng.choice([0, 20, 154, 800])
+    audible = [
+        x.text
+        for x in talk
+        if any(x.start_ms >= c.start_ms and x.end_ms <= c.end_ms for c in chunks)
+    ]
     merged = transcribe_chunks(StubEngine(heard), WAV_15S, chunks)
-    assert texts(merged) == [f"w{i}" for i in range(count)]
+    assert texts(merged) == audible
     assert all(a.start_ms <= b.start_ms for a, b in zip(merged, merged[1:], strict=False))
     assert all(x.start_ms <= x.end_ms for x in merged)
+
+
+def test_a_late_word_in_shared_audio_does_not_swallow_the_word_across_the_cut() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("beta", 2650, 4200)],
+            [w("beta", 50, 150), w("gamma", 300, 560)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "beta", "gamma"]
 
 
 def test_a_word_both_overlapping_chunks_heard_still_appears_once() -> None:
