@@ -192,7 +192,7 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
 
       {inventory && (
         <div className="table-wrap">
-          <table className="inv" data-testid="inv-table">
+          <table className="inv inventory" data-testid="inv-table">
             <thead>
               <tr>
                 <th>{t("models.col.name")}</th>

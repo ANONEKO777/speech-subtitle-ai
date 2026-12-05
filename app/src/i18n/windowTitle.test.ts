@@ -27,6 +27,11 @@ describe("setWindowTitle", () => {
     await expect(setWindowTitle("x")).resolves.toBeUndefined();
   });
 
+  it("starts as the product's name, the one the Start menu and the installer show, until the page names it", async () => {
+    const config = JSON.parse((await files()).readFileSync("src-tauri/tauri.conf.json", "utf8")) as { productName: string; app: { windows: { label: string; title: string }[] } };
+    expect(config.app.windows.find((w) => w.label === "main")?.title).toBe(config.productName);
+  });
+
   it("is allowed by the window's capability, or the shell refuses it without a sound", async () => {
     const capability = JSON.parse((await files()).readFileSync("src-tauri/capabilities/default.json", "utf8")) as { windows: string[]; permissions: string[] };
     expect(capability.windows).toContain("main");

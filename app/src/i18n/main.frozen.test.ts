@@ -28,6 +28,10 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "noticeWord.metal-16gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.metal-32gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.metal-32gb-parallel": "P67: a profile reads as its name, not as its id",
+    "notice.switch.lowMemory": "P68: the profile's name is in quotes, as in the other three languages",
+    "notice.switch.lowVram": "P68: the profile's name is in quotes",
+    "notice.switch.noGpu": "P68: the profile's name is in quotes",
+    "notice.switch.unknownMemory": "P68: the profile's name is in quotes",
   },
 };
 
@@ -39,11 +43,29 @@ const CSS_ALLOWANCE: Readonly<Record<string, { replacedBy: string; reason: strin
   },
 };
 
+const JAPANESE_TEXT = 'font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);';
+
 /** Rules added for every window on purpose, each with the reason. They touch zh-TW and en only where a value exceeds what a real label needs. */
 const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: string }>> = {
   ".source-pick.target-pick select": {
     body: "max-width: 240px; text-overflow: ellipsis;",
     reason: "P67: a language name longer than any real one (92 characters) pushed the toolbar wider; the longest real label is about 220 px",
+  },
+  ".side-langs select.lang-select": {
+    body: "text-overflow: ellipsis;",
+    reason: "P68: an experimental Chinese target in an English window needs up to 217 px in the 190 px side panel picker; a name that fits draws as before",
+  },
+  ".field input": {
+    body: "text-overflow: ellipsis;",
+    reason: "P68: at 960 px the player's path box cut the placeholder in Traditional Chinese, English and Japanese; a text that fits draws as before",
+  },
+  ":root:lang(zh-Hant) .editor textarea:lang(ja)": {
+    body: JAPANESE_TEXT,
+    reason: "P68: a Japanese translation in the editor takes the Japanese glyphs; no other translation matches",
+  },
+  ":root:lang(en) .editor textarea:lang(ja)": {
+    body: JAPANESE_TEXT,
+    reason: "P68: as above, in an English window",
   },
 };
 
@@ -161,6 +183,12 @@ describe("the stylesheet", () => {
 
   it("keeps every rule of main, and scopes every rule it adds or rewrites to a Japanese or Simplified Chinese window", () => {
     expect(leaks(css, mainCss)).toEqual([]);
+  });
+
+  it("still holds every rule it allows, so a lost fix is not a quiet return to main", () => {
+    const now = new Set(parse(css).flatMap((r) => r.selectors.map((s) => key(r, s))));
+    const missing = Object.entries(CSS_ADDED_ALLOWANCE).filter(([selector, a]) => !now.has(key({ context: "", selectors: [], body: a.body }, selector)));
+    expect(missing.map(([selector]) => selector)).toEqual([]);
   });
 
   it("reports an unscoped Japanese layout rule", () => {

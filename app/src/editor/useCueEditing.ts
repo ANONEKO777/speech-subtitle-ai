@@ -36,7 +36,8 @@ const reason = (e: unknown, id: number, t: Translate, locale: Locale): string =>
     const key = BACKEND_PROBLEM[own.code];
     return key === undefined ? own.message : t(key);
   }
-  return e.status === 409 ? t("editor.busy", { reason: worded }) : worded;
+  const fileRefused = e.notices.some((n) => n.code.startsWith("download.locked"));
+  return e.status === 409 && !fileRefused ? t("editor.busy", { reason: worded }) : worded;
 };
 
 /**

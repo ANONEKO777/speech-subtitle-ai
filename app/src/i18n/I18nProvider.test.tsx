@@ -59,6 +59,20 @@ describe("I18nProvider", () => {
     expect(setWindowTitle).toHaveBeenLastCalledWith("Video Subtitle Translator");
   });
 
+  it.each([
+    ["zh-TW", "字幕翻譯"],
+    ["en", "Video Subtitle Translator"],
+    ["zh-CN", "字幕翻译"],
+    ["ja", "字幕翻訳"],
+  ] as const)("names the window in %s", (language, title) => {
+    render(
+      <I18nProvider initial={language}>
+        <Probe />
+      </I18nProvider>,
+    );
+    expect(setWindowTitle).toHaveBeenLastCalledWith(title);
+  });
+
   it("re-renders at once when the language changes, and mirrors the choice", () => {
     render(
       <I18nProvider initial="zh-TW">

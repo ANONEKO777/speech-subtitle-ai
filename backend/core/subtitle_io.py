@@ -89,6 +89,25 @@ def read_text_file(path: Path) -> str:
         raise FormatError(f"{path}: not valid UTF-8 ({exc.reason} at byte {exc.start})") from exc
 
 
+def read_text_during_replace(path: Path) -> str:
+    """The UTF-8 text of a file that `write_text_file` may be replacing at this moment. Windows
+    refuses to open it for that moment, so a refused read is tried again."""
+    for delay in _REPLACE_DELAYS_S:
+        try:
+            return path.read_text(encoding="utf-8")
+        except PermissionError:
+            time.sleep(delay)
+    return path.read_text(encoding="utf-8")
+
+
+def _write_refused(exc: PermissionError, target: Path, message: str) -> PermissionError:
+    """`message` for a write of `target` that the system refused. The locked-file notice takes the
+    file it names from `filename2`, which `str()` leaves out while `filename` is empty."""
+    refused = PermissionError(exc.errno, message)
+    refused.filename2 = str(target)
+    return refused
+
+
 def _replace_with_retry(src: Path, dst: Path) -> None:
     for delay in (*_REPLACE_DELAYS_S, None):
         try:
@@ -96,14 +115,15 @@ def _replace_with_retry(src: Path, dst: Path) -> None:
             return
         except PermissionError as exc:
             if dst.is_dir():
-                raise PermissionError(exc.errno, f"cannot replace {dst}: it is a folder") from exc
-            if dst.exists() and not os.access(dst, os.W_OK):
-                raise PermissionError(exc.errno, f"cannot replace {dst}: it is read-only") from exc
-            if delay is None:
-                raise PermissionError(
-                    exc.errno, f"cannot replace {dst}: it is open in another program"
-                ) from exc
-            time.sleep(delay)
+                why = "it is a folder"
+            elif dst.exists() and not os.access(dst, os.W_OK):
+                why = "it is read-only"
+            elif delay is None:
+                why = "it is open in another program"
+            else:
+                time.sleep(delay)
+                continue
+            raise _write_refused(exc, dst, f"cannot replace {dst}: {why}") from exc
 
 
 def write_text_file(path: Path, text: str) -> None:
@@ -118,6 +138,8 @@ def write_text_file(path: Path, text: str) -> None:
         raise FileNotFoundError(
             exc.errno, f"cannot write {path}: the folder {path.parent} does not exist"
         ) from exc
+    except PermissionError as exc:
+        raise _write_refused(exc, path, f"cannot write {path}: {exc.strerror}") from exc
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)

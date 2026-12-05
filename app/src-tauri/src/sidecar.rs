@@ -16,18 +16,33 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use crate::notice::{self, Notice, Said};
 use crate::platform;
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Backend {
     pub port: u16,
     pub token: String,
 }
 
+/// What the shell knows about the backend. It is never both ready and failed.
+#[derive(Default)]
+enum Status {
+    #[default]
+    Starting,
+    Ready(Backend),
+    /// Why the backend did not start or ended, kept for a window that was not listening when
+    /// `backend-failed` was sent.
+    Failed(Said),
+}
+
+/// What the shell tells a window that listens.
+#[derive(Debug, PartialEq)]
+enum News {
+    Ready(Backend),
+    Failed(Said),
+}
+
 #[derive(Default)]
 struct Inner {
-    ready: Option<Backend>,
-    /// Why the backend did not start or ended, kept for a window that was not listening yet when
-    /// `backend-failed` was sent. Cleared when a backend is ready.
-    failed: Option<Said>,
+    status: Status,
     /// Set by `stop()`, so a backend that ends then is not started again.
     stopped: bool,
     /// The thread that follows the backend started last.
@@ -39,28 +54,55 @@ struct Inner {
     job: Option<job::Job>,
 }
 
+impl Inner {
+    /// Ends the backend that is held, with its children.
+    fn end_backend(&mut self) {
+        #[cfg(windows)]
+        let job = self.job.take();
+        if let Some(mut child) = self.child.take() {
+            #[cfg(windows)]
+            if job.is_none() {
+                kill_tree(child.id());
+            }
+            #[cfg(unix)]
+            crate::group::end(&mut child);
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct BackendState(Mutex<Inner>);
 
 impl BackendState {
     pub fn ready(&self) -> Option<Backend> {
-        self.0.lock().unwrap().ready.clone()
+        match &self.0.lock().unwrap().status {
+            Status::Ready(backend) => Some(backend.clone()),
+            _ => None,
+        }
     }
 
     pub fn failure(&self) -> Option<Said> {
-        self.0.lock().unwrap().failed.clone()
+        match &self.0.lock().unwrap().status {
+            Status::Failed(said) => Some(said.clone()),
+            _ => None,
+        }
     }
 
-    fn set_ready(&self, backend: Backend) {
-        let mut inner = self.0.lock().unwrap();
-        inner.ready = Some(backend);
-        inner.failed = None;
+    fn set(&self, status: Status) {
+        self.0.lock().unwrap().status = status;
     }
 
-    /// Keeps `said` for a window that does not listen yet, then tells the one that does.
-    fn fail<R: Runtime>(app: &AppHandle<R>, said: Said) {
-        app.state::<BackendState>().0.lock().unwrap().failed = Some(said.clone());
-        let _ = app.emit("backend-failed", said);
+    /// Gives the backend up: ends what is left of it, so that no process runs behind a failed state,
+    /// keeps `said` for a window that does not listen yet, then tells the one that does.
+    fn fail(&self, said: Said, tell: &mut impl FnMut(News)) {
+        {
+            let mut inner = self.0.lock().unwrap();
+            inner.end_backend();
+            inner.status = Status::Failed(said.clone());
+        }
+        tell(News::Failed(said));
     }
 
     /// Whether no backend process runs: the one started has exited, or none is held. A process that
@@ -76,18 +118,7 @@ impl BackendState {
     pub fn stop(&self) {
         let mut inner = self.0.lock().unwrap();
         inner.stopped = true;
-        #[cfg(windows)]
-        let job = inner.job.take();
-        if let Some(mut child) = inner.child.take() {
-            #[cfg(windows)]
-            if job.is_none() {
-                kill_tree(child.id());
-            }
-            #[cfg(unix)]
-            crate::group::end(&mut child);
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+        inner.end_backend();
     }
 
     /// Takes back `stop()`: waits for the threads that follow the stopped backend, so that none can
@@ -256,6 +287,13 @@ fn adopt(inner: &mut Inner, mut child: Child) -> bool {
     true
 }
 
+fn announce<R: Runtime>(app: &AppHandle<R>, news: News) {
+    let _ = match news {
+        News::Ready(backend) => app.emit("backend-ready", backend),
+        News::Failed(said) => app.emit("backend-failed", said),
+    };
+}
+
 pub fn start<R: Runtime>(app: AppHandle<R>) {
     if app.state::<BackendState>().0.lock().unwrap().stopped {
         return;
@@ -272,7 +310,8 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(e) => {
-            BackendState::fail(&app, notice::BACKEND_SPAWN_FAILED.with(&[("error", &e.to_string())]));
+            let said = notice::BACKEND_SPAWN_FAILED.with(&[("error", &e.to_string())]);
+            app.state::<BackendState>().fail(said, &mut |news| announce(&app, news));
             return;
         }
     };
@@ -300,47 +339,52 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
     // Locked until the handle is kept, so the thread cannot start a successor before that.
     let mut inner = state.0.lock().unwrap();
     inner.watcher = Some(std::thread::spawn(move || {
-        let mut out = BufReader::new(stdout);
-        let mut raw = Vec::new();
-        let mut ready_at = None;
-        loop {
-            raw.clear();
-            if !matches!(out.read_until(b'\n', &mut raw), Ok(1..)) {
-                break;
-            }
-            if let Some(backend) = parse_ready(String::from_utf8_lossy(&raw).trim_end()) {
-                ready_at.get_or_insert_with(std::time::Instant::now);
-                app.state::<BackendState>().set_ready(backend.clone());
-                let _ = app.emit("backend-ready", backend);
-            }
-        }
-        if app.state::<BackendState>().ready().is_none() {
-            std::thread::sleep(std::time::Duration::from_millis(200));
-            let text = String::from_utf8_lossy(&tail.lock().unwrap()).into_owned();
-            BackendState::fail(&app, exited_early(&text));
-            return;
-        }
-        let again = {
-            let state = app.state::<BackendState>();
-            let mut inner = state.0.lock().unwrap();
-            if ready_at.is_some_and(|t| t.elapsed() >= HEALTHY_FOR) {
-                inner.restarts = 0;
-            }
-            if inner.stopped || inner.restarts >= MAX_RESTARTS {
-                false
-            } else {
-                inner.restarts += 1;
-                inner.ready = None;
-                true
-            }
-        };
+        let again = watch(&app.state::<BackendState>(), BufReader::new(stdout), &tail, &mut |news| announce(&app, news));
         if again {
             std::thread::sleep(std::time::Duration::from_millis(500));
             start(app);
-        } else if !app.state::<BackendState>().0.lock().unwrap().stopped {
-            BackendState::fail(&app, notice::BACKEND_STOPPED.say());
         }
     }));
+}
+
+/// Follows one backend's stdout until it ends and reports each READY line. Returns true when the
+/// backend is to be started again. Otherwise it has said why not, unless the window closed.
+fn watch(state: &BackendState, mut out: impl BufRead, tail: &Mutex<Vec<u8>>, tell: &mut impl FnMut(News)) -> bool {
+    let mut raw = Vec::new();
+    let mut ready_at = None;
+    loop {
+        raw.clear();
+        if !matches!(out.read_until(b'\n', &mut raw), Ok(1..)) {
+            break;
+        }
+        if let Some(backend) = parse_ready(String::from_utf8_lossy(&raw).trim_end()) {
+            ready_at.get_or_insert_with(std::time::Instant::now);
+            state.set(Status::Ready(backend.clone()));
+            tell(News::Ready(backend));
+        }
+    }
+    let Some(ready_at) = ready_at else {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let text = String::from_utf8_lossy(&tail.lock().unwrap()).into_owned();
+        state.fail(exited_early(&text), tell);
+        return false;
+    };
+    {
+        let mut inner = state.0.lock().unwrap();
+        if inner.stopped {
+            return false;
+        }
+        if ready_at.elapsed() >= HEALTHY_FOR {
+            inner.restarts = 0;
+        }
+        if inner.restarts < MAX_RESTARTS {
+            inner.restarts += 1;
+            inner.status = Status::Starting;
+            return true;
+        }
+    }
+    state.fail(notice::BACKEND_STOPPED.say(), tell);
+    false
 }
 
 #[cfg(windows)]
@@ -421,17 +465,89 @@ mod tests {
         assert!(said.message.ends_with("VST_NOTICE not json\n"));
     }
 
+    const READY: &[u8] = b"READY port=5 token=t\n";
+
+    /// Follows a backend that printed `out`, and returns whether it is to be started again and what the window was told.
+    fn follow(state: &BackendState, out: &[u8], stderr: &str) -> (bool, Vec<News>) {
+        let mut told = Vec::new();
+        let again = watch(state, out, &Mutex::new(stderr.as_bytes().to_vec()), &mut |news| told.push(news));
+        (again, told)
+    }
+
+    fn ready_backend() -> Backend {
+        Backend { port: 5, token: "t".into() }
+    }
+
+    fn with_restarts(restarts: u32) -> BackendState {
+        BackendState(Mutex::new(Inner { restarts, ..Inner::default() }))
+    }
+
     #[test]
-    fn a_failure_is_kept_for_a_window_that_asks_late_and_a_ready_backend_clears_it() {
-        let state = BackendState::default();
-        assert!(state.failure().is_none());
+    fn a_backend_that_ends_when_the_restarts_are_used_up_is_not_ready_and_its_failure_is_kept() {
+        let state = with_restarts(MAX_RESTARTS);
 
-        state.0.lock().unwrap().failed = Some(notice::BACKEND_STOPPED.say());
+        let (again, told) = follow(&state, READY, "");
+
+        assert!(!again);
+        assert_eq!(state.ready(), None, "a window that reloads must not be told of a dead backend");
         assert_eq!(state.failure(), Some(notice::BACKEND_STOPPED.say()));
+        assert_eq!(told, [News::Ready(ready_backend()), News::Failed(notice::BACKEND_STOPPED.say())]);
+    }
 
-        state.set_ready(Backend { port: 1, token: "t".into() });
-        assert!(state.failure().is_none());
-        assert_eq!(state.ready().map(|b| b.port), Some(1));
+    #[test]
+    fn a_ready_backend_that_ends_with_a_restart_left_is_started_again_and_is_not_ready_meanwhile() {
+        let state = with_restarts(MAX_RESTARTS - 1);
+
+        let (again, told) = follow(&state, READY, "");
+
+        assert!(again);
+        assert_eq!(state.ready(), None);
+        assert_eq!(state.failure(), None);
+        assert_eq!(told, [News::Ready(ready_backend())]);
+    }
+
+    #[test]
+    fn a_backend_that_ends_before_it_is_ready_keeps_what_it_printed_for_a_window_that_asks_late() {
+        let state = BackendState::default();
+
+        let (again, told) = follow(&state, b"starting\n", "no module");
+
+        assert!(!again);
+        assert_eq!(state.failure(), Some(exited_early("no module")));
+        assert_eq!(told, [News::Failed(exited_early("no module"))]);
+    }
+
+    #[test]
+    fn a_backend_the_shell_gives_up_leaves_no_process_behind() {
+        let state = with_restarts(MAX_RESTARTS);
+        assert!(adopt(&mut state.0.lock().unwrap(), long_lived().spawn().unwrap()));
+
+        follow(&state, READY, "");
+
+        assert!(state.0.lock().unwrap().child.is_none(), "its stdout ended, and it was still running");
+    }
+
+    #[test]
+    fn a_backend_that_is_ready_again_clears_the_failure() {
+        let state = BackendState::default();
+        state.fail(notice::BACKEND_STOPPED.say(), &mut |_| {});
+
+        state.set(Status::Ready(ready_backend()));
+
+        assert_eq!(state.failure(), None);
+        assert_eq!(state.ready(), Some(ready_backend()));
+    }
+
+    #[test]
+    fn a_backend_that_ends_because_the_window_closed_is_not_a_failure() {
+        let state = BackendState::default();
+        state.stop();
+
+        let (again, told) = follow(&state, READY, "");
+
+        assert!(!again);
+        assert_eq!(state.failure(), None);
+        assert_eq!(told, [News::Ready(ready_backend())]);
     }
 
     #[test]
@@ -473,7 +589,7 @@ mod tests {
     #[test]
     fn a_reopened_backend_hears_nothing_more_from_the_threads_of_the_stopped_one() {
         let state = Arc::new(BackendState::holding_a_process());
-        state.set_ready(Backend { port: 1, token: "t".into() });
+        state.set(Status::Ready(Backend { port: 1, token: "t".into() }));
         // As after a stop during a restart: the thread keeps a successor's thread, and that one reports late.
         let late = Arc::clone(&state);
         let first = std::thread::spawn(move || {
@@ -481,7 +597,7 @@ mod tests {
             let later = Arc::clone(&late);
             late.0.lock().unwrap().watcher = Some(std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(200));
-                later.0.lock().unwrap().failed = Some(notice::BACKEND_STOPPED.say());
+                later.set(Status::Failed(notice::BACKEND_STOPPED.say()));
             }));
         });
         state.0.lock().unwrap().watcher = Some(first);
@@ -499,7 +615,7 @@ mod tests {
     #[test]
     fn a_backend_that_was_not_stopped_is_not_reopened() {
         let state = BackendState::holding_a_process();
-        state.set_ready(Backend { port: 1, token: "t".into() });
+        state.set(Status::Ready(Backend { port: 1, token: "t".into() }));
 
         assert!(!state.reopen());
 

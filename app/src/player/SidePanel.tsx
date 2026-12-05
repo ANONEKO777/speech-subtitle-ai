@@ -57,6 +57,7 @@ export function SidePanel(p: Props) {
   const [onlyFailed, setOnlyFailed] = useState(false);
   const shown = p.languages.find((l) => l.code === p.lang);
   const target = shown ? languageName(locale, shown) : p.lang;
+  const optionText = (l: LanguageInfo) => (p.experimental.has(l.code) ? t("import.targetExperimental", { name: languageName(locale, l) }) : languageName(locale, l));
   const { cues, edited, undo } = editing.state;
   const note = editing.failure ?? p.status;
   return (
@@ -104,13 +105,13 @@ export function SidePanel(p: Props) {
               className="lang-select"
               data-testid="lang-select"
               aria-label={t("player.langShown")}
-              title={p.languages.find((l) => l.code === p.lang)?.name}
+              title={shown && optionText(shown)}
               value={p.lang}
               onChange={(e) => p.onLang(e.target.value)}
             >
               {p.languages.map((l) => (
                 <option key={l.code} value={l.code}>
-                  {p.experimental.has(l.code) ? t("import.targetExperimental", { name: languageName(locale, l) }) : languageName(locale, l)}
+                  {optionText(l)}
                 </option>
               ))}
             </select>
@@ -137,6 +138,7 @@ export function SidePanel(p: Props) {
           failed={p.failed}
           onlyFailed={onlyFailed && p.failed.size > 0}
           target={target}
+          targetLang={p.lang}
           editingId={editing.editingId}
           editor={(cue) => ({
             validate: (draft) => editing.validate(cue.id, draft),
@@ -160,7 +162,7 @@ export function SidePanel(p: Props) {
                   {t("player.summaryDegraded")}
                 </p>
               )}
-              <SummaryView markdown={p.summary} onSeek={p.onSeekSeconds} />
+              <SummaryView markdown={p.summary} lang={p.lang} onSeek={p.onSeekSeconds} />
             </>
           )}
         </div>

@@ -3,7 +3,7 @@ import { type KeyboardEvent, memo, useEffect, useRef } from "react";
 import { useT } from "../i18n/I18nProvider";
 import { CueEditor, type EditorHooks } from "../editor/CueEditor";
 import { type Cue, type SubtitleMode } from "./cues";
-import { type FailedKind, failureTitle } from "./failures";
+import { type FailedKind, failureTitle, translationLang } from "./failures";
 import { LangMark } from "./LangMark";
 
 export function clock(ms: number): string {
@@ -23,15 +23,16 @@ interface RowProps {
   readonly marks: boolean;
   /** The translation of this cue failed, and what the cue shows instead. */
   readonly failed: FailedKind | undefined;
-  /** The name of the language the cues are translated into. */
+  /** The name of the language the cues are translated into, and its code. */
   readonly target: string;
+  readonly targetLang: string;
   readonly editor: EditorHooks | null;
   readonly onSeek: (cue: Cue) => void;
   readonly onEdit: (id: number) => void;
 }
 
 /** Memoized so a cue change re-renders the two rows whose `active` flipped, not the whole list. */
-const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, target, editor, onSeek, onEdit }: RowProps) {
+const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, target, targetLang, editor, onSeek, onEdit }: RowProps) {
   const { t } = useT();
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "F2") {
@@ -55,7 +56,7 @@ const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, tar
       data-start={cue.startMs}
     >
       {editor ? (
-        <CueEditor cue={cue} hooks={editor} marks={marks} />
+        <CueEditor cue={cue} hooks={editor} marks={marks} targetLang={targetLang} />
       ) : (
         <button
           ref={button}
@@ -81,7 +82,7 @@ const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, tar
                 {cue.src}
               </span>
             )}
-            {mode !== "en" && (failed === "empty" ? <span className="zh missing">{t("player.cue.none")}</span> : <span className="zh">{cue.zh}</span>)}
+            {mode !== "en" && (failed === "empty" ? <span className="zh missing">{t("player.cue.none")}</span> : <span className="zh" lang={translationLang(cue, targetLang, failed)}>{cue.zh}</span>)}
           </span>
         </button>
       )}
@@ -101,6 +102,7 @@ interface Props {
   /** Show only the cues in `failed`. */
   readonly onlyFailed: boolean;
   readonly target: string;
+  readonly targetLang: string;
   readonly editingId: number | null;
   /** Hooks for the editor of the cue being edited. */
   readonly editor: (cue: Cue) => EditorHooks;
@@ -108,7 +110,7 @@ interface Props {
   readonly onEdit: (id: number) => void;
 }
 
-export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed, target, editingId, editor, onSeek, onEdit }: Props) {
+export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed, target, targetLang, editingId, editor, onSeek, onEdit }: Props) {
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
@@ -135,6 +137,7 @@ export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed,
           edited={edited.has(cue.id)}
           failed={failed.get(cue.id)}
           target={target}
+          targetLang={targetLang}
           editor={cue.id === editingId ? editor(cue) : null}
           onSeek={onSeek}
           onEdit={onEdit}

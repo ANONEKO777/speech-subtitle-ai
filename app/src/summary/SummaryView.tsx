@@ -67,10 +67,12 @@ function BlockView({ block, onSeek }: { readonly block: Block; readonly onSeek: 
 interface Props {
   /** The summary text, null while that language has none. */
   readonly markdown: string | null;
+  /** The language the summary is written in. */
+  readonly lang: string;
   readonly onSeek: (seconds: number) => void;
 }
 
-export function SummaryView({ markdown, onSeek }: Props) {
+export function SummaryView({ markdown, lang, onSeek }: Props) {
   const { t } = useT();
   if (markdown === null) {
     return (
@@ -80,7 +82,7 @@ export function SummaryView({ markdown, onSeek }: Props) {
     );
   }
   return (
-    <article className="summary" data-testid="summary">
+    <article className="summary" data-testid="summary" lang={lang}>
       {parseSummary(markdown).map((block, i) => (
         <BlockView key={i} block={block} onSeek={onSeek} />
       ))}

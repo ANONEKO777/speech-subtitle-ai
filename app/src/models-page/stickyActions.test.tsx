@@ -27,6 +27,7 @@ describe("the models table keeps its Actions column on screen", () => {
     render(<ModelsSection backend={{ port: 1, token: "t" } as Backend} downloads={downloads} />);
     const table = await waitFor(() => screen.getByTestId("inv-table"));
     expect(table.parentElement?.classList.contains("table-wrap")).toBe(true);
+    expect(table.classList.contains("inventory"), "the narrow window's column rules look for it").toBe(true);
     const rows = [...table.querySelectorAll("tr")];
     expect(rows.length).toBeGreaterThan(1);
     for (const row of rows) expect(row.lastElementChild?.classList.contains("actions-cell")).toBe(true);

@@ -17,6 +17,9 @@ REWORDED = {
     "move.otherContent": 'began with "MoveError: ", a name from the code',
     "move.wrongSize": 'began with "OSError: ", a name from the code',
     "switch.unknownMemory": 'said "This machine has unknown memory of memory"',
+    "switch.lowVram": "put the profile's name in quotes, so a name with a comma reads as one",
+    "switch.noGpu": "put the profile's name in quotes, so a name with a comma reads as one",
+    "switch.lowMemory": "put the profile's name in quotes, so a name with a comma reads as one",
     "cues.noTranslation": "named the language by its code (zh-TW), where the window names it",
 }
 """Scenarios whose English changed on purpose, and why."""

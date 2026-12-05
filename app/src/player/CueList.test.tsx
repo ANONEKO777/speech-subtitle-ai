@@ -26,6 +26,7 @@ function list(marks: boolean) {
       failed={new Map()}
       onlyFailed={false}
       target="繁體中文"
+      targetLang="zh-TW"
       editingId={null}
       editor={editor}
       onSeek={() => undefined}

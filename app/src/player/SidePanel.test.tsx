@@ -114,6 +114,13 @@ describe("the languages of a project", () => {
     expect(options).toEqual(["繁體中文", "한국어（實驗性）"]);
   });
 
+  it("titles the language select with the words it shows, which a narrow panel may cut", () => {
+    panel();
+    const select = screen.getByTestId("lang-select") as HTMLSelectElement;
+    expect(select.title).toBe(select.selectedOptions[0]?.textContent);
+    expect(select.title).toBe("한국어（實驗性）");
+  });
+
   it("offers the languages it lacks, says only the translation reruns, and asks for the one picked", () => {
     const { onAddTarget } = panel();
     fireEvent.click(screen.getByTestId("add-target"));

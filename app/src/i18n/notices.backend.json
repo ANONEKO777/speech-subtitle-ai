@@ -1269,7 +1269,7 @@
     }
   },
   "switch.lowMemory": {
-    "english": "This machine has {have} MiB of memory; {profile} needs {need} MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "english": "This machine has {have} MiB of memory; “{profile}” needs {need} MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
     "params": {
       "have": "text",
       "profile": "word",
@@ -1277,7 +1277,7 @@
     }
   },
   "switch.lowVram": {
-    "english": "This machine has {have} MiB; {profile} needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "english": "This machine has {have} MiB; “{profile}” needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
     "params": {
       "have": "text",
       "profile": "word",
@@ -1285,14 +1285,14 @@
     }
   },
   "switch.noGpu": {
-    "english": "This machine has no NVIDIA GPU; {profile} needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "english": "This machine has no NVIDIA GPU; “{profile}” needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
     "params": {
       "profile": "word",
       "need": "text"
     }
   },
   "switch.unknownMemory": {
-    "english": "This machine's memory is unknown; {profile} needs {need} MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "english": "This machine's memory is unknown; “{profile}” needs {need} MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
     "params": {
       "profile": "word",
       "need": "text"
