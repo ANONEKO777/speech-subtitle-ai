@@ -8,9 +8,10 @@ import { dismissProblems, fetchProblems } from "../manage/api";
 
 /**
  * What the backend set aside because it could not read it. It stays until dismissed. It is asked for
- * again whenever `after` changes, since opening or queueing a video can set a damaged project aside.
+ * again after each change of `screen` or of the queue, since opening or queueing a video can set a
+ * damaged project aside, whether or not the import then succeeds.
  */
-export function ProblemBanner({ backend, after }: { backend: Backend; after: string }) {
+export function ProblemBanner({ backend, screen, queued }: { backend: Backend; screen: object; queued: number }) {
   const { t, locale } = useT();
   const [problems, setProblems] = useState<readonly Said[]>([]);
 
@@ -23,7 +24,7 @@ export function ProblemBanner({ backend, after }: { backend: Backend; after: str
     return () => {
       alive = false;
     };
-  }, [backend, after]);
+  }, [backend, screen, queued]);
 
   if (problems.length === 0) return null;
   return (

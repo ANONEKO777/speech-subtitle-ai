@@ -9,6 +9,7 @@ const backend = { port: 1, token: "t" };
 let batch: Batch = EMPTY_BATCH;
 let models: { kind: string; state: string }[] = [];
 let problems: unknown[] = [];
+let importRefused = false;
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("./api/backend", () => ({
@@ -79,11 +80,15 @@ beforeEach(() => {
   batch = EMPTY_BATCH;
   models = [];
   problems = [];
+  importRefused = false;
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string, init?: RequestInit) =>
-      Promise.resolve(new Response(JSON.stringify(reply(new URL(url).pathname + new URL(url).search.replace(/\?.*/, ""), init?.method ?? "GET")), { status: 200 })),
-    ),
+    vi.fn((url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname + new URL(url).search.replace(/\?.*/, "");
+      const method = init?.method ?? "GET";
+      const status = importRefused && path === "/api/projects" && method === "POST" ? 409 : 200;
+      return Promise.resolve(new Response(JSON.stringify(status === 200 ? reply(path, method) : { detail: "refused" }), { status }));
+    }),
   );
   Object.defineProperty(HTMLVideoElement.prototype, "requestVideoFrameCallback", { configurable: true, value: () => 1 });
   Object.defineProperty(HTMLVideoElement.prototype, "cancelVideoFrameCallback", { configurable: true, value: () => undefined });
@@ -151,6 +156,17 @@ describe("a file of the data folder that was set aside at the start", () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
     problems = [reported];
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+
+    expect((await screen.findByTestId("problem-banner")).textContent).toContain(setAside.zh);
+  });
+
+  it("is said when the import that found it then fails", async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    problems = [reported];
+    importRefused = true;
     fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
     fireEvent.click(screen.getByTestId("import"));
 

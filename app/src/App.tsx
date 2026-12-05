@@ -213,7 +213,7 @@ export function App() {
   );
   const banners = (
     <>
-      {backend && <ProblemBanner backend={backend} after={`${screen.kind} ${batch.items.length}`} />}
+      {backend && <ProblemBanner backend={backend} screen={screen} queued={batch.items.length} />}
       <UpdateBanner updates={updates} />
     </>
   );
