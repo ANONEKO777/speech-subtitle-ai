@@ -18,6 +18,10 @@ mkdirSync(shots, { recursive: true });
 mkdirSync(work, { recursive: true });
 const PORT = Number(process.env.VST_CDP_PORT ?? 9432);
 const T = (id) => `[data-testid="${id}"]`;
+// <exe> is built from this checkout, so it reports this version and the server offers the next minor one.
+const CURRENT = JSON.parse(readFileSync(resolve(here, "../src-tauri/tauri.conf.json"), "utf8")).version;
+const [major, minor] = CURRENT.split(".").map(Number);
+const NEWER = `${major}.${minor + 1}.0`;
 const failures = [];
 const check = (ok, what, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"} ${what}${detail ? ` | ${detail}` : ""}`);
@@ -43,9 +47,9 @@ let mode = "ok";
 const server = createServer((req, res) => {
   hits.push(`${mode} ${req.url}`);
   const base = `http://127.0.0.1:${server.address().port}`;
-  const manifest = (file, signature) =>
+  const manifest = (file, signature, version = NEWER) =>
     JSON.stringify({
-      version: "0.2.0",
+      version,
       notes: "測試用的新版",
       pub_date: "2026-11-07T00:00:00Z",
       platforms: { "windows-x86_64": { signature, url: `${base}/${file}` } },
@@ -60,7 +64,7 @@ const server = createServer((req, res) => {
     } else if (mode === "missing") {
       res.writeHead(404).end("not found");
     } else if (mode === "same") {
-      res.writeHead(200, { "Content-Type": "application/json" }).end(manifest("good-setup.exe", goodSig).replace("0.2.0", "0.1.0"));
+      res.writeHead(200, { "Content-Type": "application/json" }).end(manifest("good-setup.exe", goodSig, CURRENT));
     } else if (mode === "tampered") {
       res.writeHead(200, { "Content-Type": "application/json" }).end(manifest("evil-setup.exe", goodSig));
     } else {
@@ -142,7 +146,7 @@ try {
     check(hits.length === 0, "nothing contacts the update server in the first seconds after start", `${hits.length} requests in 3 s`);
     await p.waitForSelector(T("update-banner"), { timeout: 15000 });
     check(hits.length === 1 && hits[0] === "ok /latest.json", "the check at start asks for latest.json once", hits.join(", "));
-    check(/0\.2\.0/.test(await text(p, "update-banner")), "the banner offers the new version over the wizard", await text(p, "update-banner"));
+    check((await text(p, "update-banner")).includes(NEWER), "the banner offers the new version over the wizard", await text(p, "update-banner"));
     await click(p, "update-banner-later");
 
     await p.waitForSelector(T("wizard-vcredist"));
@@ -167,7 +171,8 @@ try {
     mode = "ok";
     await click(p, "update-check");
     await p.waitForSelector(T("update-available"));
-    check(/0\.2\.0/.test(await text(p, "update-available")) && /0\.1\.0/.test(await text(p, "update-available")), "update available shows the new and the current version", await text(p, "update-available"));
+    const offer = await text(p, "update-available");
+    check(offer.includes(NEWER) && offer.includes(CURRENT), "update available shows the new and the current version", offer);
     await app.shot("update-available-1280.png");
     await app.resize(960, 600);
     const fit = await fits(p);
