@@ -106,6 +106,7 @@ export const notices2 = {
   "notice.switch.lowVram": "这台电脑的显存是 {have} MiB，“{profile}”需要 {need} MiB。如果 GPU 跑不动，自检会改用 CPU。",
   "notice.switch.noGpu": "这台电脑没有 NVIDIA 显卡，“{profile}”需要 {need} MiB 的显存。自检会改用 CPU。",
   "notice.switch.unknownMemory": "无法得知这台电脑的内存大小，“{profile}”需要 {need} MiB。如果 GPU 跑不动，自检会改用 CPU。",
+  "notice.service.dataInUse": "另一个软件窗口或它的后台服务正在使用文件夹 {folder}；请先关闭它，再重新打开软件",
   "noticeWord.apple-cpu": "Apple 芯片只用处理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "云端服务网址",

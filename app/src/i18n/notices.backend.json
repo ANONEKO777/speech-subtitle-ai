@@ -1175,6 +1175,12 @@
       "path": "text"
     }
   },
+  "service.dataInUse": {
+    "english": "another copy of the app or its background service is already using the data folder {folder}; close it, then open the app again",
+    "params": {
+      "folder": "text"
+    }
+  },
   "settings.cloudConsent": {
     "english": "cloud_consent must be true to use a cloud LLM. A cloud LLM receives your transcript text, glossary and the summary prompt over the internet. The content of your video leaves this machine and is handled under the provider's terms. Local models never send it anywhere.",
     "params": {}

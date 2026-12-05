@@ -104,6 +104,7 @@ export const notices2 = {
   "notice.switch.lowVram": "This machine has {have} MiB; “{profile}” needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
   "notice.switch.noGpu": "This machine has no NVIDIA GPU; “{profile}” needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
   "notice.switch.unknownMemory": "This machine's memory is unknown; “{profile}” needs {need} MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
+  "notice.service.dataInUse": "another copy of the app or its background service is already using the data folder {folder}; close it, then open the app again",
   "noticeWord.apple-cpu": "Apple silicon, processor only",
   "noticeWord.cancelled": "cancelled",
   "noticeWord.cloud_url": "cloud_url",

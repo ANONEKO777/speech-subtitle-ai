@@ -105,6 +105,7 @@ export const notices2 = {
   "notice.switch.lowVram": "這台電腦的顯示記憶體是 {have} MiB，「{profile}」需要 {need} MiB。如果 GPU 跑不動，自檢會改用 CPU。",
   "notice.switch.noGpu": "這台電腦沒有 NVIDIA 顯示卡，「{profile}」需要 {need} MiB 的顯示記憶體。自檢會改用 CPU。",
   "notice.switch.unknownMemory": "無法得知這台電腦的記憶體大小，「{profile}」需要 {need} MiB。如果 GPU 跑不動，自檢會改用 CPU。",
+  "notice.service.dataInUse": "另一個 App 視窗或它的背景服務正在使用資料夾 {folder}；請先關閉它，再重新開啟 App",
   "noticeWord.apple-cpu": "Apple 晶片只用處理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "雲端服務網址",

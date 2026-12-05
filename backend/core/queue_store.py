@@ -279,7 +279,8 @@ class QueueStore:
             return item
 
     def claim_next(self, now_ms: int) -> QueueItem | None:
-        """Move the first queued item to running and count the attempt."""
+        """Move the first queued item to running and count the attempt. None when there is none,
+        or when it is no longer queued by the time of the change."""
         with self._lock:
             rows = self._rows(
                 "SELECT id FROM items WHERE state = 'queued' ORDER BY position LIMIT 1"
@@ -287,7 +288,7 @@ class QueueStore:
             if not rows:
                 return None
             item_id = rows[0][0]
-            self._tx(
+            claimed = self._tx(
                 [
                     (
                         "UPDATE items SET state = 'running', started_at_ms = ?, "
@@ -298,7 +299,7 @@ class QueueStore:
                     )
                 ]
             )
-            return self.get(item_id)
+            return self.get(item_id) if claimed == 1 else None
 
     def move(self, item_id: str, frm: Sequence[ItemState], to: ItemState, now_ms: int) -> bool:
         """Change the state of an item that is in one of the states `frm`. False when it is not,

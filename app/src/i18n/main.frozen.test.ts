@@ -11,17 +11,24 @@ import { CATALOGS } from "./catalog";
 const fs = (await import("node:fs" as string)) as { readFileSync: (path: URL, encoding: string) => string };
 const read = (name: string) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
 
+/** Sentences the pre-release fixes added. Main has no text for them, in either language. */
+const ADDED_BY_F1: Readonly<Record<string, string>> = {
+  "notice.service.dataInUse": "F1: a second service on one data folder is refused",
+};
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
-    "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
+    ...ADDED_BY_F1,
+    "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
     "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
   },
   en: {
-    "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
+    ...ADDED_BY_F1,
+    "noticeWord.apple-cpu":"P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-8gb": "P67: a profile reads as its name, not as its id",

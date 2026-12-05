@@ -1,0 +1,15 @@
+{
+  "service.dataInUse": {
+    "text": "another copy of the app or its background service is already using the data folder <tmp>/data; close it, then open the app again",
+    "notices": [
+      {
+        "code": "service.dataInUse",
+        "params": {
+          "folder": "<tmp>/data"
+        },
+        "message": "another copy of the app or its background service is already using the data folder <tmp>/data; close it, then open the app again"
+      }
+    ],
+    "zh": "另一個 App 視窗或它的背景服務正在使用資料夾 <tmp>/data；請先關閉它，再重新開啟 App"
+  }
+}

@@ -675,6 +675,14 @@ SUMMARY_NO_TEXT = _template("summary.noText", "the transcript has no text to sum
 SUMMARY_NO_PART = _template("summary.noPart", "no part of the talk could be summarised")
 
 
+SERVICE_DATA_IN_USE = _template(
+    "service.dataInUse",
+    "another copy of the app or its background service is already using the data folder "
+    "{folder}; close it, then open the app again",
+    folder="text",
+)
+
+
 # Refusals before a run (`manager/resolve.py`, `main.py`): a program or model that is not there,
 # a choice this computer cannot run, a saved key that cannot be read.
 def _not_found(code: str, what: str) -> Template:

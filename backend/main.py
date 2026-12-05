@@ -38,6 +38,7 @@ from backend.api.auth import APP_ORIGINS, Guard, GuardConfig, local_hosts, new_t
 from backend.api.deps import locked_path_response, noticed_http_error
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
+from backend.core.data_lock import DataFolderInUse, DataFolderLock
 from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
 from backend.core.notices import SAVED_KEY_UNREADABLE, notice_lines, noticed, notices_of
 from backend.core.pipeline import Ports, Settings
@@ -123,6 +124,9 @@ def default_resolver(user_data: Path) -> Resolver:
 
 
 def create_app(config: AppConfig) -> FastAPI:
+    """The service on `config.user_data`, which it holds until it stops. Raises `DataFolderInUse`
+    before it touches anything there when another service holds the folder."""
+    held = DataFolderLock.acquire(config.user_data)
     jobs_book = JobBook()
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects")
     queue_store = QueueStore(config.user_data / "queue.db")
@@ -147,6 +151,7 @@ def create_app(config: AppConfig) -> FastAPI:
         await asyncio.to_thread(burns.shutdown)
         await asyncio.to_thread(jobs_book.shutdown)
         queue_store.close()
+        held.release()
 
     app = FastAPI(
         title="video-subtitle-translator",
@@ -218,6 +223,14 @@ def serve(user_data: Path, projects_dir: Path | None, extra_origins: Sequence[st
     server.run(sockets=[listener])
 
 
+def _refuse(why: Exception) -> int:
+    """Say on stderr, for a person and for the window, why the service does not start."""
+    for line in notice_lines(notices_of(why)):
+        print(line, file=sys.stderr)
+    print(f"error: {why}", file=sys.stderr)
+    return 2
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m backend.main",
@@ -247,12 +260,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     unsupported = check_platform()
     if unsupported:
-        for line in notice_lines(notices_of(unsupported)):
-            print(line, file=sys.stderr)
-        print(f"error: {unsupported}", file=sys.stderr)
-        return 2
+        return _refuse(unsupported)
     stop_children_on_signals()
-    serve(args.user_data or default_user_data(), args.projects, args.origin)
+    try:
+        serve(args.user_data or default_user_data(), args.projects, args.origin)
+    except DataFolderInUse as exc:
+        return _refuse(exc)
     return 0
 
 
