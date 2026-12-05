@@ -1239,6 +1239,10 @@
     "english": "the cloud address changed, so the saved API key is not sent to it; enter the API key for the new address",
     "params": {}
   },
+  "settings.keyNoAddress": {
+    "english": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again",
+    "params": {}
+  },
   "settings.keyRequired": {
     "english": "an API key is required for a cloud LLM",
     "params": {}

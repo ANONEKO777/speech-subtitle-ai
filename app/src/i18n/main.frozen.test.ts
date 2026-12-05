@@ -24,11 +24,18 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "notice.refuse.keyForOtherAddress": "F1: a job does not send the key to an address it was not entered for",
 };
 
+/** Sentences the audit follow-ups added. */
+const ADDED_BY_F2: Readonly<Record<string, string>> = {
+  "notice.settings.keyNoAddress": "F2: a saved key with no recorded address is not said to have moved",
+  "llm.err.keyNoAddress": "F2: the same, in the settings form",
+};
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...ADDED_BY_F1,
-    "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
+    ...ADDED_BY_F2,
+    "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
@@ -36,7 +43,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   },
   en: {
     ...ADDED_BY_F1,
-    "noticeWord.apple-cpu":"P67: a profile reads as its name (as profile.name.*), not as its id",
+    ...ADDED_BY_F2,
+    "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-8gb": "P67: a profile reads as its name, not as its id",

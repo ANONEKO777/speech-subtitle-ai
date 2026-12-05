@@ -113,6 +113,7 @@ export const notices2 = {
   "notice.run.folderNotAProject": "{folder} には project.json がないのに {files} がすでにあります。実行するとこれらが置き換えられるため、何もしませんでした。空のフォルダーかプロジェクトフォルダーを選んでください。",
   "notice.run.inputIsOutput": "{input} はこの実行で {folder} に書き出すファイルの一つのため、何もしませんでした。別のプロジェクトフォルダーを選んでください。",
   "notice.refuse.keyForOtherAddress": "保存されているクラウドの API キーは {url} 用に入力されたものではないため、そこへは送信しません。「設定」でこのアドレス用のキーを入力し直してください",
+  "notice.settings.keyNoAddress": "保存済みの API キーには、どの URL 用に入力したかの記録がないため、送信されません。API キーをもう一度入力してください",
   "noticeWord.apple-cpu": "Apple シリコン（プロセッサーのみ）",
   "noticeWord.cancelled": "キャンセル済み",
   "noticeWord.cloud_url": "クラウドサービスの URL",

@@ -37,6 +37,7 @@ export const llm = {
   "llm.err.ollamaModel": "Ollama のモデル名を入力してください（例：qwen3:8b）",
   "llm.err.modelEmpty": "モデル名を入力してください",
   "llm.err.keyMoved": "URL が変更されたため、保存済みのキーは新しい URL には送信されません。API キーをもう一度入力してください",
+  "llm.err.keyNoAddress": "保存済みのキーには、どの URL 用に入力したかの記録がないため、送信されません。API キーをもう一度入力してください",
   "llm.err.keyEmpty": "API キーを入力してください",
   "llm.err.consent": "クラウドのソースを保存するには、先に同意にチェックを入れてください",
 } satisfies Record<keyof typeof en, string>;

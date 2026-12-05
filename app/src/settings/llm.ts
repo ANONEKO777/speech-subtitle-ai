@@ -65,9 +65,10 @@ export function validateLlm(draft: LlmDraft, saved: LlmSaved, t: Translate = tZh
     const e = urlError(draft.cloudUrl, true, t);
     if (e) errors.cloudUrl = e;
     if (draft.cloudModel.trim() === "") errors.cloudModel = t("llm.err.modelEmpty");
-    const moved = trimmed(draft.cloudUrl) !== trimmed(saved.apiKeyAddress);
-    if (draft.apiKey === "" && (!saved.apiKeySet || moved)) {
-      errors.apiKey = saved.apiKeySet && moved ? t("llm.err.keyMoved") : t("llm.err.keyEmpty");
+    const unbound = saved.apiKeyAddress === "";
+    const moved = !unbound && trimmed(draft.cloudUrl) !== trimmed(saved.apiKeyAddress);
+    if (draft.apiKey === "" && (!saved.apiKeySet || unbound || moved)) {
+      errors.apiKey = !saved.apiKeySet ? t("llm.err.keyEmpty") : t(unbound ? "llm.err.keyNoAddress" : "llm.err.keyMoved");
     }
     if (!draft.consent) errors.consent = t("llm.err.consent");
     canTest = e === null && errors.apiKey === undefined;

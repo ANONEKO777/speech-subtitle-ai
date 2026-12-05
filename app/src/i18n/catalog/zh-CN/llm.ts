@@ -37,6 +37,7 @@ export const llm = {
   "llm.err.ollamaModel": "请输入 Ollama 的模型名称，例如 qwen3:8b",
   "llm.err.modelEmpty": "请输入模型名称",
   "llm.err.keyMoved": "网址已变更，已保存的密钥不会发送到新网址，请重新输入 API 密钥",
+  "llm.err.keyNoAddress": "已保存的密钥没有记录是为哪个网址输入的，因此不会发送，请重新输入 API 密钥",
   "llm.err.keyEmpty": "请输入 API 密钥",
   "llm.err.consent": "要先勾选同意，才能保存云端来源",
 } satisfies Record<keyof typeof en, string>;

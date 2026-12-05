@@ -936,6 +936,11 @@ SETTINGS_KEY_FOR_NEW_ADDRESS = _template(
     "the cloud address changed, so the saved API key is not sent to it; "
     "enter the API key for the new address",
 )
+SETTINGS_KEY_NO_ADDRESS = _template(
+    "settings.keyNoAddress",
+    "there is no record of the address the saved API key was entered for, so it is not sent; "
+    "enter the API key again",
+)
 
 # The models folder (`api/downloads.py`, `manager/storage.py`, `manager/storage_move.py`): models
 # left behind by a change of folder, a move that is refused, and what a move could not finish.

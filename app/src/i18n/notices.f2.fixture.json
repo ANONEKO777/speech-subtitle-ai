@@ -1,0 +1,13 @@
+{
+  "settings.keyNoAddress": {
+    "text": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again",
+    "notices": [
+      {
+        "code": "settings.keyNoAddress",
+        "params": {},
+        "message": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again"
+      }
+    ],
+    "zh": "已儲存的 API 金鑰沒有記錄是為哪個網址輸入的，因此不會送出，請重新輸入 API 金鑰"
+  }
+}

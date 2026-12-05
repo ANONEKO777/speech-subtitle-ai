@@ -111,6 +111,7 @@ export const notices2 = {
   "notice.run.folderNotAProject": "{folder} has no project.json and already holds {files}, which a run would replace, so nothing was done. Choose an empty folder or a project folder.",
   "notice.run.inputIsOutput": "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another project folder.",
   "notice.refuse.keyForOtherAddress": "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key for this address again in Settings",
+  "notice.settings.keyNoAddress": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again",
   "noticeWord.apple-cpu": "Apple silicon, processor only",
   "noticeWord.cancelled": "cancelled",
   "noticeWord.cloud_url": "cloud_url",

@@ -112,6 +112,7 @@ export const notices2 = {
   "notice.run.folderNotAProject": "{folder} 沒有 project.json，裡面卻已經有 {files}，執行時會把它們取代，所以沒有做任何事。請選擇空資料夾或專案資料夾。",
   "notice.run.inputIsOutput": "{input} 是這次執行會在 {folder} 裡寫入的檔案之一，所以沒有做任何事。請選擇其他專案資料夾。",
   "notice.refuse.keyForOtherAddress": "已儲存的雲端 API 金鑰不是為 {url} 輸入的，所以不會送到那裡；請到「設定」為這個網址重新輸入金鑰",
+  "notice.settings.keyNoAddress": "已儲存的 API 金鑰沒有記錄是為哪個網址輸入的，因此不會送出，請重新輸入 API 金鑰",
   "noticeWord.apple-cpu": "Apple 晶片只用處理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "雲端服務網址",
