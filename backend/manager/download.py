@@ -500,8 +500,26 @@ def _disk_failure(exc: OSError) -> DownloadError:
     return _failed(kind, notices.DISK_WRITE_FAILED(error=str(exc)))
 
 
-def fetch(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy) -> None:
-    if _present(item):
+def _holds_other_content(item: Item, job: Job) -> bool:
+    """Hash a file this job did not download. One with other bytes of the right size is removed."""
+    job.move(JobState.VERIFYING)
+    try:
+        if _hash_existing(item.dest, job).hexdigest() == item.sha256:
+            return False
+        item.dest.unlink()
+    except OSError as exc:
+        raise _disk_failure(exc) from exc
+    log.warning("%s was not the file expected; downloading it again", item.dest)
+    job.move(JobState.DOWNLOADING)
+    return True
+
+
+def fetch(
+    item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy, *, to_unpack: bool = False
+) -> None:
+    """Make `item.dest` the file `item` names. A file already there with the right size is taken as
+    it is, unless its content is about to be unpacked and run."""
+    if _present(item) and not (to_unpack and _holds_other_content(item, job)):
         job.settle(item.size_bytes)
         return
     item.dest.parent.mkdir(parents=True, exist_ok=True)
@@ -895,7 +913,14 @@ class JobRunner:
             fresh = tuple(item for item in plan.items if item in staged or not _present(item))
             for item in work:
                 job.move(JobState.DOWNLOADING)
-                fetch(item, job, self._resolve_url(item.url), self._opener, self._policy)
+                fetch(
+                    item,
+                    job,
+                    self._resolve_url(item.url),
+                    self._opener,
+                    self._policy,
+                    to_unpack=plan.unpack_to is not None,
+                )
             for item, new in staged.items():
                 os.replace(new.dest, item.dest)
             if plan.unpack_to is not None:
