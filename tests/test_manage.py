@@ -34,7 +34,7 @@ from backend.manager.profiles import (
     WHISPER_TURBO,
 )
 from backend.manager.registry import Registry
-from backend.manager.secrets import DpapiSecretStore
+from backend.manager.secrets import DpapiSecretStore, read_llm_key
 from backend.manager.selftest import FAULT_ENV, ProbeFailed, real_probe
 from backend.manager.settings import AppSettings, SettingsStore, parse_settings
 from backend.manager.updates import UpdateError
@@ -505,6 +505,11 @@ def test_the_cuda_fault_switch_makes_the_real_probe_fail_without_touching_a_file
         real_probe("llm", tmp_path / "none.exe", tmp_path / "none.bin", Device.CPU, 1)
 
 
+def saved_key(rig: Rig) -> str | None:
+    found = read_llm_key(rig.secrets, rig.ctx.settings.current.llm)
+    return found.key if found else None
+
+
 def put_llm(rig: Rig, **fields: Any) -> Any:
     return rig.client.put("/api/settings", json={"llm": fields})
 
@@ -539,7 +544,7 @@ def test_a_cloud_source_with_consent_saves_and_the_key_never_comes_back(rig: Rig
     assert "sk-secret-123" not in reply.text
     assert "sk-secret-123" not in rig.client.get("/api/settings").text
     assert "sk-secret-123" not in (rig.data / "settings.json").read_text()
-    assert rig.secrets.get("llm_api_key") == "sk-secret-123"
+    assert saved_key(rig) == "sk-secret-123"
     assert "leaves this machine" in reply.json()["cloud_consent_text"]
 
     keep = put_llm(
@@ -549,7 +554,7 @@ def test_a_cloud_source_with_consent_saves_and_the_key_never_comes_back(rig: Rig
         cloud_model="m2",
         cloud_consent=True,
     )
-    assert keep.status_code == 200 and rig.secrets.get("llm_api_key") == "sk-secret-123"
+    assert keep.status_code == 200 and saved_key(rig) == "sk-secret-123"
     put_llm(rig, source="builtin", api_key="")
     assert rig.secrets.get("llm_api_key") is None
 
@@ -566,12 +571,12 @@ def test_a_new_cloud_address_needs_its_own_key_and_the_old_key_stays_with_the_ol
     assert moved.status_code == 422 and "API key" in moved.json()["detail"]
     saved = rig.client.get("/api/settings").json()["llm"]
     assert saved["cloud_url"] == "https://a.example.test/v1" and saved["api_key_set"] is True
-    assert rig.secrets.get("llm_api_key") == "sk-a"
+    assert saved_key(rig) == "sk-a"
 
     again = put_llm(rig, cloud_url="https://b.example.test/v1", api_key="sk-b", **cloud)
-    assert again.status_code == 200 and rig.secrets.get("llm_api_key") == "sk-b"
+    assert again.status_code == 200 and saved_key(rig) == "sk-b"
     same = put_llm(rig, cloud_url="https://b.example.test/v1", **cloud)
-    assert same.status_code == 200 and rig.secrets.get("llm_api_key") == "sk-b"
+    assert same.status_code == 200 and saved_key(rig) == "sk-b"
 
 
 @pytest.mark.parametrize(

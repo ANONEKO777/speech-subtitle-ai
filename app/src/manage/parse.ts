@@ -23,7 +23,7 @@ import type {
   UpdateReport,
 } from "./types";
 import { PROFILE_IDS } from "./types";
-import { saidField, saidList, saidOrNull } from "../i18n/said";
+import { type Said, saidField, saidList, saidOrNull } from "../i18n/said";
 
 type Rec = Record<string, unknown>;
 
@@ -192,6 +192,7 @@ export function parseSettings(raw: unknown): SettingsView {
     cloudModel: str(l, "cloud_model"),
     cloudConsent: bool(l, "cloud_consent"),
     apiKeySet: bool(l, "api_key_set"),
+    apiKeyAddress: str(l, "api_key_address"),
   };
   const s = rec(o["storage"]);
   return {
@@ -202,6 +203,11 @@ export function parseSettings(raw: unknown): SettingsView {
     storage: { userData: str(s, "user_data"), modelsDir: str(s, "models_dir"), customModelsDir: strOrNull(s, "custom_models_dir") },
   };
 }
+
+export const parseProblems = (raw: unknown): Said[] =>
+  list(rec(raw)["problems"])
+    .map((problem) => saidField(rec(problem), "message"))
+    .filter((problem) => problem.text !== "");
 
 export const parseLlmTest = (raw: unknown): LlmTest => {
   const o = rec(raw);

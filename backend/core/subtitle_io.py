@@ -131,6 +131,12 @@ def write_text_file(path: Path, text: str) -> None:
         data = text.encode("utf-8")
     except UnicodeEncodeError as exc:
         raise FormatError(f"{path}: text is not valid UTF-8 ({exc.reason})") from exc
+    write_bytes_file(path, data)
+
+
+def write_bytes_file(path: Path, data: bytes) -> None:
+    """Replace `path` by `data` in one step: written beside it under a name of its own, flushed
+    to the disk, then renamed over it."""
     tmp = path.parent / f".{path.name}.{uuid.uuid4().hex}.tmp"
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)

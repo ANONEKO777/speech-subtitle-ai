@@ -184,9 +184,19 @@ def _run(command: list[str], cwd: Path | None, failed: Template, video: Path) ->
         raise noticed(AudioError, said)
 
 
+_ONE_PICTURE = ("-update", "1")
+"""Without it the image writer reads `%d` anywhere in the output path as a frame counter."""
+
+
+def _partial(out: Path, kind: str, key: str) -> Path:
+    """Where `out` is written before it gets its name. Short whatever `out` is called, so that it
+    fits wherever `out` does."""
+    return out.with_name(f".vst-{key}.{kind}")
+
+
 def thumbnail(video: Path, at_s: float, out: Path) -> None:
     """A JPEG about `THUMB_WIDTH` wide of the frame at `at_s`."""
-    partial = out.with_name(f".{out.stem}.{uuid.uuid4().hex}.tmp.jpg")
+    partial = _partial(out, "tmp.jpg", uuid.uuid4().hex[:12])
     try:
         _run(
             [
@@ -205,6 +215,7 @@ def thumbnail(video: Path, at_s: float, out: Path) -> None:
                 f"scale={THUMB_WIDTH}:-2",
                 "-q:v",
                 "4",
+                *_ONE_PICTURE,
                 str(partial),
             ],
             None,
@@ -244,9 +255,9 @@ def still(
             cues, wrap, look, offset_ms = burn
             _ass_file(folder, cues, wrap, look, offset_ms - round(at_s * 1000))
             command += ["-vf", "ass=sub.ass"]
-        partial = out.with_name(f".{out.stem}.{uuid.uuid4().hex}.tmp.png")
+        partial = _partial(out, "tmp.png", uuid.uuid4().hex[:12])
         try:
-            _run([*command, str(partial)], folder, PLAYER_STILL_FAILED, video)
+            _run([*command, *_ONE_PICTURE, str(partial)], folder, PLAYER_STILL_FAILED, video)
             os.replace(partial, out)
         finally:
             partial.unlink(missing_ok=True)
@@ -427,7 +438,7 @@ class BurnBook:
         duration_s: float,
         on_done: Callable[[BurnJob], None] | None,
     ) -> None:
-        partial = job.output.with_name(f".{job.output.stem}.{job.id}.part.mp4")
+        partial = _partial(job.output, "part.mp4", job.id)
         try:
             with tempfile.TemporaryDirectory(prefix="vst-burn-") as tmp:
                 folder = Path(tmp)
