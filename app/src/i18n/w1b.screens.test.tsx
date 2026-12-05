@@ -45,6 +45,7 @@ vi.mock("../manage/api", async (orig) => ({
   fetchModelStates: () => Promise.resolve([]),
   fetchSettings: () => Promise.resolve({ uiLanguage: mocks.uiLanguage }),
   fetchLicenses: () => Promise.resolve(licenses),
+  fetchFfmpegInApp: () => Promise.resolve(false),
   openUrl: () => Promise.resolve(),
   saveUiLanguage: () => Promise.resolve(),
 }));

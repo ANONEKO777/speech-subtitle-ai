@@ -53,5 +53,6 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pyright]
 include = ["backend", "scripts", "tests"]
+extraPaths = ["scripts/mac"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"

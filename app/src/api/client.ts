@@ -198,6 +198,15 @@ export async function startJob(
     ...(source.keepScript ? { keep_script: true } : {}),
     ...(targetLang === null ? {} : { target_lang: targetLang }),
   };
+  return submitJob(b, projectId, request, t);
+}
+
+/** Makes only the summary of `targetLang`, over the subtitles the project has. */
+export function startSummary(b: Backend, projectId: string, targetLang: string, t: Translate = tZhTW): Promise<string> {
+  return submitJob(b, projectId, { summary_only: true, target_lang: targetLang }, t);
+}
+
+async function submitJob(b: Backend, projectId: string, request: object, t: Translate): Promise<string> {
   const body = asRecord(
     await call(b, `/api/projects/${projectId}/jobs`, { method: "POST", body: JSON.stringify(request) }).catch((e: unknown) => {
       if (e instanceof ApiError && e.status === 409 && e.notices.length === 0) throw new ApiError(409, t("errors.jobRunning"));

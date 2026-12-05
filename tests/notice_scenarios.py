@@ -3,8 +3,9 @@
 `app/src/i18n/notices.wire.fixture.json` holds, for each scenario, the text and notices this module
 produces now (`tests/test_notices.py` keeps them equal) and `before`: the text the same call gave
 at commit 422a635, before the sentences became notices. `before` was written by running this module
-on that commit, so it only calls what both versions have. The window's tests word each scenario in
-Traditional Chinese and require `before` back, character for character.
+on that commit, so it only calls what both versions have. A scenario added since (the programs
+inside the Mac app) has there the Traditional Chinese the window is to say. The window's tests word
+each scenario in Traditional Chinese and require `before` back, character for character.
 
 The `font.chinese*` sentences came later, so their `before` is the Traditional Chinese sentence
 written with them.
@@ -35,7 +36,7 @@ from backend.core.model import Cue
 from backend.manager import maintain, platforms, selftest
 from backend.manager import registry as registry_module
 from backend.manager.profiles import ProfileId, profiles_for
-from backend.manager.runtimes import runtime_plan
+from backend.manager.runtimes import LocalProgram, Origin, runtime_plan
 from backend.manager.secrets import UnavailableSecretStore
 from backend.manager.selftest_store import SelfTestStore
 from backend.manager.storage import Storage
@@ -162,6 +163,17 @@ def collect(tmp: Path) -> dict[str, dict[str, Any]]:
         found["foundElsewhere"] = _raised(
             lambda: maintain.delete_asset(context, WHISPER, False, "")
         )
+    inside = LocalProgram(Path("/vst-app/runtimes") / WHISPER / "whisper-cli", Origin.BUNDLED)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(maintain, "local_program", lambda *_a: inside)
+        context = SimpleNamespace(registry=MAC, storage=Storage(DATA))
+        found["insideTheApp"] = _raised(lambda: maintain.delete_asset(context, WHISPER, False, ""))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.delenv("VST_SIMULATE_NO_H264", raising=False)
+        mp.setattr(render.subprocess, "run", _no_encoder)
+        mp.setattr(render, "is_bundled_ffmpeg", lambda _ffmpeg: True)
+        found["encoder.macBundled"] = _encoder("darwin")
+        render._video_encoder.cache_clear()  # pyright: ignore[reportPrivateUsage]
     found["cloudKey"] = _raised(lambda: UnavailableSecretStore().set("llm", "key"))
     return {name: _slashes(entry) for name, entry in found.items()}
 

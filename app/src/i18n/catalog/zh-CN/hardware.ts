@@ -64,6 +64,8 @@ export const hardware = {
   "localBuild.elsewhere": "不是本软件构建的，而是在 PATH 或 Homebrew 的文件夹中找到的。本软件不会删除它，如需移除请自行处理。",
   "localBuild.noUpdate": "自行构建的程序没有更新检查，如需新版本，请重新运行 {script}",
   "localBuild.elsewhereNoUpdate": "没有更新检查",
+  "bundled.noUpdate": "没有单独的更新检查，更新本软件时一并更换",
+  "bundled.text": "随本软件附带，无需另外安装",
   "download.state.queued": "等待中",
   "download.state.resumed": "下载中（已续传）",
   "download.state.downloading": "下载中",

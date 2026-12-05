@@ -415,7 +415,7 @@ def test_a_machine_with_no_chinese_font_is_told_so_in_chinese_terms() -> None:
     cues = [Cue(1, 0, 1000, "軟體", lang="zh")]
     with pytest.raises(fonts.FontMissing, match="no font that can show Chinese subtitles"):
         fonts.burn_font(cues, covering())
-    assert fonts.fonts_for(ZH.fonts, "darwin") == ("PingFang TC", "PingFang SC")
+    assert fonts.fonts_for(ZH.fonts, "darwin") == ("Heiti TC", "Heiti SC")
 
 
 class NeverRight(ChineseTalk):

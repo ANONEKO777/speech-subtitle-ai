@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BATCH, type Batch, type BatchItem } from "./batch/model";
 import { tZhTW } from "./i18n";
+import type { JobView } from "./progress/job";
 import storageProblem from "./i18n/notices.f1.fixture.json";
 
 const backend = { port: 1, token: "t" };
@@ -10,10 +11,17 @@ let batch: Batch = EMPTY_BATCH;
 let models: { kind: string; state: string }[] = [];
 let problems: unknown[] = [];
 let importRefused = false;
+let summaryNow: { text: string | null; degraded: boolean } | null = null;
+let jobView: JobView = { kind: "waiting" };
+let jobBodies: unknown[] = [];
+let unfinished: unknown[] = [];
+let translated = true;
+let report: (status: unknown) => void = () => undefined;
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("./api/backend", () => ({
   watchBackend: (onStatus: (s: unknown) => void) => {
+    report = onStatus;
     onStatus({ kind: "ready", backend });
     return Promise.resolve(() => undefined);
   },
@@ -28,7 +36,8 @@ vi.mock("./api/backend", () => ({
 vi.mock("./batch/useBatch", () => ({ useBatch: () => batch }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
 vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchModelStates: () => Promise.resolve(models) }));
-vi.mock("./summary/useSummary", () => ({ useSummary: () => null }));
+vi.mock("./summary/useSummary", () => ({ useSummary: () => summaryNow }));
+vi.mock("./progress/useJob", () => ({ useJob: () => jobView }));
 import { App } from "./App";
 
 const target = (code: string, name: string, native: string, experimental = false) => ({ code, name, native_name: native, experimental });
@@ -51,6 +60,7 @@ const languages = {
 };
 /** The video language of the project the fake backend holds. */
 let spoken = "ja";
+let keptScript = false;
 const steps = (lang: string) => ({ [lang]: { translate: { status: "done" } } });
 const project = (id: string) => ({
   id,
@@ -58,6 +68,7 @@ const project = (id: string) => ({
   active_job: null,
   active_lang: spoken === "zh" ? "en" : "zh-TW",
   source_lang: spoken,
+  keep_script: keptScript,
   steps: { translate: { status: "done" } },
   languages: spoken === "zh" ? steps("en") : { ...steps("zh-TW"), ...steps("en") },
   failed_cues: {},
@@ -65,11 +76,12 @@ const project = (id: string) => ({
 const cue = { id: 1, start_ms: 0, end_ms: 1000, src: "こんにちは。", lang: "ja", zh: "你好。", en: "こんにちは。" };
 
 const reply = (path: string, method: string): unknown => {
+  if (/\/jobs$/.test(path) && method === "POST") return { id: "j1" };
   if (path === "/api/problems/dismiss") return { problems: (problems = []) };
   if (path === "/api/problems") return { problems };
   if (path.startsWith("/api/languages")) return languages;
-  if (path === "/api/projects" && method === "POST") return project("p1");
-  if (path === "/api/projects") return { projects: [] };
+  if (path === "/api/projects" && method === "POST") return translated ? project("p1") : { ...project("p1"), steps: {}, languages: {} };
+  if (path === "/api/projects") return { projects: [], unfinished };
   if (/^\/api\/projects\/[^/]+\/subtitles/.test(path)) return { cues: [cue] };
   if (/^\/api\/projects\/[^/]+\/edits/.test(path)) return { ids: [] };
   if (/^\/api\/projects\/[^/]+\/playback/.test(path)) return { position_s: 0, duration_s: 10, offset_ms: 0 };
@@ -79,18 +91,33 @@ const reply = (path: string, method: string): unknown => {
 
 beforeEach(() => {
   spoken = "ja";
+  keptScript = false;
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   batch = EMPTY_BATCH;
   models = [];
   problems = [];
   importRefused = false;
+  summaryNow = null;
+  jobView = { kind: "waiting" };
+  jobBodies = [];
+  unfinished = [];
+  translated = true;
+  // jsdom has no IntersectionObserver; a card's thumbnail waits on one.
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
-      const path = new URL(url).pathname + new URL(url).search.replace(/\?.*/, "");
+      const path = new URL(url).pathname;
       const method = init?.method ?? "GET";
       const status = importRefused && path === "/api/projects" && method === "POST" ? 409 : 200;
+      if (/\/jobs$/.test(path) && init?.method === "POST") jobBodies.push(JSON.parse(String(init.body)));
       return Promise.resolve(new Response(JSON.stringify(status === 200 ? reply(path, method) : { detail: "refused" }), { status }));
     }),
   );
@@ -258,6 +285,109 @@ describe("a translated Chinese project", () => {
     fireEvent.click(screen.getByTestId("import"));
     await screen.findByTestId("add-target");
     expect(jobs()).toEqual([]);
+  });
+});
+
+describe("a video whose summary never finished", () => {
+  async function openSummary() {
+    summaryNow = { text: null, degraded: false };
+    await openProject();
+    fireEvent.click(screen.getByTestId("tab-summary"));
+    return screen.getByTestId("summary-make") as HTMLButtonElement;
+  }
+
+  it("makes only the summary from the player, and says so while it runs", async () => {
+    fireEvent.click(await openSummary());
+
+    expect((await screen.findByTestId("rerun-note")).textContent).toBe(tZhTW("progress.summaryOnly"));
+    expect(jobBodies).toEqual([{ summary_only: true, target_lang: "zh-TW" }]);
+  });
+
+  it("comes back to the summary when it is made", async () => {
+    const make = await openSummary();
+    jobView = { kind: "done", edits: { kept: 0, unmatched: 0 } };
+
+    fireEvent.click(make);
+
+    await waitFor(() => expect(jobBodies).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("tab-summary").getAttribute("aria-selected")).toBe("true"));
+  });
+
+  it("cannot be asked for while the queue works on the video, and says why", async () => {
+    batch = { ...EMPTY_BATCH, loaded: true, items: [item({})] };
+
+    expect((await openSummary()).disabled).toBe(true);
+    expect(screen.getByTestId("summary-blocked").textContent).toBe(tZhTW("app.summaryBlocked"));
+  });
+});
+
+describe("a video whose processing never reached a translation", () => {
+  const stopped = { id: "p1", video_path: "C:/invented/p1.mp4", title: "p1", exists: true, source_lang: "ja", target_lang: "ko", step: "translate" };
+
+  it("is listed on the home screen with where it stopped, and goes on in its own languages", async () => {
+    unfinished = [stopped];
+    translated = false;
+    render(<App />);
+
+    const card = await screen.findByTestId("unfinished-p1");
+    expect(screen.getByTestId("unfinished-step-p1").textContent).toBe("停在：翻譯成한국어");
+    fireEvent.click(screen.getByTestId("unfinished-resume-p1"));
+
+    await screen.findByTestId("importing");
+    expect(card.isConnected).toBe(false);
+    expect(jobBodies).toEqual([{ source_lang: "ja", target_lang: "ko" }]);
+  });
+
+  it("goes on as Chinese, with the project's character setting", async () => {
+    spoken = "zh";
+    keptScript = true;
+    unfinished = [{ ...stopped, source_lang: "zh", target_lang: "en" }];
+    translated = false;
+    render(<App />);
+
+    fireEvent.click(await screen.findByTestId("unfinished-resume-p1"));
+
+    await screen.findByTestId("importing");
+    expect(jobBodies).toEqual([{ source_lang: "zh", keep_script: true, target_lang: "en" }]);
+  });
+
+  it("cannot be resumed once its video file is gone, and says that", async () => {
+    unfinished = [{ ...stopped, exists: false }];
+    render(<App />);
+
+    const resume = (await screen.findByTestId("unfinished-resume-p1")) as HTMLButtonElement;
+    expect(resume.disabled).toBe(true);
+    expect(resume.textContent).toContain(tZhTW("player.lib.missing"));
+  });
+});
+
+describe("a background service that died during a run", () => {
+  async function lose() {
+    translated = false;
+    jobView = { kind: "failed", error: { text: "connection lost", notices: [] }, disconnected: true };
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+    return screen.findByTestId("error");
+  }
+
+  it("is said without asking the person to restart the app", async () => {
+    const text = (await lose()).textContent;
+
+    expect(text).toContain("不需要重新開啟程式");
+    expect(text).not.toContain("請重新啟動程式");
+  });
+
+  it("leaves the lists in reach, read again from the service that was started anew", async () => {
+    await lose();
+    unfinished = [{ id: "p1", video_path: "C:/invented/p1.mp4", title: "p1", exists: true, source_lang: "en", target_lang: "zh-TW", step: "asr" }];
+
+    act(() => report({ kind: "ready", backend: { port: 2, token: "t2" } }));
+
+    expect(await screen.findByTestId("unfinished-resume-p1")).toBeTruthy();
+    expect(screen.getByTestId("error")).toBeTruthy();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain("http://127.0.0.1:2/api/projects");
   });
 });
 

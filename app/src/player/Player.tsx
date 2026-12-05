@@ -44,6 +44,10 @@ interface Props {
   readonly addable: readonly Target[];
   readonly onAddTarget: (code: string) => void;
   readonly addBlocked: string | null;
+  /** The side tab the player opens on. */
+  readonly openTab: Tab;
+  readonly onMakeSummary: () => void;
+  readonly summaryBlocked: string | null;
   /** The cues of `lang` that the translator could not do. */
   readonly failures: CueFailures | undefined;
   readonly loaded: Loaded;
@@ -87,7 +91,7 @@ export function Player(props: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [unplayable, setUnplayable] = useState(false);
-  const [tab, setTab] = useState<Tab>("cues");
+  const [tab, setTab] = useState<Tab>(props.openTab);
   const seenBatchRequest = useRef(props.batchRequest);
   useEffect(() => {
     if (props.batchRequest !== seenBatchRequest.current) {
@@ -429,6 +433,8 @@ export function Player(props: Props) {
         addable={props.addable}
         onAddTarget={props.onAddTarget}
         addBlocked={props.addBlocked}
+        onMakeSummary={props.onMakeSummary}
+        summaryBlocked={props.summaryBlocked}
         failed={failed}
         summary={summary?.text}
         summaryDegraded={summary?.degraded ?? false}

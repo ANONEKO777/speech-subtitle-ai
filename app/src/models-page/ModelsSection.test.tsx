@@ -97,4 +97,17 @@ describe("the Models page", () => {
     const line = await waitFor(() => screen.getByTestId("inv-whisper-large-v3-turbo-update"));
     expect(line.textContent).toBe("已是最新");
   });
+
+  it("shows a program that came inside the app as there, with nothing to download, build, check or delete", async () => {
+    mocks.updates = checked("unknown");
+    await show(builtIn({ bundled: true, installedVersion: "b5454", path: "/A.app/Contents/Resources/runtimes/w/whisper-cli" }));
+    const row = screen.getByTestId("inv-whispercpp-b5454-macos-metal");
+    expect(screen.getByTestId("inv-whispercpp-b5454-macos-metal-bundled").textContent).toBe("內附於 App，不需要另外安裝");
+    expect(screen.queryAllByTestId(/^act-whispercpp-b5454-macos-metal-/)).toEqual([]);
+    expect(screen.getByTestId("inv-whispercpp-b5454-macos-metal-sha").textContent).toBe("—");
+    expect(row.textContent).not.toContain("建置");
+    fireEvent.click(screen.getByTestId("check-updates"));
+    const line = await waitFor(() => screen.getByTestId("inv-whispercpp-b5454-macos-metal-update"));
+    expect(line.textContent).toBe("沒有單獨的更新檢查，更新 App 時一併換新");
+  });
 });

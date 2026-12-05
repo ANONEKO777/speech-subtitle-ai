@@ -68,6 +68,7 @@ export function parseAsset(raw: unknown): Asset {
     licenseUrl: str(o, "license_url"),
     localBuild: bool(o, "local_build"),
     foundOutsideRuntimes: bool(o, "found_outside_runtimes"),
+    bundled: bool(o, "bundled"),
   };
 }
 
@@ -105,6 +106,7 @@ function parseHardware(raw: unknown): Hardware {
     platform: str(o, "platform"),
     chip: strOrNull(o, "chip"),
     gpuName: strOrNull(o, "gpu_name"),
+    ...(o["gpu_probe_failed"] === true ? { gpuUnchecked: true } : {}),
     vramMib: numOrNull(o, "vram_mib"),
     driverVersion: strOrNull(o, "driver_version"),
     ramMib: numOrNull(o, "ram_mib"),
@@ -228,6 +230,9 @@ export const parseUpdates = (raw: unknown): UpdateReport => {
   const o = rec(raw);
   return { message: saidField(o, "message"), items: list(o["items"]).map(updateItem) };
 };
+
+/** Whether this build of the app carries its own FFmpeg. Only the Mac app says so; no flag means no. */
+export const parseFfmpegInApp = (raw: unknown): boolean => bool(rec(raw), "ffmpeg_in_app");
 
 export const parseLicenses = (raw: unknown): LicenseEntry[] =>
   list(rec(raw)["licenses"]).map((item) => {

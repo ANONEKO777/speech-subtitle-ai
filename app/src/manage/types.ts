@@ -39,6 +39,8 @@ export interface Asset {
   readonly localBuild: boolean;
   /** A local build found on PATH or in Homebrew: `path` says where. The app does not own it and refuses to delete it. */
   readonly foundOutsideRuntimes: boolean;
+  /** A program that came inside the app: nothing to download, build or delete. */
+  readonly bundled: boolean;
 }
 
 export interface Inventory {
@@ -75,6 +77,8 @@ export interface Hardware {
   /** The Apple chip's name ("Apple M3 Pro"); null on a PC. */
   readonly chip: string | null;
   readonly gpuName: string | null;
+  /** nvidia-smi gave no answer, so a missing card here says nothing about the machine. */
+  readonly gpuUnchecked?: boolean;
   readonly vramMib: number | null;
   readonly driverVersion: string | null;
   readonly ramMib: number | null;

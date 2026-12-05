@@ -303,7 +303,10 @@ def resolve(
                 cancel=cancel,
             ) as running:
                 config = LlmConfig(
-                    running.base_url, "local", extra_body={**NO_THINK, "seed": LLM_SEED}
+                    running.base_url,
+                    "local",
+                    running.api_key,
+                    extra_body={**NO_THINK, "seed": LLM_SEED},
                 )
                 yield LlmSession(json_chat(config, reply_tokens), summary_chat(config))
 

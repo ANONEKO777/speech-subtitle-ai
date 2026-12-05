@@ -1085,6 +1085,10 @@ button.chapter-time:hover:not(:disabled) {
   text-align: center;
 }
 
+.summary-empty p {
+  margin: var(--space-3) 0;
+}
+
 /* cue list */
 .cues {
   flex: 1;
@@ -1851,6 +1855,15 @@ kbd {
   align-items: center;
   gap: 4px;
   color: var(--danger);
+}
+
+.lib-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--on-accent-light);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
 }
 
 .lib-progress {

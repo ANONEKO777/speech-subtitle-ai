@@ -127,8 +127,8 @@ def file_covers(path: Path, chars: Iterable[str]) -> set[str]:
 
 MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
-        "Microsoft JhengHei": ("PingFang TC",),
-        "Microsoft YaHei": ("PingFang SC",),
+        "Microsoft JhengHei": ("Heiti TC",),
+        "Microsoft YaHei": ("Heiti SC",),
         "Malgun Gothic": ("Apple SD Gothic Neo",),
         "Leelawadee UI": ("Thonburi",),
         "Yu Gothic": ("Hiragino Sans", "Yu Gothic", "Hiragino Kaku Gothic ProN"),
@@ -137,16 +137,22 @@ MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
     }
 )
 """For each family a Windows PC has, the families to try on a Mac, best first. A family that is
-not listed (Arial ships with macOS) stays as it is."""
+not listed (Arial ships with macOS) stays as it is. Chinese goes to Heiti TC, not PingFang: macOS 15
+keeps PingFang in a format that libass cannot open, and Chinese then burns as empty boxes."""
+MACOS_LATIN_TARGETS = ("de", "en", "es", "fr", "id", "it", "pt", "vi")
+MACOS_TARGET_FONTS: Mapping[str, str] = MappingProxyType(
+    {"ja": "Hiragino Sans", "zh-CN": "Heiti SC"}
+)
+"""Translations that burn in the default font on Windows but in a font of their own on a Mac: Heiti
+TC sets Japanese and Simplified Chinese with the punctuation and letter forms of Taiwan."""
 MACOS_FONT_DIRS = (
     "/System/Library/Fonts",
     "/Library/Fonts",
     "~/Library/Fonts",
     "/System/Library/AssetsV2",
 )
-"""Where macOS keeps fonts. The system folder has a `Supplemental` folder with Arial in it, and the
-newer CJK families (PingFang among them) are said to live in font assets under `AssetsV2`: that
-last one is an assumption not yet checked on a Mac (P37d)."""
+"""Where macOS keeps fonts. The system folder has a `Supplemental` folder with Arial in it, and
+fonts that macOS downloads on demand live in font assets under `AssetsV2`."""
 _FONT_SUFFIXES = frozenset({".ttf", ".otf", ".ttc", ".otc"})
 _NAME_FAMILY_IDS = (1, 16)
 _MAX_COLLECTION = 64
@@ -392,6 +398,23 @@ def burn_font(cues: Sequence[Cue], lookup: Lookup | None = None) -> str:
     )
 
 
+def _beyond_ascii(cues: Sequence[Cue]) -> set[str]:
+    """The characters of the translation of `cues` that a font is asked about."""
+    return {c for cue in cues for c in cue.zh if ord(c) > 0x7F and not c.isspace()}
+
+
+def _arial_on_a_mac(cues: Sequence[Cue], lookup: Lookup) -> str:
+    """Arial, when it draws the whole translation. One with a character Arial lacks, such as a name
+    in kanji or the wide space of Japanese text, goes to the default font of a Mac: from Arial,
+    libass finds no font to fall back to for kanji. Unlike where fonts of a language are tried, a
+    space counts here, because there is a font to go to for it."""
+    needed = {c for cue in cues for c in cue.zh if ord(c) > 0x7F}
+    if not needed:
+        return "Arial"
+    found = lookup(needed)("Arial")
+    return "Arial" if found is not None and not found[1] else fonts_for((DEFAULT_FONT,))[0]
+
+
 def target_font(
     cues: Sequence[Cue],
     lang: Language,
@@ -400,20 +423,28 @@ def target_font(
     wanted: Sequence[str] = (),
 ) -> str:
     """The font to burn the translation of `cues` in, from `wanted` or else the language's own. A
-    language that keeps the default font (Chinese, English) is not looked up, as before. One with
-    fonts of its own (Korean, Russian, or the `wanted` of a route) goes to the first installed one
-    that draws every character of its text, or raises `FontMissing` saying what is missing."""
+    language that keeps the default font (Chinese, English) is not looked up, as before; a Mac has
+    its own choice for some of them, and for one in Latin letters asks whether Arial draws it. One
+    with fonts of its own (Korean, Russian, or the `wanted` of a route) goes to the first installed
+    one that draws every character of its text, or raises `FontMissing` saying what is missing."""
     chosen = tuple(wanted) or lang.fonts
     families = fonts_for(chosen)
     if chosen == (DEFAULT_FONT,):
-        return families[0]
-    needed = {c for cue in cues for c in cue.zh if ord(c) > 0x7F and not c.isspace()}
-    if not needed:
-        return families[0]
-    return _first_covering(
-        needed,
-        families,
-        lookup or system_coverage,
-        lambda tried: NO_TARGET_FONT(language=lang, fonts=tried),
-        lambda font, chars: MISSING_TARGET_GLYPHS(font=font, language=lang, chars=chars),
-    )
+        if sys.platform != "darwin":
+            return families[0]
+        if lang.code in MACOS_LATIN_TARGETS:
+            return _arial_on_a_mac(cues, lookup or system_coverage)
+        return MACOS_TARGET_FONTS.get(lang.code, families[0])
+    needed = _beyond_ascii(cues)
+    family = families[0]
+    if needed:
+        family = _first_covering(
+            needed,
+            families,
+            lookup or system_coverage,
+            lambda tried: NO_TARGET_FONT(language=lang, fonts=tried),
+            lambda font, chars: MISSING_TARGET_GLYPHS(font=font, language=lang, chars=chars),
+        )
+    if family == "Arial" and sys.platform == "darwin":
+        return _arial_on_a_mac(cues, lookup or system_coverage)
+    return family

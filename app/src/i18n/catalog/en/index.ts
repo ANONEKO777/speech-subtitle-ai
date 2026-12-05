@@ -12,10 +12,11 @@ import { models } from "./models";
 import { notices } from "./notices";
 import { notices2 } from "./notices2";
 import { player } from "./player";
+import { robustness } from "./robustness";
 import { settings } from "./settings";
 import { shell } from "./shell";
 import { summary } from "./summary";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const en = { ...autoUpdate, ...batch, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...settings, ...shell, ...summary, ...update, ...wizard } as const;
+export const en = { ...autoUpdate, ...batch, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } as const;

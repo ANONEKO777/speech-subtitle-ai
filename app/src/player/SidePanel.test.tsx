@@ -51,6 +51,8 @@ function panel(over: Partial<React.ComponentProps<typeof SidePanel>> = {}) {
       ]}
       onAddTarget={onAddTarget}
       addBlocked={null}
+      onMakeSummary={() => undefined}
+      summaryBlocked={null}
       failed={new Map<number, FailedKind>([[2, "empty"], [3, "english"]])}
       summary={undefined}
       summaryDegraded={false}

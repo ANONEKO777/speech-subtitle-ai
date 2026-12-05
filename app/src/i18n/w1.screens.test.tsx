@@ -10,7 +10,7 @@ import { EMPTY_BATCH, type Batch, type BatchItem } from "../batch/model";
 import { ImportPanel } from "../import/ImportPanel";
 import { SourceBar } from "../import/SourceBar";
 import { ProgressBar } from "../progress/ProgressBar";
-import { WAITING, reduceJob, type JobView } from "../progress/job";
+import { WAITING, reduceJob, type JobView, type RunKind } from "../progress/job";
 import { HardwareSection } from "../settings/HardwareSection";
 import { LicensesSection } from "../settings/LicensesSection";
 import { LlmSection } from "../settings/LlmSection";
@@ -379,15 +379,15 @@ const SCREENS: Record<string, Screen> = {
   },
   "the progress screen": async (shot, locale) => {
     const running = (step: string): JobView => reduceJob(WAITING, "progress", { step, fraction: 0.4, overall: 0.3 });
-    const views: Record<string, [JobView, boolean]> = {
-      waiting: [WAITING, false],
-      "extracting audio": [running("audio"), false],
-      "recognizing speech": [running("asr"), false],
-      translating: [running("translate"), true],
-      done: [reduceJob(WAITING, "done", { report: {} }), false],
+    const views: Record<string, [JobView, RunKind]> = {
+      waiting: [WAITING, "full"],
+      "extracting audio": [running("audio"), "full"],
+      "recognizing speech": [running("asr"), "full"],
+      translating: [running("translate"), "target"],
+      done: [reduceJob(WAITING, "done", { report: {} }), "full"],
     };
-    for (const [name, [view, addsTarget]] of Object.entries(views)) {
-      const { container, unmount } = render(wrap(locale, <ProgressBar view={view} target="Korean" addsTarget={addsTarget} />));
+    for (const [name, [view, kind]] of Object.entries(views)) {
+      const { container, unmount } = render(wrap(locale, <ProgressBar view={view} target="Korean" run={kind} />));
       shot(name, container);
       unmount();
     }

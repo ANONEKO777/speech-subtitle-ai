@@ -55,7 +55,38 @@ const ADDED_BY_Z2: Readonly<Record<string, string>> = {
   "player.failedNoteZh.other": "Z2: the same for several",
 };
 
+/** Keys main did not have, in both languages. */
+const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
+  [
+    "bundled.noUpdate",
+    "bundled.text",
+    "lic.ffmpegInApp.a",
+    "lic.ffmpegInApp.b",
+    "lic.ffmpegInApp.c",
+    "notice.render.noH264MacBundled",
+    "notice.runtime.insideTheApp",
+    "notice.updates.inTheApp",
+  ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
+);
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
+const ADDED_BY_F5: Readonly<Record<string, string>> = {
+  "notice.service.diskFull": "F5: a full disk is answered inside CORS and said",
+  "notice.service.operationFailed": "F5: any other system error is answered inside CORS and said",
+  "notice.profile.why.gpuProbeFailed": "F5: nvidia-smi that gives no answer is not said to be no card",
+  "notice.run.gpuUnchecked": "F5: a job on the CPU for that reason says so",
+  "notice.switch.gpuUnchecked": "F5: a switch to a GPU profile does not claim there is no card",
+  "hw.gpuUnchecked": "F5: the hardware card says the check failed",
+  "summary.make": "F5: a summary that never finished can be made from the player",
+  "app.summaryBlocked": "F5: why the summary cannot be made now",
+  "app.summaryFailed": "F5: the summary could not be started",
+  "progress.summaryOnly": "F5: what a summary-only run does",
+  "player.lib.unfinished": "F5: videos a run started on and never translated are listed",
+  "player.lib.stoppedStep": "F5: where such a video stopped",
+  "player.lib.resume": "F5: goes on with it",
+  "errors.backendLost": "F5: the app restarts the service by itself, so the message no longer asks for an app restart",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
@@ -63,7 +94,9 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F1,
     ...ADDED_BY_F2,
     ...ADDED_BY_Z2,
-    "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
+    ...ADDED,
+    ...ADDED_BY_F5,
+    "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
@@ -76,6 +109,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F1,
     ...ADDED_BY_F2,
     ...ADDED_BY_Z2,
+    ...ADDED,
+    ...ADDED_BY_F5,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
@@ -122,6 +157,14 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
   ".target-choice-list": {
     body: "overflow-y: auto;",
     reason: "J9: thirteen languages ran off a 960 by 600 window; a list that fits draws as before",
+  },
+  ".lib-resume": {
+    body: "display: inline-flex; align-items: center; gap: 4px; color: var(--on-accent-light); font-size: var(--text-xs); font-weight: var(--weight-semibold);",
+    reason: "F5: the resume action on the card of an unfinished video",
+  },
+  ".summary-empty p": {
+    body: "margin: var(--space-3) 0;",
+    reason: "F5: space around the button that makes a missing summary",
   },
   ".add-target-list": {
     body: "overflow-y: auto;",

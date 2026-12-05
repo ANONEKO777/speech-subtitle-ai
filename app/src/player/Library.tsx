@@ -1,15 +1,19 @@
-import { Clock, Film, ListPlus, ListX, Play, TriangleAlert } from "lucide-react";
+import { Clock, Film, ListPlus, ListX, Play, RotateCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import type { Backend } from "../api/client";
-import { type LibraryItem, fetchThumbnail } from "../api/library";
+import { type LibraryItem, type UnfinishedItem, fetchThumbnail } from "../api/library";
 import { DEFAULT_SOURCE, sourceTag } from "../api/sourceLang";
+import { stepLabel } from "../progress/job";
 import { type Queue } from "./queue";
 import { playClock } from "./transport";
 
 interface Props {
   readonly backend: Backend;
   readonly items: readonly LibraryItem[];
+  readonly unfinished: readonly UnfinishedItem[];
+  /** Goes on with a video that has no translation yet. */
+  readonly onResume: (item: UnfinishedItem) => void;
   readonly queue: Queue;
   /** The project on screen, if any. */
   readonly currentId: string | null;
@@ -107,12 +111,49 @@ function Card({ item, p, queued, kind }: { item: LibraryItem; p: Props; queued: 
   );
 }
 
+function UnfinishedCard({ item, p }: { item: UnfinishedItem; p: Props }) {
+  const { t } = useT();
+  const target = p.names.get(item.target) ?? item.target;
+  return (
+    <li className="lib-card" data-testid={`unfinished-${item.id}`} data-current={false} data-missing={!item.exists}>
+      <button type="button" className="lib-open" data-testid={`unfinished-resume-${item.id}`} disabled={!item.exists} title={item.videoPath} onClick={() => p.onResume(item)}>
+        <Thumb backend={p.backend} id={item.id} />
+        <span className="lib-meta">
+          <span className="lib-title">{item.title}</span>
+          <span className="lib-sub">
+            {item.sourceLang !== DEFAULT_SOURCE && (
+              <span className="chip chip-src" title={t("player.lib.sourceLang")}>
+                {sourceTag(item.sourceLang, t)}
+              </span>
+            )}
+            <span className="chip">{target}</span>
+            {item.exists ? (
+              <span data-testid={`unfinished-step-${item.id}`}>{t("player.lib.stoppedStep", { step: stepLabel(item.step, target, t) })}</span>
+            ) : (
+              <span className="lib-missing">
+                <TriangleAlert className="icon" aria-hidden />
+                {t("player.lib.missing")}
+              </span>
+            )}
+          </span>
+          {item.exists && (
+            <span className="lib-resume">
+              <RotateCw className="icon" aria-hidden />
+              {t("player.lib.resume")}
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 export function Library(p: Props) {
   const { t } = useT();
   const recent = [...p.items].filter((i) => i.openedAtMs > 0).slice(0, 4);
   const byId = new Map(p.items.map((i) => [i.id, i]));
   const queued = new Set(p.queue.ids);
-  if (p.items.length === 0) {
+  if (p.items.length === 0 && p.unfinished.length === 0) {
     return (
       <p className="side-empty" data-testid="library-empty">
         {t("player.lib.empty")}
@@ -121,6 +162,16 @@ export function Library(p: Props) {
   }
   return (
     <div className="library" data-testid="library">
+      {p.unfinished.length > 0 && (
+        <section aria-label={t("player.lib.unfinished")}>
+          <h3>{t("player.lib.unfinished")}</h3>
+          <ul className="lib-grid" data-testid="unfinished-list">
+            {p.unfinished.map((item) => (
+              <UnfinishedCard key={item.id} item={item} p={p} />
+            ))}
+          </ul>
+        </section>
+      )}
       {p.queue.ids.length > 0 && (
         <section aria-label={t("player.lib.queue")}>
           <h3>{t("player.lib.queue")}</h3>
@@ -155,20 +206,22 @@ export function Library(p: Props) {
           </ul>
         </section>
       )}
-      <section aria-label={t("player.lib.all")}>
-        <h3>
-          {t("player.lib.all")}
-          <button type="button" className="ghost" data-testid="queue-all" onClick={p.onQueueAll}>
-            <ListPlus className="icon" aria-hidden />
-            {t("player.lib.queueAll")}
-          </button>
-        </h3>
-        <ul className="lib-grid" data-testid="library-list">
-          {p.items.map((item) => (
-            <Card key={item.id} item={item} p={p} queued={queued.has(item.id)} kind="lib" />
-          ))}
-        </ul>
-      </section>
+      {p.items.length > 0 && (
+        <section aria-label={t("player.lib.all")}>
+          <h3>
+            {t("player.lib.all")}
+            <button type="button" className="ghost" data-testid="queue-all" onClick={p.onQueueAll}>
+              <ListPlus className="icon" aria-hidden />
+              {t("player.lib.queueAll")}
+            </button>
+          </h3>
+          <ul className="lib-grid" data-testid="library-list">
+            {p.items.map((item) => (
+              <Card key={item.id} item={item} p={p} queued={queued.has(item.id)} kind="lib" />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -56,6 +56,8 @@ function panel(tab: Tab, editingId: number | null = null) {
       addable={[]}
       onAddTarget={() => undefined}
       addBlocked={null}
+      onMakeSummary={() => undefined}
+      summaryBlocked={null}
       failed={new Map<number, FailedKind>([[2, "english"]])}
       summary={"# 摘要\n\n- [00:01] 第一章\n"}
       summaryDegraded={false}
@@ -87,6 +89,9 @@ function player(shown: readonly Cue[] = cues) {
     addable: [],
     onAddTarget: () => undefined,
     addBlocked: null,
+    openTab: "cues",
+    onMakeSummary: () => undefined,
+    summaryBlocked: null,
     failures: { failed: [2], english: [2] },
     loaded: { cues: shown, editedIds: [] },
     notice: null,

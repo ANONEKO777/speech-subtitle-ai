@@ -227,18 +227,18 @@
     ]
   },
   "font.chineseMac": {
-    "before": "這台 Mac 沒有可以顯示中文字幕的字型（試過 PingFang TC、PingFang SC），燒錄出來的中文會變成空白方塊。請用「字體簿」安裝中文字型（例如 PingFang TC 或 PingFang SC）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
-    "text": "This Mac has no font that can show Chinese subtitles (tried PingFang TC, PingFang SC), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as PingFang TC or PingFang SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "before": "這台 Mac 沒有可以顯示中文字幕的字型（試過 Heiti TC、Heiti SC），燒錄出來的中文會變成空白方塊。請用「字體簿」安裝中文字型（例如 Heiti TC 或 Heiti SC）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
+    "text": "This Mac has no font that can show Chinese subtitles (tried Heiti TC, Heiti SC), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as Heiti TC or Heiti SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "notices": [
       {
         "code": "fonts.noChineseMac",
         "params": {
           "fonts": [
-            "PingFang TC",
-            "PingFang SC"
+            "Heiti TC",
+            "Heiti SC"
           ]
         },
-        "message": "This Mac has no font that can show Chinese subtitles (tried PingFang TC, PingFang SC), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as PingFang TC or PingFang SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
+        "message": "This Mac has no font that can show Chinese subtitles (tried Heiti TC, Heiti SC), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as Heiti TC or Heiti SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
       }
     ]
   },
@@ -407,6 +407,30 @@
         "code": "secrets.cloudKeyUnavailable",
         "params": {},
         "message": "This version can't save a cloud API key on a Mac yet. Use the local model (the default) or Ollama instead. Saving cloud keys will come later."
+      }
+    ]
+  },
+  "insideTheApp": {
+    "before": "App 沒有刪除 whisper-cli：它是內附在 App 裡的程式，只會隨 App 一起移除。",
+    "text": "The app didn't delete whisper-cli: it came inside the app and is removed only with the app.",
+    "notices": [
+      {
+        "code": "runtime.insideTheApp",
+        "params": {
+          "program": "whisper-cli"
+        },
+        "message": "The app didn't delete whisper-cli: it came inside the app and is removed only with the app."
+      }
+    ]
+  },
+  "encoder.macBundled": {
+    "before": "這台 Mac 的 H.264 編碼器（VideoToolbox）沒有啟動，無法把字幕燒進影片。請重新開機後再試；如果還是不行，請更新 macOS。字幕檔（SRT、ASS）不受影響，仍可匯出。",
+    "text": "This Mac's H.264 encoder (VideoToolbox) didn't start, so the subtitles can't be burned into the video. Restart the Mac and try again. If it still fails, update macOS. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "notices": [
+      {
+        "code": "render.noH264MacBundled",
+        "params": {},
+        "message": "This Mac's H.264 encoder (VideoToolbox) didn't start, so the subtitles can't be burned into the video. Restart the Mac and try again. If it still fails, update macOS. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
       }
     ]
   }
