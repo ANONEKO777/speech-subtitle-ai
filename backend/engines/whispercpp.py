@@ -25,6 +25,7 @@ from backend.engines.base import (
     segment_of,
     strip_annotations,
 )
+from backend.engines.paths import launch
 from backend.manager.profiles import Device
 
 ENGINE_ID = "whispercpp-large-v3-turbo"
@@ -109,34 +110,36 @@ def name_languages(
     """The language Whisper names for each wav, from one run that loads the model once
     (`-dl` stops each file after the language is known, so no text is decoded)."""
     vc_runtime.require(EngineUnavailableError)
-    command = [str(binary), "-m", str(model), "-l", "auto", "-dl"]
-    if device is Device.CPU:
-        command.append("-ng")
-    for wav in wavs:
-        command += ["-f", str(wav)]
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    try:
-        proc = subprocess.Popen(
-            command,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            creationflags=flags,
-        )
-    except OSError as exc:
-        raise EngineUnavailableError(f"{ENGINE_ID}: cannot start {binary}: {exc}") from exc
-    process_guard.adopt(proc)
-    try:
-        _, err = proc.communicate(timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.communicate()
-        raise EngineTimeoutError(
-            f"{ENGINE_ID} did not name the languages in {timeout_s:g} s"
-        ) from None
-    except BaseException:
-        proc.kill()
-        raise
+    with launch([model], wavs) as ready:
+        command = [str(binary), "-m", str(model), "-l", "auto", "-dl"]
+        if device is Device.CPU:
+            command.append("-ng")
+        for wav in ready.inputs:
+            command += ["-f", str(wav)]
+        try:
+            proc = subprocess.Popen(
+                ready.command(command),
+                cwd=ready.folder,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                creationflags=flags,
+            )
+        except OSError as exc:
+            raise EngineUnavailableError(f"{ENGINE_ID}: cannot start {binary}: {exc}") from exc
+        process_guard.adopt(proc)
+        try:
+            _, err = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise EngineTimeoutError(
+                f"{ENGINE_ID} did not name the languages in {timeout_s:g} s"
+            ) from None
+        except BaseException:
+            proc.kill()
+            raise
     text = err.decode("utf-8", errors="replace")
     if proc.returncode != 0:
         raise EngineFailedError(f"{ENGINE_ID} exited with code {proc.returncode}: {text[-300:]}")

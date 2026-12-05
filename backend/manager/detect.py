@@ -13,7 +13,8 @@ from pathlib import Path
 
 from backend.core import audio, vad
 from backend.core.language_detect import Detection, detect
-from backend.engines.base import EngineUnavailableError, ascii_temp_dir
+from backend.engines.base import EngineUnavailableError
+from backend.engines.paths import ascii_temp_dir
 from backend.engines.table import engine_paths
 from backend.engines.whispercpp import ENGINE_ID, name_languages
 from backend.manager.active import runs_on_cpu

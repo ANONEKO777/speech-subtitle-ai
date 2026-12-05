@@ -24,10 +24,17 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "notice.refuse.keyForOtherAddress": "F1: a job does not send the key to an address it was not entered for",
 };
 
+/** F4 replaced a refusal that most of its causes no longer reach with one that says what to do. */
+const CHANGED_BY_F4: Readonly<Record<string, string>> = {
+  "notice.engine.nonAsciiPath": "F4: removed, a data folder in any script now works",
+  "notice.engine.unopenablePath": "F4: a file of the person's own whose name cannot be given to an engine",
+};
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...ADDED_BY_F1,
+    ...CHANGED_BY_F4,
     "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
@@ -37,6 +44,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   },
   en: {
     ...ADDED_BY_F1,
+    ...CHANGED_BY_F4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",

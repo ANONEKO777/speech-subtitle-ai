@@ -60,7 +60,7 @@ const DATA: readonly RegExp[] = [
  * row was told to verify, which only a model row can, a runtime built on the machine was told to
  * re-download, which it cannot, a program that exited with no output left a
  * colon with nothing after it, and a key no header can carry failed at the first request with the
- * key in the text.
+ * key in the text. F4: a refusal for a path the engine cannot open now says what to do.
  */
 const REWORDED: Readonly<Record<string, string>> = {
   "refuse.keyUnsendable": "the API key holds a space, a line break or another character that cannot be sent; enter the key again",
@@ -69,6 +69,8 @@ const REWORDED: Readonly<Record<string, string>> = {
   "selftest.exitsSilently.stage0": "program.exe exited with code 3: no output",
   "selftest.exitsSilently.stage1": "program.exe exited with code 3: no output",
   "batch.crashed": "the batch crashed",
+  "engine.unopenablePath":
+    "crispasr-qwen3-asr-1.7b cannot open this file; rename it and its folders using only English letters, digits and spaces: modèle.bin",
   "updates.item.runtimeUnrecorded": "installed, but its version was not recorded; re-download it to compare with registry version b5454",
   "updates.item.runtimeCheckFailed": "installed, but its last check failed; re-download it to compare with registry version b5454",
   "updates.item.localBuild": "built on this computer, so the app does not track its version; to get a newer version, run scripts/mac/build_whisper_cli.sh again",
