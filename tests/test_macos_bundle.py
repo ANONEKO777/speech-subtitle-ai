@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -247,13 +248,13 @@ def test_a_failing_encoder_asks_for_homebrew_only_when_homebrew_could_help(
 
 
 def test_the_folder_the_shell_names_for_ffmpeg_is_used_before_path(
-    app_folder: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, app_folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("VST_FFMPEG_DIR", str(app_folder / "ffmpeg"))
+    name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    named, on_the_path = app_folder / "ffmpeg" / name, tmp_path / "bin" / name
+    for program in (named, on_the_path):
+        put(program).chmod(0o755)
+    monkeypatch.setenv("VST_FFMPEG_DIR", str(named.parent))
+    monkeypatch.setenv("PATH", str(on_the_path.parent))
 
-    def which(name: str, mode: int = 0, path: str | None = None) -> str | None:
-        return str(Path(path) / name) if path else f"/usr/local/bin/{name}"
-
-    monkeypatch.setattr(shutil, "which", which)
-
-    assert find_tool("ffmpeg", system="darwin") == app_folder / "ffmpeg" / "ffmpeg"
+    assert find_tool("ffmpeg", system="darwin") == named
