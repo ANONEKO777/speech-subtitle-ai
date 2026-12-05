@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from backend.core.data_lock import try_lock
+from backend.core.private_dir import make_private_dir
 
 _FALLBACK_TEMP = "vst-tmp"
 _WORK_PREFIX = "vst-asr-"
@@ -38,13 +39,13 @@ def work_base() -> Path:
 
 @contextmanager
 def ascii_temp_dir(otherwise: Path | None = None) -> Generator[Path]:
-    """A fresh work folder with a plain ASCII path where one can be made. `mkdtemp` makes it open
-    to this account alone, at the root of a drive too. It is marked as in use until this ends,
-    and then removed.
+    """A fresh work folder with a plain ASCII path where one can be made, which other accounts
+    cannot open, at the root of a drive too. It is marked as in use until this ends, and then
+    removed.
 
     It is made in `work_base()`. When the root of the drive cannot be written, it is made in
     `otherwise`, or in the system temp folder after all."""
-    work = Path(_make_work_dir(otherwise))
+    work = _make_work_dir(otherwise)
     try:
         with (work / _IN_USE).open("wb") as mark:
             try_lock(mark.fileno())
@@ -53,15 +54,15 @@ def ascii_temp_dir(otherwise: Path | None = None) -> Generator[Path]:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _make_work_dir(otherwise: Path | None) -> str:
+def _make_work_dir(otherwise: Path | None) -> Path:
     base, temp = work_base(), Path(tempfile.gettempdir())
     try:
-        return tempfile.mkdtemp(prefix=_WORK_PREFIX, dir=base)
+        return make_private_dir(_WORK_PREFIX, base)
     except OSError as exc:
         if base == temp:
             raise
         log.warning("cannot use %s for work files: %s", base, exc)
-    return tempfile.mkdtemp(prefix=_WORK_PREFIX, dir=otherwise or temp)
+    return make_private_dir(_WORK_PREFIX, otherwise or temp)
 
 
 def _abandoned(folder: Path) -> bool:

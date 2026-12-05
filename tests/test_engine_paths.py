@@ -16,6 +16,7 @@ import pytest
 
 from backend.core import vc_runtime
 from backend.core.vad import Chunk
+from backend.engines import paths
 from backend.engines.base import EngineUnavailableError, SubprocessEngine
 from backend.engines.chunks import transcribe_chunks
 from backend.engines.crispasr import ENGINE_ID as CRISPASR_ID
@@ -80,15 +81,14 @@ def use_temp(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
 
 def refuse_the_drive_root(monkeypatch: pytest.MonkeyPatch) -> None:
     """A machine where nothing can be made on the root of the temp folder's drive."""
-    real = tempfile.mkdtemp
+    real = paths.make_private_dir
 
-    def mkdtemp(*args: Any, **kwargs: Any) -> str:
-        folder = kwargs.get("dir", args[2] if len(args) > 2 else None)
-        if folder is not None and Path(folder) == Path(Path(folder).anchor):
-            raise PermissionError(13, "Access is denied", str(folder))
-        return real(*args, **kwargs)
+    def make(prefix: str, base: Path) -> Path:
+        if base == Path(base.anchor):
+            raise PermissionError(13, "Access is denied", str(base))
+        return real(prefix, base)
 
-    monkeypatch.setattr(tempfile, "mkdtemp", mkdtemp)
+    monkeypatch.setattr(paths, "make_private_dir", make)
 
 
 def heard(engine: SubprocessEngine, wav: Path = WAV_15S) -> list[str]:
