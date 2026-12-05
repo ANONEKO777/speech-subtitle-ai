@@ -9,6 +9,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.api.deps import refused
 from backend.api.projects import jobs_of, store_of
 from backend.core.jobs import (
     EventLog,
@@ -22,6 +23,7 @@ from backend.core.jobs import (
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE
 from backend.core.notices import UNKNOWN_PROJECT, VIDEO_GONE, noticed
+from backend.core.pipeline import source_refusal
 from backend.core.projects import UnknownProject
 from backend.core.source_langs import default_engine, default_target, get_source
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
@@ -120,6 +122,8 @@ def create_job(pid: str, body: JobBody, request: Request) -> dict[str, Any]:
     busy = jobs.active(pid)
     if busy is not None:
         raise HTTPException(409, f"job {busy.id} is already running on this project")
+    if said := source_refusal(info.project, info.folder, body.source_lang, body.keep_script):
+        raise refused(409, said)
     try:
         settings, ports = resolver_of(request)(body.options(), info.folder)
     except OptionsError as exc:

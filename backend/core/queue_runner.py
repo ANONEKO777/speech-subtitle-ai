@@ -50,7 +50,7 @@ from backend.core.notices import (
     notices_of,
     to_json,
 )
-from backend.core.pipeline import Ports, Settings
+from backend.core.pipeline import Ports, Settings, source_refusal
 from backend.core.power import COUNTDOWN_S, Countdown, PowerAction, PowerExecutor
 from backend.core.projects import ProjectStore, UnknownProject
 from backend.core.queue_eta import Live, etas, live_from_overall, step_rates
@@ -497,7 +497,8 @@ class QueueRunner:
 
     def add(self, entries: Sequence[tuple[Path, JobOptions]]) -> Added:
         """Queue each media file with its options. A path that is not a file with a media extension,
-        or is already queued for that language, is skipped with the reason. A file that is not
+        is already queued for that language, or is a video whose finished translation was made
+        from other speech (`source_refusal`), is skipped with the reason. A file that is not
         really a video is queued, and fails alone when it runs. The length of each video is
         probed for the ETA until `PROBE_BUDGET_S` is used up. The rest are probed in the
         background, so a big folder does not hold the request."""
@@ -520,6 +521,12 @@ class QueueRunner:
                 info, _ = self._projects.create(path)
             except (UnknownProject, OSError) as exc:
                 skipped.append((str(path), str(exc), notices_of(exc)))
+                continue
+            locked = source_refusal(
+                info.project, info.folder, options.source_lang, options.keep_script
+            )
+            if locked:
+                skipped.append((str(path), *_said(locked)))
                 continue
             probe_now = time.monotonic() < deadline
             try:

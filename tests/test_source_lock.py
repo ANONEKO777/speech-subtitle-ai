@@ -9,13 +9,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_api import GUARD, Rig, make_project, open_client
 from test_chinese import ChineseTalk, words
 from test_pipeline import SETTINGS, Fakes
+from test_queue import QueueRig, make_app, wait_for
 
+from backend import cli
 from backend.core.model import Project, Step, StepStatus
 from backend.core.notices import notices_of
-from backend.core.pipeline import STEPS, PipelineError, Settings, derive_key, run
+from backend.core.pipeline import STEPS, PipelineError, Ports, Settings, derive_key, run
 from backend.core.subtitle_io import parse_project, read_text_file, render_project
+from backend.main import AppConfig, create_app
+from backend.manager.resolve import Request
 
 CHINESE_SETTINGS = Settings(SETTINGS.asr_engine, "a", "v", "l", source_lang="zh")
 
@@ -136,3 +141,73 @@ def test_a_project_file_names_the_character_setting_only_when_it_is_on(source: s
         kept = Project("/talk.mp4", source_lang=source, keep_script=True)
         assert '"keep_script": true' in render_project(kept)
         assert parse_project(render_project(kept)) == kept
+
+
+def translate_in_chinese(video: Path, folder: Path) -> None:
+    run(video, folder, CHINESE_SETTINGS, ChineseTalk(words=words("我们开发软件。")).ports())
+
+
+def test_the_api_refuses_such_a_job_and_skips_such_a_queue_item(tmp_path: Path) -> None:
+    video = tmp_path / "talk.mp4"
+    video.write_bytes(b"video")
+    rig = Rig()
+    with open_client(create_app(AppConfig(tmp_path / "data", GUARD, rig.resolve))) as client:
+        pid = make_project(client, video)
+        folder = Path(client.get(f"/api/projects/{pid}").json()["folder"])
+        translate_in_chinese(video, folder)
+        held = client.get(f"/api/projects/{pid}").json()
+        before = hashes(folder)
+
+        job = client.post(f"/api/projects/{pid}/jobs", json={"source_lang": "en"})
+        queued = client.post(
+            "/api/queue/items", json={"items": [{"path": str(video), "source_lang": "en"}]}
+        ).json()
+
+    assert (held["source_lang"], held["keep_script"]) == ("zh", False)
+    assert job.status_code == 409
+    assert job.json()["notices"][0]["code"] == "job.sourceLocked"
+    assert queued["added"] == []
+    assert queued["skipped"][0]["reason_notices"][0]["code"] == "job.sourceLocked"
+    assert rig.seen == []
+    assert hashes(folder) == before
+
+
+def test_a_queue_item_whose_video_was_locked_while_it_waited_fails_and_says_why(
+    tmp_path: Path,
+) -> None:
+    video = tmp_path / "talk.mp4"
+    video.write_bytes(b"video")
+    rig = QueueRig()
+    with open_client(make_app(tmp_path, rig, None)) as client:
+        client.post("/api/queue/pause")
+        client.post("/api/queue/items", json={"items": [{"path": str(video)}]})
+        item = client.get("/api/queue").json()["items"][0]
+        folder = Path(client.get(f"/api/projects/{item['project_id']}").json()["folder"])
+        translate_in_chinese(video, folder)
+        before = hashes(folder)
+
+        client.post("/api/queue/resume")
+        wait_for(client, {"talk": "failed"})
+        failed = client.get("/api/queue").json()["items"][0]
+
+    assert failed["last_error_notices"][0]["code"] == "job.sourceLocked"
+    assert hashes(folder) == before
+
+
+def test_a_command_that_names_other_speech_exits_1_and_leaves_the_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    video = tmp_path / "talk.mp4"
+    video.write_bytes(b"video")
+    folder = tmp_path / "talk.vst"
+    translate_in_chinese(video, folder)
+    before = hashes(folder)
+
+    def resolve(request: Request, where: Path) -> tuple[Settings, Ports]:
+        return SETTINGS, Fakes().ports()
+
+    monkeypatch.setattr(cli, "resolve", resolve)
+
+    assert cli.main([str(video)]) == 1
+    assert "video language Chinese" in capsys.readouterr().err
+    assert hashes(folder) == before
