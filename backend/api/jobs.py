@@ -19,12 +19,11 @@ from backend.core.jobs import (
     ProjectBusy,
     Resolver,
 )
-from backend.core.languages import DEFAULT_CODE
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE
 from backend.core.notices import UNKNOWN_PROJECT, VIDEO_GONE, noticed
 from backend.core.projects import UnknownProject
-from backend.core.source_langs import get_source
+from backend.core.source_langs import default_engine, default_target, get_source
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
 from backend.manager.profiles import QWEN3_8B
 
@@ -42,20 +41,24 @@ class JobBody(BaseModel):
     did not change are skipped, so there is no list of steps to pick."""
 
     model_config = ConfigDict(extra="forbid")
-    engine: str = "whispercpp"
+    engine: str | None = None
+    """None is the source's own default."""
     llm: str = QWEN3_8B
     llm_model: str | None = None
     cpu: bool = False
     glossary: list[GlossaryBody] = []
     summary_en: bool = False
     batch_size: int = Field(default=BATCH_SIZE, ge=1, le=4 * BATCH_SIZE)
-    target_lang: str = DEFAULT_CODE
+    target_lang: str | None = None
+    """None is the source's own default."""
     source_lang: str = DEFAULT_SOURCE
+    keep_script: bool = False
+    """Leave the characters of a Chinese talk as the recogniser wrote them."""
 
     @field_validator("target_lang")
     @classmethod
-    def _known_language(cls, code: str) -> str:
-        return get_language(code).code
+    def _known_language(cls, code: str | None) -> str | None:
+        return None if code is None else get_language(code).code
 
     @field_validator("source_lang")
     @classmethod
@@ -65,24 +68,29 @@ class JobBody(BaseModel):
     @model_validator(mode="after")
     def _source_has_target(self) -> JobBody:
         source = get_source(self.source_lang)
-        if not source.supports(get_language(self.target_lang)):
+        if not source.supports(get_language(self.target)):
             raise ValueError(
                 f"{source.name} speech can be translated into {source.allowed_targets()}, "
-                f"not {self.target_lang}"
+                f"not {self.target}"
             )
         return self
 
+    @property
+    def target(self) -> str:
+        return self.target_lang or default_target(self.source_lang)
+
     def options(self) -> JobOptions:
         return JobOptions(
-            self.engine,
+            self.engine or default_engine(self.source_lang),
             self.llm,
             self.llm_model,
             self.cpu,
             tuple(GlossaryEntry(g.term.strip(), g.zh.strip()) for g in self.glossary),
             self.summary_en,
             self.batch_size,
-            self.target_lang,
+            self.target,
             self.source_lang,
+            self.keep_script,
         )
 
 

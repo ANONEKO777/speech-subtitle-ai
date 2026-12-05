@@ -48,6 +48,8 @@ export const notices = {
   "notice.engine.timedOut": "{engine} 超过 {seconds} 秒仍未完成",
   "notice.fonts.missingGlyphs": "字体 {font} 缺少这些字的字形：{chars}，烧录出来的字幕会变成空白方块。请安装包含这些字的字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.missingTargetGlyphs": "字体 {font} 缺少{language}字幕需要的字形：{chars}，烧录出来的字幕会变成空白方块。请安装支持{language}的字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
+  "notice.fonts.noChineseMac": "这台 Mac 没有可以显示中文字幕的字体（试过 {fonts}），烧录出来的中文会变成空白方块。请用“字体册”安装中文字体（例如 PingFang TC 或 PingFang SC）后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
+  "notice.fonts.noChineseWindows": "这台电脑没有可以显示中文字幕的字体（试过 {fonts}），烧录出来的中文会变成空白方块。请在“设置 > 个性化 > 字体”中安装中文字体（例如 Microsoft JhengHei 或 Microsoft YaHei），或在“设置 > 系统 > 可选功能”中添加中文补充字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.noJapaneseMac": "这台 Mac 没有可以显示日语字幕的字体（试过 {fonts}），烧录出来的日语会变成空白方块。请用“字体册”安装日语字体（例如 Hiragino Sans 或 Yu Gothic）后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.noJapaneseWindows": "这台电脑没有可以显示日语字幕的字体（试过 {fonts}），烧录出来的日语会变成空白方块。请在“设置 > 个性化 > 字体”中安装日语字体（例如 Yu Gothic 或 Meiryo），或在“设置 > 系统 > 可选功能”中添加日语补充字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.noTargetFont": "这台电脑没有可以显示{language}字幕的字体（试过 {fonts}），烧录出来的字幕会变成空白方块。请安装支持{language}的字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",

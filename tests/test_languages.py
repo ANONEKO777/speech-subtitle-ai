@@ -32,6 +32,7 @@ from backend.llm import client
 from backend.llm.ask import ReplyError
 from backend.llm.client import LlmConfig, Message
 from backend.main import AppConfig, create_app
+from backend.manager.resolve import SettingsError
 
 CODES = ["zh-TW", "zh-CN", "en", "ja", "ko", "es", "fr", "de", "pt", "it", "ru", "vi", "th", "id"]
 SAMPLE = {
@@ -489,9 +490,22 @@ def test_the_seed_is_sent_with_every_request_body() -> None:
     assert body["temperature"] == 0.0
 
 
-def test_the_cli_takes_lang_and_refuses_an_unknown_one(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.build_parser().parse_args(["talk.mp4"]).lang == "zh-TW"
+def test_the_cli_takes_lang_and_refuses_an_unknown_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list[str] = []
+
+    def stop(request: Any, folder: Path) -> Any:
+        asked.append(request.target_lang)
+        raise SettingsError("stop here")
+
+    monkeypatch.setattr(cli, "resolve", stop)
+    talk = tmp_path / "talk.mp4"
+    talk.write_bytes(b"video")
+    assert cli.main([str(talk)]) == cli.EXIT_USAGE
+    assert asked == ["zh-TW"]
     assert cli.build_parser().parse_args(["talk.mp4", "--lang", "ja"]).lang == "ja"
+    capsys.readouterr()
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["talk.mp4", "--lang", "xx"])
     assert "invalid choice" in capsys.readouterr().err

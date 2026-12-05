@@ -192,6 +192,22 @@
       }
     ]
   },
+  "font.chineseWindows": {
+    "before": "這台電腦沒有可以顯示中文字幕的字型（試過 Microsoft JhengHei、Microsoft YaHei），燒錄出來的中文會變成空白方塊。請到「設定 > 個人化 > 字型」安裝中文字型（例如 Microsoft JhengHei 或 Microsoft YaHei），或到「設定 > 系統 > 選用功能」新增中文的補充字型後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
+    "text": "This computer has no font that can show Chinese subtitles (tried Microsoft JhengHei, Microsoft YaHei), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as Microsoft JhengHei or Microsoft YaHei) in \"Settings > Personalization > Fonts\", or add the Chinese supplemental fonts in \"Settings > System > Optional features\", then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "notices": [
+      {
+        "code": "fonts.noChineseWindows",
+        "params": {
+          "fonts": [
+            "Microsoft JhengHei",
+            "Microsoft YaHei"
+          ]
+        },
+        "message": "This computer has no font that can show Chinese subtitles (tried Microsoft JhengHei, Microsoft YaHei), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as Microsoft JhengHei or Microsoft YaHei) in \"Settings > Personalization > Fonts\", or add the Chinese supplemental fonts in \"Settings > System > Optional features\", then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
+      }
+    ]
+  },
   "font.japaneseMac": {
     "before": "這台 Mac 沒有可以顯示日文字幕的字型（試過 Hiragino Sans、Yu Gothic、Hiragino Kaku Gothic ProN、Hiragino Maru Gothic ProN），燒錄出來的日文會變成空白方塊。請用「字體簿」安裝日文字型（例如 Hiragino Sans 或 Yu Gothic）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
     "text": "This Mac has no font that can show Japanese subtitles (tried Hiragino Sans, Yu Gothic, Hiragino Kaku Gothic ProN, Hiragino Maru Gothic ProN), so burned-in Japanese would turn into empty boxes. Install a Japanese font (such as Hiragino Sans or Yu Gothic) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
@@ -207,6 +223,22 @@
           ]
         },
         "message": "This Mac has no font that can show Japanese subtitles (tried Hiragino Sans, Yu Gothic, Hiragino Kaku Gothic ProN, Hiragino Maru Gothic ProN), so burned-in Japanese would turn into empty boxes. Install a Japanese font (such as Hiragino Sans or Yu Gothic) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
+      }
+    ]
+  },
+  "font.chineseMac": {
+    "before": "這台 Mac 沒有可以顯示中文字幕的字型（試過 PingFang TC、PingFang SC），燒錄出來的中文會變成空白方塊。請用「字體簿」安裝中文字型（例如 PingFang TC 或 PingFang SC）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
+    "text": "This Mac has no font that can show Chinese subtitles (tried PingFang TC, PingFang SC), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as PingFang TC or PingFang SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "notices": [
+      {
+        "code": "fonts.noChineseMac",
+        "params": {
+          "fonts": [
+            "PingFang TC",
+            "PingFang SC"
+          ]
+        },
+        "message": "This Mac has no font that can show Chinese subtitles (tried PingFang TC, PingFang SC), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as PingFang TC or PingFang SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
       }
     ]
   },

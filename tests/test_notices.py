@@ -103,6 +103,8 @@ _TRANSLATION_DATA = frozenset(
         "core/subtitle_io.py",
         "core/translate.py",
         "core/unspaced.py",
+        "core/zh_routes.py",
+        "core/zh_script.py",
         "core/zh_tw.py",
         "engines/mixed.py",
     }

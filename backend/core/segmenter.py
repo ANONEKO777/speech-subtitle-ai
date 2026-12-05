@@ -8,6 +8,7 @@ from itertools import accumulate
 
 from backend.core import unspaced
 from backend.core.model import DEFAULT_SOURCE, Cue, Segment, Word
+from backend.core.unspaced import BreakWords
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +40,9 @@ class CueRules:
 
     max_line_chars: int = 42
     unspaced: bool = False
+    break_words: BreakWords | None = None
+    """For unspaced text, the words of its language that say where a line may be cut. None leaves
+    the rules of `unspaced`, which are Japanese."""
     max_cps: float = 17.0
     min_cue_ms: int = 1000
     max_cue_ms: int = 7000
@@ -237,9 +241,8 @@ def _cue_cost(run: _Run, i: int, j: int, follow: Word | None) -> float:
 
 
 def _split_run(words: Sequence[Word], follow: Word | None, r: CueRules) -> list[tuple[int, int]]:
-    run = _Run(
-        words, follow, _Widths(words, r), r, unspaced.break_costs(words) if r.unspaced else None
-    )
+    breaks = unspaced.break_costs(words, r.break_words) if r.unspaced else None
+    run = _Run(words, follow, _Widths(words, r), r, breaks)
     n = len(words)
     best = [0.0] + [float("inf")] * n
     back = [0] * (n + 1)
@@ -325,7 +328,7 @@ def _cues_of(
             continue
         run = words[begin:index]
         follow = words[index] if index < len(words) else after
-        breaks = unspaced.break_costs(run) if r.unspaced else None
+        breaks = unspaced.break_costs(run, r.break_words) if r.unspaced else None
         for i, j in _split_run(run, follow, r):
             start = run[i].start_ms
             nxt = run[j + 1] if j + 1 < len(run) else follow

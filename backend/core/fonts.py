@@ -20,6 +20,8 @@ from backend.core.model import Cue
 from backend.core.notices import (
     MISSING_GLYPHS,
     MISSING_TARGET_GLYPHS,
+    NO_CHINESE_FONT,
+    NO_CHINESE_FONT_MACOS,
     NO_JAPANESE_FONT,
     NO_JAPANESE_FONT_MACOS,
     NO_TARGET_FONT,
@@ -27,7 +29,7 @@ from backend.core.notices import (
     Template,
     noticed,
 )
-from backend.core.source_langs import ENGLISH, ENGLISH_SOURCE, SOURCES
+from backend.core.source_langs import CHINESE, ENGLISH, ENGLISH_SOURCE, SOURCES
 
 CJK_RANGES = (
     (0x3000, 0x30FF),
@@ -126,6 +128,7 @@ def file_covers(path: Path, chars: Iterable[str]) -> set[str]:
 MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         "Microsoft JhengHei": ("PingFang TC",),
+        "Microsoft YaHei": ("PingFang SC",),
         "Malgun Gothic": ("Apple SD Gothic Neo",),
         "Leelawadee UI": ("Thonburi",),
         "Yu Gothic": ("Hiragino Sans", "Yu Gothic", "Hiragino Kaku Gothic ProN"),
@@ -159,10 +162,14 @@ def fonts_for(families: Sequence[str], system: str | None = None) -> tuple[str, 
     return tuple(dict.fromkeys(mapped))
 
 
-def no_japanese_font(system: str | None = None) -> Template:
-    if (sys.platform if system is None else system) == "darwin":
-        return NO_JAPANESE_FONT_MACOS
-    return NO_JAPANESE_FONT
+def no_source_font(langs: Sequence[str], system: str | None = None) -> Template:
+    """What to say when no font draws a talk spoken in `langs`: in Chinese, or else Japanese."""
+    windows, mac = (
+        (NO_CHINESE_FONT, NO_CHINESE_FONT_MACOS)
+        if CHINESE in langs
+        else (NO_JAPANESE_FONT, NO_JAPANESE_FONT_MACOS)
+    )
+    return mac if (sys.platform if system is None else system) == "darwin" else windows
 
 
 def _names_of_table(table: bytes) -> set[str]:
@@ -367,20 +374,20 @@ def _first_covering(
 
 def burn_font(cues: Sequence[Cue], lookup: Lookup | None = None) -> str:
     """The font to burn the source text of `cues` in. An English source keeps the font the first
-    release used, with no lookup, whatever punctuation it has. Japanese text with kana or kanji goes
-    to the first installed font of its language that draws all of it. When there is none, raises
+    release used, with no lookup, whatever punctuation it has. Japanese and Chinese text goes to
+    the first installed font of its language that draws all of it. When there is none, raises
     `FontMissing` saying what is missing."""
     needed = {c for cue in cues if cue.lang != ENGLISH for c in cue.src if needs_cjk_font(c)}
     if not needed:
         return fonts_for(ENGLISH_SOURCE.fonts)[0]
     langs = [code for code in dict.fromkeys(cue.lang for cue in cues) if code in SOURCES]
     families = [font for code in langs if code != ENGLISH for font in SOURCES[code].fonts]
-    japanese = no_japanese_font()
+    missing = no_source_font(langs)
     return _first_covering(
         needed,
         fonts_for(families),
         lookup or system_coverage,
-        lambda tried: japanese(fonts=tried),
+        lambda tried: missing(fonts=tried),
         lambda font, chars: MISSING_GLYPHS(font=font, chars=chars),
     )
 

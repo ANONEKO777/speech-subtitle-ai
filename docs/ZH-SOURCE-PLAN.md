@@ -1,6 +1,6 @@
 # Plan: Chinese videos as a source, translated into English or Japanese
 
-Status: plan only, nothing is implemented. Written 2026-11-26 from a read-only exploration of `main` (every claim below about the code was read from it; claims about model behavior are marked as unmeasured).
+Status: wave Z1 (the backend) is built, see the last section. The plan was written 2026-11-26 from a read-only exploration of `main` (every claim below about the code was read from it; claims about model behavior are marked as unmeasured).
 
 ## Goal
 
@@ -58,3 +58,57 @@ The repository has no Chinese audio (only an English test clip and the demo vide
 ## What is still open
 
 The operator's talk file, and which further target languages (beyond English and Japanese) foreign viewers need later. The route table is per target, so a new target is one more route, not a redesign. Z0 can start now with the public sets, and the operator's talk joins it when it arrives.
+
+## Wave Z1 as built (2026-12-05)
+
+The backend takes Chinese as a source. The window offers no Chinese choice yet: `GET /api/languages` now lists `zh` with its `default_target` and targets, and the window keeps its own closed list of sources (checked in the real window).
+
+- `default_target(source)` replaces the `zh-TW` constants: `en` for `zh`, `zh-TW` for the others.
+- Simplified writing in the recognised text is rewritten in Traditional characters (`opencc-purepy`, `s2tw`, keeping 台) before it is cut into cues. A character is rewritten only where the writing around it is Simplified, so speech the recogniser already wrote in Traditional characters passes unchanged. `segments.json` keeps the recogniser's own characters. `--keep-script` (`keep_script` in a job) switches the rewrite off. A project does not remember it, so every job has to say it.
+- With no engine named, `zh` runs on Qwen3-ASR on the 24 GB profile when its files are installed, and on whisper.cpp large-v3-turbo elsewhere. The Mac 32 GB profile does not prefer Qwen3, because nobody has measured it.
+- English and Japanese jobs, mixed ones included, keep their request bytes and output files: compared between `main` and the branch over all 27 language pairs with a scripted model server (81 runs, 3556 requests, 982 files, no difference).
+- A Chinese talk caps a translation reply at 2048 tokens and sends a rejected reply back to the model only up to 1500 characters.
+- A cancelled job asks the model nothing more. The request already in flight still finishes.
+- When no reply for the notes of a part passes the language check, a Chinese talk keeps the last reply if its notes are mostly in the target language, and marks the summary as degraded. Notes written in Chinese are refused as before.
+- A queue row of an English or Japanese job can be read by the release before this one.
+
+### Real runs (one Windows machine, 24 GB card, Idle priority, Qwen3-8B q4_k_m)
+
+Public clip: 15 FLEURS Mandarin test sentences (`google/fleurs`, CC BY 4.0) joined with short silences, 180 s.
+
+| engine | character error rate | cues | cues with no English | cues with no Japanese | time to English |
+|---|---|---|---|---|---|
+| Qwen3-ASR | 16.3% raw, 7.2% without the bracketed Latin names the readers do not say | 29 | 0 | 0 | 172 s |
+| whisper large-v3-turbo (`--engine whispercpp`) | 15.8% raw | 26 | 0 | not run | 100 s |
+
+Most of what is left of the 7.2% is a number written in Chinese numerals where the reference has digits. No cue was over 14 characters a second, under 1 s or over 7 s.
+
+A six minute stretch of a Taiwanese talk (private, not in the repository, no reference text): 80 cues on Qwen3-ASR, none over 14 characters a second, under 1 s or over 7 s. Recognition took 22 s, English 71 s, Japanese 86 s. One cue of 80 has no English: the model leaves a Chinese word in it on every attempt. All 80 have Japanese.
+
+The first run showed three faults that are fixed. Japanese hesitation sounds in cues that say more went from 8 to 1 of 80 (the last count applies the final clean-up to the replies of the final prompt). One spoken English clause that stayed untranslated in Japanese is now translated. Two English cues no longer have a space before the full stop.
+
+### After the independent check
+
+The check found that Japanese from a 361 s public recording (Wikimedia Commons, CC BY-SA 3.0) ended as a failed job: at the translate step on one recognition, at the summary step on the other. Both steps were replayed on the saved recognitions with the fixes. The translate step finishes with 4 of 67 cues left without Japanese. The summary is written and marked as degraded. The public FLEURS clip into Japanese on Qwen3-ASR ran end to end in 53 s: 29 cues, none without Japanese, with one English word left inside a Japanese cue.
+
+### Defects that remain
+
+- Recognition garbles English product and company names spoken inside Chinese, and both translations carry the garble.
+- A translation sometimes repeats or moves words between two neighbouring cues.
+- The English sometimes keeps a stammer. A dimension with fractions in the public clip came out wrong in both targets.
+- Japanese has ungrammatical and Chinese-sounding sentences often enough that it stays marked experimental.
+- Line breaks rest on a short list of words. In the public clip one word was split over two lines (Qwen3) and one over two cues (whisper).
+- The two-language subtitle file of a Chinese talk in Japanese is named `bilingual.en-ja.ass`: the name follows the target alone, as it does today for a Japanese talk in Korean.
+- An English recording sent as `zh` is not refused by Qwen3. It comes back in English.
+- Text with no character that only Simplified writing uses is left as it is, so a very short Simplified talk can stay Simplified. A surname is protected from the rewrite only for 范 and 余 before a title.
+- A queue row of a Chinese job with the switch on cannot be read by the release before this one.
+
+### For wave Z2
+
+- The window must learn the source `zh` before anything can put a Chinese project in its folder. Today, importing the video of such a project with English selected recognises it again as English and replaces `segments.json` and `subs.en.json`, which holds the English translation of the Chinese. Adding a language to such a project in the player does the same and removes both files before the new run writes them, and cancelling does not bring them back.
+- Take the default target from `default_target` in `GET /api/languages`.
+- Send `keep_script` with every job when the switch is on.
+
+### Not measured
+
+The CPU and 16 GB or smaller profiles, a Mac, a whole talk of normal length, and the packaged sidecar's conversion.

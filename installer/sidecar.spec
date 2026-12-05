@@ -17,6 +17,8 @@ hiddenimports = (
     + ["onnxruntime", "onnxruntime.capi", "onnxruntime.capi.onnxruntime_pybind11_state"]
 )
 datas = collect_data_files("backend", includes=["**/*.md", "**/*.json"])
+# The Chinese character converter reads its dictionaries, and ships their license, as data files.
+datas += collect_data_files("opencc_purepy")
 binaries = collect_dynamic_libs("onnxruntime")
 
 a = Analysis(
