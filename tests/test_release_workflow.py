@@ -1,5 +1,6 @@
 """Guards in the release pipeline that only review protected before: release.yml's draft and secret
-gating, and build.ps1's refusal of an FFmpeg zip whose hash is not the pinned one."""
+gating, the pinned actions of every workflow, and build.ps1's refusal of an FFmpeg zip whose hash is
+not the pinned one."""
 
 from __future__ import annotations
 
@@ -89,12 +90,12 @@ def _joined(lines: list[str]) -> list[str]:
 
 
 def _commands(lines: list[str]) -> list[str]:
-    parts = (part for line in _joined(lines) for part in re.split(r";|&&|\|\|?|\$\(", line))
+    parts = (part for line in _joined(lines) for part in re.split(r";|&&?|\|\|?|\$\(|<\(|`", line))
     return [part.strip() for part in parts if part.strip()]
 
 
 RELEASE_CREATE = r"gh release create "
-API_READ = r"gh api(?=\s)(?!.*\s(-[a-zA-Z]*[XfF]|--method|--field|--raw-field|--input))"
+API_READ = r"""gh api(?=\s)(?!.*\s["']?(-[a-zA-Z]*[XfF]|--method|--field|--raw-field|--input))"""
 ALLOWED_GH = f"{RELEASE_CREATE}|{API_READ}"
 
 
@@ -138,6 +139,11 @@ WRITES = [
     f"{NEXT_LINE}gh api --method=PATCH {RELEASE_URL}",
     f'{NEXT_LINE}FIELD="$A=$B"; gh api -F "$FIELD" {RELEASE_URL}',
     f"{NEXT_LINE}gh api {RELEASE_URL} --jq '.id | tostring' -X DELETE",
+    f'{NEXT_LINE}gh api "-X" DELETE {RELEASE_URL}',
+    f"{NEXT_LINE}gh api '--method=PATCH' {RELEASE_URL}",
+    ' & gh release delete "$TAG" --yes',
+    ' --target "`gh release delete $TAG --yes`"',
+    ' < <(gh release delete "$TAG" --yes)',
 ]
 
 
@@ -180,12 +186,45 @@ def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
         assert _value(job, JOB_KEY, "if") == SIGNING_IF, name
 
 
-def test_every_action_is_pinned_to_a_commit() -> None:
-    used = [action for line in _lines() for action in re.findall(r"\buses\s*:\s*([^\s,}]+)", line)]
-    assert used
+USES_KEY = r"""(?<![\w-])["']?uses["']?[ \t]*:[ \t]*([^\s,}]*)"""
+
+
+def _assert_pinned(text: str) -> None:
+    """Each `uses` key names, on its own line, a commit or a file of this repository. Comments are
+    left in unless they fill the line, because a `#` may also stand inside a quoted value."""
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+    used = [action for line in lines for action in re.findall(USES_KEY, line)]
+    assert used, "no action is used"
     for action in used:
         pinned = re.fullmatch(r"[\w.-]+(/[\w.-]+)+@[0-9a-f]{40}", action)
-        assert pinned or action.startswith("./"), action
+        assert pinned or action.startswith("./"), f"not pinned to a commit: {action!r}"
+
+
+def test_every_action_of_every_workflow_is_pinned_to_a_commit() -> None:
+    workflows = sorted(WORKFLOW.parent.glob("*.y*ml"))
+    assert {"ci.yml", "release.yml"} <= {path.name for path in workflows}
+    for path in workflows:
+        _assert_pinned(path.read_text(encoding="utf-8"))
+
+
+# Steps with an action named by its tag, each written in a way YAML allows.
+UNPINNED = [
+    "- uses: actions/checkout@v4",
+    '- uses: "actions/checkout@v4"',
+    "- {uses: actions/checkout@v4}",
+    "- uses:\n          actions/checkout@v4",
+    "- uses: >-\n          actions/checkout@v4",
+    '- "uses": actions/checkout@v4',
+    "- 'uses' : actions/checkout@v4",
+    '- {name: "step # 1", uses: actions/checkout@v4}',
+]
+
+
+@pytest.mark.parametrize("step", UNPINNED)
+def test_an_unpinned_action_is_refused_however_it_is_written(step: str) -> None:
+    ci = (WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8")
+    with pytest.raises(AssertionError, match="not pinned"):
+        _assert_pinned(f"{ci}\n      {step}\n")
 
 
 def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:

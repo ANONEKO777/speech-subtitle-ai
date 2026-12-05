@@ -62,16 +62,23 @@ def test_a_running_self_test_holds_the_install_until_it_ends(rig: Rig) -> None:
     assert _work(rig) == []
 
 
-def test_a_self_test_refused_while_busy_holds_nothing(rig: Rig) -> None:
-    rig.jobs.running = True
+def test_a_self_test_refused_while_busy_never_holds_the_install(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held_when_asked: list[bool] = []
+
+    def busy() -> bool:
+        held_when_asked.append(rig.ctx.selftest.running)
+        return True
+
+    monkeypatch.setattr(rig.jobs, "busy", busy)
 
     reply = rig.client.post("/api/runtimes/selftest")
 
     assert reply.status_code == 409
     assert [n["code"] for n in reply.json()["notices"]] == ["manage.busy.selftest"]
-    rig.jobs.running = False
+    assert held_when_asked == [False], "the refusal was decided under the self-test's own hold"
     assert rig.ctx.selftest.running is False
-    assert _work(rig) == []
 
 
 def test_a_self_test_that_raises_ends_its_hold(rig: Rig) -> None:

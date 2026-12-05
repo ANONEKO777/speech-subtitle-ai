@@ -237,7 +237,14 @@ const SCREENS: Record<string, Screen> = {
     const initial = rowsFor(["C:/videos/first-talk.mp4", "C:/videos/second-talk.mkv", "C:/videos/a folder"], ["zh-TW", "ko"], "ja");
     const { container } = render(wrap(locale, <AddDialog backend={backend} languages={SET} initial={initial} onClose={() => undefined} onAdded={() => undefined} />));
     shot("detecting", container);
-    await waitFor(() => expect(screen.getAllByTestId("add-row-detect").every((n) => n.getAttribute("data-state") === "done")).toBe(true));
+    // The person picks the first row's language, so its guess offers a switch and does not replace it.
+    const first = screen.getAllByTestId("add-row-source")[0]!;
+    fireEvent.change(first, { target: { value: "en" } });
+    fireEvent.change(first, { target: { value: "ja" } });
+    await waitFor(() => {
+      expect(screen.getAllByTestId("add-row-detect").map((n) => n.getAttribute("data-state"))).toEqual(["done", "done"]);
+      expect(screen.getAllByTestId("add-row-source").map((n) => (n as HTMLSelectElement).value)).toEqual(["ja", "en", "ja"]);
+    });
     shot("guessed", container);
     fireEvent.click(screen.getAllByTestId("add-row-lang")[0]!);
     shot("target list", screen.getByTestId("add-row-lang-list"));

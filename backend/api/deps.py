@@ -100,9 +100,10 @@ def _is_disk_full(exc: Exception) -> bool:
 
 def os_error_response(_: Request, exc: Exception) -> JSONResponse:
     """The one mapping for a file, system or database operation that failed in any route. A file
-    another program holds is a 409 that names the path, a full disk is a 507 and anything else is a
-    500. Each has a body the window can read: an error with no handler is answered outside the CORS
-    layer, and the window then says that it cannot reach the service."""
+    that is read-only or that another program holds is a 409 that names the path, a full disk is a
+    507 and anything else is a 500. Each has a body the window can read: an error with no handler
+    is answered outside the CORS layer, and the window then says that it cannot reach the
+    service."""
     if isinstance(exc, OSError) and is_locked(exc):
         text, found = os_error_said(exc)
         return _said_response(409, text, found)
