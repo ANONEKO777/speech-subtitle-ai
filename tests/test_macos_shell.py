@@ -184,7 +184,10 @@ def test_the_build_script_builds_both_bundles_with_the_mac_overlay_and_checks_th
     assert "--bundles app,dmg" in text
     assert "--config ../installer/tauri.bundle.mac.conf.json" in text
     assert "installer/sidecar.spec" in text
-    assert "codesign --verify" in text
+    # check_bundle.py verifies the signature of the finished app, and a refusal fails the build.
+    assert 'scripts/mac/check_bundle.py" --app "$APP"' in text
+    checks = (ROOT / "scripts" / "mac" / "check_bundle.py").read_text(encoding="utf-8")
+    assert '"codesign", "--verify", "--deep", "--strict"' in checks
     assert 'BUILD="$ROOT/installer/build"' in text
 
 
