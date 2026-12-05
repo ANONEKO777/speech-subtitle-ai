@@ -75,3 +75,5 @@ node app/e2e/update-lanes.mjs <exe> <shots> <scratch> <scratch>/test.key
 ```
 
 The overlay is never committed. A real install of an update is not covered by it.
+
+<!-- Installer check of the merged main, 2026-12-06. Not to be merged. -->
