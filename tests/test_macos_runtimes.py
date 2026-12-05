@@ -250,6 +250,7 @@ class FakeServer:
     def __init__(self, exe: Path, gguf: Path, **kwargs: Any) -> None:
         FakeServer.seen.append({"exe": exe, **kwargs})
         self.base_url = "http://127.0.0.1:1/v1"
+        self.api_key = "k"
 
     def __enter__(self) -> FakeServer:
         return self

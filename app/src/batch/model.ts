@@ -1,7 +1,7 @@
 import { asRecord } from "../api/client";
 import { type SourceLang, parseSourceLang } from "../api/sourceLang";
 import { type PlainKey, type Translate, tZhTW } from "../i18n";
-import { type Said, saidField } from "../i18n/said";
+import { type Said, saidField, saidList } from "../i18n/said";
 
 export const STEP_ORDER = ["audio", "vad", "asr", "segment", "translate", "export", "summarize"] as const;
 export type QueueStep = (typeof STEP_ORDER)[number];
@@ -38,6 +38,8 @@ export interface BatchItem {
   readonly attempts: number;
   readonly error: Said | null;
   readonly audioS: number | null;
+  /** What the backend says about how it runs the item now, such as why it is on the CPU. */
+  readonly warnings?: readonly Said[];
 }
 
 export interface BatchSettings {
@@ -109,7 +111,9 @@ export function parseItem(raw: unknown): BatchItem | null {
     return null;
   }
   const error = o["last_error"];
+  const warnings = saidList(o, "warnings");
   return {
+    ...(warnings.length > 0 ? { warnings } : {}),
     id: o["id"],
     videoPath: o["video_path"],
     projectId: typeof o["project_id"] === "string" ? o["project_id"] : "",

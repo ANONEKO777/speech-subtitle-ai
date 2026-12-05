@@ -1,0 +1,64 @@
+{
+  "service.diskFull": {
+    "text": "The disk is full, so this was not finished. Free some space on the disk, then try again. ([Errno 28] No space left on device)",
+    "notices": [
+      {
+        "code": "service.diskFull",
+        "params": {
+          "error": "[Errno 28] No space left on device"
+        },
+        "message": "The disk is full, so this was not finished. Free some space on the disk, then try again. ([Errno 28] No space left on device)"
+      }
+    ],
+    "zh": "磁碟空間不足，這個動作沒有完成。請清出一些磁碟空間後再試一次。（[Errno 28] No space left on device）"
+  },
+  "service.operationFailed": {
+    "text": "The computer could not carry out a file or system operation, so this was not finished: [Errno 5] I/O error",
+    "notices": [
+      {
+        "code": "service.operationFailed",
+        "params": {
+          "error": "[Errno 5] I/O error"
+        },
+        "message": "The computer could not carry out a file or system operation, so this was not finished: [Errno 5] I/O error"
+      }
+    ],
+    "zh": "這台電腦無法完成某個檔案或系統操作，這個動作沒有完成：[Errno 5] I/O error"
+  },
+  "profile.why.gpuProbeFailed": {
+    "text": "Why:           The graphics card could not be checked (nvidia-smi did not answer), so GPU runtimes are not used.",
+    "notices": [
+      {
+        "code": "profile.why.gpuProbeFailed",
+        "params": {},
+        "message": "Why:           The graphics card could not be checked (nvidia-smi did not answer), so GPU runtimes are not used."
+      }
+    ],
+    "zh": "原因：無法檢查顯示卡（nvidia-smi 沒有回應），所以不使用 GPU 版的執行檔。"
+  },
+  "run.gpuUnchecked": {
+    "text": "The graphics card could not be checked (nvidia-smi did not answer), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again.",
+    "notices": [
+      {
+        "code": "run.gpuUnchecked",
+        "params": {},
+        "message": "The graphics card could not be checked (nvidia-smi did not answer), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again."
+      }
+    ],
+    "zh": "無法檢查顯示卡（nvidia-smi 沒有回應），所以這部影片改用 CPU 處理，速度會慢很多。如果想再試一次顯示卡，請取消這部影片後重新開始。"
+  },
+  "switch.gpuUnchecked": {
+    "text": "The graphics card could not be checked, so it is not known whether this machine has the 7168 MiB of VRAM that “gpu-8gb” needs. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "notices": [
+      {
+        "code": "switch.gpuUnchecked",
+        "params": {
+          "profile": "gpu-8gb",
+          "need": "7168"
+        },
+        "message": "The graphics card could not be checked, so it is not known whether this machine has the 7168 MiB of VRAM that “gpu-8gb” needs. The self-test will fall back to the CPU if the GPU cannot run it."
+      }
+    ],
+    "zh": "無法檢查顯示卡，因此不知道這台電腦是否有「8 GB 顯示卡」需要的 7168 MiB 顯示記憶體。如果 GPU 跑不動，自檢會改用 CPU。"
+  }
+}

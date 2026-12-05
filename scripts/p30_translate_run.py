@@ -79,7 +79,9 @@ def main() -> None:
     dest.unlink(missing_ok=True)
     log = args.out.with_suffix(".server.log")
     with LlamaServer(args.assets / SERVER, args.assets / MODEL, log_path=log, ctx=8192) as running:
-        config = LlmConfig(running.base_url, "local", extra_body={**NO_THINK, "seed": LLM_SEED})
+        config = LlmConfig(
+            running.base_url, "local", running.api_key, extra_body={**NO_THINK, "seed": LLM_SEED}
+        )
         started = time.monotonic()
         result = translate.translate_file(
             staged,

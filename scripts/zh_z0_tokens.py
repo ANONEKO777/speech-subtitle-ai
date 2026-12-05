@@ -21,11 +21,11 @@ from zh_z0_text import RUNS, WORK, is_han, read_json
 from backend.llm.local_server import LlamaServer
 
 
-def count_tokens(base: str, text: str) -> int:
+def count_tokens(base: str, key: str, text: str) -> int:
     request = urllib.request.Request(  # noqa: S310
         base.removesuffix("/v1") + "/tokenize",
         data=json.dumps({"content": text}).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
     )
     with urllib.request.urlopen(request, timeout=60) as reply:  # noqa: S310
         return len(cast("dict[str, Any]", json.loads(reply.read()))["tokens"])
@@ -48,7 +48,7 @@ def main() -> int:
         for name, texts in groups.items():
             chars = sum(len(t) for t in texts)
             han = sum(1 for t in texts for c in t if is_han(c))
-            tokens = sum(count_tokens(server.base_url, t) for t in texts)
+            tokens = sum(count_tokens(server.base_url, server.api_key, t) for t in texts)
             print(
                 f"{name}: {len(texts)} texts, {chars} characters ({han} Han), {tokens} tokens, "
                 f"{chars / tokens:.2f} characters per token, {han / tokens:.2f} Han per token"

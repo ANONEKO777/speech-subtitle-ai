@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from backend.api.deps import refused
 from backend.api.projects import jobs_of, store_of
 from backend.core.jobs import (
     EventLog,
@@ -21,8 +23,8 @@ from backend.core.jobs import (
 )
 from backend.core.languages import DEFAULT_CODE
 from backend.core.languages import get as get_language
-from backend.core.model import DEFAULT_SOURCE
-from backend.core.notices import UNKNOWN_PROJECT, VIDEO_GONE, noticed
+from backend.core.model import DEFAULT_SOURCE, Step, StepStatus
+from backend.core.notices import CUES_NO_TRANSLATION, UNKNOWN_PROJECT, VIDEO_GONE, noticed
 from backend.core.projects import UnknownProject
 from backend.core.source_langs import get_source
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
@@ -38,8 +40,9 @@ class GlossaryBody(BaseModel):
 
 
 class JobBody(BaseModel):
-    """What a client may choose. The pipeline's steps always all run, and the ones whose inputs
-    did not change are skipped, so there is no list of steps to pick."""
+    """What a client may choose. The pipeline's steps all run, and the ones whose inputs did not
+    change are skipped, so there is no list of steps to pick (`ProjectJobBody` has the one
+    exception)."""
 
     model_config = ConfigDict(extra="forbid")
     engine: str = "whispercpp"
@@ -86,6 +89,13 @@ class JobBody(BaseModel):
         )
 
 
+class ProjectJobBody(JobBody):
+    summary_only: bool = False
+    """Make the summary of `target_lang` over the subtitles the project has, for a run that ended
+    before it. No other step runs, so a translation, and what a person corrected in it, is never
+    made again for it. The video's own language is used, whatever `source_lang` says."""
+
+
 def resolver_of(request: Request) -> Resolver:
     return request.app.state.resolver
 
@@ -98,7 +108,7 @@ def _job(request: Request, job_id: str) -> Job:
 
 
 @router.post("/projects/{pid}/jobs", status_code=202)
-def create_job(pid: str, body: JobBody, request: Request) -> dict[str, Any]:
+def create_job(pid: str, body: ProjectJobBody, request: Request) -> dict[str, Any]:
     store, jobs = store_of(request), jobs_of(request)
     try:
         info = store.info(pid)
@@ -112,12 +122,18 @@ def create_job(pid: str, body: JobBody, request: Request) -> dict[str, Any]:
     busy = jobs.active(pid)
     if busy is not None:
         raise HTTPException(409, f"job {busy.id} is already running on this project")
+    options, only = body.options(), None
+    if body.summary_only:
+        translated = info.project.state(Step.TRANSLATE, body.target_lang)
+        if translated.status is not StepStatus.DONE:
+            raise refused(409, CUES_NO_TRANSLATION(lang=get_language(body.target_lang)))
+        options, only = replace(options, source_lang=info.project.source_lang), Step.SUMMARIZE
     try:
-        settings, ports = resolver_of(request)(body.options(), info.folder)
+        settings, ports = resolver_of(request)(options, info.folder)
     except OptionsError as exc:
         raise HTTPException(422, str(exc)) from exc
     try:
-        job = jobs.submit(pid, video, info.folder, settings, ports)
+        job = jobs.submit(pid, video, info.folder, settings, ports, only)
     except ProjectBusy as exc:
         raise HTTPException(409, str(exc)) from exc
     return job.describe()

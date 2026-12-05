@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import ctypes
 import io
+import logging
 import os
 import re
 import shutil
@@ -22,12 +23,24 @@ LEGACY_NVIDIA_SMI = Path(r"C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.
 SMI_COLUMNS = ("index", "name", "memory.total", "driver_version")
 SMI_QUERY = (f"--query-gpu={','.join(SMI_COLUMNS)}", "--format=csv,noheader,nounits")
 _SMI_TIMEOUT_S = 3
+_SMI_ATTEMPTS = 2
+_NO_DEVICES = "No devices were found"
 _MIB = 1024 * 1024
 _DRIVER = re.compile(r"\d+(?:\.\d+)+")
 _DIGITS = re.compile(r"\d+")
 _CUDA_INDEX = re.compile(r"-?\d+")
 SYSCTL = "/usr/sbin/sysctl"
 _SYSCTL_TIMEOUT_S = 3
+
+log = logging.getLogger(__name__)
+
+_last_answers: dict[Path, str] = {}
+"""What each nvidia-smi program last answered in this process. The card does not change while the
+service runs, so an earlier answer stands in for a run that fails, as it does under heavy load."""
+
+
+class SmiFailed(Exception):
+    """nvidia-smi is installed and has given no answer, now or earlier."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +62,8 @@ class Hardware:
     chip: str | None = None
     """The Apple chip's name on a Mac ("Apple M3 Pro"); None elsewhere. On a Mac `ram_mib` is the
     unified memory the CPU and the GPU share, and there is no separate VRAM."""
+    gpu_probe_failed: bool = False
+    """nvidia-smi gave no answer, so the empty GPU fields say nothing about the machine."""
 
     def describe(self) -> str:
         def show(value: object, unit: str = "") -> str:
@@ -62,9 +77,10 @@ class Hardware:
                     f"Disk free:  {show(self.disk_free_mib, ' MiB')}",
                 )
             )
+        unchecked = " (nvidia-smi did not answer)" if self.gpu_probe_failed else ""
         return "\n".join(
             (
-                f"GPU:        {show(self.gpu_name)}",
+                f"GPU:        {show(self.gpu_name)}{unchecked}",
                 f"VRAM:       {show(self.vram_mib, ' MiB')}",
                 f"Driver:     {show(self.driver_version)}",
                 f"RAM:        {show(self.ram_mib, ' MiB')}",
@@ -116,10 +132,8 @@ def find_nvidia_smi(
     return next((path for path in candidates if path.is_file()), None)
 
 
-def run_nvidia_smi(env: Mapping[str, str] | None = None) -> str | None:
-    exe = find_nvidia_smi(env)
-    if exe is None:
-        return None
+def _ask_nvidia_smi(exe: Path) -> str | None:
+    """One run: what it printed, or None when it gave no answer."""
     try:
         with tempfile.TemporaryFile() as out:
             proc = subprocess.Popen(
@@ -136,9 +150,29 @@ def run_nvidia_smi(env: Mapping[str, str] | None = None) -> str | None:
                 proc.wait()
                 return None
             out.seek(0)
-            return out.read().decode("utf-8", errors="replace") if code == 0 else None
+            text = out.read().decode("utf-8", errors="replace")
+            return text if code == 0 or _NO_DEVICES in text else None
     except OSError:
         return None
+
+
+def run_nvidia_smi(env: Mapping[str, str] | None = None) -> str | None:
+    """What nvidia-smi says, or None on a machine without it. A run that gives no answer is tried
+    once more, then the last answer stands in. Raises `SmiFailed` when there is none."""
+    exe = find_nvidia_smi(env)
+    if exe is None:
+        return None
+    for _ in range(_SMI_ATTEMPTS):
+        answer = _ask_nvidia_smi(exe)
+        if answer is not None:
+            _last_answers[exe] = answer
+            return answer
+    last = _last_answers.get(exe)
+    if last is None:
+        log.warning("%s gave no answer", exe)
+        raise SmiFailed(str(exe))
+    log.warning("%s gave no answer; its last one is used", exe)
+    return last
 
 
 def _cuda_visible_gpus(gpus: list[Gpu], cuda_visible_devices: str | None) -> list[Gpu]:
@@ -261,11 +295,22 @@ def detect(
             MACOS_ARM64,
             chip,
         )
-    output = smi() if smi is not None else run_nvidia_smi(env)
+    unchecked = False
+    try:
+        output = smi() if smi is not None else run_nvidia_smi(env)
+    except SmiFailed:
+        output, unchecked = None, True
     detected = parse_nvidia_smi(output) if output else []
     gpu = _largest_vram_gpu(_cuda_visible_gpus(detected, env.get("CUDA_VISIBLE_DEVICES")))
     if gpu is None:
-        return Hardware(None, None, None, _total_ram_mib(), _disk_free_mib(_disk_root(disk_path)))
+        return Hardware(
+            None,
+            None,
+            None,
+            _total_ram_mib(),
+            _disk_free_mib(_disk_root(disk_path)),
+            gpu_probe_failed=unchecked,
+        )
     override = _vram_override(env)
     return Hardware(
         gpu_name=gpu.name,
