@@ -11,11 +11,25 @@ import { CATALOGS } from "./catalog";
 const fs = (await import("node:fs" as string)) as { readFileSync: (path: URL, encoding: string) => string };
 const read = (name: string) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
 
+/** Sentences the pre-release fixes added. Main has no text for them, in either language. */
+const ADDED_BY_F1: Readonly<Record<string, string>> = {
+  "notice.service.dataInUse": "F1: a second service on one data folder is refused",
+  "notice.move.sameDirectory": "F1: a move onto the same folder under another name is refused",
+  "notice.storage.setAside": "F1: an unreadable storage.json is moved aside and said",
+  "notice.queue.setAside": "F1: a damaged queue is moved aside and said",
+  "problems.label": "F1: names the banner of a set-aside file",
+  "problems.dismiss": "F1: the button that closes it",
+  "notice.run.folderNotAProject": "F1: a run refuses to replace files of a folder that is no project",
+  "notice.run.inputIsOutput": "F1: a run refuses an input that it would write",
+  "notice.refuse.keyForOtherAddress": "F1: a job does not send the key to an address it was not entered for",
+};
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
+    ...ADDED_BY_F1,
     "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
@@ -25,6 +39,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   en: {
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
+    ...ADDED_BY_F1,
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
