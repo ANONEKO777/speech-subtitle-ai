@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from test_summarize import good_map, good_reduce
 
-from backend.core import summarize
+from backend.core import pipeline, summarize
 from backend.core.model import Step, StepStatus, Word
 from backend.core.pipeline import (
     STEPS,
@@ -26,7 +26,7 @@ from backend.core.pipeline import (
     derive_key,
     run,
 )
-from backend.core.subtitle_io import parse_project, parse_subs, read_text_file
+from backend.core.subtitle_io import parse_project, parse_subs, read_text_file, write_text_file
 from backend.core.vad import Chunk
 from backend.engines.whispercpp import WhisperCppEngine
 from backend.llm.client import LlmError, Message
@@ -477,6 +477,34 @@ def test_a_rerun_that_fails_keeps_what_it_had_not_yet_replaced(
     assert {name: after[name] for name in kept} == {name: before[name] for name in kept}
     assert steps_of(folder)[failed][0] is StepStatus.FAILED
     assert steps_of(folder)["summarize"][0] is not StepStatus.DONE
+
+
+class Killed(BaseException):
+    pass
+
+
+def test_a_run_killed_while_it_replaces_the_draft_leaves_nothing_old_to_pass_as_new(
+    video: Path, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run(video, folder, SETTINGS, Fakes(mark="舊").ports())
+    wanted = replace(SETTINGS, llm_identity="llm-b")
+    with pytest.raises(PipelineError):
+        run(video, folder, wanted, Fakes(fail_translate_after=0).ports())
+
+    def killed_at_the_draft(path: Path, text: str) -> None:
+        if path.name.endswith(".draft.json"):
+            raise Killed
+        write_text_file(path, text)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(pipeline, "write_text_file", killed_at_the_draft)
+        with pytest.raises(Killed):
+            run(video, folder, replace(SETTINGS, llm_identity="llm-c"), Fakes().ports())
+
+    run(video, folder, wanted, Fakes(mark="新").ports())
+
+    translated = (folder / "subs.zh-TW.json").read_text(encoding="utf-8")
+    assert "新" in translated and "舊" not in translated
 
 
 def test_dropping_the_english_summary_in_a_run_that_fails_keeps_it(
