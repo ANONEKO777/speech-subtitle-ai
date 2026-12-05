@@ -326,20 +326,22 @@ mod tests {
         assert!(after.1, "no backend was started again");
     }
 
+    /// Set for the program of its own that tries the install.
+    #[cfg(windows)]
+    const ALONE: &str = "VST_TEST_ALONE";
+    #[cfg(windows)]
+    const TRIED: &str = "the install was tried alone";
+
     /// The updater runs its step before the start only for bytes it takes for an installer, so this
-    /// test serves an MSI's first bytes. Nothing can start: the test runs alone in a program of its
+    /// test serves an MSI's first bytes. Nothing can start: the install is tried in a program of its
     /// own, which Windows lets start no other, and where `msiexec` is looked for there is none.
     #[cfg(windows)]
     #[test]
     fn the_backend_is_stopped_before_windows_is_asked_to_start_the_installer() {
-        const ALONE: &str = "VST_TEST_ALONE";
-        if std::env::var_os(ALONE).is_some() {
-            return refuse_the_start_of_an_installer();
-        }
         let temp = std::env::temp_dir().join(format!("vst-installer-start-{}", std::process::id()));
         std::fs::create_dir_all(&temp).unwrap();
         let run = std::process::Command::new(std::env::current_exe().unwrap())
-            .arg("the_backend_is_stopped_before_windows_is_asked_to_start_the_installer")
+            .args(["updater::tests::an_install_tried_in_a_program_of_its_own", "--exact", "--ignored", "--nocapture"])
             .env(ALONE, "1")
             .env("TMP", &temp)
             .env("TEMP", &temp)
@@ -347,11 +349,17 @@ mod tests {
             .unwrap();
         let _ = std::fs::remove_dir_all(&temp);
         let said = String::from_utf8_lossy(&run.stdout);
-        assert!(run.status.success() && said.contains("1 passed"), "{said}{}", String::from_utf8_lossy(&run.stderr));
+        assert!(run.status.success() && said.contains(TRIED), "{said}{}", String::from_utf8_lossy(&run.stderr));
     }
 
+    /// The other half of the test above, and a test of its own so that it can never start itself.
     #[cfg(windows)]
-    fn refuse_the_start_of_an_installer() {
+    #[test]
+    #[ignore = "run by the_backend_is_stopped_before_windows_is_asked_to_start_the_installer"]
+    fn an_install_tried_in_a_program_of_its_own() {
+        if std::env::var_os(ALONE).is_none() {
+            return;
+        }
         let app = downloaded_with(BackendState::holding_a_process(), NOT_AN_INSTALLER, NOT_AN_INSTALLER_SIGNATURE);
         let handle = app.handle();
         let backend = handle.state::<BackendState>();
@@ -369,6 +377,7 @@ mod tests {
         assert_eq!(refused.notices[0].code, "shell.update.incomplete");
         assert!(held.is_some());
         assert_ne!(after, held, "Windows was asked to start the installer while the backend still ran");
+        println!("{TRIED}");
     }
 
     /// Puts this process in a job that holds one process, for as long as the process lives.
