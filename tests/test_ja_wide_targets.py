@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import random
 import re
+import time
 import unicodedata
 from collections.abc import Callable, Sequence
 from itertools import pairwise
@@ -697,3 +698,13 @@ class TestProject:
         written = read_text_file(folder / "bilingual.en-th.ass")
         for text in (written, served):
             assert "Style: Zh,Leelawadee UI," in text and "Style: En,Arial," in text
+
+
+def test_a_very_long_cue_is_cut_without_delay() -> None:
+    """The window asks for the screens of every cue whenever it reads a project's subtitles. The
+    first search took more than 8 s for this one."""
+    cue = Cue(1, 0, 60_000, "原文", "ดอกไม้" * 200, "ja")
+    began = time.perf_counter()
+    screens = to_screens([cue], Wrap.THAI, Screen(42))
+    assert time.perf_counter() - began < 3.0
+    assert "".join(c.zh for c in screens).replace("\n", "") == cue.zh

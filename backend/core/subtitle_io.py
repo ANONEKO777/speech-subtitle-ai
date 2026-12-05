@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import html
 import itertools
 import json
@@ -8,7 +9,7 @@ import re
 import time
 import unicodedata
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal, NamedTuple, cast
@@ -330,6 +331,7 @@ def _ass_time(ms: int) -> str:
     return f"{hours}:{minutes:02d}:{seconds:02d}.{centis:02d}"
 
 
+@functools.cache
 def _columns(char: str) -> int:
     """Display columns: a full-width character is two, a combining mark none."""
     if unicodedata.category(char) in ("Mn", "Me", "Cf"):
@@ -426,17 +428,61 @@ def _is_screen(text: str, wrap: Wrap, limit: int) -> bool:
     return len(lines) <= SCREEN_LINES and all(_width(line) <= limit for line in lines)
 
 
-def _screen_break_cost(before: str, wrap: Wrap) -> float:
-    """How bad it is to end a screen after `before`, on the scale of `_screen_texts`: a screen that
-    ends a sentence costs nothing, and one that ends inside a Thai word costs the most."""
-    last = before.rstrip()[-1:]
-    if last in _SENTENCE_BREAKS:
+def _screen_break_cost(text: str, end: int, wrap: Wrap) -> float:
+    """How bad it is to end a screen at `end` of `text`, on the scale of `_screen_texts`: a screen
+    that ends a sentence costs nothing, and one that ends inside a Thai word costs the most."""
+    at = end
+    while at and text[at - 1].isspace():
+        at -= 1
+    last = text[at - 1 : at]
+    if last and last in _SENTENCE_BREAKS:
         return 0.0
-    if last in _CLAUSE_BREAKS:
+    if last and last in _CLAUSE_BREAKS:
         return 0.15
     if wrap is Wrap.THAI:
-        return 0.15 if before[-1:].isspace() else 1.0
+        return 0.15 if at < end else 1.0
     return 0.4
+
+
+class _Screens:
+    """The stretches of a translation that can stand on one screen, each worked out when the search
+    first asks for it and then kept. A screen starts at 0 or at a break and ends at a later one."""
+
+    def __init__(self, text: str, ends: list[int], wrap: Wrap, limit: int) -> None:
+        self._text, self._wrap, self._limit = text, wrap, limit
+        self._ends = ends
+        self._index = {start: number for number, start in enumerate((0, *ends[:-1]))}
+        self._columns = list(itertools.accumulate(map(_columns, text), initial=0))
+        self._fits: dict[tuple[int, int], bool] = {}
+
+    def _ink(self, start: int, end: int) -> tuple[int, int]:
+        """Where the text between two breaks begins and ends without the spaces around it."""
+        while start < end and self._text[start].isspace():
+            start += 1
+        while end > start and self._text[end - 1].isspace():
+            end -= 1
+        return start, end
+
+    def after(self, start: int, *, last: bool) -> Iterator[tuple[int, int]]:
+        """The ends a screen from `start` may have, each with the width of that screen, as long as
+        two lines may hold it. The `last` screen ends where the translation does."""
+        final = len(self._ends) - 1
+        for number in (final,) if last else range(self._index[start], final):
+            head, tail = self._ink(start, self._ends[number])
+            width = self._columns[tail] - self._columns[head]
+            if width > SCREEN_LINES * self._limit:
+                return
+            yield self._ends[number], width
+
+    def fits(self, start: int, end: int) -> bool:
+        if (known := self._fits.get((start, end))) is None:
+            head, tail = self._ink(start, end)
+            one_line = self._columns[tail] - self._columns[head] <= self._limit
+            known = head < tail and (
+                one_line or _is_screen(self._text[head:tail], self._wrap, self._limit)
+            )
+            self._fits[start, end] = known
+        return known
 
 
 def _screen_texts(text: str, wrap: Wrap, limit: int, most: int) -> list[str] | None:
@@ -446,28 +492,24 @@ def _screen_texts(text: str, wrap: Wrap, limit: int, most: int) -> list[str] | N
     ends = [i for i in range(1, len(text)) if _can_break(text[i - 1], text[i], wrap)]
     ends.append(len(text))
     total = _width(text)
-    for count in range(max(2, -(-total // (SCREEN_LINES * limit))), most + 1):
-        best: dict[int, tuple[float, tuple[str, ...]]] = {0: (0.0, ())}
+    least = max(2, -(-total // (SCREEN_LINES * limit)))
+    if least > most:
+        return None
+    screens = _Screens(text, ends, wrap, limit)
+    costs = {end: _screen_break_cost(text, end, wrap) for end in ends[:-1]}
+    for count in range(least, min(most, len(ends)) + 1):
+        best: dict[int, tuple[float, tuple[int, ...]]] = {0: (0.0, ())}
         for number in range(count):
-            reached: dict[int, tuple[float, tuple[str, ...]]] = {}
-            for start, (cost, screens) in best.items():
-                for end in ends:
-                    if end <= start or (end == len(text)) != (number + 1 == count):
-                        continue
-                    screen = text[start:end].strip()
-                    width = _width(screen)
-                    if width > SCREEN_LINES * limit:
-                        break
-                    here = cost + ((width - total / count) / limit) ** 2
-                    if end < len(text):
-                        here += _screen_break_cost(text[:end], wrap)
-                    if end in reached and reached[end][0] <= here:
-                        continue
-                    if screen and _is_screen(screen, wrap, limit):
-                        reached[end] = (here, (*screens, screen))
+            reached: dict[int, tuple[float, tuple[int, ...]]] = {}
+            for start, (cost, cuts) in best.items():
+                for end, width in screens.after(start, last=number + 1 == count):
+                    here = cost + ((width - total / count) / limit) ** 2 + costs.get(end, 0.0)
+                    better = end not in reached or reached[end][0] > here
+                    if better and screens.fits(start, end):
+                        reached[end] = (here, (*cuts, end))
             best = reached
         if len(text) in best:
-            return list(best[len(text)][1])
+            return [text[a:b].strip() for a, b in itertools.pairwise((0, *best[len(text)][1]))]
     return None
 
 
