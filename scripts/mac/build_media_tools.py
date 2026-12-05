@@ -390,6 +390,12 @@ WHISPER_VENDORED = (
 )
 
 
+# Another author's MIT code inside ggml, in whisper.cpp's tree. The files give only the copyright
+# line, so the permission notice is taken from whisper.cpp's own MIT license.
+ROPE_AUTHORS = "Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng"
+ROPE_FILES = ("ggml/src/ggml-cpu/ops.cpp", "ggml/src/ggml-metal/kernels/rope.metal")
+
+
 def license_tail(text: str, marker: str) -> str:
     at = text.rfind(marker)
     if at < 0:
@@ -400,6 +406,18 @@ def license_tail(text: str, marker: str) -> str:
 def _section(title: str, body: str) -> str:
     rule = "=" * 78
     return f"{rule}\n{title}\n{rule}\n{body.strip()}\n"
+
+
+def rope_section(tree: Path) -> str:
+    for file in ROPE_FILES:
+        if ROPE_AUTHORS not in (tree / file).read_text(encoding="utf-8", errors="replace"):
+            raise BuildError(f"{file} no longer says {ROPE_AUTHORS!r}; read what it says now")
+    permission = license_tail((tree / "LICENSE").read_text(encoding="utf-8"), "Permission is")
+    return _section(
+        "YaRN rope scaling in ggml, compiled into whisper-cli   License: MIT\n"
+        f"From https://github.com/jquesnelle/yarn, in {', '.join(ROPE_FILES)}",
+        f"{ROPE_AUTHORS}\n\n{permission}",
+    )
 
 
 def license_sections(component: Component, tree: Path) -> list[str]:
@@ -419,6 +437,7 @@ def license_sections(component: Component, tree: Path) -> list[str]:
             )
             for name, file, marker in WHISPER_VENDORED
         ]
+        sections.append(rope_section(tree))
     return sections
 
 

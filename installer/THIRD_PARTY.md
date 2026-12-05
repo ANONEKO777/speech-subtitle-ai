@@ -23,6 +23,8 @@ The `ffmpeg` folder in the install folder holds FFmpeg 8.1.3 as separate program
 
 Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it.
 
+The Python build it is packed from brings OpenSSL 3 (Apache-2.0; `libcrypto-3.dll`, `libssl-3.dll`), libffi (MIT; `libffi-8.dll`) and SQLite (public domain; `sqlite3.dll`). The license texts of the first two are in `licenses/LICENSES-backend-libraries.txt` in the install folder. Other code compiled into Python's own modules is listed at https://docs.python.org/3.11/license.html.
+
 ## App shell and front end
 
 Tauri 2 and its plugins (MIT or Apache-2.0), WebView2 bootstrapper (Microsoft, runs only if WebView2 is missing), React (MIT), Lucide icons (ISC, Feather part MIT). The icon notices are in `THIRD-PARTY-NOTICES.md`.

@@ -33,7 +33,7 @@ Every license text is in `ffmpeg/LICENSES.txt`.
 
 ## whisper.cpp (MIT), bundled
 
-`runtimes/whispercpp-b5454-macos-metal/whisper-cli` is whisper.cpp at tag `b5454`, commit `d1be6fde11ac6e0407606b4e42fe72d34add8037`, built from source for this app with Metal. Copyright (c) 2023-2026 The ggml authors. It compiles in ggml (MIT), miniaudio (public domain or MIT-0) and stb_vorbis (public domain or MIT). The license texts are in `runtimes/whispercpp-b5454-macos-metal/LICENSES.txt`.
+`runtimes/whispercpp-b5454-macos-metal/whisper-cli` is whisper.cpp at tag `b5454`, commit `d1be6fde11ac6e0407606b4e42fe72d34add8037`, built from source for this app with Metal. Copyright (c) 2023-2026 The ggml authors. It compiles in ggml (MIT), miniaudio (public domain or MIT-0), stb_vorbis (public domain or MIT) and, inside ggml, YaRN rope scaling from https://github.com/jquesnelle/yarn (MIT, Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng). The license texts are in `runtimes/whispercpp-b5454-macos-metal/LICENSES.txt`.
 
 ## Source code and rebuilding (LGPL)
 
@@ -45,6 +45,8 @@ Every license text is in `ffmpeg/LICENSES.txt`.
 ## Python backend (inside `backend/`)
 
 Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it.
+
+The Python build it is packed from brings OpenSSL 3 (Apache-2.0; `libcrypto.3.dylib`, `libssl.3.dylib`) and ncurses 5 (MIT-style; `libncursesw.5.dylib`). Their license texts are in `licenses/LICENSES-backend-libraries.txt`. Other code compiled into Python's own modules is listed at https://docs.python.org/3.11/license.html.
 
 ## App shell and front end
 

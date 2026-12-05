@@ -30,6 +30,7 @@ APP_FILES = (
     "THIRD-PARTY-NOTICES.md",
     "LICENSE",
     "licenses/LICENSE-whisper.cpp.txt",
+    "licenses/LICENSES-backend-libraries.txt",
 )
 APP_FORBIDDEN = ("cudart", "cublas", "nvrtc", ".gguf", "ggml-large", "ffmpeg.exe")
 # The weak imports each program may have. On a macOS that lacks such a symbol dyld leaves it empty,
@@ -172,6 +173,14 @@ def check_resources(resources: Path, pins: Pins) -> list[str]:
     return problems
 
 
+def unnamed_libraries(resources: Path) -> list[str]:
+    """The libraries PyInstaller packed beside the backend that the app's notices do not name."""
+    packed = sorted(p.name for p in (resources / "backend" / "_internal").glob("*.dylib"))
+    notices = resources / "THIRD_PARTY.md"
+    said = notices.read_text(encoding="utf-8") if notices.is_file() else ""
+    return [name for name in packed if name not in said]
+
+
 def check_app(app: Path, pins: Pins) -> list[str]:
     resources = app / "Contents" / "Resources"
     problems = [f"missing: {resources / name}" for name in APP_FILES
@@ -184,6 +193,8 @@ def check_app(app: Path, pins: Pins) -> list[str]:
     notices = resources / "THIRD_PARTY.md"
     if notices.is_file() and "Mac app" not in notices.read_text(encoding="utf-8").split("\n")[0]:
         problems.append("THIRD_PARTY.md in the app is not the Mac one")
+    if unnamed := unnamed_libraries(resources):
+        problems.append(f"THIRD_PARTY.md does not name these libraries of the backend: {unnamed}")
     try:
         output_of("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
     except RuntimeError as exc:
