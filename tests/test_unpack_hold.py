@@ -185,6 +185,38 @@ def test_a_held_program_that_is_already_installed_is_reported_at_once(tmp_path: 
     assert (folder / PROGRAM).read_bytes() == b"old program"
 
 
+def test_a_passing_look_at_the_installed_program_does_not_end_the_wait(
+    tmp_path: Path, holder: Holder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A try that waits for the new files moves the installed folder aside and back. Something that
+    opens it between two tries is not a program that was using it."""
+    holder.seconds = 1.0
+    plan = runtime_plan(tmp_path)
+    folder = installed_before(plan)
+    swap = download._swap_once
+    looked: list[Path] = []
+
+    def swap_then_look(staging: Path, installed: Path) -> None:
+        try:
+            swap(staging, installed)
+        except PermissionError:
+            if not looked:
+                looked.append(installed / PROGRAM)
+                handle = looked[0].open("rb")
+                timer = threading.Timer(0.5, handle.close)
+                holder.handles.append(handle)
+                holder.timers.append(timer)
+                timer.start()
+            raise
+
+    monkeypatch.setattr(download, "_swap_once", swap_then_look)
+
+    download.unpack(plan, unpacking(plan))
+
+    assert looked
+    assert (folder / PROGRAM).read_bytes() == b"new program"
+
+
 def test_a_job_says_that_it_waits_for_the_new_files_and_then_that_it_unpacks_again(
     tmp_path: Path, holder: Holder
 ) -> None:
