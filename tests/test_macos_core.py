@@ -20,6 +20,7 @@ import pytest
 
 from backend.core import audio, fonts, process_guard, render
 from backend.core.fonts import FontMissing, burn_font, fonts_for, macos_coverage, target_font
+from backend.core.languages import DEFAULT_FONT, LANGUAGES, Wrap
 from backend.core.languages import get as get_language
 from backend.core.model import Cue
 from backend.core.notices import notices_of
@@ -270,9 +271,26 @@ def test_japanese_and_simplified_chinese_on_a_mac_get_their_own_letter_forms(
     )
 
 
+LATIN_TARGETS = sorted(
+    code for code, lang in LANGUAGES.items()
+    if lang.fonts == (DEFAULT_FONT,) and lang.wrap is Wrap.SPACES
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("code", LATIN_TARGETS)
+def test_a_translation_in_latin_letters_burns_in_arial_on_a_mac(code: str, as_mac: None) -> None:
+    assert target_font(cues("x", "en", "Đây"), get_language(code), lambda _c: lambda _f: None) == (
+        "Arial"
+    )
+
+
+def test_the_latin_targets_are_the_ones_this_file_means() -> None:
+    assert LATIN_TARGETS == ["de", "en", "es", "fr", "id", "it", "pt", "vi"]
+
+
 @windows_host
-@pytest.mark.parametrize("code", ["ja", "zh-CN"])
-def test_japanese_and_simplified_chinese_on_windows_keep_the_default_font(code: str) -> None:
+@pytest.mark.parametrize("code", ["ja", "zh-CN", "vi", "en"])
+def test_these_translations_on_windows_keep_the_default_font(code: str) -> None:
     assert target_font(cues("x", "en", "字"), get_language(code), lambda _c: lambda _f: None) == (
         "Microsoft JhengHei"
     )
