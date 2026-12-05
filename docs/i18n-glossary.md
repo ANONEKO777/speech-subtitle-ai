@@ -112,7 +112,7 @@ W5 read every entry of both catalogs and added the `zh-CN` and `ja` columns to e
 
 | Concept | zh-TW | zh-CN | ja | English | Note |
 | --- | --- | --- | --- | --- | --- |
-| language names | the native name (繁體中文, 日本語, 한국어, Español) | 英语, 日语, 繁体中文 | 日本語, 英語, 繁体字中国語, 簡体字中国語 | the English name (Traditional Chinese, Japanese, Korean, Spanish) | A language is named in the language of the window, from `lang.<code>` in the catalog. Only the interface-language picker shows each language in its own script. zh-CN: lang.* names. The video-language picker keeps 英文, 日文 as zh-TW does. ja: Named in Japanese. |
+| language names | the native name (繁體中文, 日本語, 한국어, Español) | 英语, 日语, 繁体中文 | 日本語, 英語, 繁体字中国語, 簡体字中国語 | the English name (Traditional Chinese, Japanese, Korean, Spanish) | A language is named in the language of the window, from `lang.<code>` in the catalog. Only the interface-language picker shows each language in its own script. zh-CN: lang.* names. The video-language picker names a spoken language 英语, 日语 too (T1); zh-TW writes 英文, 日文. ja: Named in Japanese. |
 | product name | 字幕翻譯 | 字幕翻译 | 字幕翻訳 | Video Subtitle Translator | The window title, the page title and the queue notification. |
 | current profile | 使用中 | 使用中 | 使用中 | Current profile | The disabled button of the profile in use. The chip beside it says "In use" (目前使用). zh-CN: The chip beside it is 当前使用. ja: The disabled button and the chip both say 使用中. |
 
@@ -130,8 +130,8 @@ Terms the wizard and the models page added. The zh-TW column is the text those s
 | verify | 驗證 | 校验 | 検証 | Verify | Checks the SHA256 of a model file. zh-CN: The models page button and the backend sentences that name it. |
 | repair | 修復 | 修复 | 修復 | Repair |  |
 | listed version | 登錄版本 | 清单版本 | 一覧のバージョン | Listed version | The version the app's model list names, next to the version on disk. Not "registry", which is internal. zh-CN: Matches 远程清单 for the registry. ja: Not レジストリ, which reads as the Windows registry. |
-| used by | 使用於 | 使用于 | 使用先 | Used by | The profiles that use the item. |
-| needed by | 相依 | 被依赖 | 必要としている項目 | Needed by | The other items that need this one. |
+| used by | 使用於 | 用于 | 使用先 | Used by | The profiles that use the item. |
+| needed by | 相依 | 被依赖 | 依存元 | Needed by | The other items that need this one. |
 | in use | 目前使用 | 当前使用 | 使用中 | In use | In the models table, an item the current profile uses. The same words as the hardware page's chip (W1b). |
 | partly downloaded | 下載到一半 | 下载未完成 | ダウンロード途中 | Incomplete | A download that stopped before the end. The status chip has to stay short, so it does not say "Partly downloaded". |
 | SHA256 matches | SHA256 相符, SHA256 不符 | SHA256 一致, SHA256 不一致 | SHA256 が一致, SHA256 が不一致 | SHA256 matches, SHA256 does not match |  |
@@ -228,7 +228,7 @@ Here the English came first and `zh-TW` is new text.
 | self-test | 自檢 | 自检 | セルフテスト | self-test | When it falls back, the sentences say GPU (not the graphics card), so they are right on a Mac too. |
 | segment step | 斷句步驟 | 断句步骤 | 文の分割の手順 | segment step | As the progress screen names the step. |
 | burn in (an export) | 燒入 | 烧录 | 焼き込み | burn-in | As the menus say. ja: the export itself is エクスポート, never 書き出し. |
-| verify | 驗證 | 验证 | 検証 | verify | As in W2. |
+| verify | 驗證 | 校验 | 検証 | verify | As in W2. |
 | job | 工作 | 任务 | ジョブ | job | 匯出工作 for a burn-in export. zh-CN: 导出任务. ja: エクスポート for a burn-in export. |
 | a profile's id (gpu-24gb) | the profile's name (24 GB 顯示卡) | the profile's name (24 GB 显卡) | the profile's name (24 GB の GPU) | the profile's name (24 GB GPU) | `noticeWord.<id>`, equal to `profile.name.<id>` in every language (a test pins it). English read the raw id until P67. |
 | cloud LLM | 雲端 LLM | 云端 LLM | クラウド LLM | cloud LLM | As the LLM page's notice and the hardware advice say it. The source choice itself says 雲端服務. |
@@ -248,6 +248,23 @@ Here the English came first and `zh-TW` is new text.
 | later (until the next start) | 稍後 | 稍后 | 後で | Later |  |
 | skip this version | 略過此版本 | 跳过此版本 | このバージョンをスキップ | Skip this version | Skips that one version only. |
 | what's new (release notes) | 更新內容 | 更新内容 | 更新内容 | What's new | The notes are data from `latest.json` and are not translated. |
+
+## T1: second pass over zh-CN and ja
+
+A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker has read either catalog, and the picker still says so. The changes and their reasons are in `docs/i18n-notes/t1.md`.
+
+| Concept | zh-CN | ja | Note |
+| --- | --- | --- | --- |
+| counting videos | 个 (这个视频, 第一个) | 本 | zh-CN: 部 counts films. |
+| a spoken language | 英语, 日语 | 英語, 日本語 | 英文 stays where the text on screen is meant: the English line of a cue, a subtitle shown in English. 日英混合 stays as the short tag. |
+| a language, counted | 种 (这种语言) | | |
+| newer version | 新版本 | 新しいバージョン | zh-CN: not 新版 alone. |
+| translate again without recognizing again | 不重新进行语音识别 | 音声認識は再実行しません | zh-CN: not 重跑. |
+| something is required first | 请先…，才能… | 先に… | zh-CN: not 要先…. |
+| check a connection | 检查网络连接 | | zh-CN: 确认 is the Taiwan use. |
+| may not fit this computer | 本机显存或内存可能不够 | メモリ不足の可能性 | The check compares only video memory or unified memory, so no wording about speed. |
+| mixed-language video | 日语与英语混合 | 日本語と英語が混在する動画 | The picker's words, also in backend sentences. |
+| count of models and items | 个, 项 | 件 | |
 
 ## F3 (a setup that did not finish)
 

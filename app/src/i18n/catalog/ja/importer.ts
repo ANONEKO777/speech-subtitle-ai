@@ -22,7 +22,7 @@ export const importer = {
   "source.tag.ja": "日本語の動画",
   "source.tag.mixed": "日英混在",
   "source.tag.unknown": "{code} の動画",
-  "source.note.ja": "日本語の動画には複数の字幕の言語を付けられます。あとから言語を追加しても再翻訳だけが行われ、音声認識はやり直されません。",
+  "source.note.ja": "日本語の動画には字幕の言語を複数追加できます。あとから言語を追加しても、翻訳をやり直すだけで、音声認識は再実行しません。",
   "source.note.mixed": "日英混在の動画は現在、繁体字中国語の字幕のみ出力します。Qwen3 のモデルファイルが必要です（24 GB のモデルセットと一緒にインストールされます）。",
   "source.unavailable.missingFiles": "このコンピューターには、言語が混在する動画に必要なモデルがインストールされていません",
   "source.unavailable.cpu": "言語が混在する動画には GPU が必要ですが、このコンピューターは現在 CPU で動作しています",
