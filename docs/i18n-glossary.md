@@ -265,3 +265,10 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | may not fit this computer | 本机显存或内存可能不够 | メモリ不足の可能性 | The check compares only video memory or unified memory, so no wording about speed. |
 | mixed-language video | 日语与英语混合 | 日本語と英語が混在する動画 | The picker's words, also in backend sentences. |
 | count of models and items | 个, 项 | 件 | |
+
+## F3 (a setup that did not finish)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| a setup that did not finish | 尚未完成設定 | 尚未完成设置 | セットアップが終わっていません | Setup is not finished | The home screen's card. It lists the missing items with the words of the hardware page. |
+| waiting to move the files | 等待移入檔案 | 等待移动文件 | ファイルの移動を待機中 | Waiting to move the files | A download whose unpacked files another program still reads. |

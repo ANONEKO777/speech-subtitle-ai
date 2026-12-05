@@ -124,8 +124,10 @@ def profile_assets(profile_id: ProfileId, registry: Registry) -> frozenset[str]:
     )
 
 
-def active_assets(selection: Selection, registry: Registry) -> frozenset[str]:
-    needed = required_assets(selection)
+def active_assets(
+    selection: Selection, registry: Registry, *, local_llm: bool = True
+) -> frozenset[str]:
+    needed = required_assets(selection, local_llm=local_llm)
     return closure([*needed.models, *needed.runtimes], registry)
 
 

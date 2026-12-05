@@ -83,6 +83,11 @@ class LlmSettings:
     cloud_model: str = ""
     cloud_consent: bool = False
 
+    @property
+    def runs_in_app(self) -> bool:
+        """Whether translation needs the app's own model and program, and no outside server."""
+        return self.source is LlmSource.BUILTIN
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "ollama_url", clean_url(self.ollama_url, "ollama_url"))
         if self.cloud_url:
