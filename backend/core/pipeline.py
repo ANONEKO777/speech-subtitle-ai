@@ -738,10 +738,13 @@ def run(
 
         def llm() -> LlmSession:
             """Chat functions that open the LLM on their first call, so a step whose work is all
-            cached never starts the server."""
+            cached never starts the server. A cancelled run asks nothing more, so a reply that is
+            rejected over and over cannot hold the run until a part of it is stored."""
 
             def lazy(pick: Callable[[LlmSession], ChatFn]) -> ChatFn:
                 def chat(messages: Sequence[Message], temperature: float) -> str:
+                    if stop.is_set():
+                        raise Cancelled("cancelled before the next request to the model")
                     if not opened:
                         opened.append(stack.enter_context(ports.open_llm(stop)))
                     return pick(opened[0])(messages, temperature)
