@@ -47,6 +47,19 @@ def test_set_writes_every_copy_and_the_manifests_still_parse(repo: Path) -> None
     assert _toml(repo / "pyproject.toml")["project"]["version"] == "7.8.9"  # type: ignore[index]
 
 
+def test_the_packaged_backend_is_stamped_with_the_apps_name_and_version(repo: Path) -> None:
+    version.set_version(repo, "7.8.9")
+    stamp = version.windows_version_file(repo)
+    assert "filevers=(7, 8, 9, 0), prodvers=(7, 8, 9, 0)" in stamp
+    for key, value in (
+        ("ProductName", "Video Subtitle Translator"),
+        ("ProductVersion", "7.8.9"),
+        ("FileVersion", "7.8.9"),
+        ("OriginalFilename", "vst-backend.exe"),
+    ):
+        assert f"StringStruct('{key}', '{value}')" in stamp
+
+
 def test_set_leaves_dependency_versions_alone(repo: Path) -> None:
     before = (repo / "app/package-lock.json").read_text("utf-8")
     version.set_version(repo, "7.8.9")
