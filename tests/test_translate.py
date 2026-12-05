@@ -260,12 +260,57 @@ def test_a_runaway_reply_the_server_will_not_take_back_does_not_end_the_run(retr
 
     def script(n: int, m: Sequence[Message]) -> str | None:
         if any(message["role"] == "assistant" for message in m):
-            raise LlmError("answered HTTP 400: the request exceeds the available context size")
+            raise LlmError(
+                "answered HTTP 400: the request exceeds the available context size", status=400
+            )
         return "la " * 5000 if n == 1 else None
 
     llm = FakeLlm(script)
     result = run_all(make_cues(3), llm, max_retries=retries)
     assert all(c.zh for c in result)
+
+
+def _refuses_echoes(status: int, good_from: int) -> FakeLlm:
+    """A server that answers `status` to every request carrying a rejected reply back. Its own
+    replies are too long to use until the answered request number `good_from`."""
+    answered = 0
+
+    def script(n: int, m: Sequence[Message]) -> str | None:
+        nonlocal answered
+        if any(message["role"] == "assistant" for message in m):
+            raise LlmError(f"answered HTTP {status}", status=status)
+        answered += 1
+        return "la " * 5000 if answered < good_from else None
+
+    return FakeLlm(script)
+
+
+@pytest.mark.parametrize("status", [400, 413, 422])
+def test_a_refused_echo_does_not_use_up_an_attempt(status: int) -> None:
+    llm = _refuses_echoes(status, good_from=MAX_RETRIES + 1)
+    result = run_all(make_cues(3), llm)
+    assert all(c.zh for c in result)
+    assert len(llm.calls) == 2 * MAX_RETRIES + 1
+
+
+def test_a_server_that_refuses_every_echo_ends_after_the_last_attempt() -> None:
+    llm = _refuses_echoes(400, good_from=1000)
+    with pytest.raises(TranslationError):
+        run_all(make_cues(1), llm)
+    assert len(llm.calls) == 2 * MAX_RETRIES + 1
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, None])
+def test_an_error_the_echo_cannot_cause_is_not_asked_again(status: int | None) -> None:
+    def script(n: int, m: Sequence[Message]) -> str | None:
+        if n == 1:
+            return "nope"
+        raise LlmError("refused", status=status)
+
+    llm = FakeLlm(script)
+    with pytest.raises(LlmError, match="refused"):
+        run_all(make_cues(3), llm)
+    assert len(llm.calls) == 2
 
 
 def test_retryable_llm_error_backs_off_then_succeeds() -> None:
@@ -545,10 +590,12 @@ def test_http_errors_say_if_asking_again_can_help() -> None:
         with pytest.raises(LlmError, match="HTTP 503") as info:
             client.chat(LlmConfig(server.url, "m"), [USER])
         assert info.value.retryable
+        assert info.value.status == 503
     with serve(lambda h, b: send(h, 401, {"error": "bad key"})) as server:
         with pytest.raises(LlmError, match="HTTP 401.*bad key") as info:
             client.chat(LlmConfig(server.url, "m", "sk-secret"), [USER])
         assert not info.value.retryable
+        assert info.value.status == 401
         assert "sk-secret" not in str(info.value)
 
 
