@@ -43,6 +43,7 @@ from backend.core.subtitle_io import (
     parse_subs,
     parse_vtt,
     read_text_file,
+    render_api_subs,
     render_ass,
     render_burn_ass,
     render_srt,
@@ -327,6 +328,53 @@ class TestScreens:
         (cue,) = shown(LONG, ms=1500)
         assert len(cue.zh.split("\n")) > 2 and (cue.start_ms, cue.end_ms) == (1000, 2500)
 
+    @pytest.mark.parametrize("ms", [2200, 3900])
+    def test_a_cue_too_short_for_two_lines_a_screen_is_still_cut(self, ms: int) -> None:
+        text = " ".join([LONG, "Personne ne doit rester tard le soir pour attendre la fin."])
+        (whole,) = shown(text, ms=1500)
+        lines = len(whole.zh.split("\n"))
+        screens = shown(text, ms=ms)
+        assert len(screens) == ms // MIN_SCREEN_MS
+        most = -(-lines // len(screens))
+        assert most > 2
+        for cue in screens:
+            assert len(cue.zh.split("\n")) <= most, cue.zh
+            assert all(width(line) <= 42 for line in cue.zh.split("\n"))
+            assert cue.end_ms - cue.start_ms >= MIN_SCREEN_MS
+        assert " ".join(c.zh for c in screens).split() == text.split()
+
+    @pytest.mark.parametrize("letters", [37, 110])
+    @pytest.mark.parametrize("ms", [1500, 12000])
+    def test_a_word_wider_than_a_line_takes_a_line_and_the_rest_is_cut(
+        self, letters: int, ms: int
+    ) -> None:
+        word = "https://example.org/" + "a" * letters
+        text = f"Ouvrez {word} puis {LONG}"
+        screens = shown(text, ms=ms)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert word in lines
+        assert all(width(line) <= 42 for line in lines if line != word)
+        assert " ".join(lines).split() == text.split()
+        if ms == 12000:
+            assert all(len(cue.zh.split("\n")) <= 2 for cue in screens)
+        else:
+            assert len(screens) == 1
+
+    @pytest.mark.parametrize("wrap", [Wrap.SPACES, Wrap.THAI])
+    def test_the_window_gets_the_screens_of_the_files_when_time_is_short(self, wrap: Wrap) -> None:
+        text = " ".join([LONG, "Ouvrez https://example.org/" + "a" * 60 + " maintenant."])
+        cue = Cue(1, 1000, 3200, "原文", text, "ja")
+        (entry,) = json.loads(render_api_subs([cue], wrap, FR))["cues"]
+        files = to_screens([cue], wrap, FR)
+        assert len(files) == 2
+        assert [(s["start_ms"], s["end_ms"]) for s in entry["screens"]] == [
+            (c.start_ms, c.end_ms) for c in files
+        ]
+        for screen, filed in zip(entry["screens"], files, strict=True):
+            assert "".join(screen["zh"].split()) == "".join(filed.zh.split())
+        ass = render_ass(files, wrap, FR)
+        assert ass.count("Dialogue:") == 2 and "\\N{\\q0}" not in ass
+
     def test_no_screen_is_up_for_less_than_the_shortest_time(self) -> None:
         for ms in (2000, 3000, 3300, 7000):
             for cue in shown(LONG, ms=ms):
@@ -374,10 +422,11 @@ class TestScreens:
             assert all(
                 a.end_ms == b.start_ms and b.start_ms > a.start_ms for a, b in pairwise(screens)
             )
-            if len(screens) > 1 or len(screens[0].zh.split("\n")) <= 2:
-                for cue in screens:
-                    lines = cue.zh.split("\n")
-                    assert len(lines) <= 2 and all(width(line) <= 42 for line in lines)
+            lines = [cue.zh.split("\n") for cue in screens]
+            assert all(width(line) <= 42 for screen in lines for line in screen)
+            if any(len(screen) > 2 for screen in lines):
+                # only a cue whose time cannot hold enough screens of two lines
+                assert len(screens) == max(1, ms // MIN_SCREEN_MS)
 
 
 class TestAss:

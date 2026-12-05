@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import bisect
 import functools
 import html
 import itertools
@@ -58,7 +59,7 @@ _NARROW = ("N", "Na", "A")
 SCREEN_LINES = 2
 MIN_SCREEN_MS = 1000
 """A cue is not cut into screens that would each stay up for less than this."""
-SCREEN_RULES = 1
+SCREEN_RULES = 2
 """Goes up when `to_screens` cuts the same cues differently, so that cached files are made again."""
 _SENTENCE_BREAKS = ".!?…"
 _CLAUSE_BREAKS = ",;:"
@@ -419,17 +420,97 @@ def _width(text: str) -> int:
     return sum(_columns(c) for c in text)
 
 
-def _screen_lines(text: str, wrap: Wrap, limit: int) -> list[str]:
-    return [line.strip() for line in wrap_line(text, wrap, limit)]
+class _Said(NamedTuple):
+    """A translation, or a stretch of one, and the places a line of it may end: the index each next
+    line would start at, in order."""
+
+    text: str
+    breaks: tuple[int, ...]
+
+    def stretch(self, start: int, end: int) -> _Said:
+        raw = self.text[start:end]
+        first = start + len(raw) - len(raw.lstrip())
+        text = raw.strip()
+        low = bisect.bisect_right(self.breaks, first)
+        high = bisect.bisect_left(self.breaks, first + len(text))
+        return _Said(text, tuple(at - first for at in self.breaks[low:high]))
 
 
-def _is_screen(text: str, wrap: Wrap, limit: int) -> bool:
-    lines = _screen_lines(text, wrap, limit)
-    return len(lines) <= SCREEN_LINES and all(_width(line) <= limit for line in lines)
+def _said(text: str, wrap: Wrap) -> _Said:
+    return _Said(
+        text, tuple(i for i in range(1, len(text)) if _can_break(text[i - 1], text[i], wrap))
+    )
+
+
+def _wide_parts(said: _Said, limit: int) -> dict[int, int]:
+    """The parts between two breaks that are wider than a line, such as a long address: where each
+    starts, and where it ends."""
+    return {
+        start: end
+        for start, end in itertools.pairwise((0, *said.breaks, len(said.text)))
+        # a character takes two columns at the most
+        if end - start > limit // 2 and _width(said.text[start:end].strip()) > limit
+    }
+
+
+def _filled(said: _Said, limit: int) -> list[str]:
+    """Lines that each take all the parts they hold."""
+    lines: list[str] = []
+    start = 0
+    for at, end in itertools.pairwise((0, *said.breaks, len(said.text))):
+        if at > start and _width(said.text[start:end].strip()) > limit:
+            lines.append(said.text[start:at].strip())
+            start = at
+    return [*lines, said.text[start:].strip()]
+
+
+def _wrapped(said: _Said, wrap: Wrap, limit: int) -> list[str]:
+    """The lines of a stretch whose parts all fit a line."""
+    lines = [line.strip() for line in wrap_line(said.text, wrap, limit)]
+    # `wrap_line` gives up on a long stretch of wide parts and leaves one line with the rest
+    if _width(said.text) > SCREEN_LINES * limit and any(_width(line) > limit for line in lines):
+        return _filled(said, limit)
+    return lines
+
+
+def _screen_lines(said: _Said, wrap: Wrap, limit: int) -> list[str]:
+    """`said` as lines of at most `limit` columns. A part with no place to break that is wider than
+    that has a line to itself."""
+    lines: list[str] = []
+    done = 0
+    for start, end in _wide_parts(said, limit).items():
+        lines += _wrapped(said.stretch(done, start), wrap, limit)
+        lines.append(said.text[start:end].strip())
+        done = end
+    lines += _wrapped(said.stretch(done, len(said.text)), wrap, limit)
+    return [line for line in lines if line]
+
+
+class _Shown(NamedTuple):
+    """One screen of a translation: its text as it stands there, and that text as lines."""
+
+    text: str
+    lines: list[str]
+
+
+def _shown(said: _Said, wrap: Wrap, limit: int) -> _Shown:
+    return _Shown(said.text, _screen_lines(said, wrap, limit))
+
+
+def _is_screen(said: _Said, wrap: Wrap, limit: int) -> bool:
+    """Whether `said` goes on one screen: two lines, none wider than `limit` unless it cannot be
+    broken."""
+    lines = _screen_lines(said, wrap, limit)
+    if len(lines) > SCREEN_LINES:
+        return False
+    if all(_width(line) <= limit for line in lines):
+        return True
+    wide = {said.text[start:end].strip() for start, end in _wide_parts(said, limit).items()}
+    return all(_width(line) <= limit or line in wide for line in lines)
 
 
 def _screen_break_cost(text: str, end: int, wrap: Wrap) -> float:
-    """How bad it is to end a screen at `end` of `text`, on the scale of `_screen_texts`: a screen
+    """How bad it is to end a screen at `end` of `text`, on the scale of `_screen_spans`: a screen
     that ends a sentence costs nothing, and one that ends inside a Thai word costs the most."""
     at = end
     while at and text[at - 1].isspace():
@@ -448,11 +529,16 @@ class _Screens:
     """The stretches of a translation that can stand on one screen, each worked out when the search
     first asks for it and then kept. A screen starts at 0 or at a break and ends at a later one."""
 
-    def __init__(self, text: str, ends: list[int], wrap: Wrap, limit: int) -> None:
-        self._text, self._wrap, self._limit = text, wrap, limit
-        self._ends = ends
-        self._index = {start: number for number, start in enumerate((0, *ends[:-1]))}
+    def __init__(self, said: _Said, wrap: Wrap, limit: int) -> None:
+        text = said.text
+        self._said, self._text, self._wrap, self._limit = said, text, wrap, limit
+        self._ends = (*said.breaks, len(text))
+        self._index = {start: number for number, start in enumerate((0, *said.breaks))}
         self._columns = list(itertools.accumulate(map(_columns, text), initial=0))
+        # what a wide part has beyond one line does not count against the two lines of a screen
+        beyond = {a: _width(text[a:b].strip()) - limit for a, b in _wide_parts(said, limit).items()}
+        parts = (beyond.get(start, 0) for start in (0, *said.breaks))
+        self._excused = list(itertools.accumulate(parts, initial=0))
         self._fits: dict[tuple[int, int], bool] = {}
 
     def _ink(self, start: int, end: int) -> tuple[int, int]:
@@ -470,7 +556,8 @@ class _Screens:
         for number in (final,) if last else range(self._index[start], final):
             head, tail = self._ink(start, self._ends[number])
             width = self._columns[tail] - self._columns[head]
-            if width > SCREEN_LINES * self._limit:
+            excused = self._excused[number + 1] - self._excused[self._index[start]]
+            if width - excused > SCREEN_LINES * self._limit:
                 return
             yield self._ends[number], width
 
@@ -479,25 +566,24 @@ class _Screens:
             head, tail = self._ink(start, end)
             one_line = self._columns[tail] - self._columns[head] <= self._limit
             known = head < tail and (
-                one_line or _is_screen(self._text[head:tail], self._wrap, self._limit)
+                one_line or _is_screen(self._said.stretch(start, end), self._wrap, self._limit)
             )
             self._fits[start, end] = known
         return known
 
 
-def _screen_texts(text: str, wrap: Wrap, limit: int, most: int) -> list[str] | None:
-    """`text` cut into the fewest screens, `most` at the most, that each fit two lines of `limit`
+def _screen_spans(said: _Said, wrap: Wrap, limit: int, most: int) -> list[tuple[int, int]] | None:
+    """`said` cut into the fewest screens, `most` at the most, that each fit two lines of `limit`
     columns. Among the cuts into that many, the one with screens of about one width that end where a
     sentence or a clause ends. None when no cut fits."""
-    ends = [i for i in range(1, len(text)) if _can_break(text[i - 1], text[i], wrap)]
-    ends.append(len(text))
+    text = said.text
     total = _width(text)
     least = max(2, -(-total // (SCREEN_LINES * limit)))
     if least > most:
         return None
-    screens = _Screens(text, ends, wrap, limit)
-    costs = {end: _screen_break_cost(text, end, wrap) for end in ends[:-1]}
-    for count in range(least, min(most, len(ends)) + 1):
+    screens = _Screens(said, wrap, limit)
+    costs = {end: _screen_break_cost(text, end, wrap) for end in said.breaks}
+    for count in range(least, min(most, len(said.breaks) + 1) + 1):
         best: dict[int, tuple[float, tuple[int, ...]]] = {0: (0.0, ())}
         for number in range(count):
             reached: dict[int, tuple[float, tuple[int, ...]]] = {}
@@ -509,8 +595,50 @@ def _screen_texts(text: str, wrap: Wrap, limit: int, most: int) -> list[str] | N
                         reached[end] = (here, (*cuts, end))
             best = reached
         if len(text) in best:
-            return [text[a:b].strip() for a, b in itertools.pairwise((0, *best[len(text)][1]))]
+            return list(itertools.pairwise((0, *best[len(text)][1])))
     return None
+
+
+def _crowded(said: _Said, wrap: Wrap, limit: int, count: int) -> list[_Shown]:
+    """For a cue whose time cannot hold enough screens of two lines: its lines shared among `count`
+    screens, with as few on a screen as that allows, so that more than two stand there."""
+    text = said.text
+    lines = _screen_lines(said, wrap, limit)
+    count = min(count, len(lines))
+    most = -(-len(lines) // count)
+    spans: list[tuple[int, int]] = []
+    for line in lines:
+        start = text.index(line, spans[-1][1] if spans else 0)
+        spans.append((start, start + len(line)))
+    total = _width(text)
+    best: dict[int, tuple[float, tuple[int, ...]]] = {0: (0.0, ())}
+    for number in range(count):
+        reached: dict[int, tuple[float, tuple[int, ...]]] = {}
+        for first, (cost, cuts) in best.items():
+            for last in range(first + 1, min(first + most, len(lines)) + 1):
+                if (last == len(lines)) != (number + 1 == count):
+                    continue
+                width = _width(text[spans[first][0] : spans[last - 1][1]])
+                here = cost + ((width - total / count) / limit) ** 2
+                if last < len(lines):
+                    here += _screen_break_cost(text, spans[last][0], wrap)
+                if last not in reached or reached[last][0] > here:
+                    reached[last] = (here, (*cuts, last))
+        best = reached
+    return [
+        _Shown(text[spans[first][0] : spans[last - 1][1]], lines[first:last])
+        for first, last in itertools.pairwise((0, *best[len(lines)][1]))
+    ]
+
+
+def _cut(said: _Said, wrap: Wrap, limit: int, most: int) -> list[_Shown]:
+    """The screens a translation takes when its time holds `most` of them."""
+    if said.text and not _is_screen(said, wrap, limit):
+        if spans := _screen_spans(said, wrap, limit, most):
+            return [_shown(said.stretch(start, end), wrap, limit) for start, end in spans]
+        if most > 1:
+            return _crowded(said, wrap, limit, most)
+    return [_shown(said, wrap, limit)]
 
 
 def _screen_starts(cue: Cue, screens: list[str]) -> list[int]:
@@ -526,34 +654,29 @@ def _screen_starts(cue: Cue, screens: list[str]) -> list[int]:
     return [*starts, cue.end_ms]
 
 
-def _screens_of(cue: Cue, wrap: Wrap, limit: int) -> list[Cue]:
-    """The screens the translation of `cue` takes, each with its share of the cue's time and its
-    text on one line."""
+def _screens_of(cue: Cue, wrap: Wrap, limit: int, *, broken: bool) -> list[Cue]:
+    """The screens the translation of `cue` takes, each with its share of the cue's time. With
+    `broken` the text of each is broken into its lines, else it is the stretch of the translation
+    the screen shows, on one line."""
     text = " ".join(part.strip() for part in cue.zh.split("\n")).strip()
-    screens: list[str] | None = [text]
-    if text and not _is_screen(text, wrap, limit):
-        screens = _screen_texts(text, wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
-    screens = screens or [text]
-    times = itertools.pairwise(_screen_starts(cue, screens))
+    screens = _cut(_said(text, wrap), wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
+    times = itertools.pairwise(_screen_starts(cue, [screen.text for screen in screens]))
     return [
-        replace(cue, start_ms=start, end_ms=end, zh=part)
-        for part, (start, end) in zip(screens, times, strict=True)
+        replace(cue, start_ms=start, end_ms=end, zh="\n".join(s.lines) if broken else s.text)
+        for s, (start, end) in zip(screens, times, strict=True)
     ]
 
 
 def to_screens(cues: Iterable[Cue], wrap: Wrap, screen: Screen | None) -> list[Cue]:
     """The cues as their translation goes on screen. Without a `screen` they are `cues` as they
     are. With one, each translation is broken into lines, and a cue that needs more than two is
-    shown as several cues that share its time and its source text. A cue too short in time to be
-    cut keeps all its lines. The result is numbered from 1, so it is for files and pictures only,
-    never for a project."""
+    shown as several cues that share its time and its source text. A cue whose time cannot hold
+    that many has more than two lines on a screen. The result is numbered from 1, so it is for
+    files and pictures only, never for a project."""
     if screen is None:
         return list(cues)
-    limit = screen.line_columns
     shown = [
-        replace(part, zh="\n".join(_screen_lines(part.zh, wrap, limit)))
-        for cue in cues
-        for part in _screens_of(cue, wrap, limit)
+        part for cue in cues for part in _screens_of(cue, wrap, screen.line_columns, broken=True)
     ]
     return [replace(cue, id=number) for number, cue in enumerate(shown, start=1)]
 
@@ -779,16 +902,12 @@ def render_api_subs(
     its source text under `en`, because the UI reads that key. Temporary alias: P24 moves the UI to
     `src` and deletes it. The files on disk never have it. With a `screen`, each cue also lists the
     screens its translation goes on, for the player. Their lines are broken as in the exported
-    files, except Thai: the window knows where Thai words end and `wrap_line` does not."""
+    files, except Thai, whose lines the window breaks with its own dictionary."""
     entries: list[dict[str, object]] = []
     for cue in _check_unique_ids(list(cues)):
         entry = {**_cue_json(cue), "en": cue.src}
         if screen:
-            parts = (
-                _screens_of(cue, wrap, screen.line_columns)
-                if wrap is Wrap.THAI
-                else to_screens([cue], wrap, screen)
-            )
+            parts = _screens_of(cue, wrap, screen.line_columns, broken=wrap is not Wrap.THAI)
             entry["screens"] = [
                 {"start_ms": part.start_ms, "end_ms": part.end_ms, "zh": part.zh} for part in parts
             ]
