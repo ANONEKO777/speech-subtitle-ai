@@ -128,6 +128,7 @@ export const notices = {
   "notice.server.notReady": "llama-server は {seconds} 秒たっても準備ができませんでした。詳しくは {log} を確認してください",
   "notice.server.programMissing": "llama-server が見つかりません：{path}",
   "notice.shell.backend.exitedEarly": "バックエンドは準備が整う前に終了しました。\n{detail}",
+  "notice.shell.backend.missing": "アプリのバックエンドプログラムが見つかりません：{path}。プロジェクトのページからインストーラーをもう一度ダウンロードして、インストールし直してください。",
   "notice.shell.backend.spawnFailed": "バックエンドを起動できません：{error}",
   "notice.shell.backend.stopped": "バックエンドが停止し、何度再起動しても復旧しませんでした。アプリを閉じてから開き直してください。",
   "notice.shell.update.badSignature": "ダウンロードした更新ファイルの署名が一致しないため破棄しました。インストールはされません。プロジェクトのページからインストーラーをダウンロードし直してください。",

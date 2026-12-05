@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_pipeline import SETTINGS, Fakes
 
-from backend.api.auth import GuardConfig
+from backend.api.auth import Guard, GuardConfig
 from backend.core.jobs import (
     EventKind,
     Job,
@@ -38,6 +38,23 @@ APP_ORIGIN = "http://tauri.localhost"
 EDIT = "人工校對過的第一句。"
 GUARD = GuardConfig(TOKEN, frozenset({"testserver"}))
 Client = Any
+
+
+@pytest.mark.parametrize(("packaged", "status"), [(False, 200), (True, 403)])
+def test_only_a_service_run_from_a_repository_trusts_the_dev_server_page(
+    monkeypatch: pytest.MonkeyPatch, packaged: bool, status: int
+) -> None:
+    monkeypatch.setattr(sys, "frozen", packaged, raising=False)
+    guard = GuardConfig("t", frozenset({"testserver"}))
+    app = FastAPI()
+    app.add_api_route("/api/ping", lambda: {})
+    app.add_middleware(Guard, config=guard)
+    client: Client = TestClient(app, headers={"authorization": "Bearer t"})
+
+    assert (
+        client.get("/api/ping", headers={"origin": "http://localhost:1420"}).status_code == status
+    )
+    assert client.get("/api/ping", headers={"origin": "http://tauri.localhost"}).status_code == 200
 
 
 def open_client(app: FastAPI, headers: dict[str, str] | None = AUTH) -> Client:

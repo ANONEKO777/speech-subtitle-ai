@@ -1,0 +1,137 @@
+{
+  "player.stillNoPicture": {
+    "text": "talk.mp4 has no picture at this time",
+    "notices": [
+      {
+        "code": "player.stillNoPicture",
+        "params": {
+          "video": "talk.mp4"
+        },
+        "message": "talk.mp4 has no picture at this time"
+      }
+    ],
+    "zh": "talk.mp4 在這個時間點沒有畫面"
+  },
+  "project.setAside": {
+    "text": "<tmp>/library/projects/ID/project.json was damaged, so it was moved to <tmp>/library/projects/ID/project.json.damaged-TIME and a new project was started for the video. The other files in that folder were kept.",
+    "notices": [
+      {
+        "code": "project.setAside",
+        "params": {
+          "file": "<tmp>/library/projects/ID/project.json",
+          "moved": "<tmp>/library/projects/ID/project.json.damaged-TIME"
+        },
+        "message": "<tmp>/library/projects/ID/project.json was damaged, so it was moved to <tmp>/library/projects/ID/project.json.damaged-TIME and a new project was started for the video. The other files in that folder were kept."
+      }
+    ],
+    "zh": "<tmp>/library/projects/ID/project.json 已損壞，已把它移到 <tmp>/library/projects/ID/project.json.damaged-TIME，並為這部影片建立新專案。該資料夾中的其他檔案仍保留。"
+  },
+  "project.unreadable": {
+    "text": "<tmp>/library/projects/ID/project.json could not be read and was left as it is: project schema_version 99 is newer than supported 1. A newer version of the app may have written it.",
+    "notices": [
+      {
+        "code": "project.unreadable",
+        "params": {
+          "file": "<tmp>/library/projects/ID/project.json",
+          "error": "project schema_version 99 is newer than supported 1"
+        },
+        "message": "<tmp>/library/projects/ID/project.json could not be read and was left as it is: project schema_version 99 is newer than supported 1. A newer version of the app may have written it."
+      }
+    ],
+    "zh": "無法讀取 <tmp>/library/projects/ID/project.json，因此保持原狀：project schema_version 99 is newer than supported 1。可能是較新版本的 App 寫入的。"
+  },
+  "batch.folderUnreadable": {
+    "text": "the folder could not be read: Access is denied",
+    "notices": [
+      {
+        "code": "batch.folderUnreadable",
+        "params": {
+          "error": "Access is denied"
+        },
+        "message": "the folder could not be read: Access is denied"
+      }
+    ],
+    "zh": "無法讀取資料夾：Access is denied"
+  },
+  "batch.badName": {
+    "text": "the file name holds characters that cannot be stored; rename the file",
+    "notices": [
+      {
+        "code": "batch.badName",
+        "params": {},
+        "message": "the file name holds characters that cannot be stored; rename the file"
+      }
+    ],
+    "zh": "檔名含有無法儲存的字元，請重新命名檔案"
+  },
+  "settings.keyNoAddress": {
+    "text": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again",
+    "notices": [
+      {
+        "code": "settings.keyNoAddress",
+        "params": {},
+        "message": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again"
+      }
+    ],
+    "zh": "已儲存的 API 金鑰沒有記錄是為哪個網址輸入的，因此不會送出，請重新輸入 API 金鑰"
+  },
+  "storage.partlyKept": {
+    "text": "some entries in <tmp>/partly/storage.json could not be used and were left out: theme. The original was moved to <tmp>/partly/storage.json.damaged-TIME, and a new file keeps the other settings.",
+    "notices": [
+      {
+        "code": "storage.partlyKept",
+        "params": {
+          "file": "<tmp>/partly/storage.json",
+          "moved": "<tmp>/partly/storage.json.damaged-TIME",
+          "dropped": [
+            "theme"
+          ]
+        },
+        "message": "some entries in <tmp>/partly/storage.json could not be used and were left out: theme. The original was moved to <tmp>/partly/storage.json.damaged-TIME, and a new file keeps the other settings."
+      }
+    ],
+    "zh": "<tmp>/partly/storage.json 中有些項目無法使用，已略過：theme。原檔案已移到 <tmp>/partly/storage.json.damaged-TIME，新檔案保留了其他設定。"
+  },
+  "storage.folderLost": {
+    "text": "<tmp>/relative/storage.json named the models folder my models, which could not be kept, so the default models folder is used. If your models are in that folder, choose it again in Settings.",
+    "notices": [
+      {
+        "code": "storage.folderLost",
+        "params": {
+          "file": "<tmp>/relative/storage.json",
+          "folder": "my models"
+        },
+        "message": "<tmp>/relative/storage.json named the models folder my models, which could not be kept, so the default models folder is used. If your models are in that folder, choose it again in Settings."
+      }
+    ],
+    "zh": "<tmp>/relative/storage.json 指定的模型資料夾 my models 無法沿用，現在使用預設的模型資料夾。如果模型就在該資料夾中，請到「設定」重新選擇。"
+  },
+  "service.dataUnusable": {
+    "text": "the data folder <tmp>/data cannot be used: [Errno 13] Permission denied",
+    "notices": [
+      {
+        "code": "service.dataUnusable",
+        "params": {
+          "folder": "<tmp>/data",
+          "error": "[Errno 13] Permission denied"
+        },
+        "message": "the data folder <tmp>/data cannot be used: [Errno 13] Permission denied"
+      }
+    ],
+    "zh": "無法使用資料夾 <tmp>/data：[Errno 13] Permission denied"
+  },
+  "queue.cannotSetAside": {
+    "text": "the processing queue <tmp>/held/queue.db is damaged and could not be moved aside: [Errno 13] Permission denied. Close any program that holds the file, then open the app again.",
+    "notices": [
+      {
+        "code": "queue.cannotSetAside",
+        "params": {
+          "file": "<tmp>/held/queue.db",
+          "error": "[Errno 13] Permission denied"
+        },
+        "message": "the processing queue <tmp>/held/queue.db is damaged and could not be moved aside: [Errno 13] Permission denied. Close any program that holds the file, then open the app again."
+      }
+    ],
+    "zh": "處理佇列 <tmp>/held/queue.db 已損壞，而且無法移到別處：[Errno 13] Permission denied。請關閉佔用該檔案的程式，再重新開啟 App"
+  }
+}

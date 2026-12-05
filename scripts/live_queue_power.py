@@ -38,9 +38,9 @@ def serve(user_data: Path, out: Path, countdown_s: float) -> None:
     sys.path.insert(0, str(ROOT))
     from backend.core.power import PowerAction
     from backend.main import (
-        APP_ORIGINS,
         AppConfig,
         GuardConfig,
+        app_origins,
         create_app,
         default_resolver,
         local_hosts,
@@ -56,7 +56,7 @@ def serve(user_data: Path, out: Path, countdown_s: float) -> None:
     listener.listen(128)
     port: int = listener.getsockname()[1]
     token = new_token()
-    guard = GuardConfig(token, local_hosts(port), APP_ORIGINS)
+    guard = GuardConfig(token, local_hosts(port), app_origins())
 
     def ready() -> None:
         print(f"READY port={port} token={token}", flush=True)

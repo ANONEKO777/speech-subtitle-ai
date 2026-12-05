@@ -6,13 +6,13 @@ code reads (`name` and `cmap`), so no Mac font is needed."""
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import struct
 import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -490,29 +490,40 @@ def test_the_no_h264_simulation_also_stops_a_mac_probe(monkeypatch: pytest.Monke
 # --- finding ffmpeg ---------------------------------------------------------------------------
 
 
-def which_only_in(folder: str, found: str) -> Any:
-    def which(name: str, mode: int = 0, path: str | None = None) -> str | None:
-        return found if path is not None and folder in path.split(os.pathsep) else None
+@dataclass(frozen=True)
+class Places:
+    """Where ffmpeg can be found, each a folder of its own."""
 
-    return which
+    given: Path
+    on_path: Path
+    homebrew: Path
+
+    @staticmethod
+    def install(folder: Path, name: str = "ffmpeg") -> Path:
+        folder.mkdir(parents=True, exist_ok=True)
+        program = folder / (name + (".exe" if sys.platform == "win32" else ""))
+        program.write_bytes(b"")
+        program.chmod(0o755)
+        return program
 
 
-def test_a_mac_finds_ffmpeg_in_the_homebrew_folder_when_path_lacks_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.fixture
+def places(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Places:
+    found = Places(tmp_path / "tooldir", tmp_path / "path", tmp_path / "homebrew")
     monkeypatch.delenv(audio.TOOL_DIR_ENV, raising=False)
-    monkeypatch.setattr(
-        shutil, "which", which_only_in("/opt/homebrew/bin", "/opt/homebrew/bin/ffmpeg")
-    )
-
-    assert audio.find_tool("ffmpeg", system="darwin") == Path("/opt/homebrew/bin/ffmpeg")
+    monkeypatch.setenv("PATH", str(found.on_path))
+    monkeypatch.setattr(audio, "HOMEBREW_DIRS", (str(found.homebrew),))
+    return found
 
 
-def test_windows_does_not_look_in_the_homebrew_folders(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(audio.TOOL_DIR_ENV, raising=False)
-    monkeypatch.setattr(
-        shutil, "which", which_only_in("/opt/homebrew/bin", "/opt/homebrew/bin/ffmpeg")
-    )
+def test_a_mac_finds_ffmpeg_in_the_homebrew_folder_when_path_lacks_it(places: Places) -> None:
+    brewed = places.install(places.homebrew)
+
+    assert audio.find_tool("ffmpeg", system="darwin") == brewed
+
+
+def test_windows_does_not_look_in_the_homebrew_folders(places: Places) -> None:
+    places.install(places.homebrew)
 
     with pytest.raises(audio.AudioError) as caught:
         audio.find_tool("ffmpeg", system="win32")
@@ -521,10 +532,7 @@ def test_windows_does_not_look_in_the_homebrew_folders(monkeypatch: pytest.Monke
     assert "brew" not in str(caught.value)
 
 
-def test_a_mac_without_ffmpeg_is_told_to_brew_install_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(audio.TOOL_DIR_ENV, raising=False)
-    monkeypatch.setattr(shutil, "which", lambda *a, **k: None)
-
+def test_a_mac_without_ffmpeg_is_told_to_brew_install_it(places: Places) -> None:
     with pytest.raises(audio.AudioError) as caught:
         audio.find_tool("ffprobe", system="darwin")
 
@@ -532,23 +540,19 @@ def test_a_mac_without_ffmpeg_is_told_to_brew_install_it(monkeypatch: pytest.Mon
     assert "brew install ffmpeg" in str(caught.value)
 
 
-def test_path_comes_before_homebrew_and_the_tool_dir_before_both(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(audio.TOOL_DIR_ENV, raising=False)
-    order: list[str | None] = []
+def test_path_comes_before_homebrew_and_the_tool_dir_before_both(places: Places) -> None:
+    brewed = places.install(places.homebrew)
+    on_path = places.install(places.on_path)
+    given = places.install(places.given)
 
-    def which(name: str, mode: int = 0, path: str | None = None) -> str | None:
-        order.append(path)
-        return "/x/ffmpeg" if path is None or (path and "tooldir" in path) else None
+    assert audio.find_tool("ffmpeg", places.given, "darwin") == given
+    assert audio.find_tool("ffmpeg", system="darwin") == on_path
+    on_path.unlink()
+    assert audio.find_tool("ffmpeg", system="darwin") == brewed
 
-    monkeypatch.setattr(shutil, "which", which)
 
-    audio.find_tool("ffmpeg", tmp_path / "tooldir", "darwin")
-    audio.find_tool("ffmpeg", system="darwin")
-
-    assert order[0] is not None and "tooldir" in order[0]
-    assert order[1] is None
+def test_homebrew_is_where_homebrew_puts_programs() -> None:
+    assert audio.HOMEBREW_DIRS == ("/opt/homebrew/bin", "/usr/local/bin")
 
 
 # --- the process guard on a Mac ---------------------------------------------------------------

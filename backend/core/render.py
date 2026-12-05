@@ -10,7 +10,9 @@ the person's subtitle offset) before the file is written.
 from __future__ import annotations
 
 import functools
+import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -32,6 +34,7 @@ from backend.core.notices import (
     PLAYER_BURN_BUSY,
     PLAYER_BURN_FAILED,
     PLAYER_STILL_FAILED,
+    PLAYER_STILL_NO_PICTURE,
     PLAYER_THUMBNAIL_FAILED,
     Notice,
     Template,
@@ -41,6 +44,8 @@ from backend.core.notices import (
 from backend.core.playback import shift_cues
 from backend.core.subtitle_io import BurnMode, render_burn_ass, to_screens, write_text_file
 from backend.core.target_routes import Screen
+
+log = logging.getLogger(__name__)
 
 CRF = 20
 PRESET = "veryfast"
@@ -229,6 +234,11 @@ def thumbnail(video: Path, at_s: float, out: Path) -> None:
         partial.unlink(missing_ok=True)
 
 
+_LOOK_BACK_S = (1.0, 15.0)
+"""How far before a time with no frame at or after it the last frame is looked for. The picture can
+stop well before the sound does, so a second, longer look follows the short one."""
+
+
 def still(
     video: Path,
     at_s: float,
@@ -236,30 +246,31 @@ def still(
     *,
     burn: tuple[Sequence[Cue], Wrap, SubtitleLook, int] | None,
 ) -> None:
-    """The frame at `at_s` as a PNG at the video's own size. `burn` is the cues, their wrap, the
-    look and the person's subtitle offset, when the subtitle goes into the picture."""
-    command = [
-        str(find_tool("ffmpeg")),
-        "-y",
-        "-nostdin",
-        "-v",
-        "error",
-        "-ss",
-        f"{at_s:.3f}",
-        "-i",
-        str(video.absolute()),
-        "-frames:v",
-        "1",
-    ]
+    """The frame at `at_s` as a PNG at the video's own size, or the last frame when the picture has
+    ended by then. `burn` is the cues, their wrap, the look and the person's subtitle offset, when
+    the subtitle goes into the picture."""
     with tempfile.TemporaryDirectory(prefix="vst-still-") as tmp:
         folder = Path(tmp)
-        if burn is not None:
-            cues, wrap, look, offset_ms = burn
-            _ass_file(folder, cues, wrap, look, offset_ms - round(at_s * 1000))
-            command += ["-vf", "ass=sub.ass"]
         partial = _partial(out, "tmp.png", uuid.uuid4().hex[:12])
-        try:
+
+        def grab(from_s: float, frames: Sequence[str]) -> None:
+            command = [str(find_tool("ffmpeg")), "-y", "-nostdin", "-v", "error"]
+            command += ["-ss", f"{from_s:.3f}", "-i", str(video.absolute()), *frames]
+            if burn is not None:
+                cues, wrap, look, offset_ms = burn
+                _ass_file(folder, cues, wrap, look, offset_ms - round(from_s * 1000))
+                command += ["-vf", "ass=sub.ass"]
             _run([*command, *_ONE_PICTURE, str(partial)], folder, PLAYER_STILL_FAILED, video)
+
+        try:
+            grab(at_s, ("-frames:v", "1"))
+            for back in _LOOK_BACK_S:
+                if partial.exists():
+                    break
+                # Every frame is written over the one before it, so the last one stays.
+                grab(max(0.0, at_s - back), ())
+            if not partial.exists():
+                raise noticed(AudioError, PLAYER_STILL_NO_PICTURE(video=video.name))
             os.replace(partial, out)
         finally:
             partial.unlink(missing_ok=True)
@@ -352,11 +363,35 @@ class BurnJob:
     cancel: threading.Event = field(default_factory=threading.Event)
 
 
+_HALF_BURN = re.compile(r"\.vst-[0-9a-f]{12}\.part\.mp4")
+"""The name `_partial` gives a burn that is being written."""
+
+
+def _clear_half_burns(notes: Path) -> None:
+    """Remove what the burns of an earlier run left half written. Closing the app ends the service
+    and its ffmpeg at once, with no chance to tidy up. A note whose file cannot be removed now, on a
+    drive that is away, is kept for the next start."""
+    for note in notes.glob("*"):
+        try:
+            half = Path(note.read_text(encoding="utf-8"))
+            if _HALF_BURN.fullmatch(half.name):
+                half.unlink(missing_ok=True)
+            note.unlink()
+        except UnicodeDecodeError:
+            note.unlink(missing_ok=True)
+        except OSError as exc:
+            log.warning("could not clear a half written burn noted in %s: %s", note, exc)
+
+
 class BurnBook:
     """The burn-in exports of this run of the service, one at a time. A job's ffmpeg is a child
-    of the service, so shutting down cancels it."""
+    of the service, so shutting down cancels it. With a `notes` folder, each file being written is
+    noted there, and a new book removes those an earlier run never finished."""
 
-    def __init__(self) -> None:
+    def __init__(self, notes: Path | None = None) -> None:
+        self._notes = notes
+        if notes is not None:
+            _clear_half_burns(notes)
         self._lock = threading.Lock()
         self._jobs: dict[str, BurnJob] = {}
         self._threads: list[threading.Thread] = []
@@ -441,7 +476,11 @@ class BurnBook:
         on_done: Callable[[BurnJob], None] | None,
     ) -> None:
         partial = _partial(job.output, "part.mp4", job.id)
+        note = None if self._notes is None else self._notes / job.id
         try:
+            if note is not None:
+                note.parent.mkdir(parents=True, exist_ok=True)
+                write_text_file(note, str(partial.absolute()))
             with tempfile.TemporaryDirectory(prefix="vst-burn-") as tmp:
                 folder = Path(tmp)
                 _ass_file(folder, cues, wrap, look, offset_ms - round(start_s * 1000))
@@ -457,6 +496,8 @@ class BurnBook:
             self._finish(job, "failed", str(exc), notices_of(exc))
         finally:
             partial.unlink(missing_ok=True)
+            if note is not None:
+                note.unlink(missing_ok=True)
 
     def _encode(
         self,

@@ -27,8 +27,10 @@ const check = (ok, what, detail = "") => {
 check(readFileSync(exe).includes("VST_OPEN_URL_LOG"), "the exe knows the VST_OPEN_URL_LOG seam, so no link can open a real browser");
 
 const tauriCli = resolve(here, "../node_modules/@tauri-apps/cli/tauri.js");
-function sign(file) {
-  execFileSync(process.execPath, [tauriCli, "signer", "sign", "-f", keyFile, "-p", "", file], { stdio: "pipe" });
+/** The .sig of `file`, bound to `version` as `tauri build` binds it, or to none. */
+function sign(file, version) {
+  const bound = version ? ["--app-version", version] : [];
+  execFileSync(process.execPath, [tauriCli, "signer", "sign", "-f", keyFile, "-p", "", ...bound, file], { stdio: "pipe" });
   return readFileSync(`${file}.sig`, "utf8").trim();
 }
 
@@ -36,7 +38,8 @@ const goodBytes = Buffer.from("not a real installer: update proof, good bytes\n"
 const evilBytes = Buffer.from("not a real installer: update proof, TAMPERED bytes\n".repeat(20000));
 writeFileSync(join(work, "good-setup.exe"), goodBytes);
 writeFileSync(join(work, "evil-setup.exe"), evilBytes);
-const goodSig = sign(join(work, "good-setup.exe"));
+const unboundSig = sign(join(work, "good-setup.exe"));
+const goodSig = sign(join(work, "good-setup.exe"), "0.2.0");
 
 const hits = [];
 let mode = "ok";
@@ -61,6 +64,8 @@ const server = createServer((req, res) => {
       res.writeHead(404).end("not found");
     } else if (mode === "same") {
       res.writeHead(200, { "Content-Type": "application/json" }).end(manifest("good-setup.exe", goodSig).replace("0.2.0", "0.1.0"));
+    } else if (mode === "unbound") {
+      res.writeHead(200, { "Content-Type": "application/json" }).end(manifest("good-setup.exe", unboundSig));
     } else if (mode === "tampered") {
       res.writeHead(200, { "Content-Type": "application/json" }).end(manifest("evil-setup.exe", goodSig));
     } else {
@@ -206,6 +211,15 @@ try {
     await click(p, "update-check");
     await p.waitForFunction(() => document.querySelector('[data-testid="update-failed"]')?.textContent?.includes("更新來源"));
     check(true, "a 404 fails plainly", await text(p, "update-failed"));
+
+    mode = "unbound";
+    await click(p, "update-check");
+    await p.waitForSelector(T("update-available"));
+    await click(p, "update-download");
+    await p.waitForSelector(T("update-failed"), { timeout: 30000 });
+    const unbound = await text(p, "update-failed");
+    check(/簽章不符/.test(unbound) && !(await p.isVisible(T("update-install"))), "a good download whose signature names no version is refused and cannot be installed", unbound);
+    await app.shot("update-failed-unbound-1280.png");
 
     mode = "tampered";
     await click(p, "update-check");

@@ -466,7 +466,9 @@ def _audio_failures(found: dict[str, Entry]) -> None:
     video = Path("talk.mp4")
     for system in ("win32", "darwin"):
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(audio.shutil, "which", lambda *_a, **_k: None)
+            mp.delenv(audio.TOOL_DIR_ENV, raising=False)
+            mp.setenv("PATH", "")
+            mp.setattr(audio, "HOMEBREW_DIRS", ())
             found[f"audio.toolMissing.{system}"] = _raised(
                 lambda s=system: audio.find_tool("ffmpeg", system=s)
             )

@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 import threading
 import time
 from pathlib import Path
 from typing import cast
 
+from backend.core.jsontext import parse_json
 from backend.core.notices import Notice, from_json, to_json
 from backend.core.subtitle_io import write_text_file
 
@@ -20,20 +22,39 @@ log = logging.getLogger(__name__)
 PROBLEMS_FILE = "problems.json"
 
 
+def _free_name(path: Path) -> Path:
+    stem = f"{path.name}.damaged-{time.strftime('%Y%m%d-%H%M%S')}"
+    free, taken = path.with_name(stem), 1
+    while free.exists():
+        taken += 1
+        free = path.with_name(f"{stem}-{taken}")
+    return free
+
+
 def set_aside(path: Path, companions: tuple[str, ...] = ()) -> Path:
     """Rename `path` to a free name beside it and return that name. A file named `path` plus one
-    of the suffixes `companions` follows under the new name plus the same suffix."""
-    stem = f"{path.name}.damaged-{time.strftime('%Y%m%d-%H%M%S')}"
-    moved, taken = path.with_name(stem), 1
-    while moved.exists():
-        taken += 1
-        moved = path.with_name(f"{stem}-{taken}")
-    for suffix in companions:
-        companion = path.with_name(path.name + suffix)
-        if companion.exists():
-            companion.rename(moved.with_name(moved.name + suffix))
-    path.rename(moved)
+    of the suffixes `companions` follows under the new name plus the same suffix. `path` goes
+    first, and when any of them cannot move, none stays moved and the `OSError` is raised."""
+    moved = _free_name(path)
+    done = [(path.rename(moved), path)]
+    try:
+        for suffix in companions:
+            companion = path.with_name(path.name + suffix)
+            if companion.exists():
+                done.append((companion.rename(moved.with_name(moved.name + suffix)), companion))
+    except OSError:
+        for now, before in reversed(done):
+            now.rename(before)
+        raise
     return moved
+
+
+def copy_aside(path: Path) -> Path:
+    """Copy `path` to a free name beside it and return that name, for a file whose content the
+    caller is about to replace."""
+    copy = _free_name(path)
+    shutil.copyfile(path, copy)
+    return copy
 
 
 class ProblemLog:
@@ -63,7 +84,7 @@ class ProblemLog:
 
     def _load(self) -> list[tuple[Notice, ...]]:
         try:
-            raw: object = json.loads(self._path.read_text(encoding="utf-8"))
+            raw = parse_json(self._path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return []
         except (OSError, ValueError) as exc:

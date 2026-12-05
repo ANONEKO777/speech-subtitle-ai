@@ -89,6 +89,10 @@
       "state": "word"
     }
   },
+  "batch.badName": {
+    "english": "the file name holds characters that cannot be stored; rename the file",
+    "params": {}
+  },
   "batch.badOrder": {
     "english": "the order must list each known item once",
     "params": {}
@@ -121,6 +125,12 @@
     "english": "the folder did not answer within {seconds} s",
     "params": {
       "seconds": "text"
+    }
+  },
+  "batch.folderUnreadable": {
+    "english": "the folder could not be read: {error}",
+    "params": {
+      "error": "text"
     }
   },
   "batch.notAFile": {
@@ -760,6 +770,12 @@
       "output": "text"
     }
   },
+  "player.stillNoPicture": {
+    "english": "{video} has no picture at this time",
+    "params": {
+      "video": "text"
+    }
+  },
   "player.thumbnailFailed": {
     "english": "thumbnail of {video} failed: {output}",
     "params": {
@@ -944,6 +960,27 @@
     "params": {
       "extension": "text",
       "accepted": "text"
+    }
+  },
+  "project.setAside": {
+    "english": "{file} was damaged, so it was moved to {moved} and a new project was started for the video. The other files in that folder were kept.",
+    "params": {
+      "file": "text",
+      "moved": "text"
+    }
+  },
+  "project.unreadable": {
+    "english": "{file} could not be read and was left as it is: {error}. A newer version of the app may have written it.",
+    "params": {
+      "file": "text",
+      "error": "text"
+    }
+  },
+  "queue.cannotSetAside": {
+    "english": "the processing queue {file} is damaged and could not be moved aside: {error}. Close any program that holds the file, then open the app again.",
+    "params": {
+      "file": "text",
+      "error": "text"
     }
   },
   "queue.crashed": {
@@ -1222,6 +1259,13 @@
       "folder": "text"
     }
   },
+  "service.dataUnusable": {
+    "english": "the data folder {folder} cannot be used: {error}",
+    "params": {
+      "folder": "text",
+      "error": "text"
+    }
+  },
   "settings.cloudConsent": {
     "english": "cloud_consent must be true to use a cloud LLM. A cloud LLM receives your transcript text, glossary and the summary prompt over the internet. The content of your video leaves this machine and is handled under the provider's terms. Local models never send it anywhere.",
     "params": {}
@@ -1243,6 +1287,10 @@
   },
   "settings.keyForNewAddress": {
     "english": "the cloud address changed, so the saved API key is not sent to it; enter the API key for the new address",
+    "params": {}
+  },
+  "settings.keyNoAddress": {
+    "english": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again",
     "params": {}
   },
   "settings.keyRequired": {
@@ -1278,9 +1326,24 @@
       "error": "text"
     }
   },
+  "storage.folderLost": {
+    "english": "{file} named the models folder {folder}, which could not be kept, so the default models folder is used. If your models are in that folder, choose it again in Settings.",
+    "params": {
+      "file": "text",
+      "folder": "text"
+    }
+  },
   "storage.notAbsolute": {
     "english": "models_dir must be an absolute path or null",
     "params": {}
+  },
+  "storage.partlyKept": {
+    "english": "some entries in {file} could not be used and were left out: {dropped}. The original was moved to {moved}, and a new file keeps the other settings.",
+    "params": {
+      "file": "text",
+      "moved": "text",
+      "dropped": "list"
+    }
   },
   "storage.setAside": {
     "english": "{file} could not be read, so it was moved to {moved} and the default settings are used: the models folder is the default one and no download mirror is set. If you had moved the models folder, choose it again in Settings. The reason: {error}",
