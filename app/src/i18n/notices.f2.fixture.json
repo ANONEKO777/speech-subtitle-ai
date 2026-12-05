@@ -1,4 +1,17 @@
 {
+  "player.stillNoPicture": {
+    "text": "talk.mp4 has no picture at this time",
+    "notices": [
+      {
+        "code": "player.stillNoPicture",
+        "params": {
+          "video": "talk.mp4"
+        },
+        "message": "talk.mp4 has no picture at this time"
+      }
+    ],
+    "zh": "talk.mp4 在這個時間點沒有畫面"
+  },
   "project.setAside": {
     "text": "<tmp>/library/projects/ID/project.json was damaged, so it was moved to <tmp>/library/projects/ID/project.json.damaged-TIME and a new project was started for the video. The other files in that folder were kept.",
     "notices": [

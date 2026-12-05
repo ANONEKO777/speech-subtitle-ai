@@ -148,7 +148,7 @@ async fn save_export(app: AppHandle, folders: tauri::State<'_, Folders>, name: S
         };
         file.into_path().map_err(Said::plain)?
     };
-    std::fs::write(&path, content).map_err(|e| {
+    folders::write_whole(&path, content.as_bytes()).map_err(|e| {
         notice::FILE_UNWRITABLE.with(&[("path", &path.display().to_string()), ("error", &e.to_string())])
     })?;
     folders.wrote(&path);

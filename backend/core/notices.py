@@ -1064,6 +1064,9 @@ PLAYER_THUMBNAIL_FAILED = _template(
 PLAYER_STILL_FAILED = _template(
     "player.stillFailed", "still of {video} failed: {output}", video="text", output="text"
 )
+PLAYER_STILL_NO_PICTURE = _template(
+    "player.stillNoPicture", "{video} has no picture at this time", video="text"
+)
 PLAYER_BURN_FAILED = _template("player.burnFailed", "ffmpeg failed: {output}", output="text")
 PLAYER_BURN_BUSY = _template("player.burnBusy", "another burn-in export is running")
 PLAYER_FOLDER_UNUSABLE = _template(

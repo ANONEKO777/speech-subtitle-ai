@@ -17,7 +17,7 @@ from download_support import serve
 from manage_support import Rig
 from notice_scenarios_f1 import Entry, _entry, _raised  # pyright: ignore[reportPrivateUsage]
 
-from backend.core import data_lock
+from backend.core import data_lock, render
 from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderLock
 from backend.core.notices import BATCH_BAD_NAME, BATCH_FOLDER_UNREADABLE, to_json
@@ -115,8 +115,20 @@ def _a_folder_and_a_name_a_batch_cannot_take(found: dict[str, Entry], tmp: Path)
         found[said.code] = _entry(said.message, to_json((said,)), tmp)
 
 
+def _a_still_with_no_picture(found: dict[str, Entry], tmp: Path) -> None:
+    def nothing(*_args: object) -> None:
+        return None
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(render, "_run", nothing)
+        patch.setattr(render, "find_tool", Path)
+        grab = lambda: render.still(tmp / "talk.mp4", 9.0, tmp / "still.png", burn=None)  # noqa: E731
+        found["player.stillNoPicture"] = _raised(grab, tmp)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
+    _a_still_with_no_picture(found, tmp)
     _projects_that_cannot_be_used(found, tmp)
     _a_folder_and_a_name_a_batch_cannot_take(found, tmp)
     _a_key_with_no_recorded_address(found, tmp)

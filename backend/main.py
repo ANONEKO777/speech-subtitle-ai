@@ -143,7 +143,7 @@ def create_app(config: AppConfig) -> FastAPI:
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)
     queue_store = open_queue(config.user_data / "queue.db", problems)
     set_aside_unreadable_config(config.user_data, problems)
-    burns = BurnBook()
+    burns = BurnBook(config.user_data / "unfinished-burns")
     runner = QueueRunner(
         queue_store,
         projects_store,

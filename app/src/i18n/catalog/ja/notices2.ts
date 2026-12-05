@@ -123,6 +123,7 @@ export const notices2 = {
   "notice.project.unreadable": "{file} を読み込めなかったため、そのままにしてあります：{error}。新しいバージョンのアプリが書き込んだ可能性があります。",
   "notice.batch.folderUnreadable": "フォルダーを読み込めませんでした：{error}",
   "notice.batch.badName": "ファイル名に保存できない文字が含まれています。ファイル名を変更してください",
+  "notice.player.stillNoPicture": "{video} にはこの時点の映像がありません",
   "noticeWord.apple-cpu": "Apple シリコン（プロセッサーのみ）",
   "noticeWord.cancelled": "キャンセル済み",
   "noticeWord.cloud_url": "クラウドサービスの URL",

@@ -123,6 +123,7 @@ export const notices2 = {
   "notice.project.unreadable": "无法读取 {file}，因此保持原样：{error}。可能是较新版本的软件写入的。",
   "notice.batch.folderUnreadable": "无法读取文件夹：{error}",
   "notice.batch.badName": "文件名含有无法保存的字符，请重命名文件",
+  "notice.player.stillNoPicture": "{video} 在这个时间点没有画面",
   "noticeWord.apple-cpu": "Apple 芯片只用处理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "云端服务网址",

@@ -4,7 +4,9 @@
 
 use std::collections::HashSet;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
 use crate::platform;
@@ -31,6 +33,24 @@ pub fn export_override() -> Option<PathBuf> {
 #[cfg(ships_backend)]
 pub fn export_override() -> Option<PathBuf> {
     None
+}
+
+/// Writes `bytes` to `path` in one step: beside it under a name of its own, flushed to the disk,
+/// then renamed over it, so a cut leaves the old file or the new one.
+pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let beside = format!(".vst-{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+    let temporary = path.with_file_name(beside);
+    let written = fs::File::create_new(&temporary)
+        .and_then(|mut file| {
+            file.write_all(bytes)?;
+            file.sync_all()
+        })
+        .and_then(|()| fs::rename(&temporary, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    written
 }
 
 fn real(path: &Path) -> Option<PathBuf> {
@@ -101,7 +121,7 @@ impl Folders {
         }
         lines.push_str(&line);
         lines.push('\n');
-        fs::write(list, lines).map_err(|e| e.to_string())
+        write_whole(list, lines.as_bytes()).map_err(|e| e.to_string())
     }
 
     /// Whether the file system may be asked about `path`, which a page script gave. A network
@@ -183,6 +203,24 @@ mod tests {
         assert!(folders.allowed(&data.join("screenshots").join("missing.png")).is_none());
         folders.wrote(&other.join("c.png"));
         assert!(folders.allowed(&other.join("c.png")).is_some());
+    }
+
+    #[test]
+    fn a_file_is_replaced_whole_and_never_written_into() {
+        let dir = scratch("whole");
+        let (file, other_name) = (dir.join("out.srt"), dir.join("same-file.srt"));
+        fs::write(&file, b"old").unwrap();
+        fs::hard_link(&file, &other_name).unwrap();
+
+        write_whole(&file, b"new").unwrap();
+
+        assert_eq!(fs::read(&file).unwrap(), b"new");
+        assert_eq!(fs::read(&other_name).unwrap(), b"old", "the old content was not written over");
+        fs::create_dir_all(dir.join("taken").join("inside")).unwrap();
+        assert!(write_whole(&dir.join("taken"), b"x").is_err());
+        let mut left: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        left.sort();
+        assert_eq!(left, ["out.srt", "same-file.srt", "taken"], "no temporary file stays behind");
     }
 
     #[test]

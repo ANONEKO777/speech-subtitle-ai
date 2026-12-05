@@ -764,6 +764,12 @@
       "output": "text"
     }
   },
+  "player.stillNoPicture": {
+    "english": "{video} has no picture at this time",
+    "params": {
+      "video": "text"
+    }
+  },
   "player.thumbnailFailed": {
     "english": "thumbnail of {video} failed: {output}",
     "params": {

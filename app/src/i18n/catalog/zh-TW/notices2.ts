@@ -122,6 +122,7 @@ export const notices2 = {
   "notice.project.unreadable": "無法讀取 {file}，因此保持原狀：{error}。可能是較新版本的 App 寫入的。",
   "notice.batch.folderUnreadable": "無法讀取資料夾：{error}",
   "notice.batch.badName": "檔名含有無法儲存的字元，請重新命名檔案",
+  "notice.player.stillNoPicture": "{video} 在這個時間點沒有畫面",
   "noticeWord.apple-cpu": "Apple 晶片只用處理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "雲端服務網址",

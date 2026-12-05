@@ -121,6 +121,7 @@ export const notices2 = {
   "notice.project.unreadable": "{file} could not be read and was left as it is: {error}. A newer version of the app may have written it.",
   "notice.batch.folderUnreadable": "the folder could not be read: {error}",
   "notice.batch.badName": "the file name holds characters that cannot be stored; rename the file",
+  "notice.player.stillNoPicture": "{video} has no picture at this time",
   "noticeWord.apple-cpu": "Apple silicon, processor only",
   "noticeWord.cancelled": "cancelled",
   "noticeWord.cloud_url": "cloud_url",
