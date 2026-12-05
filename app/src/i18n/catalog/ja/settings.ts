@@ -5,7 +5,7 @@ export const settings = {
   "language.nav": "言語",
   "language.title": "表示言語",
   "language.hint": "ウィンドウに使う言語を選びます。変更はすぐに反映され、再起動は不要です。",
-  "language.note": "変わるのはウィンドウの文字だけです。動画の音声の言語と字幕の言語は、設定したままです。",
+  "language.note": "変わるのはウィンドウの表示だけです。動画の音声の言語と字幕の言語の設定は変わりません。",
   "language.label": "ウィンドウの言語",
   "language.auto": "自動（システムに合わせる）",
   "language.machine": "{name}（機械翻訳）",
@@ -19,6 +19,6 @@ export const settings = {
   "bar.size": "字幕のサイズ",
   "bar.color": "字幕の色",
   "bar.lineHeight": "行間",
-  "bar.firstTitle": "二言語表示では{name}を原文の上に置きます",
+  "bar.firstTitle": "二言語表示では{name}を原文の上に表示します",
   "bar.first": "{name}を上に",
 } satisfies Record<keyof typeof en, string>;
