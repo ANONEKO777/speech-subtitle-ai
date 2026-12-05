@@ -41,7 +41,8 @@ from backend.core.notices import (
     notices_of,
 )
 from backend.core.playback import shift_cues
-from backend.core.subtitle_io import BurnMode, render_burn_ass, write_text_file
+from backend.core.subtitle_io import BurnMode, render_burn_ass, to_screens, write_text_file
+from backend.core.target_routes import Screen
 
 CRF = 20
 PRESET = "veryfast"
@@ -148,11 +149,15 @@ class SubtitleLook:
     color: str
     source_font: str = "Arial"
     target_font: str = "Microsoft JhengHei"
+    screen: Screen | None = None
+    """How the translation is cut into screens, for the routes that cut it."""
 
 
 def _ass_file(
     folder: Path, cues: Sequence[Cue], wrap: Wrap, look: SubtitleLook, shift_ms: int
 ) -> None:
+    if look.mode != "en":
+        cues = to_screens(cues, wrap, look.screen)
     text = render_burn_ass(
         shift_cues(cues, shift_ms),
         wrap,
@@ -162,6 +167,7 @@ def _ass_file(
         color=look.color,
         source_font=look.source_font,
         target_font=look.target_font,
+        screen=look.screen,
     )
     write_text_file(folder / "sub.ass", text)
 
