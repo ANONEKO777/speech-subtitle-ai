@@ -12,6 +12,7 @@ export type RowAction = "download" | "resume" | "verify" | "repair" | "redownloa
  * Homebrew): the app does not own that file and the backend refuses to delete it. */
 export function rowActions(asset: Asset, job: DownloadJob | undefined, update?: UpdateItem): RowAction[] {
   if (job && isActive(job)) return ["cancel"];
+  if (asset.bundled) return [];
   if (asset.localBuild) return asset.state === "installed" && !asset.foundOutsideRuntimes ? ["delete"] : [];
   switch (asset.state) {
     case "installing":
@@ -75,6 +76,8 @@ export function stateText(asset: Asset, t: Translate): string {
 }
 
 export function shaText(asset: Asset, t: Translate): string {
+  // A program inside the app has no download to check; the app's own signature covers it.
+  if (asset.bundled) return "—";
   switch (asset.shaState) {
     case "verified":
       return asset.shaScope === "archive_at_install" ? t("models.sha.atInstall") : t("models.sha.matches");

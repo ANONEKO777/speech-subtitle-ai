@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 
 from backend.api.deps import Context, job_json, refusal, refuse_while_busy, refused, unknown
+from backend.core.bundle import carries_ffmpeg
 from backend.core.notices import (
     BUSY_MOVE,
     BUSY_REDOWNLOAD,
@@ -145,7 +146,11 @@ def update_asset(asset_id: str, request: Request, ctx: Context) -> dict[str, Any
 
 @router.get("/licenses")
 def licenses(ctx: Context) -> dict[str, Any]:
-    return {"licenses": [asdict(e) for e in license_entries(ctx.registry)]}
+    """The downloads' licenses. The Mac app, which carries its own FFmpeg, also says so."""
+    body: dict[str, Any] = {"licenses": [asdict(e) for e in license_entries(ctx.registry)]}
+    if carries_ffmpeg():
+        body["ffmpeg_in_app"] = True
+    return body
 
 
 @router.get("/storage/move")

@@ -4,6 +4,7 @@ import type { UiLanguage } from "../i18n/locale";
 import {
   parseInventory,
   parseJob,
+  parseFfmpegInApp,
   parseLicenses,
   parseLlmTest,
   parseMove,
@@ -24,6 +25,7 @@ export const fetchInventory = async (b: Backend): Promise<Inventory> => parseInv
 export const fetchProfile = async (b: Backend) => parseProfileView(await call(b, "/api/profile"));
 export const fetchSettings = async (b: Backend) => parseSettings(await call(b, "/api/settings"));
 export const fetchLicenses = async (b: Backend) => parseLicenses(await call(b, "/api/licenses"));
+export const fetchFfmpegInApp = async (b: Backend) => parseFfmpegInApp(await call(b, "/api/licenses"));
 export const fetchLastSelfTest = async (b: Backend) => parseSelfTest(await call(b, "/api/runtimes/selftest"));
 export const runSelfTest = async (b: Backend) => parseSelfTest(await post(b, "/api/runtimes/selftest"));
 export const checkUpdates = async (b: Backend) => parseUpdates(await post(b, "/api/updates/check"));

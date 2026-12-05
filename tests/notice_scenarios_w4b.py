@@ -47,6 +47,7 @@ from backend.manager import download, platforms, profiles, resolve, selftest, up
 from backend.manager import registry as registry_module
 from backend.manager.hardware import Hardware
 from backend.manager.profiles import ProfileId
+from backend.manager.runtimes import LocalProgram, Origin
 from backend.manager.secrets import SecretError
 from backend.manager.selftest_store import SelfTestStore
 from backend.manager.settings import LlmSource
@@ -251,9 +252,11 @@ def _updates(found: dict[str, Entry]) -> None:
         is_installed=lambda _id: True,
         storage=None,
     )
-    for name, outside in (("localBuild", None), ("localBuildElsewhere", Path("/bin/whisper-cli"))):
+    elsewhere = LocalProgram(Path("/bin/whisper-cli"), Origin.SYSTEM)
+    inside = LocalProgram(Path("/vst-app/whisper-cli"), Origin.BUNDLED)
+    for name, held in (("localBuild", None), ("localBuildElsewhere", elsewhere), ("inApp", inside)):
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(updates, "found_outside_runtimes", lambda *_a, _at=outside: _at, False)
+            mp.setattr(updates, "local_program", lambda *_a, _held=held: _held)
             found[f"updates.item.{name}"] = _said(updates._item(on_mac, built.id, None, None))
     installed[first.id] = record()
     item("matchesBundle")

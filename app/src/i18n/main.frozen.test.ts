@@ -11,9 +11,24 @@ import { CATALOGS } from "./catalog";
 const fs = (await import("node:fs" as string)) as { readFileSync: (path: URL, encoding: string) => string };
 const read = (name: string) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
 
+/** Keys main did not have, in both languages. */
+const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
+  [
+    "bundled.noUpdate",
+    "bundled.text",
+    "lic.ffmpegInApp.a",
+    "lic.ffmpegInApp.b",
+    "lic.ffmpegInApp.c",
+    "notice.render.noH264MacBundled",
+    "notice.runtime.insideTheApp",
+    "notice.updates.inTheApp",
+  ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
+);
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    ...ADDED,
     "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
@@ -21,6 +36,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
   },
   en: {
+    ...ADDED,
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
