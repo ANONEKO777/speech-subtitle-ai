@@ -54,5 +54,4 @@ def runs_on_cpu(
         profile = selection_for(settings.profile, detect_hardware(), registry).profile
     if profile.asr.device is Device.CPU:
         return True
-    record = SelfTestStore(user_data).load()
-    return record is not None and record.fallback is not None and record.profile == profile.id
+    return SelfTestStore(user_data).fell_back(profile.id)

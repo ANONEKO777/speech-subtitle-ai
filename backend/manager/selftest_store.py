@@ -126,6 +126,11 @@ class SelfTestStore:
             log.warning("%s was not used: %s", self._path, exc)
             return None
 
+    def fell_back(self, profile: ProfileId) -> bool:
+        """Whether the saved result moved `profile` from the GPU to the CPU programs."""
+        report = self.load()
+        return report is not None and report.fallback is not None and report.profile is profile
+
     def save(self, report: SelfTestReport) -> None:
         with self._lock:
             write_json_atomic(self._path, asdict(report))
