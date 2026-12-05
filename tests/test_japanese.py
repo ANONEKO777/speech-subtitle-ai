@@ -23,7 +23,7 @@ from backend.core.kana import romanize_katakana
 from backend.core.languages import get as get_language
 from backend.core.model import Cue, FormatError, Project, Segment, Step, Word
 from backend.core.notices import notices_of
-from backend.core.pipeline import STEPS, Settings, derive_key, run
+from backend.core.pipeline import STEPS, PipelineError, Settings, derive_key, run
 from backend.core.segmenter import CueRules, merge_words, to_cues, violations
 from backend.core.source_langs import (
     ENGLISH_SOURCE,
@@ -677,10 +677,13 @@ class TestPipeline:
         report = run(video, folder, ja_settings(llm_identity="llm-b"), fakes.ports())
         assert report.ran == (Step.TRANSLATE, Step.EXPORT, Step.SUMMARIZE)
 
-    def test_switching_the_source_language_reruns_from_the_asr_on(self, tmp_path: Path) -> None:
+    def test_switching_the_source_language_before_a_translation_is_done_reruns_from_the_asr_on(
+        self, tmp_path: Path
+    ) -> None:
         video, folder = tmp_path / "talk.mp4", tmp_path / "project"
         video.write_bytes(b"x")
-        run(video, folder, SETTINGS, Fakes().ports())
+        with pytest.raises(PipelineError):
+            run(video, folder, SETTINGS, Fakes(fail_translate_after=0).ports())
         fakes = self.ja_fakes()
         report = run(video, folder, ja_settings(), fakes.ports())
         assert report.ran == (Step.ASR, Step.SEGMENT, Step.TRANSLATE, Step.EXPORT, Step.SUMMARIZE)
