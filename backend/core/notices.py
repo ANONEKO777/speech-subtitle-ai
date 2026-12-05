@@ -1085,6 +1085,20 @@ STORAGE_CANNOT_READ = _template(
     "storage.cannotRead", "cannot read {path}: {error}", path="text", error="text"
 )
 
+# F5, an operation the system did not finish (`api/deps.py`).
+SERVICE_DISK_FULL = _template(
+    "service.diskFull",
+    "The disk is full, so this was not finished. Free some space on the disk, then try again. "
+    "({error})",
+    error="text",
+)
+SERVICE_SYSTEM_FAILED = _template(
+    "service.operationFailed",
+    "The computer could not carry out a file or system operation, so this was not finished: "
+    "{error}",
+    error="text",
+)
+
 _NOTICE = "_notice"
 E = TypeVar("E", bound=BaseException)
 

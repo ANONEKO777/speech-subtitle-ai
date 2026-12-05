@@ -1216,6 +1216,18 @@
       "folder": "text"
     }
   },
+  "service.diskFull": {
+    "english": "The disk is full, so this was not finished. Free some space on the disk, then try again. ({error})",
+    "params": {
+      "error": "text"
+    }
+  },
+  "service.operationFailed": {
+    "english": "The computer could not carry out a file or system operation, so this was not finished: {error}",
+    "params": {
+      "error": "text"
+    }
+  },
   "settings.cloudConsent": {
     "english": "cloud_consent must be true to use a cloud LLM. A cloud LLM receives your transcript text, glossary and the summary prompt over the internet. The content of your video leaves this machine and is handled under the provider's terms. Local models never send it anywhere.",
     "params": {}

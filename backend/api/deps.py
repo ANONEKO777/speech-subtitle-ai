@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import errno
+import logging
+import sqlite3
 from dataclasses import asdict
 from typing import Annotated, Any, cast
 
@@ -8,10 +11,13 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.core import notices
 from backend.core.notices import Notice, Template, noticed, notices_of, to_json
 from backend.manager.context import ManagerContext
 from backend.manager.download import JobStatus, is_locked, os_error_said
 from backend.manager.maintain import Refused
+
+log = logging.getLogger(__name__)
 
 
 def get_context(request: Request) -> ManagerContext:
@@ -76,11 +82,32 @@ async def noticed_http_error(request: Request, exc: Exception) -> Response:
     return JSONResponse(body, status_code=exc.status_code, headers=exc.headers)
 
 
-def locked_path_response(_: Request, exc: Exception) -> JSONResponse:
-    """The one mapping for a file another program holds: a readable 409 naming the path. Any
-    route that touches files gets it. Other OS errors stay a server error."""
-    if not (isinstance(exc, OSError) and is_locked(exc)):
-        raise exc
-    text, found = os_error_said(exc)
+_WINDOWS_DISK_FULL = frozenset({39, 112})
+_SQLITE_FULL = "SQLITE_FULL"
+
+
+def _is_disk_full(exc: Exception) -> bool:
+    if isinstance(exc, sqlite3.Error):
+        return getattr(exc, "sqlite_errorname", None) == _SQLITE_FULL
+    return isinstance(exc, OSError) and (
+        exc.errno == errno.ENOSPC or getattr(exc, "winerror", None) in _WINDOWS_DISK_FULL
+    )
+
+
+def os_error_response(_: Request, exc: Exception) -> JSONResponse:
+    """The one mapping for a file, system or database operation that failed in any route. A file
+    another program holds is a 409 that names the path, a full disk is a 507 and anything else is a
+    500. Each has a body the window can read: an error with no handler is answered outside the CORS
+    layer, and the window then says that it cannot reach the service."""
+    if isinstance(exc, OSError) and is_locked(exc):
+        text, found = os_error_said(exc)
+        return _said_response(409, text, found)
+    log.error("a request failed on the system", exc_info=exc)
+    sentence = notices.SERVICE_DISK_FULL if _is_disk_full(exc) else notices.SERVICE_SYSTEM_FAILED
+    said = sentence(error=str(exc))
+    return _said_response(507 if _is_disk_full(exc) else 500, said.message, (said,))
+
+
+def _said_response(status: int, text: str, found: tuple[Notice, ...]) -> JSONResponse:
     body = {"detail": {"message": text}, "notices": to_json(found)}
-    return JSONResponse(body, status_code=409)
+    return JSONResponse(body, status_code=status)

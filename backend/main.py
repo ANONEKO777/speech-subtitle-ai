@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import os
 import socket
+import sqlite3
 import sys
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
@@ -36,7 +37,7 @@ from backend.api import (
 )
 from backend.api import problems as problems_api
 from backend.api.auth import APP_ORIGINS, Guard, GuardConfig, local_hosts, new_token
-from backend.api.deps import locked_path_response, noticed_http_error
+from backend.api.deps import noticed_http_error, os_error_response
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
 from backend.core.damaged import ProblemLog
@@ -172,7 +173,8 @@ def create_app(config: AppConfig) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
-    app.add_exception_handler(OSError, locked_path_response)
+    app.add_exception_handler(OSError, os_error_response)
+    app.add_exception_handler(sqlite3.Error, os_error_response)
     app.add_exception_handler(StarletteHTTPException, noticed_http_error)
     app.state.manager = config.manager or build_context(config.user_data)
     app.state.detector = config.detector or real_detector(app.state.manager, config.user_data)
