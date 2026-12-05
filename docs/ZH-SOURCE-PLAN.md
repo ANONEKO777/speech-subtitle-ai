@@ -64,9 +64,13 @@ The operator's talk file, and which further target languages (beyond English and
 The backend takes Chinese as a source. The window offers no Chinese choice yet: `GET /api/languages` now lists `zh` with its `default_target` and targets, and the window keeps its own closed list of sources (checked in the real window).
 
 - `default_target(source)` replaces the `zh-TW` constants: `en` for `zh`, `zh-TW` for the others.
-- The recognised text is rewritten in Traditional characters (`opencc-purepy`, `s2tw`, keeping 台) before it is cut into cues. `segments.json` keeps the recogniser's own characters. `--keep-script` (`keep_script` in a job) switches the rewrite off. A project does not remember it, so every job has to say it.
+- Simplified writing in the recognised text is rewritten in Traditional characters (`opencc-purepy`, `s2tw`, keeping 台) before it is cut into cues. A character is rewritten only where the writing around it is Simplified, so speech the recogniser already wrote in Traditional characters passes unchanged. `segments.json` keeps the recogniser's own characters. `--keep-script` (`keep_script` in a job) switches the rewrite off. A project does not remember it, so every job has to say it.
 - With no engine named, `zh` runs on Qwen3-ASR on the 24 GB profile when its files are installed, and on whisper.cpp large-v3-turbo elsewhere. The Mac 32 GB profile does not prefer Qwen3, because nobody has measured it.
-- English and Japanese jobs, mixed ones included, keep their prompts, step keys and cue output: compared between `main` and the branch over 18 language pairs and 70 saved recognitions.
+- English and Japanese jobs, mixed ones included, keep their request bytes and output files: compared between `main` and the branch over all 27 language pairs with a scripted model server (81 runs, 3556 requests, 982 files, no difference).
+- A Chinese talk caps a translation reply at 2048 tokens and sends a rejected reply back to the model only up to 1500 characters.
+- A cancelled job asks the model nothing more. The request already in flight still finishes.
+- When no reply for the notes of a part passes the language check, a Chinese talk keeps the last reply if its notes are mostly in the target language, and marks the summary as degraded. Notes written in Chinese are refused as before.
+- A queue row of an English or Japanese job can be read by the release before this one.
 
 ### Real runs (one Windows machine, 24 GB card, Idle priority, Qwen3-8B q4_k_m)
 
@@ -92,10 +96,12 @@ The first run showed three faults that are fixed. Japanese hesitation sounds in 
 - Line breaks rest on a short list of words. In the public clip one word was split over two lines (Qwen3) and one over two cues (whisper).
 - The two-language subtitle file of a Chinese talk in Japanese is named `bilingual.en-ja.ass`: the name follows the target alone, as it does today for a Japanese talk in Korean.
 - An English recording sent as `zh` is not refused by Qwen3. It comes back in English.
+- Text with no character that only Simplified writing uses is left as it is, so a very short Simplified talk can stay Simplified. A surname is protected from the rewrite only for 范 and 余 before a title.
+- A queue row of a Chinese job with the switch on cannot be read by the release before this one.
 
 ### For wave Z2
 
-- The window must learn the source `zh` before anything can put a Chinese project in its folder. Today, importing the video of such a project with English selected recognises it again as English and replaces `subs.en.json`, which holds the English translation of the Chinese.
+- The window must learn the source `zh` before anything can put a Chinese project in its folder. Today, importing the video of such a project with English selected recognises it again as English and replaces `segments.json` and `subs.en.json`, which holds the English translation of the Chinese. Adding a language to such a project in the player does the same and removes both files before the new run writes them, and cancelling does not bring them back.
 - Take the default target from `default_target` in `GET /api/languages`.
 - Send `keep_script` with every job when the switch is on.
 
