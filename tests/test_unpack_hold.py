@@ -193,25 +193,23 @@ def test_a_passing_look_at_the_installed_program_does_not_end_the_wait(
     holder.seconds = 1.0
     plan = runtime_plan(tmp_path)
     folder = installed_before(plan)
-    swap = download._swap_once
-    looked: list[Path] = []
+    job = unpacking(plan)
+    pause = job.cancel.wait
+    looked: list[IO[bytes]] = []
 
-    def swap_then_look(staging: Path, installed: Path) -> None:
-        try:
-            swap(staging, installed)
-        except PermissionError:
-            if not looked:
-                looked.append(installed / PROGRAM)
-                handle = looked[0].open("rb")
-                timer = threading.Timer(0.5, handle.close)
-                holder.handles.append(handle)
-                holder.timers.append(timer)
-                timer.start()
-            raise
+    def look_then_pause(timeout: float | None = None) -> bool:
+        if not looked:
+            handle = (folder / PROGRAM).open("rb")
+            looked.append(handle)
+            holder.handles.append(handle)
+            timer = threading.Timer(0.5, handle.close)
+            holder.timers.append(timer)
+            timer.start()
+        return pause(timeout)
 
-    monkeypatch.setattr(download, "_swap_once", swap_then_look)
+    monkeypatch.setattr(job.cancel, "wait", look_then_pause)
 
-    download.unpack(plan, unpacking(plan))
+    download.unpack(plan, job)
 
     assert looked
     assert (folder / PROGRAM).read_bytes() == b"new program"

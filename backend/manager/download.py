@@ -842,14 +842,17 @@ def _empty_staging(staging: Path, folder: Path, job: Job) -> None:
 
 
 def _swap_folder(staging: Path, folder: Path, job: Job) -> None:
-    """Put `staging` at `folder`, waiting while the new files are held. A refusal to set aside the
-    installed folder is not waited out: a program is using it, and the person has to close it."""
-    _when_let_go(
-        lambda: _swap_once(staging, folder),
-        lambda exc: exc.filename == str(staging),
-        folder,
-        job,
-    )
+    """Put `staging` at `folder`, waiting while the new files are held. If the first try cannot set
+    the installed folder aside, a program is using it and the person has to close it. Once a try
+    got as far as the new files, a later refusal of the installed folder is waited out as well."""
+    reached_new_files = False
+
+    def refused(exc: OSError) -> bool:
+        nonlocal reached_new_files
+        reached_new_files = reached_new_files or exc.filename == str(staging)
+        return reached_new_files
+
+    _when_let_go(lambda: _swap_once(staging, folder), refused, folder, job)
 
 
 def _swap_once(staging: Path, folder: Path) -> None:
