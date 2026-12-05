@@ -307,6 +307,7 @@ function Choose({
   const builds = toBuild(plan.items);
   const tight = hw.diskFreeMib !== null && plan.totalBytes > hw.diskFreeMib * 1024 * 1024;
   const disk = mib(hw.diskFreeMib, locale);
+  const total = totalText(downloads.length === 0 && builds.length > 0, plan.totalBytes, hw.diskFreeMib !== null ? disk : null, locale, t);
   return (
     <div data-testid="wizard-choose">
       <div className="detected" data-testid="wizard-hardware">
@@ -407,16 +408,19 @@ function Choose({
         </table>
       )}
       <p className="sub" data-testid="wizard-total">
-        {totalText(downloads.length === 0 && builds.length > 0, plan.totalBytes, hw.diskFreeMib !== null ? disk : null, locale, t)}
+        {total}
       </p>
-      {tight && (
-        <p className="note bad" role="alert" data-testid="wizard-disk-warning">
-          <TriangleAlert className="icon" aria-hidden />
-          {t("wizard.diskWarning")}
-        </p>
-      )}
 
       <div className="dialog-buttons start sticky-actions">
+        {tight && (
+          <p className="note bad" role="alert" data-testid="wizard-disk-warning">
+            <TriangleAlert className="icon" aria-hidden />
+            <span>
+              {t("wizard.diskWarning")}
+              <span className="sub">{total}</span>
+            </span>
+          </p>
+        )}
         <button type="button" className="primary" data-testid="wizard-start" onClick={onStart}>
           {downloads.length === 0 ? t("wizard.start.selftest") : t("wizard.start.download")}
         </button>

@@ -85,3 +85,15 @@ describe("a download that gets no data", () => {
     mocks.jobs = [];
   });
 });
+
+describe("a disk that is too small for the download", () => {
+  it("warns in the bar that stays on screen with the start button, with both sizes", async () => {
+    const view = windowsView();
+    await choose({ ...view, hardware: { ...view.hardware, diskFreeMib: 300 } });
+    const warning = screen.getByTestId("wizard-disk-warning");
+    expect(warning.parentElement).toBe(screen.getByTestId("wizard-start").parentElement);
+    expect(warning.textContent).toContain("磁碟空間可能不夠");
+    expect(warning.textContent).toContain("共 1.95 GB，磁碟可用 300 MB");
+  });
+});
+
