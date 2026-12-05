@@ -24,12 +24,21 @@ vi.mock("./api/backend", () => ({
 vi.mock("./batch/useBatch", () => ({ useBatch: () => EMPTY_BATCH }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
 vi.mock("./batch/BatchPanel", () => ({ BatchPanel: () => null }));
+vi.mock("./wizard/Wizard", () => ({
+  Wizard: ({ onExit }: { onExit: (how: "finished") => void }) => (
+    <button type="button" data-testid="wizard" onClick={() => onExit("finished")}>
+      finish
+    </button>
+  ),
+}));
 import { App } from "./App";
 
 const PROGRAM = "whispercpp-b5454-win-cuda12.4";
 let missing: { id: string; type: string; size_bytes: number; local_build: boolean }[] = [];
 let jobs: unknown[] = [];
 let posts: string[] = [];
+/** What the next `/api/setup` answer waits for, and its status. */
+let setupAnswers: Promise<number> = Promise.resolve(200);
 
 const job = (state: string) => ({ id: "j1", asset_id: PROGRAM, state, bytes_done: 1, bytes_total: 2, speed_bps: 1, resumed_from: 0, retries: 0, note: null, outcome: null, failure: null });
 
@@ -52,9 +61,14 @@ beforeEach(() => {
   missing = [{ id: PROGRAM, type: "runtime", size_bytes: 684_913_404, local_build: false }];
   jobs = [];
   posts = [];
+  setupAnswers = Promise.resolve(200);
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string, init?: RequestInit) => Promise.resolve(new Response(JSON.stringify(reply(new URL(url).pathname, init?.method ?? "GET")), { status: 200 }))),
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      const status = path === "/api/setup" ? await setupAnswers : 200;
+      return new Response(JSON.stringify(reply(path, init?.method ?? "GET")), { status });
+    }),
   );
 });
 afterEach(() => {
@@ -102,5 +116,29 @@ describe("a first run that stopped before the programs", () => {
     expect(home.textContent).toContain("後端已就緒");
     expect(screen.queryByTestId("setup-card")).toBeNull();
     expect(screen.queryByTestId("wizard")).toBeNull();
+  });
+
+  it("shows neither the old card nor ready after the wizard, until the backend has answered again", async () => {
+    render(<App />);
+    const wizard = await screen.findByTestId("wizard");
+    let answer: (status: number) => void = () => undefined;
+    setupAnswers = new Promise((resolve) => (answer = resolve));
+    missing = [];
+
+    fireEvent.click(wizard);
+    const home = await screen.findByTestId("ready");
+    expect(screen.queryByTestId("setup-card")).toBeNull();
+    expect(home.textContent).not.toContain("後端已就緒");
+
+    answer(200);
+    await waitFor(() => expect(screen.getByTestId("ready").textContent).toContain("後端已就緒"));
+  });
+
+  it("does not say ready when the backend cannot say what is missing", async () => {
+    setupAnswers = Promise.resolve(500);
+    render(<App />);
+    const home = await screen.findByTestId("ready");
+    expect(home.textContent).not.toContain("後端已就緒");
+    expect(screen.queryByTestId("setup-card")).toBeNull();
   });
 });

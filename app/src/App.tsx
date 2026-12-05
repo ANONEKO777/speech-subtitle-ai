@@ -178,7 +178,7 @@ export function App() {
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
   const [firstRun, setFirstRun] = useState<"checking" | "wizard" | "done">("checking");
-  /** What the active profile still lacks, or null while that is not known. */
+  /** What the active profile still lacks, or null while that is not known. Not known is not ready. */
   const [setup, setSetup] = useState<Setup | null>(null);
 
   useEffect(() => {
@@ -212,6 +212,7 @@ export function App() {
   }, [backend]);
   const leaveWizard = useCallback((how: "finished" | "skipped") => {
     if (how === "skipped") writeStored(SKIPPED_KEY, "1");
+    setSetup(null);
     setFirstRun("done");
   }, []);
   const batch = useBatch(backend);
@@ -333,6 +334,7 @@ export function App() {
     if (screenKind === "idle" && firstRun === "done") refreshSetup();
   }, [screenKind, firstRun, refreshSetup]);
   const incomplete = setup !== null && setup.missing.length > 0 ? setup : null;
+  const complete = setup !== null && setup.missing.length === 0;
   const setupCard = backend && incomplete && <SetupCard backend={backend} setup={incomplete} onChanged={refreshSetup} />;
   useEffect(() => {
     if (!backend || screenKind === "importing") return;
@@ -572,7 +574,7 @@ export function App() {
               </span>
               <h1>{t("app.importHeading")}</h1>
               <p>{t("app.importHint")}</p>
-              {!incomplete && (
+              {complete && (
                 <span className="status-pill">
                   <span className="dot" />
                   {t("app.ready")}

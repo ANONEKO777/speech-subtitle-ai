@@ -158,6 +158,11 @@ describe("who sees the wizard", () => {
   it("does not show it when nothing is missing", () => {
     expect(needsWizard(setup(), false)).toBe(false);
   });
+  it("does not show it for a program the machine builds itself, which it cannot download", () => {
+    const built = setup("whispercpp-b5454-macos-metal").missing.map((m) => ({ ...m, localBuild: true }));
+    expect(needsWizard({ ...setup(), missing: built }, false)).toBe(false);
+    expect(needsWizard({ ...setup(), missing: [...built, ...setup("whisper-large-v3-turbo").missing] }, false)).toBe(true);
+  });
   it("respects a skip", () => {
     expect(needsWizard(setup("whisper-large-v3-turbo"), true)).toBe(false);
   });
