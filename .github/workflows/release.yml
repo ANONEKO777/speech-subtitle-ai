@@ -212,10 +212,14 @@ jobs:
           (cd dist && sha256sum "$installer.sig" latest.json >> SHA256SUMS.txt)
           python3 -m scripts.mac_release announce dist "$VERSION" --base-url "$base/"
           python3 scripts/check_release_files.py dist "$VERSION" --mac --pubkey "$key.pub"
-          # Installed copies trust the release key alone, so these signatures must not pass for it.
+          # Installed copies trust the release key alone, so that key has to refuse both signatures.
           status=0
-          python3 scripts/check_release_files.py dist "$VERSION" --mac || status=$?
+          refusal="$(python3 scripts/check_release_files.py dist "$VERSION" --mac 2>&1)" || status=$?
+          echo "$refusal"
           test "$status" -eq 1
+          for file in "$installer" "Video-Subtitle-Translator_${VERSION}_aarch64.app.tar.gz"; do
+            echo "$refusal" | grep -q "$file.sig was made with key .* tauri.conf.json trusts key"
+          done
           cat dist/latest.json dist/SHA256SUMS.txt
           ls -l dist
       # A rehearsal's folder is signed with a key nothing trusts, so its name says what it is.
