@@ -240,12 +240,14 @@ def _local_llm(request: Request, storage: Storage, registry: Registry) -> tuple[
 
 
 def _glossary(request: Request) -> tuple[GlossaryEntry, ...]:
-    """The glossary of the run. The terms a person typed are put in the characters the talk is
-    rewritten in, so that a term typed in the other script is still found."""
+    """The glossary of the run. The terms a person typed are also given the ways the rewritten
+    talk may write them, so that a term typed in the other script is still found."""
     source = get_source(request.source_lang)
     user = request.glossary
     if (script := source.script) and not request.keep_script:
-        user = tuple(replace(entry, term=script.convert([entry.term])[0]) for entry in user)
+        user = tuple(
+            replace(entry, term=term) for entry in user for term in script.spellings(entry.term)
+        )
     return glossary_for(source.code, user)
 
 
