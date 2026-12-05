@@ -1,0 +1,68 @@
+# Builds the Mac app on a GitHub Apple-silicon runner: FFmpeg and whisper-cli from the pinned
+# sources in installer/mac-tools.json, then the app and disk image that carry them, then proof that
+# the programs inside the app work. It uses no secret and publishes nothing; the app is signed ad
+# hoc. docs/MACOS.md says what a runner cannot prove.
+name: mac bundle
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      cache:
+        description: Reuse programs built from the same pins. A release build sets false.
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - .github/workflows/mac-bundle.yml
+      - installer/mac-tools.json
+      - installer/sidecar.spec
+      - installer/tauri.bundle.mac.conf.json
+      - installer/THIRD_PARTY-macos.md
+      - scripts/mac/**
+      - app/src-tauri/**
+      - backend/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.8.3"
+          enable-cache: false
+      - name: Tools of the runner
+        run: |
+          sw_vers
+          clang --version
+          cmake --version | head -n 1
+          command -v pkg-config || brew install pkgconf
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ inputs.cache != false }}
+        with:
+          path: |
+            installer/build/ffmpeg
+            installer/build/runtimes
+            installer/build/mac-sources
+          key: mac-tools-${{ runner.arch }}-${{ hashFiles('installer/mac-tools.json', 'scripts/mac/build_media_tools.py') }}
+      - name: Build FFmpeg and whisper-cli from the pinned sources
+        run: bash scripts/mac/build_media_tools.sh
+      - name: Check the programs
+        run: python3 scripts/mac/check_bundle.py --resources installer/build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-corresponding-source
+          path: installer/build/mac-sources/
+          if-no-files-found: error
+          retention-days: 14
