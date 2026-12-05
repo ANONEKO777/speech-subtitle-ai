@@ -261,6 +261,23 @@ def test_the_default_chinese_font_on_a_mac_is_heiti_with_no_lookup(as_mac: None)
     assert target_font(cues("x", "en", "你好"), get_language("zh-TW"), boom) == "Heiti TC"
 
 
+@pytest.mark.parametrize(("code", "family"), [("ja", "Hiragino Sans"), ("zh-CN", "Heiti SC")])
+def test_japanese_and_simplified_chinese_on_a_mac_get_their_own_letter_forms(
+    as_mac: None, code: str, family: str
+) -> None:
+    assert (
+        target_font(cues("x", "en", "字"), get_language(code), lambda _c: lambda _f: None) == family
+    )
+
+
+@windows_host
+@pytest.mark.parametrize("code", ["ja", "zh-CN"])
+def test_japanese_and_simplified_chinese_on_windows_keep_the_default_font(code: str) -> None:
+    assert target_font(cues("x", "en", "字"), get_language(code), lambda _c: lambda _f: None) == (
+        "Microsoft JhengHei"
+    )
+
+
 @windows_host
 def test_the_default_chinese_font_on_windows_is_what_it_was() -> None:
     assert target_font(

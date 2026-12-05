@@ -135,6 +135,11 @@ MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
 """For each family a Windows PC has, the families to try on a Mac, best first. A family that is
 not listed (Arial ships with macOS) stays as it is. Chinese goes to Heiti TC, not PingFang: macOS 15
 keeps PingFang in a format that libass cannot open, and Chinese then burns as empty boxes."""
+MACOS_TARGET_FONTS: Mapping[str, str] = MappingProxyType(
+    {"ja": "Hiragino Sans", "zh-CN": "Heiti SC"}
+)
+"""Translations that burn in the default font on Windows but in a font of their own on a Mac: Heiti
+TC sets Japanese and Simplified Chinese with the punctuation and letter forms of Taiwan."""
 MACOS_FONT_DIRS = (
     "/System/Library/Fonts",
     "/Library/Fonts",
@@ -386,11 +391,13 @@ def burn_font(cues: Sequence[Cue], lookup: Lookup | None = None) -> str:
 
 def target_font(cues: Sequence[Cue], lang: Language, lookup: Lookup | None = None) -> str:
     """The font to burn the translation of `cues` in. A language that keeps the default font
-    (Chinese, English) is not looked up, as before. A language with fonts of its own (Korean,
-    Russian) goes to the first installed one that draws every character of its text, or raises
-    `FontMissing` saying what is missing."""
+    (Chinese, English) is not looked up, as before; a Mac has its own choice for some of them. A
+    language with fonts of its own (Korean, Russian) goes to the first installed one that draws
+    every character of its text, or raises `FontMissing` saying what is missing."""
     families = fonts_for(lang.fonts)
     if lang.fonts == (DEFAULT_FONT,):
+        if sys.platform == "darwin":
+            return MACOS_TARGET_FONTS.get(lang.code, families[0])
         return families[0]
     needed = {c for cue in cues for c in cue.zh if ord(c) > 0x7F and not c.isspace()}
     if not needed:
