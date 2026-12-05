@@ -89,6 +89,30 @@ def test_bad_settings_are_refused(raw: object) -> None:
         parse_config(raw)
 
 
+@pytest.mark.parametrize(
+    "mirrors",
+    [
+        {"https://a/": "https://SECRET@mirror.example/"},
+        {"https://a/": "http://user:SECRET@mirror.example/"},
+        {"https://SECRET@a/": "https://mirror.example/"},
+        {"http://SECRET@a/": "https://mirror.example/"},
+        {"https://a/": "ftp://SECRET@mirror.example/"},
+    ],
+)
+def test_a_mirror_with_a_user_name_is_refused_without_repeating_it(mirrors: object) -> None:
+    with pytest.raises(StorageError) as refused:
+        parse_config({"mirrors": mirrors})
+
+    assert "user name or password" in str(refused.value)
+    assert "SECRET" not in str(refused.value)
+
+
+def test_an_at_sign_after_the_host_is_not_a_user_name() -> None:
+    mirrors = {"https://a/": "https://mirror.example/@org/"}
+
+    assert dict(parse_config({"mirrors": mirrors}).mirrors) == mirrors
+
+
 def test_a_corrupt_settings_file_is_reported_not_ignored(tmp_path: Path) -> None:
     (tmp_path / "storage.json").write_text("{nope", encoding="utf-8")
 

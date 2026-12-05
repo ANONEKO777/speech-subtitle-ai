@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import threading
 from collections.abc import Mapping
@@ -20,6 +21,7 @@ USER_DATA_ENV = "VST_USER_DATA"
 CONFIG_FILE = "storage.json"
 APP_DIR = "video-subtitle-translator"
 _SCHEMES = ("https://", "http://")
+_USERINFO = re.compile(r"[a-z][a-z0-9+.-]*://[^/?#]*@", re.IGNORECASE)
 
 
 class StorageError(ValueError):
@@ -64,6 +66,9 @@ def parse_config(raw: object) -> StorageConfig:
         raise StorageError("mirrors must map an origin prefix to a replacement prefix")
     checked: dict[str, str] = {}
     for origin, target in cast(dict[object, object], mirrors).items():
+        if any(isinstance(url, str) and _USERINFO.match(url) for url in (origin, target)):
+            # Download notes and failures name the host with whatever precedes its "@".
+            raise StorageError("bad mirror: an address must not hold a user name or password")
         if not (
             isinstance(origin, str)
             and isinstance(target, str)
