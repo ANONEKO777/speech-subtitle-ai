@@ -583,6 +583,29 @@ header:has(.queue-chip) {
   margin-top: 2px;
 }
 
+.error-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.error-body p {
+  margin: 0;
+}
+
+.error-body details {
+  margin-top: var(--space-2);
+}
+
+.error-body details p {
+  max-height: 160px;
+  overflow: auto;
+}
+
+.error-body > button {
+  margin-top: var(--space-2);
+}
+
 /* import progress */
 .importing {
   margin: auto;
