@@ -247,6 +247,27 @@ def test_a_move_refuses_a_target_file_that_is_only_a_link_to_the_source(
     assert reply.status_code == 409 and source.is_file()
 
 
+def test_a_move_refuses_a_target_that_reports_itself_a_link_to_the_source(
+    rig: Rig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same refusal on an account that cannot make a symbolic link: a second name of the
+    source that says it is a link."""
+    rig.install("models", SILERO_GGML)
+    source = rig.ctx.storage.model_file(rig.registry.models[SILERO_GGML])
+    target = tmp_path / "target"
+    dest = _hold(rig, target, SILERO_GGML)
+    os.link(source, dest)
+    is_symlink = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == dest or is_symlink(self))
+
+    reply = rig.client.post("/api/storage/move", json={"target": str(target)})
+    _wait_move(rig)
+
+    assert reply.status_code == 409, reply.text
+    assert reply.json()["notices"][0]["code"] == "move.sameDirectory"
+    assert source.is_file()
+
+
 def test_a_move_resumes_after_a_crash_left_hard_links_in_the_target(
     rig: Rig, tmp_path: Path
 ) -> None:

@@ -70,6 +70,13 @@ describe("parseSettings", () => {
     expect(parseSettings({ ui_language: "fr" }).uiLanguage).toBe("auto");
   });
 
+  it("keeps the address a saved key was entered for apart from the cloud address", () => {
+    const llm = { source: "cloud", cloud_url: "https://now.invalid/v1", api_key_set: true, api_key_address: "https://then.invalid/v1" };
+    const saved = parseSettings({ llm }).llm;
+    expect([saved.cloudUrl, saved.apiKeyAddress]).toEqual(["https://now.invalid/v1", "https://then.invalid/v1"]);
+    expect(parseSettings({ llm: { ...llm, api_key_address: "" } }).llm.apiKeyAddress).toBe("");
+  });
+
   it("keeps auto when the backend sends auto", () => {
     expect(parseSettings({ ui_language: "auto" }).uiLanguage).toBe("auto");
   });
