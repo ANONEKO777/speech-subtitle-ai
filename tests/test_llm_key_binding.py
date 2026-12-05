@@ -160,3 +160,21 @@ def test_a_key_of_an_earlier_version_with_no_cloud_source_saved_goes_nowhere(
     assert job_llm(rig, monkeypatch)[2] == KEY
     stored = read_llm_key(rig.secrets, rig.ctx.settings.current.llm)
     assert stored is not None and (stored.key, stored.address) == (KEY, theirs)
+
+
+@pytest.mark.parametrize("saved_as", ["builtin", "ollama"])
+def test_a_key_with_no_recorded_address_is_not_said_to_have_moved(
+    rig: Rig, fake_server: FakeServer, saved_as: str
+) -> None:
+    mine = f"{fake_server.url}/v1"
+    assert put(rig, saved_as, mine).status_code == 200
+    rig.secrets.set(LLM_KEY, KEY)  # as an earlier version stored it, with no address
+
+    refused = put(rig, "cloud", mine)
+
+    assert refused.status_code == 422, refused.text
+    assert [n["code"] for n in refused.json()["notices"]] == ["settings.keyNoAddress"]
+    assert "changed" not in refused.json()["detail"]
+    assert probe(rig, mine)["ok"] is False and fake_server.auth in ([], [None])
+    assert put(rig, "cloud", mine, KEY).status_code == 200
+    assert probe(rig, mine)["ok"] is True

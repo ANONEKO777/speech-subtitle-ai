@@ -5,6 +5,12 @@
       "detail": "text"
     }
   },
+  "shell.backend.missing": {
+    "english": "The app's backend program is missing: {path}. Download the installer again from the project page and install the app again.",
+    "params": {
+      "path": "text"
+    }
+  },
   "shell.backend.spawnFailed": {
     "english": "Couldn't start the backend: {error}",
     "params": {
@@ -19,6 +25,12 @@
     "english": "{name} is not a file name",
     "params": {
       "name": "text"
+    }
+  },
+  "shell.file.networkNotPicked": {
+    "english": "{path} is on a network. Pick it once with Choose file, and the app will open it.",
+    "params": {
+      "path": "text"
     }
   },
   "shell.file.notMedia": {

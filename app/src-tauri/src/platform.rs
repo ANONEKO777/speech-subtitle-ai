@@ -93,6 +93,21 @@ impl Launch {
     }
 }
 
+/// Whether `path` is spelled as something other than a place on a drive of this PC: a share
+/// (`\\server\share`, with either slash), or a device or NT name, which can reach one. Looking such
+/// a path up makes Windows sign in to the server it names.
+pub fn is_network(os: Os, path: &Path) -> bool {
+    if os != Os::Windows {
+        return false;
+    }
+    let text = path.to_string_lossy().replace('/', "\\");
+    match text.strip_prefix(r"\\?\") {
+        // `\\?\C:\...` is a long spelling of a drive path.
+        Some(rest) => rest.as_bytes().get(1) != Some(&b':'),
+        None => text.starts_with(r"\\") || text.starts_with(r"\??\"),
+    }
+}
+
 /// Only the Windows installer has update artifacts and a `latest.json` entry. A Mac is updated by
 /// installing a newer build by hand, so the check says so instead of reporting a broken source.
 pub fn updates_supported(os: Os) -> bool {
@@ -127,6 +142,10 @@ pub mod here {
 
     pub fn updates_supported() -> bool {
         super::updates_supported(Os::CURRENT)
+    }
+
+    pub fn is_network(path: &Path) -> bool {
+        super::is_network(Os::CURRENT, path)
     }
 }
 
@@ -172,6 +191,17 @@ mod tests {
     fn other_systems_follow_the_backend_default() {
         assert_eq!(data_base(Os::Other, os_str("/data"), PathBuf::from("/home/me")), Path::new("/data"));
         assert_eq!(data_base(Os::Other, None, PathBuf::from("/home/me")), Path::new("/home/me").join(".local").join("share"));
+    }
+
+    #[test]
+    fn a_share_or_a_device_name_is_told_from_a_drive_path() {
+        for network in [r"\\server\share\a.mp4", "//server/share/a.mp4", r"\/server\share", r"\\?\UNC\server\share", r"\\?\GLOBALROOT\Device\Mup\server\share", r"\??\UNC\server\share", r"\\.\pipe\x"] {
+            assert!(is_network(Os::Windows, Path::new(network)), "{network}");
+            assert!(!is_network(Os::Other, Path::new(network)), "{network}");
+        }
+        for drive in [r"C:\talks\a.mp4", "C:/talks/a.mp4", r"\\?\C:\talks\a.mp4", r"\talks\a.mp4", r"talks\a.mp4"] {
+            assert!(!is_network(Os::Windows, Path::new(drive)), "{drive}");
+        }
     }
 
     #[test]

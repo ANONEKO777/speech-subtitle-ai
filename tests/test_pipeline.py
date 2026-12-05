@@ -162,6 +162,11 @@ def folder(tmp_path: Path) -> Path:
     return tmp_path / "project"
 
 
+def outputs_of(folder: Path) -> dict[str, bytes]:
+    names = (*GOLDEN_FILES, "audio.wav", "summary.en.md")
+    return {name: (folder / name).read_bytes() for name in names if (folder / name).is_file()}
+
+
 def steps_of(folder: Path) -> dict[str, tuple[StepStatus, str | None]]:
     project = parse_project(read_text_file(folder / "project.json"))
     return {step.value: (state.status, state.key) for step, state in project.steps.items()}
@@ -352,12 +357,34 @@ def test_translation_resumes_under_the_same_key_and_restarts_under_a_new_one(
     cues = parse_subs(read_text_file(folder / "subs.zh-TW.json"))
     assert all(c.zh for c in cues)
 
+    finished = outputs_of(folder)
+    changed = replace(small, llm_identity="llm-b")
     other = Fakes(fail_translate_after=1, mark="改", words=talk_words(8))
     with pytest.raises(PipelineError):
-        run(video, folder, replace(small, llm_identity="llm-b"), other.ports())
-    left = [c.zh for c in parse_subs(read_text_file(folder / "subs.zh-TW.json")) if c.zh]
-    assert left
-    assert all("譯" not in zh for zh in left)
+        run(video, folder, changed, other.ports())
+    assert outputs_of(folder) == finished
+
+    again = Fakes(mark="改", words=talk_words(8))
+    run(video, folder, changed, again.ports())
+    assert again.translate_calls == fresh.translate_calls - 1
+    cues = parse_subs(read_text_file(folder / "subs.zh-TW.json"))
+    assert all(c.zh and "譯" not in c.zh for c in cues)
+    assert [p.name for p in folder.glob("*.draft.json")] == []
+
+
+def test_a_new_llm_starts_over_even_when_a_run_stopped_before_translating(
+    video: Path, folder: Path
+) -> None:
+    run(video, folder, SETTINGS, Fakes().ports())
+    changed = replace(SETTINGS, llm_identity="llm-b", asr_identity="whisper@2")
+    with pytest.raises(PipelineError):
+        run(video, folder, changed, Fakes(transcribe_error=OSError("gone")).ports())
+
+    swapped = Fakes(mark="改")
+    run(video, folder, changed, swapped.ports())
+
+    assert swapped.translate_calls > 0
+    assert "譯" not in (folder / "subs.zh-TW.json").read_text(encoding="utf-8")
 
 
 def test_progress_reports_each_step_from_start_to_cached_or_done(video: Path, folder: Path) -> None:
@@ -420,6 +447,64 @@ def test_project_json_keeps_the_video_path_and_a_key_per_step(video: Path, folde
     assert all(state.key and len(state.key) == 32 for state in project.steps.values())
 
 
+class NoSummary(Fakes):
+    def summarize(self, messages: Sequence[Message], temperature: float) -> str:
+        raise LlmError("the server went away", retryable=False)
+
+
+@pytest.mark.parametrize(
+    ("settings", "fakes", "failed"),
+    [
+        (replace(SETTINGS, asr_identity="whisper@2"), Fakes(transcribe_error=OSError()), "asr"),
+        (replace(SETTINGS, llm_identity="llm-b"), Fakes(fail_translate_after=0), "translate"),
+        (replace(SETTINGS, llm_identity="llm-b"), NoSummary(mark="改"), "summarize"),
+    ],
+    ids=["asr", "translate", "summarize"],
+)
+def test_a_rerun_that_fails_keeps_what_it_had_not_yet_replaced(
+    video: Path, folder: Path, settings: Settings, fakes: Fakes, failed: str
+) -> None:
+    run(video, folder, replace(SETTINGS, summary_en=True), Fakes().ports())
+    before = outputs_of(folder)
+
+    with pytest.raises(PipelineError):
+        run(video, folder, replace(settings, summary_en=True), fakes.ports())
+
+    after = outputs_of(folder)
+    assert set(after) == set(before)
+    replaced = {"subs.zh-TW.json", "zh-TW.srt", "bilingual.ass", "bilingual.vtt"}
+    kept = set(before) - (replaced if failed == "summarize" else set())
+    assert {name: after[name] for name in kept} == {name: before[name] for name in kept}
+    assert steps_of(folder)[failed][0] is StepStatus.FAILED
+    assert steps_of(folder)["summarize"][0] is not StepStatus.DONE
+
+
+def test_dropping_the_english_summary_in_a_run_that_fails_keeps_it(
+    video: Path, folder: Path
+) -> None:
+    run(video, folder, replace(SETTINGS, summary_en=True), Fakes().ports())
+    changed = replace(SETTINGS, llm_identity="llm-b")
+    with pytest.raises(PipelineError):
+        run(video, folder, changed, NoSummary().ports())
+    assert (folder / "summary.en.md").is_file()
+
+    run(video, folder, changed, Fakes().ports())
+
+    assert not (folder / "summary.en.md").exists()
+
+
+def test_another_languages_english_summary_survives_a_run_without_one(
+    video: Path, folder: Path
+) -> None:
+    run(video, folder, replace(SETTINGS, summary_en=True), Fakes().ports())
+    korean = replace(SETTINGS, target_lang="ko")
+    with pytest.raises(PipelineError):
+        run(video, folder, korean, NoSummary(mark="한").ports())
+    run(video, folder, replace(korean, llm_identity="llm-b"), Fakes(mark="한").ports())
+
+    assert (folder / "summary.en.md").is_file()
+
+
 def test_dropping_the_english_summary_with_a_new_llm_leaves_no_old_summary(
     video: Path, folder: Path
 ) -> None:
@@ -455,8 +540,6 @@ def test_a_failed_translate_does_not_leave_export_and_summarize_marked_done(
     assert state["export"][0] is StepStatus.PENDING
     assert state["summarize"][0] is StepStatus.PENDING
     assert state["asr"][0] is StepStatus.DONE
-    assert not (folder / "zh-TW.srt").exists()
-    assert not (folder / "summary.md").exists()
 
 
 def test_a_step_that_stopped_halfway_leaves_the_steps_after_it_pending(

@@ -33,6 +33,7 @@ from backend.core.jobs import (
 from backend.core.media import is_media
 from backend.core.model import Step
 from backend.core.notices import (
+    BATCH_BAD_NAME,
     BATCH_CANNOT_CANCEL,
     BATCH_CANNOT_PAUSE,
     BATCH_CANNOT_RESUME,
@@ -51,7 +52,7 @@ from backend.core.notices import (
 )
 from backend.core.pipeline import Ports, Settings
 from backend.core.power import COUNTDOWN_S, Countdown, PowerAction, PowerExecutor
-from backend.core.projects import ProjectStore
+from backend.core.projects import ProjectStore, UnknownProject
 from backend.core.queue_eta import Live, etas, live_from_overall, step_rates
 from backend.core.queue_store import (
     ItemState,
@@ -91,6 +92,13 @@ class Stop(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class Scan:
+    media: list[Path]
+    unreadable: list[tuple[Path, OSError]]
+    """The folders below the one asked for that could not be listed."""
+
+
+@dataclass(frozen=True, slots=True)
 class Added:
     items: list[QueueItem]
     skipped: list[tuple[str, str, tuple[Notice, ...]]]
@@ -105,28 +113,36 @@ def _is_link(entry: os.DirEntry[str]) -> bool:
     return bool(attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
-def _walk(folder: Path, recursive: bool) -> list[Path]:
+def _walk(folder: Path, recursive: bool) -> Scan:
     if not folder.is_dir():
         raise NotADirectoryError(str(folder))
     found: list[Path] = []
+    unreadable: list[tuple[Path, OSError]] = []
     pending = [folder]
     while pending:
-        with os.scandir(pending.pop()) as entries:
-            for entry in entries:
-                if entry.is_dir(follow_symlinks=False):
-                    if recursive and not _is_link(entry):
-                        pending.append(Path(entry.path))
-                elif entry.is_file(follow_symlinks=False) and is_media(entry.name):
-                    found.append(Path(entry.path))
-    return sorted(found)
+        current = pending.pop()
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        if recursive and not _is_link(entry):
+                            pending.append(Path(entry.path))
+                    elif entry.is_file(follow_symlinks=False) and is_media(entry.name):
+                        found.append(Path(entry.path))
+        except OSError as exc:
+            if current == folder:
+                raise
+            unreadable.append((current, exc))
+    return Scan(sorted(found), unreadable)
 
 
-def scan_folder(folder: Path, recursive: bool, timeout_s: float | None = None) -> list[Path]:
+def scan_folder(folder: Path, recursive: bool, timeout_s: float | None = None) -> Scan:
     """The media files in `folder`, by name. A recursive scan does not enter symlinks or
-    junctions, and a folder that does not answer in time (`SCAN_TIMEOUT_S`, an unreachable network
-    share) is a `QueueError`. A path that is not a folder is a `NotADirectoryError`."""
+    junctions, and goes on past a folder inside it that cannot be listed. A folder that does not
+    answer in time (`SCAN_TIMEOUT_S`, an unreachable network share) is a `QueueError`. A path
+    that is not a folder is a `NotADirectoryError`."""
     timeout_s = SCAN_TIMEOUT_S if timeout_s is None else timeout_s
-    outcome: list[list[Path] | Exception] = []
+    outcome: list[Scan | Exception] = []
 
     def work() -> None:
         try:
@@ -143,6 +159,15 @@ def scan_folder(folder: Path, recursive: bool, timeout_s: float | None = None) -
     if isinstance(result, Exception):
         raise result
     return result
+
+
+def _storable(path: str) -> bool:
+    """Whether the name can be written as text. Windows allows names that cannot."""
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def _said(notice: Notice) -> tuple[str, tuple[Notice, ...]]:
@@ -331,7 +356,10 @@ class QueueRunner:
         if not video.is_file():
             gone = VIDEO_GONE(video=str(video))
             return ItemState.FAILED, gone.message, (gone,)
-        info, _ = self._projects.create(video)
+        try:
+            info, _ = self._projects.create(video)
+        except UnknownProject as exc:
+            return ItemState.FAILED, str(exc), notices_of(exc)
         settings, ports = self._resolver(item.options, info.folder)
         job = self._submit(info.id, video, info.folder, settings, ports)
         if job is None:
@@ -478,13 +506,21 @@ class QueueRunner:
         late: list[tuple[str, Path]] = []
         deadline = time.monotonic() + PROBE_BUDGET_S
         for path, options in entries:
+            if not _storable(str(path)):
+                shown = str(path).encode("utf-8", "replace").decode("utf-8")
+                skipped.append((shown, *_said(BATCH_BAD_NAME())))
+                continue
             if not path.is_absolute() or not path.is_file():
                 skipped.append((str(path), *_said(BATCH_NOT_A_FILE())))
                 continue
             if not is_media(path):
                 skipped.append((str(path), *_said(BATCH_NOT_MEDIA())))
                 continue
-            info, _ = self._projects.create(path)
+            try:
+                info, _ = self._projects.create(path)
+            except (UnknownProject, OSError) as exc:
+                skipped.append((str(path), str(exc), notices_of(exc)))
+                continue
             probe_now = time.monotonic() < deadline
             try:
                 item = self._store.add(

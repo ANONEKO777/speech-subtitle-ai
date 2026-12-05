@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { openSeams } from "./seams.mjs";
+import { openSeams, profileSeam } from "./seams.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const EXE = process.env.VST_APP_EXE ?? resolve(here, "../src-tauri/target/release/video-subtitle-translator.exe");
@@ -66,6 +66,7 @@ export async function launch({ projects, port = Number(process.env.VST_CDP_PORT 
     env: {
       ...process.env,
       ...openSeams(shots, { ...process.env, ...env }),
+      ...profileSeam({ ...process.env, ...env }),
       ...env,
       VST_PROJECTS: projects,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
