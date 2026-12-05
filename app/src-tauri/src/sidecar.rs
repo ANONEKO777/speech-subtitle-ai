@@ -196,7 +196,11 @@ fn source(repository: Option<PathBuf>, python: Option<OsString>, resources: &Pat
 fn command<R: Runtime>(app: &AppHandle<R>) -> Result<Command, Said> {
     let resources = app.path().resource_dir().unwrap_or_default();
     let chosen = source(repository(), std::env::var_os("VST_BACKEND_PYTHON"), &resources)
-        .map_err(|missing| notice::BACKEND_MISSING.with(&[("path", &missing.to_string_lossy())]))?;
+        .map_err(|missing| {
+            // The resource folder comes in the `\\?\` spelling, which no person reads.
+            let path = missing.to_string_lossy();
+            notice::BACKEND_MISSING.with(&[("path", path.trim_start_matches(r"\\?\"))])
+        })?;
     let mut cmd = match chosen {
         Source::Packaged(p) => {
             let mut cmd = Command::new(&p.exe);
