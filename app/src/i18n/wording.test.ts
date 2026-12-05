@@ -30,6 +30,15 @@ const GB2312 = charactersOf("gbk", 0xb0a1, 0xf7fe, (byte) => byte >= 0xa1 && byt
 /** Level 1 in Shift_JIS. Level 2 holds the older forms (會, 體, 國) that a Traditional Chinese text would carry over. */
 const JIS_LEVEL_1 = charactersOf("shift_jis", 0x889f, 0x9872, (byte) => byte >= 0x40 && byte !== 0x7f && byte <= 0xfc);
 
+/**
+ * Ordinary characters the two blocks leave out. Each is the form its own readers write, so allowing it lets no
+ * wrong form through. Mainland, newer than GB 2312: 啰 and 镕 (simplified forms), the name characters 喆 玥 珺,
+ * and 焗 啫 of food and cosmetics. Japanese, added to the Jōyō list in 2010 from JIS level 2: 語彙, 付箋, 危惧,
+ * 毀損, 緻密, 籠.
+ */
+const MAINLAND_OUTSIDE_GB2312 = "啰镕喆玥珺焗啫";
+const JOYO_OUTSIDE_JIS_LEVEL_1 = "彙箋惧毀緻籠";
+
 /** Traditional forms GB 2312 also holds. */
 const TRADITIONAL_IN_GB2312 = "後";
 /** Simplified forms JIS level 1 also holds, as other Japanese words that no text of this app needs. */
@@ -38,8 +47,11 @@ const SIMPLIFIED_IN_JIS_LEVEL_1 = "机后";
 const HAN = /\p{Script=Han}/u;
 const foreign = (text: string, own: ReadonlySet<string>, borrowed: string) => [...text].filter((c) => HAN.test(c) && (!own.has(c) || borrowed.includes(c)));
 
-const notSimplified = (text: string) => foreign(text, GB2312, TRADITIONAL_IN_GB2312);
-const notJapanese = (text: string) => foreign(text, JIS_LEVEL_1, SIMPLIFIED_IN_JIS_LEVEL_1);
+const SIMPLIFIED: ReadonlySet<string> = new Set([...GB2312, ...MAINLAND_OUTSIDE_GB2312]);
+const JAPANESE: ReadonlySet<string> = new Set([...JIS_LEVEL_1, ...JOYO_OUTSIDE_JIS_LEVEL_1]);
+
+const notSimplified = (text: string) => foreign(text, SIMPLIFIED, TRADITIONAL_IN_GB2312);
+const notJapanese = (text: string) => foreign(text, JAPANESE, SIMPLIFIED_IN_JIS_LEVEL_1);
 
 /** Terms of Taiwan that mainland usage words differently, written in simplified characters (glossary: Taiwan wording). */
 const TAIWAN_ONLY = ["软体", "硬体", "档案", "资料夹", "记忆体", "显示卡", "滑鼠", "视窗", "储存", "预设", "设定", "使用者", "资讯", "连线", "影片", "程式", "介面", "伺服器"];
@@ -78,6 +90,13 @@ describe("the check itself", () => {
     expect(notJapanese("動画の設定と会議、国と学")).toEqual([]);
     expect(notJapanese("设视频个机")).toEqual(["设", "视", "频", "个", "机"]);
     expect(notJapanese("會議の國と學、体と體")).toEqual(["會", "國", "學", "體"]);
+  });
+
+  it("passes ordinary characters newer than the two blocks, and still catches the other script's forms of them", () => {
+    expect(notSimplified("啰嗦、镕铸、王喆、玥、珺、焗饭、啫喱")).toEqual([]);
+    expect(notSimplified("囉鎔語")).toEqual(["囉", "鎔", "語"]);
+    expect(notJapanese("語彙、付箋、危惧、毀損、緻密、籠")).toEqual([]);
+    expect(notJapanese("啰毁笼")).toEqual(["啰", "毁", "笼"]);
   });
 
   it("tells a Taiwan term from the mainland word", () => {
