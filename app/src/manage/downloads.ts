@@ -47,6 +47,8 @@ export function stateLabel(job: DownloadJob, t: Translate): string {
       return t("download.state.verifying");
     case "extracting":
       return t("download.state.extracting");
+    case "held":
+      return t("download.state.held");
     case "done":
       return t("download.state.done");
     case "failed":

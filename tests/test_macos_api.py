@@ -189,7 +189,10 @@ def test_fetching_what_a_mac_profile_misses_skips_the_runtime_built_on_the_machi
     assert started == [plan.asset_id for plan in runner.plans]
     assert WHISPER not in submitted
     assert "llama.cpp-b12068-macos-metal" in submitted
-    assert submitted == missing - {WHISPER}
+    fetched = {item.dest.parent.name for plan in runner.plans for item in plan.items}
+    needs = {"qwen3-forced-aligner-0.6b-q8_0", "silero-vad-ggml-v6.2.0"}
+    assert needs <= missing and needs <= fetched
+    assert submitted == missing - {WHISPER} - needs
 
 
 def fake_which(monkeypatch: pytest.MonkeyPatch, on_path: Path | str | None) -> None:

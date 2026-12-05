@@ -70,14 +70,22 @@ interface Props {
   /** The language the summary is written in. */
   readonly lang: string;
   readonly onSeek: (seconds: number) => void;
+  /** Makes the summary this language lacks. */
+  readonly onMake: () => void;
+  /** Why it cannot be made now (a job is running on the project), or null. */
+  readonly blocked: string | null;
 }
 
-export function SummaryView({ markdown, lang, onSeek }: Props) {
+export function SummaryView({ markdown, lang, onSeek, onMake, blocked }: Props) {
   const { t } = useT();
   if (markdown === null) {
     return (
       <div className="summary-empty" data-testid="summary-empty">
-        {t("summary.empty")}
+        <p>{t("summary.empty")}</p>
+        <button type="button" className="primary" data-testid="summary-make" disabled={blocked !== null} onClick={onMake}>
+          {t("summary.make")}
+        </button>
+        {blocked !== null && <p data-testid="summary-blocked">{blocked}</p>}
       </div>
     );
   }

@@ -43,7 +43,7 @@ def as_mac(monkeypatch: pytest.MonkeyPatch) -> None:
 # --- the burned subtitle names fonts of this machine ---
 
 
-def test_a_burn_on_a_mac_names_pingfang_and_arial_in_the_ass_file(
+def test_a_burn_on_a_mac_names_heiti_and_arial_in_the_ass_file(
     tmp_path: Path, as_mac: None
 ) -> None:
     cues = [Cue(1, 0, 1000, "Hello", "你好", "en")]
@@ -52,7 +52,7 @@ def test_a_burn_on_a_mac_names_pingfang_and_arial_in_the_ass_file(
     render._ass_file(tmp_path, cues, get_language("zh-TW").wrap, look, 0)  # pyright: ignore[reportPrivateUsage]
 
     ass = (tmp_path / "sub.ass").read_text(encoding="utf-8-sig")
-    assert "Style: Zh,PingFang TC," in ass
+    assert "Style: Zh,Heiti TC," in ass
     assert "Style: En,Arial," in ass
     assert "JhengHei" not in ass
 
@@ -96,7 +96,7 @@ def test_the_mac_bundle_is_signed_ad_hoc_for_apple_silicon_and_names_a_floor() -
     mac: dict[str, Any] = CONF["bundle"]["macOS"]
 
     assert mac["signingIdentity"] == "-"
-    assert mac["minimumSystemVersion"] == "13.0"
+    assert mac["minimumSystemVersion"] == "14.0"
     assert {"app", "dmg"} <= set(CONF["bundle"]["targets"])
 
 
@@ -113,20 +113,26 @@ def test_the_windows_bundle_is_what_it_was() -> None:
     assert "--bundles nsis" in ps1
 
 
-def test_the_mac_overlay_adds_only_the_backend_folder_and_turns_updater_files_off() -> None:
+def test_the_mac_overlay_adds_the_backend_and_the_programs_and_turns_updater_files_off() -> None:
     bundle = MAC_OVERLAY["bundle"]
 
     assert set(MAC_OVERLAY) == {"bundle"}
     assert bundle["createUpdaterArtifacts"] is False
-    assert bundle["resources"] == {"../../installer/build/backend/": "backend/"}
-    assert "ffmpeg" not in json.dumps(MAC_OVERLAY)
+    assert bundle["resources"] == {
+        "../../installer/build/backend/": "backend/",
+        "../../installer/build/ffmpeg/": "ffmpeg/",
+        "../../installer/build/runtimes/": "runtimes/",
+        "../../installer/THIRD_PARTY.md": None,
+        "../../installer/THIRD_PARTY-macos.md": "THIRD_PARTY.md",
+    }
 
 
 def test_the_resource_folder_the_shell_looks_in_is_the_one_the_overlay_fills() -> None:
     sidecar = (APP / "src-tauri" / "src" / "sidecar.rs").read_text(encoding="utf-8")
 
-    assert 'resources.join("backend")' in sidecar
-    assert "backend/" in MAC_OVERLAY["bundle"]["resources"].values()
+    for folder in ("backend", "ffmpeg", "runtimes"):
+        assert f'resources.join("{folder}")' in sidecar
+        assert f"{folder}/" in MAC_OVERLAY["bundle"]["resources"].values()
 
 
 @pytest.mark.parametrize("overlay", ["tauri.bundle.conf.json", "tauri.bundle.mac.conf.json"])
@@ -207,7 +213,10 @@ def test_the_build_script_builds_both_bundles_with_the_mac_overlay_and_checks_th
     assert "--bundles app,dmg" in text
     assert "--config ../installer/tauri.bundle.mac.conf.json" in text
     assert "installer/sidecar.spec" in text
-    assert "codesign --verify" in text
+    # check_bundle.py verifies the signature of the finished app, and a refusal fails the build.
+    assert 'scripts/mac/check_bundle.py" --app "$APP"' in text
+    checks = (ROOT / "scripts" / "mac" / "check_bundle.py").read_text(encoding="utf-8")
+    assert '"codesign", "--verify", "--deep", "--strict"' in checks
     assert 'BUILD="$ROOT/installer/build"' in text
 
 

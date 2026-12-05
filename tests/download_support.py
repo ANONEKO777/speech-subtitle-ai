@@ -33,6 +33,9 @@ class Origin:
         self.cuts_left = 0
         self.ignore_range = False
         self.pause_per_piece = 0.0
+        self.sending = threading.Event()
+        """Cleared, no body is sent, so a download stays unfinished until it is set again."""
+        self.sending.set()
         self.statuses: list[int] = []
         self.port = 0
 
@@ -78,6 +81,7 @@ def serve() -> Generator[Origin]:
                 origin.cuts_left -= 1
                 limit = min(limit, origin.cut_after)
             try:
+                origin.sending.wait(30)
                 for offset in range(0, limit, PIECE):
                     self.wfile.write(body[offset : min(offset + PIECE, limit)])
                     if origin.pause_per_piece:

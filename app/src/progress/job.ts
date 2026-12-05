@@ -1,6 +1,6 @@
 import { asRecord } from "../api/client";
 import { type Translate, tZhTW } from "../i18n";
-import { type Said, plainText, saidField } from "../i18n/said";
+import { type Said, plainText, saidField, saidList } from "../i18n/said";
 
 export const STEPS = ["audio", "vad", "asr", "segment", "translate", "export", "summarize"] as const;
 export type Step = (typeof STEPS)[number];
@@ -25,12 +25,24 @@ export const stepLabel = (step: Step, target: string, t: Translate = tZhTW): str
   }
 };
 
-/** The steps a run that only adds a language redoes. The speech steps are kept from the first run. */
-export const ADD_TARGET_STEPS: readonly Step[] = ["translate", "export", "summarize"];
+/** A whole run, one that translates a finished video into another language, or one that only makes the summary. */
+export type RunKind = "full" | "target" | "summary";
+
+/** The steps each kind of run does. The rest are kept from an earlier run. */
+export const RUN_STEPS: Readonly<Record<RunKind, readonly Step[]>> = {
+  full: STEPS,
+  target: ["translate", "export", "summarize"],
+  summary: ["summarize"],
+};
+
+/** What the backend says about how it runs the job, such as why it is on the CPU. */
+interface Warned {
+  readonly warnings?: readonly Said[];
+}
 
 export type JobView =
-  | { readonly kind: "waiting" }
-  | { readonly kind: "running"; readonly step: Step | null; readonly stepFraction: number; readonly overall: number }
+  | ({ readonly kind: "waiting" } & Warned)
+  | ({ readonly kind: "running"; readonly step: Step | null; readonly stepFraction: number; readonly overall: number } & Warned)
   | { readonly kind: "done"; readonly edits: EditsReport }
   /** `disconnected` is set when the event stream dropped: the window says so in its own language. */
   | { readonly kind: "failed"; readonly error: Said; readonly disconnected?: true }
@@ -44,17 +56,23 @@ export interface EditsReport {
 
 export const WAITING: JobView = { kind: "waiting" };
 
+const carried = (view: JobView): Warned => ("warnings" in view && view.warnings ? { warnings: view.warnings } : {});
+
 const isStep = (value: unknown): value is Step => STEPS.some((s) => s === value);
 
 /** Folds one SSE event, or the local `disconnected` event, into the job view. Unknown events leave it unchanged. */
 export function reduceJob(view: JobView, event: string, data: unknown): JobView {
   const o = asRecord(data);
   switch (event) {
+    case "status": {
+      const warnings = o ? saidList(o, "warnings") : [];
+      return warnings.length > 0 && (view.kind === "waiting" || view.kind === "running") ? { ...view, warnings } : view;
+    }
     case "progress": {
       const step = isStep(o?.["step"]) ? o["step"] : null;
       const fraction = typeof o?.["fraction"] === "number" ? o["fraction"] : 0;
       const overall = typeof o?.["overall"] === "number" ? o["overall"] : 0;
-      return { kind: "running", step, stepFraction: fraction, overall };
+      return { kind: "running", step, stepFraction: fraction, overall, ...carried(view) };
     }
     case "done": {
       const report = asRecord(o?.["report"]);

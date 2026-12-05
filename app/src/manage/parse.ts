@@ -18,6 +18,7 @@ import type {
   ProfileView,
   SelfTest,
   SettingsView,
+  Setup,
   StageResult,
   UpdateItem,
   UpdateReport,
@@ -43,7 +44,7 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], what: string): T
 
 const STATES = ["not_installed", "partial", "installing", "installed"] as const;
 const SHA = ["verified", "unchecked", "corrupt", "not_installed"] as const;
-const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "done", "failed", "cancelled"];
+const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "held", "done", "failed", "cancelled"];
 const SOURCES: readonly LlmSource[] = ["builtin", "ollama", "cloud"];
 
 export function parseAsset(raw: unknown): Asset {
@@ -68,6 +69,7 @@ export function parseAsset(raw: unknown): Asset {
     licenseUrl: str(o, "license_url"),
     localBuild: bool(o, "local_build"),
     foundOutsideRuntimes: bool(o, "found_outside_runtimes"),
+    bundled: bool(o, "bundled"),
   };
 }
 
@@ -105,6 +107,7 @@ function parseHardware(raw: unknown): Hardware {
     platform: str(o, "platform"),
     chip: strOrNull(o, "chip"),
     gpuName: strOrNull(o, "gpu_name"),
+    ...(o["gpu_probe_failed"] === true ? { gpuUnchecked: true } : {}),
     vramMib: numOrNull(o, "vram_mib"),
     driverVersion: strOrNull(o, "driver_version"),
     ramMib: numOrNull(o, "ram_mib"),
@@ -116,6 +119,11 @@ const missing = (raw: unknown): MissingAsset => {
   const o = rec(raw);
   return { id: str(o, "id"), type: str(o, "type"), sizeBytes: num(o, "size_bytes"), localBuild: bool(o, "local_build") };
 };
+
+export function parseSetup(raw: unknown): Setup {
+  const o = rec(raw);
+  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
+}
 
 function parseOption(raw: unknown): ProfileOption {
   const o = rec(raw);
@@ -228,6 +236,9 @@ export const parseUpdates = (raw: unknown): UpdateReport => {
   const o = rec(raw);
   return { message: saidField(o, "message"), items: list(o["items"]).map(updateItem) };
 };
+
+/** Whether this build of the app carries its own FFmpeg. Only the Mac app says so; no flag means no. */
+export const parseFfmpegInApp = (raw: unknown): boolean => bool(rec(raw), "ffmpeg_in_app");
 
 export const parseLicenses = (raw: unknown): LicenseEntry[] =>
   list(rec(raw)["licenses"]).map((item) => {

@@ -250,6 +250,13 @@
       "path": "text"
     }
   },
+  "download.unpackHeld": {
+    "english": "Windows would not move the unpacked program to {target} for {seconds} seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more.",
+    "params": {
+      "target": "text",
+      "seconds": "text"
+    }
+  },
   "download.unsafeLink": {
     "english": "unsafe link in archive: {name} -> {target}",
     "params": {
@@ -340,13 +347,6 @@
       "path": "text"
     }
   },
-  "engine.nonAsciiPath": {
-    "english": "{engine} cannot open a path with non-ASCII characters: {path}",
-    "params": {
-      "engine": "text",
-      "path": "text"
-    }
-  },
   "engine.outputMissing": {
     "english": "engine output {file} was not written: {error}",
     "params": {
@@ -386,6 +386,13 @@
     "params": {
       "engine": "text",
       "seconds": "text"
+    }
+  },
+  "engine.unopenablePath": {
+    "english": "{engine} cannot open this file; rename it and its folders using only English letters, digits and spaces: {path}",
+    "params": {
+      "engine": "text",
+      "path": "text"
     }
   },
   "fonts.missingGlyphs": {
@@ -903,6 +910,10 @@
     "english": "Stages:        run one after the other; the ASR exits before the LLM loads",
     "params": {}
   },
+  "profile.why.gpuProbeFailed": {
+    "english": "Why:           The graphics card could not be checked (nvidia-smi did not answer), so GPU runtimes are not used.",
+    "params": {}
+  },
   "profile.why.memoryFits": {
     "english": "Why:           This profile was chosen by the Mac's unified memory size, not by a measurement.",
     "params": {}
@@ -1005,6 +1016,10 @@
     "english": "The ffmpeg on this Mac has no usable H.264 encoder, so the subtitles can't be burned into the video. In Terminal, run brew install ffmpeg to install the full ffmpeg, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "params": {}
   },
+  "render.noH264MacBundled": {
+    "english": "This Mac's H.264 encoder (VideoToolbox) didn't start, so the subtitles can't be burned into the video. Restart the Mac and try again. If it still fails, update macOS. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "params": {}
+  },
   "render.noH264Windows": {
     "english": "Windows on this computer has no H.264 encoder, so the subtitles can't be burned into the video. In \"Settings > System > Optional features\", install \"Media Feature Pack\" (only Windows N and KN editions need it), or run Windows Update, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "params": {}
@@ -1084,6 +1099,10 @@
       "files": "list"
     }
   },
+  "run.gpuUnchecked": {
+    "english": "The graphics card could not be checked (nvidia-smi did not answer), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again.",
+    "params": {}
+  },
   "run.inputIsOutput": {
     "english": "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another project folder.",
     "params": {
@@ -1097,6 +1116,12 @@
       "program": "text",
       "where": "text",
       "folder": "text"
+    }
+  },
+  "runtime.insideTheApp": {
+    "english": "The app didn't delete {program}: it came inside the app and is removed only with the app.",
+    "params": {
+      "program": "text"
     }
   },
   "runtime.localBuild": {
@@ -1266,6 +1291,18 @@
       "error": "text"
     }
   },
+  "service.diskFull": {
+    "english": "The disk is full, so this was not finished. Free some space on the disk, then try again. ({error})",
+    "params": {
+      "error": "text"
+    }
+  },
+  "service.operationFailed": {
+    "english": "The computer could not carry out a file or system operation, so this was not finished: {error}",
+    "params": {
+      "error": "text"
+    }
+  },
   "settings.cloudConsent": {
     "english": "cloud_consent must be true to use a cloud LLM. A cloud LLM receives your transcript text, glossary and the summary prompt over the internet. The content of your video leaves this machine and is handled under the provider's terms. Local models never send it anywhere.",
     "params": {}
@@ -1386,6 +1423,13 @@
       "context": "text"
     }
   },
+  "switch.gpuUnchecked": {
+    "english": "The graphics card could not be checked, so it is not known whether this machine has the {need} MiB of VRAM that “{profile}” needs. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "params": {
+      "profile": "word",
+      "need": "text"
+    }
+  },
   "switch.lowMemory": {
     "english": "This machine has {have} MiB of memory; “{profile}” needs {need} MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
     "params": {
@@ -1442,6 +1486,10 @@
     "params": {
       "assets": "list"
     }
+  },
+  "updates.inTheApp": {
+    "english": "came inside the app, so it has no update check of its own; a newer version of the app brings a newer one",
+    "params": {}
   },
   "updates.itemCheckFailed": {
     "english": "installed, but its last check failed; verify or re-download it to compare with registry version {version}",

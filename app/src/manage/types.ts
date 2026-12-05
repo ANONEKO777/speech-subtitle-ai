@@ -39,6 +39,8 @@ export interface Asset {
   readonly localBuild: boolean;
   /** A local build found on PATH or in Homebrew: `path` says where. The app does not own it and refuses to delete it. */
   readonly foundOutsideRuntimes: boolean;
+  /** A program that came inside the app: nothing to download, build or delete. */
+  readonly bundled: boolean;
 }
 
 export interface Inventory {
@@ -49,7 +51,8 @@ export interface Inventory {
   readonly assets: readonly Asset[];
 }
 
-export type JobState = "queued" | "downloading" | "verifying" | "extracting" | "done" | "failed" | "cancelled";
+/** `held`: unpacking waits for another program to let go of the unpacked files. */
+export type JobState = "queued" | "downloading" | "verifying" | "extracting" | "held" | "done" | "failed" | "cancelled";
 
 export interface JobFailure {
   readonly kind: string;
@@ -75,6 +78,8 @@ export interface Hardware {
   /** The Apple chip's name ("Apple M3 Pro"); null on a PC. */
   readonly chip: string | null;
   readonly gpuName: string | null;
+  /** nvidia-smi gave no answer, so a missing card here says nothing about the machine. */
+  readonly gpuUnchecked?: boolean;
   readonly vramMib: number | null;
   readonly driverVersion: string | null;
   readonly ramMib: number | null;
@@ -87,6 +92,13 @@ export interface MissingAsset {
   readonly sizeBytes: number;
   /** Built on this machine by a script, so there is nothing to download (`sizeBytes` is 0). */
   readonly localBuild: boolean;
+}
+
+/** What the active profile still lacks to run a job with the saved settings. Nothing missing means set up. */
+export interface Setup {
+  readonly profile: ProfileId;
+  readonly missing: readonly MissingAsset[];
+  readonly downloadBytes: number;
 }
 
 export interface ProfileOption {

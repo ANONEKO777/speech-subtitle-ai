@@ -11,10 +11,11 @@ import argparse
 import asyncio
 import os
 import socket
+import sqlite3
 import sys
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import uvicorn
@@ -36,7 +37,7 @@ from backend.api import (
 )
 from backend.api import problems as problems_api
 from backend.api.auth import Guard, GuardConfig, app_origins, local_hosts, new_token
-from backend.api.deps import locked_path_response, noticed_http_error
+from backend.api.deps import noticed_http_error, os_error_response
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
 from backend.core.damaged import ProblemLog
@@ -44,6 +45,7 @@ from backend.core.data_lock import DataFolderLock, DataFolderUnusable
 from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
 from backend.core.notices import (
     KEY_FOR_OTHER_ADDRESS,
+    RUN_GPU_UNCHECKED,
     SAVED_KEY_UNREADABLE,
     notice_lines,
     noticed,
@@ -56,8 +58,8 @@ from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
 from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
-from backend.engines.base import clear_abandoned_work
-from backend.manager.active import runs_on_cpu
+from backend.engines.paths import clear_abandoned_work
+from backend.manager.active import Compute, compute_for
 from backend.manager.context import ManagerContext, build_context
 from backend.manager.detect import Detector, real_detector
 from backend.manager.platforms import check_platform
@@ -113,9 +115,10 @@ def default_resolver(user_data: Path) -> Resolver:
         llm, llm_model, llm_key = options.llm, options.llm_model, ""
         if options.llm == QWEN3_8B and options.llm_model is None:
             llm, llm_model, llm_key = _configured_llm(user_data)
+        compute = Compute(True) if options.cpu else compute_for(user_data)
         request = r.Request(
             engine=options.engine,
-            cpu=options.cpu or runs_on_cpu(user_data),
+            cpu=compute.cpu,
             llm=llm,
             llm_model=llm_model,
             llm_key=llm_key,
@@ -127,9 +130,12 @@ def default_resolver(user_data: Path) -> Resolver:
             source_lang=options.source_lang,
         )
         try:
-            return r.resolve(request, folder)
+            settings, ports = r.resolve(request, folder)
         except (r.SettingsError, ValueError) as exc:
             raise OptionsError(str(exc)) from exc
+        if compute.unchecked_gpu:
+            ports = replace(ports, warnings=(RUN_GPU_UNCHECKED(),))
+        return settings, ports
 
     return resolve_options
 
@@ -175,7 +181,8 @@ def create_app(config: AppConfig) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
-    app.add_exception_handler(OSError, locked_path_response)
+    app.add_exception_handler(OSError, os_error_response)
+    app.add_exception_handler(sqlite3.Error, os_error_response)
     app.add_exception_handler(StarletteHTTPException, noticed_http_error)
     app.state.manager = config.manager or build_context(config.user_data)
     app.state.detector = config.detector or real_detector(app.state.manager, config.user_data)

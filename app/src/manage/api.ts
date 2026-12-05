@@ -4,6 +4,7 @@ import type { UiLanguage } from "../i18n/locale";
 import {
   parseInventory,
   parseJob,
+  parseFfmpegInApp,
   parseLicenses,
   parseLlmTest,
   parseMove,
@@ -11,9 +12,10 @@ import {
   parseProfileView,
   parseSelfTest,
   parseSettings,
+  parseSetup,
   parseUpdates,
 } from "./parse";
-import type { Asset, DownloadJob, Inventory, LlmSource, ProfileId } from "./types";
+import type { Asset, DownloadJob, Inventory, LlmSource, ProfileId, Setup } from "./types";
 import { type Said, said, saidField, saidList } from "../i18n/said";
 
 const seg = encodeURIComponent;
@@ -27,18 +29,13 @@ export const fetchSettings = async (b: Backend) => parseSettings(await call(b, "
 export const fetchProblems = async (b: Backend) => parseProblems(await call(b, "/api/problems"));
 export const dismissProblems = async (b: Backend) => parseProblems(await post(b, "/api/problems/dismiss"));
 export const fetchLicenses = async (b: Backend) => parseLicenses(await call(b, "/api/licenses"));
+export const fetchFfmpegInApp = async (b: Backend) => parseFfmpegInApp(await call(b, "/api/licenses"));
 export const fetchLastSelfTest = async (b: Backend) => parseSelfTest(await call(b, "/api/runtimes/selftest"));
 export const runSelfTest = async (b: Backend) => parseSelfTest(await post(b, "/api/runtimes/selftest"));
 export const checkUpdates = async (b: Backend) => parseUpdates(await post(b, "/api/updates/check"));
 
-/** The kind and install state of every model. Cheap: no hardware probe, so the app can ask at start. */
-export async function fetchModelStates(b: Backend): Promise<{ kind: string; state: string }[]> {
-  const models = asRecord(await call(b, "/api/registry"))?.["models"];
-  return (Array.isArray(models) ? models : []).flatMap((m) => {
-    const o = asRecord(m);
-    return typeof o?.["kind"] === "string" && typeof o["state"] === "string" ? [{ kind: o["kind"], state: o["state"] }] : [];
-  });
-}
+/** What the active profile still lacks. One hardware probe, so the app can ask at start. */
+export const fetchSetup = async (b: Backend): Promise<Setup> => parseSetup(await call(b, "/api/setup"));
 
 export async function fetchDownloads(b: Backend): Promise<DownloadJob[]> {
   const body = await call(b, "/api/downloads");

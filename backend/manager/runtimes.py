@@ -3,9 +3,12 @@ from __future__ import annotations
 import os
 import shutil
 import uuid
+from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from backend.core.audio import HOMEBREW_DIRS
+from backend.core.bundle import bundled_runtime_program
 from backend.core.notices import ADD_ON, LOCAL_BUILD, Notice, noticed
 from backend.manager.download import Item, Plan, old_of, part_of, recover_swap, staging_of
 from backend.manager.registry import Registry, Runtime
@@ -29,27 +32,42 @@ def local_build_notice(runtime: Runtime, storage: Storage) -> Notice:
     )
 
 
-def _find_local_build(runtime: Runtime, storage: Storage) -> Path | None:
-    """The program of a runtime built on the machine: in its runtimes folder first, then on
-    PATH, then in the Homebrew folders."""
+class Origin(StrEnum):
+    """Whose a program with no published download is. Only an `OWN` one may be deleted."""
+
+    OWN = "own"
+    """In the app's runtimes folder, where the build script puts it."""
+    BUNDLED = "bundled"
+    """Inside the packaged app."""
+    SYSTEM = "system"
+    """On PATH or in a Homebrew folder."""
+
+
+@dataclass(frozen=True, slots=True)
+class LocalProgram:
+    path: Path
+    origin: Origin
+
+
+def _find_local_build(runtime: Runtime, storage: Storage) -> LocalProgram | None:
+    """The program of a runtime nobody publishes a download of: the one built into the runtimes
+    folder first (somebody built it on purpose), then the one inside the app, then one on PATH,
+    then one in the Homebrew folders."""
     assert runtime.executable is not None
     own = storage.runtime_dir(runtime) / runtime.executable
     if own.is_file():
-        return own
+        return LocalProgram(own, Origin.OWN)
+    inside = bundled_runtime_program(runtime.id, runtime.executable)
+    if inside is not None:
+        return LocalProgram(inside, Origin.BUNDLED)
     name = Path(runtime.executable).name
     found = shutil.which(name) or shutil.which(name, path=os.pathsep.join(HOMEBREW_DIRS))
-    return Path(found) if found else None
+    return LocalProgram(Path(found), Origin.SYSTEM) if found else None
 
 
-def found_outside_runtimes(runtime: Runtime, storage: Storage) -> Path | None:
-    """Where a built-on-the-machine program was found when that is not its own runtimes folder
-    (PATH or Homebrew). The app does not own that file and never deletes it."""
-    if not runtime.is_local_build:
-        return None
-    found = _find_local_build(runtime, storage)
-    if found is None or found.is_relative_to(storage.runtime_dir(runtime)):
-        return None
-    return found
+def local_program(runtime: Runtime, storage: Storage) -> LocalProgram | None:
+    """`_find_local_build` for a runtime that is built on the machine, None for a download."""
+    return _find_local_build(runtime, storage) if runtime.is_local_build else None
 
 
 def program_of(runtime: Runtime, storage: Storage) -> Path:
@@ -58,7 +76,7 @@ def program_of(runtime: Runtime, storage: Storage) -> Path:
     if runtime.is_local_build:
         found = _find_local_build(runtime, storage)
         if found is not None:
-            return found
+            return found.path
     return storage.runtime_dir(runtime) / (runtime.executable or "")
 
 
@@ -102,7 +120,8 @@ def runtime_executable(runtime_id: str, registry: Registry, storage: Storage) ->
     if runtime.executable is None:
         return None
     if runtime.is_local_build:
-        return _find_local_build(runtime, storage)
+        found = _find_local_build(runtime, storage)
+        return found.path if found else None
     recover_runtime(runtime, storage)
     path = storage.runtime_dir(runtime) / runtime.executable
     return path if path.is_file() else None

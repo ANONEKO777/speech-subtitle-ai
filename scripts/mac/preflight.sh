@@ -68,9 +68,10 @@ echo "sw_vers:"
 echo "$sw_vers_text" | sed 's/^/  /'
 macos_version="$(echo "$sw_vers_text" | sed -n 's/^ProductVersion:[[:space:]]*//p' | first_line)"
 macos_major="${macos_version%%.*}"
+macos_old="macOS 版本太舊（${macos_version}）：app 需要 macOS 14.0 或更新"
 case "$macos_major" in
   '' | *[!0-9]*) problem "讀不到 macOS 版本：請把上面 sw_vers 的輸出貼回來" ;;
-  *) [ "$macos_major" -ge 13 ] || problem "macOS 版本太舊（${macos_version}）：預先編好的 llama.cpp 與 CrispASR 需要 macOS 13 或更新" ;;
+  *) [ "$macos_major" -ge 14 ] || problem "$macos_old" ;;
 esac
 
 mem_bytes="$(sysctl -n hw.memsize 2>/dev/null)"

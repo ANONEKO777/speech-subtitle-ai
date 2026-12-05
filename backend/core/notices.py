@@ -109,6 +109,11 @@ FOUND_ELSEWHERE = _template(
     where="text",
     folder="text",
 )
+INSIDE_THE_APP = _template(
+    "runtime.insideTheApp",
+    "The app didn't delete {program}: it came inside the app and is removed only with the app.",
+    program="text",
+)
 NO_JAPANESE_FONT = _template(
     "fonts.noJapaneseWindows",
     "This computer has no font that can show Japanese subtitles (tried {fonts}), so burned-in "
@@ -162,6 +167,12 @@ NO_H264_MACOS = _template(
     "the video. In Terminal, run brew install ffmpeg to install the full ffmpeg, then try "
     "again. " + _SUBTITLE_FILES_FINE,
 )
+NO_H264_MAC_BUNDLED = _template(
+    "render.noH264MacBundled",
+    "This Mac's H.264 encoder (VideoToolbox) didn't start, so the subtitles can't be burned into "
+    "the video. Restart the Mac and try again. If it still fails, update macOS. "
+    + _SUBTITLE_FILES_FINE,
+)
 UNSUPPORTED_PLATFORM = _template(
     "platform.unsupported",
     "This app runs only on Windows (64-bit) and on Macs with Apple silicon (M1 or later). This "
@@ -203,6 +214,11 @@ def _why(code: str, reason: str) -> Template:
 
 WHY_VRAM_FITS = _why("vramFits", "The GPU has enough VRAM for this profile.")
 WHY_NO_NVIDIA_GPU = _why("noNvidiaGpu", "No NVIDIA GPU was found, so GPU runtimes are not used.")
+WHY_GPU_PROBE_FAILED = _why(
+    "gpuProbeFailed",
+    "The graphics card could not be checked (nvidia-smi did not answer), so GPU runtimes are "
+    "not used.",
+)
 WHY_VRAM_UNKNOWN = _why("vramUnknown", "An NVIDIA GPU was found but its VRAM could not be read.")
 WHY_VRAM_TOO_SMALL = _why(
     "vramTooSmall", "The GPU has less VRAM than the smallest GPU profile needs."
@@ -363,6 +379,11 @@ LOCAL_BUILD_ELSEWHERE_UNTRACKED = _template(
     "found on your PATH or in a Homebrew folder, not built by the app, so the app does not track "
     "its version",
 )
+PROGRAM_IN_APP_UNTRACKED = _template(
+    "updates.inTheApp",
+    "came inside the app, so it has no update check of its own; a newer version of the app brings "
+    "a newer one",
+)
 ITEM_MATCHES_REMOTE = _template(
     "updates.itemMatchesRemote",
     "registry version {version} installed, remote registry {url} agrees",
@@ -438,6 +459,15 @@ LOCKED_WHILE_MOVING = _template(
 )
 LOCKED_SOMEWHERE = _template(
     "download.lockedUnknown", "a file or folder of the runtime or model" + _IS_LOCKED
+)
+UNPACK_HELD = _template(
+    "download.unpackHeld",
+    "Windows would not move the unpacked program to {target} for {seconds} seconds, because "
+    "another program, such as a virus scanner, still had one of the new files open. Wait a "
+    "minute, then download it again. The downloaded file is kept, so it is not fetched twice. "
+    "If it fails again, restart the computer and download it once more.",
+    target="text",
+    seconds="text",
 )
 READ_ONLY = _template(
     "download.readOnly",
@@ -560,9 +590,10 @@ ENGINE_FILE_MISSING: Mapping[str, Template] = MappingProxyType(
     }
 )  # fmt: skip
 """By the name of the file in `SubprocessEngine.required_files`."""
-ENGINE_NON_ASCII_PATH = _template(
-    "engine.nonAsciiPath",
-    "{engine} cannot open a path with non-ASCII characters: {path}",
+ENGINE_UNOPENABLE_PATH = _template(
+    "engine.unopenablePath",
+    "{engine} cannot open this file; rename it and its folders using only English letters, "
+    "digits and spaces: {path}",
     engine="text",
     path="text",
 )
@@ -1144,6 +1175,35 @@ NOTHING_TO_UPDATE = _template(
 VERIFY_STOPPED = _template("manage.verifyStopped", "verification stopped")
 STORAGE_CANNOT_READ = _template(
     "storage.cannotRead", "cannot read {path}: {error}", path="text", error="text"
+)
+
+# F5, an operation the system did not finish (`api/deps.py`).
+SERVICE_DISK_FULL = _template(
+    "service.diskFull",
+    "The disk is full, so this was not finished. Free some space on the disk, then try again. "
+    "({error})",
+    error="text",
+)
+SERVICE_SYSTEM_FAILED = _template(
+    "service.operationFailed",
+    "The computer could not carry out a file or system operation, so this was not finished: "
+    "{error}",
+    error="text",
+)
+# F5, nvidia-smi gave no answer (`manager/hardware.py`): a job that runs on the CPU for that
+# reason (`main.py`), and a switch to a GPU profile (`manager/switch.py`).
+RUN_GPU_UNCHECKED = _template(
+    "run.gpuUnchecked",
+    "The graphics card could not be checked (nvidia-smi did not answer), so this video is "
+    "processed on the CPU, which is much slower. To try the graphics card again, cancel this "
+    "video and start it again.",
+)
+SWITCH_GPU_UNCHECKED = _template(
+    "switch.gpuUnchecked",
+    "The graphics card could not be checked, so it is not known whether this machine has the "
+    "{need} MiB of VRAM that “{profile}” needs. " + _FALLS_BACK,
+    profile="word",
+    need="text",
 )
 
 _NOTICE = "_notice"

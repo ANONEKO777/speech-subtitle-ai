@@ -246,6 +246,7 @@ _GPU_PROFILES_LARGEST_FIRST = tuple(
 class Cause(StrEnum):
     VRAM_FITS = "vram-fits"
     NO_NVIDIA_GPU = "no-nvidia-gpu"
+    GPU_PROBE_FAILED = "gpu-probe-failed"
     VRAM_UNKNOWN = "vram-unknown"
     VRAM_TOO_SMALL = "vram-too-small"
     USER_CHOICE = "user-choice"
@@ -282,10 +283,14 @@ class Assets:
     runtimes: tuple[str, ...]
 
 
-def required_assets(selection: Selection) -> Assets:
-    stages = [selection.profile.asr, selection.profile.llm]
+def required_assets(selection: Selection, *, local_llm: bool = True) -> Assets:
+    """What the selection runs. `local_llm` is False when translation goes to a server outside
+    the app, which leaves the built-in model and its program out."""
+    stages = [selection.profile.asr]
     if selection.asr_fallback is not None:
-        stages.insert(1, selection.asr_fallback)
+        stages.append(selection.asr_fallback)
+    if local_llm:
+        stages.append(selection.profile.llm)
     models = dict.fromkeys([VAD_MODEL, *(stage.model for stage in stages)])
     runtimes = dict.fromkeys(stage.runtime for stage in stages)
     return Assets(tuple(models), tuple(runtimes))
@@ -316,7 +321,8 @@ def select(hardware: Hardware, registry: Registry) -> Selection:
     if hardware.platform == MACOS_ARM64:
         return _select_apple(hardware, registry)
     if hardware.gpu_name is None:
-        return _cpu(hardware, Cause.NO_NVIDIA_GPU)
+        failed = hardware.gpu_probe_failed
+        return _cpu(hardware, Cause.GPU_PROBE_FAILED if failed else Cause.NO_NVIDIA_GPU)
     if hardware.vram_mib is None:
         return _cpu(hardware, Cause.VRAM_UNKNOWN)
     vram_mib = hardware.vram_mib
@@ -389,6 +395,7 @@ _REASONS: Mapping[Cause, notices.Template] = MappingProxyType(
     {
         Cause.VRAM_FITS: notices.WHY_VRAM_FITS,
         Cause.NO_NVIDIA_GPU: notices.WHY_NO_NVIDIA_GPU,
+        Cause.GPU_PROBE_FAILED: notices.WHY_GPU_PROBE_FAILED,
         Cause.VRAM_UNKNOWN: notices.WHY_VRAM_UNKNOWN,
         Cause.VRAM_TOO_SMALL: notices.WHY_VRAM_TOO_SMALL,
         Cause.USER_CHOICE: notices.WHY_USER_CHOICE,

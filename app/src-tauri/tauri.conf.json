@@ -50,10 +50,11 @@
       "../../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
       "../../installer/THIRD_PARTY.md": "THIRD_PARTY.md",
       "../../LICENSE": "LICENSE",
-      "../../installer/LICENSE-whisper.cpp.txt": "licenses/LICENSE-whisper.cpp.txt"
+      "../../installer/LICENSE-whisper.cpp.txt": "licenses/LICENSE-whisper.cpp.txt",
+      "../../installer/LICENSES-backend-libraries.txt": "licenses/LICENSES-backend-libraries.txt"
     },
     "macOS": {
-      "minimumSystemVersion": "13.0",
+      "minimumSystemVersion": "14.0",
       "signingIdentity": "-"
     },
     "windows": {

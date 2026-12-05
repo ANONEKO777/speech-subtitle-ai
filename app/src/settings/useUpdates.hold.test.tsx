@@ -21,6 +21,10 @@ const BACKEND = { port: 1, token: "t" } as never;
 const UNSURE_ZH = "無法確認後端是否還有工作在進行，所以這次沒有安裝。請再按一次，會重新確認。";
 const UNSURE_EN = "Couldn't tell whether work is still running, so the update was not installed. Click again to check once more.";
 
+/* Some cases wait through two real polls, more than 4 s of the default limit of 5. A case that runs out of time keeps its
+   act() open, and every case after it then renders nothing. */
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(update.updateBuildInfo).mockResolvedValue({ supported: true, current: "0.1.0" });

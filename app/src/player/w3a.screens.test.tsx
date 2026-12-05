@@ -117,6 +117,9 @@ const playerProps = (over: Partial<PlayerProps> = {}): PlayerProps => ({
   addable,
   onAddTarget: () => undefined,
   addBlocked: null,
+  openTab: "cues",
+  onMakeSummary: () => undefined,
+  summaryBlocked: null,
   failures: { failed: [2, 3], english: [3] },
   loaded: { cues, editedIds: [1] },
   notice: null,
@@ -153,6 +156,8 @@ const libraryProps = (items: readonly LibraryItem[], queue = { ids: [] as string
   onEnqueue: () => undefined,
   onDequeue: () => undefined,
   onQueueAll: () => undefined,
+  unfinished: [],
+  onResume: () => undefined,
 });
 
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));

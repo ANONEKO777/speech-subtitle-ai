@@ -15,7 +15,7 @@ import pytest
 from manage_support import Rig
 from notice_scenarios_w4b import collect
 
-from backend.api.deps import locked_path_response
+from backend.api.deps import os_error_response
 from backend.core import notices
 from backend.core.notices import noticed, notices_of, to_json
 from backend.core.source_langs import MIXED, SOURCES
@@ -27,6 +27,7 @@ FIXTURE = ROOT / "app/src/i18n/notices.w4b.fixture.json"
 
 REWORDED = {
     "batch.crashed": 'said "queue" where the window says "batch"',
+    "engine.unopenablePath": "refused every non-ASCII path and did not say what to do",
     **{
         f"selftest.exitsSilently.{part}": "left a colon with nothing after it"
         for part in ("message", "stage0", "stage1")
@@ -110,7 +111,7 @@ def test_a_failed_download_sends_the_notices_of_its_failure(rig: Rig) -> None:
 
 
 def test_a_locked_file_answers_a_409_with_the_notice_beside_it() -> None:
-    reply = locked_path_response(cast("Any", None), PermissionError(13, "denied", "C:/m/a.bin"))
+    reply = os_error_response(cast("Any", None), PermissionError(13, "denied", "C:/m/a.bin"))
     body = json.loads(bytes(reply.body))
 
     assert reply.status_code == 409

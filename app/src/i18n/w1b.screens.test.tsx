@@ -42,9 +42,10 @@ vi.mock("../api/backend", () => ({
 }));
 vi.mock("../manage/api", async (orig) => ({
   ...(await orig<typeof import("../manage/api")>()),
-  fetchModelStates: () => Promise.resolve([]),
+  fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing: [], downloadBytes: 0 }),
   fetchSettings: () => Promise.resolve({ uiLanguage: mocks.uiLanguage }),
   fetchLicenses: () => Promise.resolve(licenses),
+  fetchFfmpegInApp: () => Promise.resolve(false),
   openUrl: () => Promise.resolve(),
   saveUiLanguage: () => Promise.resolve(),
 }));

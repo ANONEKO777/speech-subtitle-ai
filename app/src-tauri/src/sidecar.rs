@@ -3,8 +3,8 @@
 //!
 //! A build made with an installer overlay (see `build.rs`) runs the packaged backend
 //! (`backend/vst-backend.exe` in the resource folder, or `backend/vst-backend` on a Mac) with the
-//! bundled FFmpeg. A developer build, from `tauri dev` or `tauri build` without an overlay, runs it
-//! from the repository's virtual environment.
+//! bundled FFmpeg, and on a Mac the bundled whisper-cli. A developer build, from `tauri dev` or
+//! `tauri build` without an overlay, runs it from the repository's virtual environment.
 
 use serde::Serialize;
 use std::ffi::OsString;
@@ -169,11 +169,18 @@ fn repository() -> Option<PathBuf> {
 struct Packaged {
     exe: PathBuf,
     ffmpeg: PathBuf,
+    /// The resource folder, when it also carries programs the backend would otherwise have to
+    /// find on the machine (`runtimes/`, which only the Mac app has).
+    programs: Option<PathBuf>,
 }
 
 fn packaged_in(resources: &Path) -> Option<Packaged> {
     let exe = resources.join("backend").join(platform::here::packaged_backend());
-    exe.is_file().then(|| Packaged { exe, ffmpeg: resources.join("ffmpeg") })
+    exe.is_file().then(|| Packaged {
+        exe,
+        ffmpeg: resources.join("ffmpeg"),
+        programs: resources.join("runtimes").is_dir().then(|| resources.to_path_buf()),
+    })
 }
 
 /// What runs the backend.
@@ -197,6 +204,22 @@ fn source(repository: Option<PathBuf>, python: Option<OsString>, resources: &Pat
     Ok(Source::Repository { python, root })
 }
 
+/// The packaged backend, told where its FFmpeg and the other programs inside the app are. A
+/// variable the person already set (`set`) is left as it is.
+fn packaged_command(p: &Packaged, set: impl Fn(&str) -> bool) -> Command {
+    let mut cmd = Command::new(&p.exe);
+    if let Some(dir) = p.exe.parent() {
+        cmd.current_dir(dir);
+    }
+    let folders = [("VST_FFMPEG_DIR", Some(&p.ffmpeg)), ("VST_BUNDLE_DIR", p.programs.as_ref())];
+    for (name, folder) in folders {
+        if let Some(folder) = folder.filter(|_| !set(name)) {
+            cmd.env(name, folder);
+        }
+    }
+    cmd
+}
+
 fn command<R: Runtime>(app: &AppHandle<R>) -> Result<Command, Said> {
     let resources = app.path().resource_dir().unwrap_or_default();
     let chosen = source(repository(), std::env::var_os("VST_BACKEND_PYTHON"), &resources)
@@ -206,16 +229,7 @@ fn command<R: Runtime>(app: &AppHandle<R>) -> Result<Command, Said> {
             notice::BACKEND_MISSING.with(&[("path", path.trim_start_matches(r"\\?\"))])
         })?;
     let mut cmd = match chosen {
-        Source::Packaged(p) => {
-            let mut cmd = Command::new(&p.exe);
-            if let Some(dir) = p.exe.parent() {
-                cmd.current_dir(dir);
-            }
-            if std::env::var_os("VST_FFMPEG_DIR").is_none() {
-                cmd.env("VST_FFMPEG_DIR", &p.ffmpeg);
-            }
-            cmd
-        }
+        Source::Packaged(p) => packaged_command(&p, |name| std::env::var_os(name).is_some()),
         Source::Repository { python, root } => {
             let mut cmd = Command::new(python);
             cmd.args(["-m", "backend.main"]).current_dir(root);
@@ -996,7 +1010,52 @@ mod tests {
         std::fs::remove_dir_all(&resources).unwrap();
 
         let exe = resources.join("backend").join(platform::here::packaged_backend());
-        assert_eq!(chosen, Ok(Source::Packaged(Packaged { exe, ffmpeg: resources.join("ffmpeg") })));
+        assert_eq!(chosen, Ok(Source::Packaged(Packaged { exe, ffmpeg: resources.join("ffmpeg"), programs: None })));
+    }
+
+    #[test]
+    fn a_resource_folder_with_runtimes_is_named_to_the_backend_as_carrying_programs() {
+        let resources = std::env::temp_dir().join(format!("vst-carries-{}", std::process::id()));
+        std::fs::create_dir_all(resources.join("backend")).unwrap();
+        std::fs::create_dir_all(resources.join("runtimes")).unwrap();
+        std::fs::write(resources.join("backend").join(platform::here::packaged_backend()), b"x").unwrap();
+
+        let found = packaged_in(&resources).unwrap();
+        std::fs::remove_dir_all(&resources).unwrap();
+
+        assert_eq!(found.programs, Some(resources));
+    }
+
+    fn envs(cmd: &Command) -> Vec<(String, PathBuf)> {
+        cmd.get_envs()
+            .filter_map(|(name, value)| Some((name.to_string_lossy().into_owned(), PathBuf::from(value?))))
+            .collect()
+    }
+
+    fn mac_app(programs: Option<PathBuf>) -> Packaged {
+        Packaged { exe: PathBuf::from("res/backend/vst-backend"), ffmpeg: PathBuf::from("res/ffmpeg"), programs }
+    }
+
+    #[test]
+    fn the_packaged_backend_is_told_where_ffmpeg_and_the_programs_are() {
+        let told = envs(&packaged_command(&mac_app(Some("res".into())), |_| false));
+
+        assert_eq!(told, [("VST_BUNDLE_DIR".to_string(), PathBuf::from("res")), ("VST_FFMPEG_DIR".to_string(), PathBuf::from("res/ffmpeg"))]);
+    }
+
+    #[test]
+    fn an_app_without_programs_names_only_its_ffmpeg_as_the_windows_one_always_did() {
+        let told = envs(&packaged_command(&mac_app(None), |_| false));
+
+        assert_eq!(told, [("VST_FFMPEG_DIR".to_string(), PathBuf::from("res/ffmpeg"))]);
+    }
+
+    #[test]
+    fn a_variable_the_person_set_is_not_replaced() {
+        let told = envs(&packaged_command(&mac_app(Some("res".into())), |name| name == "VST_FFMPEG_DIR"));
+
+        assert_eq!(told, [("VST_BUNDLE_DIR".to_string(), PathBuf::from("res"))]);
+        assert!(envs(&packaged_command(&mac_app(Some("res".into())), |_| true)).is_empty());
     }
 
     #[test]

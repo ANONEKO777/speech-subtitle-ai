@@ -3,11 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import type { Backend } from "../api/client";
 import type { Translate } from "../i18n";
 import { useT } from "../i18n/I18nProvider";
-import { cancelDownload, chooseProfile, downloadProfileAssets, fetchLastSelfTest, fetchProfile, runSelfTest } from "../manage/api";
-import { isActive, overall } from "../manage/downloads";
+import { chooseProfile, fetchLastSelfTest, fetchProfile, runSelfTest } from "../manage/api";
+import { isActive } from "../manage/downloads";
 import { bytes, mib } from "../manage/format";
 import { chipOrGpu, deviceLabel, isCpuProfile, isMac } from "../manage/hardwareText";
-import { JobRow } from "../manage/JobRow";
+import { MissingItems } from "../manage/MissingItems";
 import { localBuildText, toBuild, toDownload } from "../manage/localBuild";
 import { profileBlurb, profileName } from "../manage/profileText";
 import type { Downloads } from "../manage/useDownloads";
@@ -84,10 +84,10 @@ interface Props {
 
 export function HardwareSection({ backend, downloads, onOpenLlm }: Props) {
   const texts = useT();
-  const { t, plural, locale } = texts;
+  const { t, locale } = texts;
   const [view, setView] = useState<ProfileView | null>(null);
   const [error, setError] = useState<Said | null>(null);
-  const [switched, setSwitched] = useState<{ readonly id: ProfileId; readonly warnings: readonly Said[]; readonly jobIds: readonly string[] } | null>(null);
+  const [switched, setSwitched] = useState<{ readonly id: ProfileId; readonly warnings: readonly Said[] } | null>(null);
   const [test, setTest] = useState<SelfTest | null>(null);
   const [testing, setTesting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,23 +116,12 @@ export function HardwareSection({ backend, downloads, onOpenLlm }: Props) {
     try {
       const change = await chooseProfile(backend, profile);
       setView(change.profile);
-      setSwitched({ id: change.profile.active.id, warnings: change.warnings, jobIds: [] });
+      setSwitched({ id: change.profile.active.id, warnings: change.warnings });
       setTest(null);
     } catch (e) {
       setError(said(e));
     } finally {
       setBusy(false);
-    }
-  };
-
-  const fetchMissing = async () => {
-    setError(null);
-    try {
-      const jobs = await downloadProfileAssets(backend);
-      setSwitched((s) => (s ? { ...s, jobIds: jobs.map((j) => j.id) } : s));
-      downloads.refresh();
-    } catch (e) {
-      setError(said(e));
     }
   };
 
@@ -151,8 +140,6 @@ export function HardwareSection({ backend, downloads, onOpenLlm }: Props) {
 
   const hw = view?.hardware;
   const active = view?.profiles.find((p) => p.active);
-  const jobs = downloads.list.filter((j) => switched?.jobIds.includes(j.id));
-  const total = overall(jobs);
   const first = hw ? chipOrGpu(hw, t) : null;
   return (
     <section className="panel" data-testid="hardware-section" aria-labelledby="hw-title">
@@ -272,43 +259,19 @@ export function HardwareSection({ backend, downloads, onOpenLlm }: Props) {
                   </p>
                 ))}
                 {active && active.missing.length > 0 ? (
-                  <>
-                    <p data-testid="switch-missing-title">
-                      {toDownload(active.missing).length > 0
-                        ? plural("hw.missingTitle", toDownload(active.missing).length, { size: bytes(active.downloadBytes, locale) })
-                        : t("hw.missingBuildTitle")}
-                    </p>
-                    <ul className="stages" data-testid="switch-missing">
-                      {active.missing.map((m) => (
-                        <li key={m.id}>
-                          {t("hw.missingItem", { id: m.id, kind: m.type === "model" ? t("asset.model") : t("asset.program"), what: m.localBuild ? localBuildText(t) : bytes(m.sizeBytes, locale) })}
-                        </li>
-                      ))}
-                    </ul>
-                    {jobs.length === 0 && toDownload(active.missing).length > 0 && (
-                      <button type="button" className="primary" data-testid="switch-download" onClick={() => void fetchMissing()}>
-                        {t("hw.download")}
-                      </button>
-                    )}
-                  </>
+                  <MissingItems key={switched.id} backend={backend} downloads={downloads} missing={active.missing} downloadBytes={active.downloadBytes} id="switch" />
                 ) : (
                   <p data-testid="switch-complete">{t("hw.complete")}</p>
                 )}
-                {jobs.length > 0 && (
-                  <div className="jobs" data-testid="switch-jobs">
-                    {jobs.map((j) => (
-                      <JobRow key={j.id} job={j} testId={`switch-job-${j.assetId}`} />
-                    ))}
-                    {jobs.some(isActive) && (
-                      <p className="sub" data-testid="switch-overall">
-                        {t("hw.overall", { percent: Math.round(total.fraction * 100) })}
-                        <button type="button" className="ghost" onClick={() => jobs.filter(isActive).forEach((j) => void cancelDownload(backend, j.id))}>
-                          {t("hw.cancelAll")}
-                        </button>
-                      </p>
-                    )}
-                  </div>
-                )}
+              </div>
+            </div>
+          )}
+
+          {!switched && active && active.missing.length > 0 && (
+            <div className="callout warn" data-testid="active-missing-box">
+              <TriangleAlert className="icon" aria-hidden />
+              <div>
+                <MissingItems backend={backend} downloads={downloads} missing={active.missing} downloadBytes={active.downloadBytes} id="active" />
               </div>
             </div>
           )}

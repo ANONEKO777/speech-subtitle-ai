@@ -9,11 +9,12 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from backend.engines import base
-from backend.engines.base import ascii_temp_dir, clear_abandoned_work
+from backend.engines import paths
+from backend.engines.paths import ascii_temp_dir, clear_abandoned_work
 
 
 @pytest.fixture
@@ -50,7 +51,7 @@ def test_a_temp_folder_the_engines_cannot_open_puts_the_work_at_the_drive_root(
 
     # Directly there: a folder all accounts share would belong to whoever made it first, who could
     # then move another account's work away.
-    assert base.work_base() == Path(tmp_path.anchor)
+    assert paths.work_base() == Path(tmp_path.anchor)
 
 
 def killed_while_working(temp: Path) -> Path:
@@ -58,7 +59,7 @@ def killed_while_working(temp: Path) -> Path:
     script = (
         "import os, sys, tempfile\n"
         "tempfile.tempdir = sys.argv[1]\n"
-        "from backend.engines.base import ascii_temp_dir\n"
+        "from backend.engines.paths import ascii_temp_dir\n"
         "with ascii_temp_dir() as work:\n"
         "    (work / 'audio.wav').write_bytes(b'speech')\n"
         "    print(work, flush=True)\n"
@@ -116,3 +117,47 @@ def test_a_work_folder_with_no_mark_goes_only_when_it_is_old(
     clear_abandoned_work()
 
     assert unmarked.exists() is kept
+
+
+def test_the_work_folder_at_the_drive_root_is_made_directly_there_and_marked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "王小明" / "Temp"))
+
+    with ascii_temp_dir() as work:
+        assert work.parent == Path(tmp_path.anchor)
+        assert (work / "in-use.lock").is_file()
+        assert open_to_this_account_alone(work)
+    assert not work.exists()
+
+
+@pytest.mark.parametrize("given", [True, False])
+def test_a_refused_drive_root_falls_back_to_a_marked_folder(
+    given: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, temp, otherwise = tmp_path / "root", tmp_path / "王小明", tmp_path / "模型"
+    for folder in (root, temp, otherwise):
+        folder.mkdir()
+    # A stand-in for the root, so that nothing on this machine's own drive root is looked at.
+    monkeypatch.setattr(paths, "work_base", lambda: root)
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(temp))
+    real = tempfile.mkdtemp
+
+    def mkdtemp(*args: Any, **kwargs: Any) -> str:
+        if kwargs.get("dir") == root:
+            raise PermissionError(13, "Access is denied", str(root))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(tempfile, "mkdtemp", mkdtemp)
+    left = temp / "vst-asr-left"
+    left.mkdir()
+    (left / "in-use.lock").write_bytes(b"")
+
+    with ascii_temp_dir(otherwise if given else None) as work:
+        assert work.parent == (otherwise if given else temp)
+
+        clear_abandoned_work()
+
+        assert (work / "in-use.lock").is_file()
+        assert not left.exists()
+    assert not work.exists()

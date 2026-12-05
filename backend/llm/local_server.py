@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -22,6 +24,10 @@ ALL_LAYERS = 99
 """`-ngl` value that puts every layer on the GPU; 0 keeps the model on the CPU."""
 NO_THINK = {"chat_template_kwargs": {"enable_thinking": False}}
 _STOP_WAIT_S = 10.0
+_KEY_ENV = "LLAMA_API_KEY"
+_NO_PAGE_ORIGIN = "http://llama.invalid"
+"""The only web origin the server admits. No page can be served from it: `.invalid` resolves
+nowhere."""
 
 
 class ServerError(RuntimeError):
@@ -38,7 +44,11 @@ class LlamaServer:
     """A `llama-server` bound to 127.0.0.1 on a free port, for the length of a `with` block.
 
     It stops on exit, on an exception and on Ctrl+C, and a Windows job object stops it if this
-    process is killed."""
+    process is killed.
+
+    Anything on this PC can reach a loopback port, so each start has its own `api_key`, which a
+    request must send, and no web page is admitted. The key goes to the program in its
+    environment: a command line can be read in the list of processes."""
 
     def __init__(
         self,
@@ -55,6 +65,7 @@ class LlamaServer:
         self.ctx, self.gpu_layers = ctx, gpu_layers
         self.startup_timeout_s, self.cancel = startup_timeout_s, cancel
         self.port = 0
+        self.api_key = ""
         self._proc: subprocess.Popen[bytes] | None = None
         self._job: KillOnClose | None = None
 
@@ -71,9 +82,11 @@ class LlamaServer:
                 raise noticed(ServerError, missing(path=str(path)))
         vc_runtime.require(ServerError)
         self.port = free_port()
+        self.api_key = secrets.token_urlsafe(32)
         command = [
             str(self.exe), "-m", str(self.gguf), "--host", HOST, "--port", str(self.port),
             "-ngl", str(self.gpu_layers), "-c", str(self.ctx), "-np", "1", "--no-webui",
+            "--cors-origins", _NO_PAGE_ORIGIN, "--no-cors-credentials",
         ]  # fmt: skip
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -85,6 +98,7 @@ class LlamaServer:
                     stdout=sink,
                     stderr=subprocess.STDOUT,
                     creationflags=flags,
+                    env={**os.environ, _KEY_ENV: self.api_key},
                 )
         except OSError as exc:
             failed = notices.PROGRAM_CANNOT_START(program=str(self.exe), error=str(exc))

@@ -26,9 +26,12 @@ from typing import Literal
 
 from backend.core import process_guard
 from backend.core.audio import AudioError, find_tool
+from backend.core.bundle import is_bundled_ffmpeg
 from backend.core.languages import Wrap
+from backend.core.line_breaks import to_screens
 from backend.core.model import Cue
 from backend.core.notices import (
+    NO_H264_MAC_BUNDLED,
     NO_H264_MACOS,
     NO_H264_WINDOWS,
     PLAYER_BURN_BUSY,
@@ -42,7 +45,7 @@ from backend.core.notices import (
     notices_of,
 )
 from backend.core.playback import shift_cues
-from backend.core.subtitle_io import BurnMode, render_burn_ass, to_screens, write_text_file
+from backend.core.subtitle_io import BurnMode, render_burn_ass, write_text_file
 from backend.core.target_routes import Screen
 
 log = logging.getLogger(__name__)
@@ -131,7 +134,9 @@ def _video_encoder(ffmpeg: str, system: str | None = None) -> tuple[str, ...]:
         videotoolbox = ("-c:v", "h264_videotoolbox", "-q:v", _VT_QUALITY)
         if " h264_videotoolbox " in listed and _one_frame_encodes(ffmpeg, videotoolbox):
             return videotoolbox
-        raise noticed(EncoderMissing, NO_H264_MACOS())
+        # Installing another ffmpeg cannot help the one inside the app, which is looked for first.
+        said = NO_H264_MAC_BUNDLED() if is_bundled_ffmpeg(ffmpeg) else NO_H264_MACOS()
+        raise noticed(EncoderMissing, said)
     if not _h264_mf_works(ffmpeg):
         raise noticed(EncoderMissing, NO_H264_WINDOWS())
     return ("-c:v", "h264_mf", "-rate_control", "quality", "-quality", _MF_QUALITY)

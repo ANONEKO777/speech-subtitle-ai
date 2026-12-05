@@ -11,6 +11,7 @@ from backend.core.notices import (
     CANNOT_DELETE,
     FORCE_NEEDS_REASON,
     FOUND_ELSEWHERE,
+    INSIDE_THE_APP,
     REPAIR_FILE_MISSING,
     REPAIR_INCOMPLETE,
     REPAIR_RUNTIME_CHECKED,
@@ -29,8 +30,9 @@ from backend.manager.models import delete_model, model_plan
 from backend.manager.registry import Model, Runtime
 from backend.manager.runtimes import (
     NotInstallable,
+    Origin,
     delete_runtime,
-    found_outside_runtimes,
+    local_program,
     runtime_plan,
 )
 
@@ -91,13 +93,16 @@ def delete_asset(ctx: ManagerContext, asset_id: str, force: bool, reason: str) -
     needs a reason, which is logged."""
     found = asset(ctx.registry, asset_id)
     if isinstance(found, Runtime):
-        elsewhere = found_outside_runtimes(found, ctx.storage)
-        if elsewhere is not None:
-            notice = FOUND_ELSEWHERE(
-                program=elsewhere.name,
-                where=str(elsewhere.parent),
-                folder=str(ctx.storage.runtime_dir(found)),
-            )
+        local = local_program(found, ctx.storage)
+        if local is not None and local.origin is not Origin.OWN:
+            if local.origin is Origin.BUNDLED:
+                notice = INSIDE_THE_APP(program=local.path.name)
+            else:
+                notice = FOUND_ELSEWHERE(
+                    program=local.path.name,
+                    where=str(local.path.parent),
+                    folder=str(ctx.storage.runtime_dir(found)),
+                )
             raise noticed(lambda text: Refused(text, status=400), notice)
     blockers = ctx.inventory.blockers(asset_id, active_ids(ctx))
     if blockers:

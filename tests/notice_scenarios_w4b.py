@@ -48,6 +48,7 @@ from backend.manager import download, platforms, profiles, resolve, selftest, up
 from backend.manager import registry as registry_module
 from backend.manager.hardware import Hardware
 from backend.manager.profiles import ProfileId
+from backend.manager.runtimes import LocalProgram, Origin
 from backend.manager.secrets import SecretError
 from backend.manager.selftest_store import SelfTestStore
 from backend.manager.settings import LlmSource
@@ -252,9 +253,11 @@ def _updates(found: dict[str, Entry]) -> None:
         is_installed=lambda _id: True,
         storage=None,
     )
-    for name, outside in (("localBuild", None), ("localBuildElsewhere", Path("/bin/whisper-cli"))):
+    elsewhere = LocalProgram(Path("/bin/whisper-cli"), Origin.SYSTEM)
+    inside = LocalProgram(Path("/vst-app/whisper-cli"), Origin.BUNDLED)
+    for name, held in (("localBuild", None), ("localBuildElsewhere", elsewhere), ("inApp", inside)):
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(updates, "found_outside_runtimes", lambda *_a, _at=outside: _at, False)
+            mp.setattr(updates, "local_program", lambda *_a, _held=held: _held)
             found[f"updates.item.{name}"] = _said(updates._item(on_mac, built.id, None, None))
     installed[first.id] = record()
     item("matchesBundle")
@@ -385,6 +388,21 @@ def _downloads(found: dict[str, Entry], tmp: Path) -> None:
         found["download.readOnly"], str(sealed), "/vst/llama-server.exe"
     )
     disk("writeFailed", OSError(28, "No space left on device"))
+
+    def held(src: object, _dst: object) -> None:
+        refused = PermissionError(13, "denied", str(src))
+        refused.winerror = 5
+        raise refused
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(download.os, "replace", held)
+        mp.setattr(download, "UNPACKED_HOLD_LIMIT_S", 0)
+        job = download.Job(download.Plan("held", ()))
+        found["download.unpackHeld"] = _download_failed(
+            lambda: download._swap_folder(
+                Path("/vst/runtime.extracting"), Path("/vst/runtime"), job
+            )
+        )
 
     zipped = io.BytesIO()
     with zipfile.ZipFile(zipped, "w") as archive:
@@ -553,7 +571,7 @@ def _engine_failures(found: dict[str, Entry]) -> None:
         "programMissing": whispercpp.WhisperCppEngine(gone, here),
         "modelMissing": whispercpp.WhisperCppEngine(Path("whisper"), gone),
         "alignerMissing": crispasr.CrispAsrEngine(Path("crisp"), here, gone),
-        "nonAsciiPath": crispasr.CrispAsrEngine(
+        "unopenablePath": crispasr.CrispAsrEngine(
             Path("crisp"), Path("mod\u00e8le.bin"), Path("aligner.bin")
         ),
     }
