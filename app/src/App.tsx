@@ -50,6 +50,7 @@ import { fetchSetup } from "./manage/api";
 import { SetupCard } from "./manage/SetupCard";
 import type { Setup } from "./manage/types";
 import { SettingsPage } from "./settings/SettingsPage";
+import { ProblemBanner } from "./settings/ProblemBanner";
 import { UpdateBanner } from "./settings/UpdateBanner";
 import { START_DELAY_MS, useUpdates } from "./settings/useUpdates";
 import { type Work, fetchBackendWork, windowWork } from "./settings/work";
@@ -221,7 +222,12 @@ export function App() {
     START_DELAY_MS,
     backend ? askWork : null,
   );
-  const updateBanner = <UpdateBanner updates={updates} />;
+  const banners = (
+    <>
+      {backend && <ProblemBanner backend={backend} />}
+      <UpdateBanner updates={updates} />
+    </>
+  );
   useEffect(() => {
     if (backend) performance.mark("backend-ready");
   }, [backend]);
@@ -445,7 +451,7 @@ export function App() {
     return (
       <div className="app wizard-app">
         <main>
-          {updateBanner}
+          {banners}
           <Wizard backend={backend} onExit={leaveWizard} onWork={setWizardHold} />
         </main>
       </div>
@@ -539,7 +545,7 @@ export function App() {
         />
       </div>
       <main>
-        {updateBanner}
+        {banners}
         {status.kind === "starting" && (
           <div className="empty" data-testid="starting">
             <LoaderCircle className="spin" aria-hidden />

@@ -3,9 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BATCH, type Batch, type BatchItem } from "./batch/model";
 import { tZhTW } from "./i18n";
+import storageProblem from "./i18n/notices.f1.fixture.json";
 
 const backend = { port: 1, token: "t" };
 let batch: Batch = EMPTY_BATCH;
+let missing: unknown[] = [];
+let problems: unknown[] = [];
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("./api/backend", () => ({
@@ -23,7 +26,7 @@ vi.mock("./api/backend", () => ({
 }));
 vi.mock("./batch/useBatch", () => ({ useBatch: () => batch }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
-vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing: [], downloadBytes: 0 }) }));
+vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing, downloadBytes: 0 }) }));
 vi.mock("./summary/useSummary", () => ({ useSummary: () => null }));
 import { App } from "./App";
 
@@ -58,6 +61,8 @@ const project = (id: string) => ({
 const cue = { id: 1, start_ms: 0, end_ms: 1000, src: "こんにちは。", lang: "ja", zh: "你好。", en: "こんにちは。" };
 
 const reply = (path: string, method: string): unknown => {
+  if (path === "/api/problems/dismiss") return { problems: (problems = []) };
+  if (path === "/api/problems") return { problems };
   if (path.startsWith("/api/languages")) return languages;
   if (path === "/api/projects" && method === "POST") return project("p1");
   if (path === "/api/projects") return { projects: [] };
@@ -72,6 +77,8 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   batch = EMPTY_BATCH;
+  missing = [];
+  problems = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) =>
@@ -118,6 +125,38 @@ async function openProject() {
   fireEvent.click(screen.getByTestId("import"));
   return screen.findByTestId("add-target");
 }
+
+describe("a file of the data folder that was set aside at the start", () => {
+  const setAside = storageProblem["storage.setAside"];
+  const reported = { message: setAside.text, message_notices: setAside.notices };
+
+  it.each([
+    ["the main window", true],
+    ["the first-run wizard", false],
+  ])("is said in %s, in the language of the window, until the person dismisses it", async (_where, skipped) => {
+    if (!skipped) {
+      localStorage.removeItem("vst.wizard.skipped");
+      missing = [{ id: "whisper-large-v3-turbo", type: "model", sizeBytes: 1, localBuild: false }];
+    }
+    problems = [reported];
+    render(<App />);
+
+    const banner = await screen.findByTestId("problem-banner");
+    expect(banner.textContent).toContain(setAside.zh);
+    expect(screen.queryByTestId("wizard") !== null).toBe(!skipped);
+
+    fireEvent.click(screen.getByTestId("problem-dismiss"));
+
+    await waitFor(() => expect(screen.queryByTestId("problem-banner")).toBeNull());
+  });
+
+  it("shows nothing when the start went well", async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+
+    expect(screen.queryByTestId("problem-banner")).toBeNull();
+  });
+});
 
 describe("the home toolbar", () => {
   it("tells a person that an experimental subtitle language is not judged, and stops once another is picked", async () => {

@@ -1,6 +1,7 @@
 mod folders;
 #[cfg(unix)]
 mod group;
+mod instance;
 mod links;
 mod notice;
 mod platform;
@@ -224,7 +225,12 @@ mod tests {
 }
 
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    let identifier = instance::identifier(&context.config().identifier, std::env::var_os("VST_USER_DATA"));
+    context.config_mut().identifier = identifier;
     let app = tauri::Builder::default()
+        // First, so a second launch ends before anything else is set up.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| instance::show_window(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -242,7 +248,7 @@ pub fn run() {
                 window.state::<BackendState>().stop();
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to build the app");
     app.run(|handle, event| {
         if let RunEvent::Exit = event {

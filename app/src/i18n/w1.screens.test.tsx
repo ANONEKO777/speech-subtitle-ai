@@ -184,7 +184,7 @@ const stage = (name: string, ok: boolean) => ({ stage: name, runtimeId: `${name}
 
 const llmView = (over: Partial<SettingsView["llm"]> = {}, problem: string | null = null): SettingsView => ({
   uiLanguage: "zh-TW",
-  llm: { source: "builtin", ollamaUrl: "http://127.0.0.1:11434", ollamaModel: "", cloudUrl: "", cloudModel: "", cloudConsent: false, apiKeySet: false, ...over },
+  llm: { source: "builtin", ollamaUrl: "http://127.0.0.1:11434", ollamaModel: "", cloudUrl: "", cloudModel: "", cloudConsent: false, apiKeySet: false, apiKeyAddress: "", ...over },
   consentText: "",
   problem: problem === null ? null : plainText(problem),
   storage: { userData: "C:/u", modelsDir: "C:/m", runtimesDir: "C:/r", defaultModelsDir: "C:/m", usingDefault: true } as unknown as SettingsView["storage"],
@@ -267,7 +267,7 @@ const SCREENS: Record<string, Screen> = {
     click("llm-test");
     await waitFor(() => expect(screen.getByTestId("llm-test-result").getAttribute("data-ok")).toBe("false"));
     shot("test failed", container);
-    mocks.settings = llmView({ source: "cloud", cloudUrl: "https://api.example.com/v1", cloudModel: "gpt-x", cloudConsent: true, apiKeySet: true });
+    mocks.settings = llmView({ source: "cloud", cloudUrl: "https://api.example.com/v1", cloudModel: "gpt-x", cloudConsent: true, apiKeySet: true, apiKeyAddress: "https://api.example.com/v1" });
     click("llm-save");
     await screen.findByTestId("llm-saved");
     shot("saved", container);

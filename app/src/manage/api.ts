@@ -7,6 +7,7 @@ import {
   parseLicenses,
   parseLlmTest,
   parseMove,
+  parseProblems,
   parseProfileView,
   parseSelfTest,
   parseSettings,
@@ -24,6 +25,8 @@ const put = (b: Backend, path: string, body: unknown) => call(b, path, { method:
 export const fetchInventory = async (b: Backend): Promise<Inventory> => parseInventory(await call(b, "/api/inventory"));
 export const fetchProfile = async (b: Backend) => parseProfileView(await call(b, "/api/profile"));
 export const fetchSettings = async (b: Backend) => parseSettings(await call(b, "/api/settings"));
+export const fetchProblems = async (b: Backend) => parseProblems(await call(b, "/api/problems"));
+export const dismissProblems = async (b: Backend) => parseProblems(await post(b, "/api/problems/dismiss"));
 export const fetchLicenses = async (b: Backend) => parseLicenses(await call(b, "/api/licenses"));
 export const fetchLastSelfTest = async (b: Backend) => parseSelfTest(await call(b, "/api/runtimes/selftest"));
 export const runSelfTest = async (b: Backend) => parseSelfTest(await post(b, "/api/runtimes/selftest"));

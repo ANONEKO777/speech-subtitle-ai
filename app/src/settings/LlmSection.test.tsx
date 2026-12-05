@@ -10,7 +10,7 @@ const UNSENDABLE = "the API key holds a space, a line break or another character
 /** What `PUT /api/settings` and `POST /api/llm/test` answer for a key no header can carry. */
 const REFUSAL = { detail: UNSENDABLE, notices: [{ code: "llm.keyUnsendable", params: {}, message: UNSENDABLE }] };
 const SETTINGS = {
-  llm: { source: "builtin", ollama_url: "http://127.0.0.1:11434", ollama_model: "", cloud_url: "", cloud_model: "", cloud_consent: false, api_key_set: false },
+  llm: { source: "builtin", ollama_url: "http://127.0.0.1:11434", ollama_model: "", cloud_url: "", cloud_model: "", cloud_consent: false, api_key_set: false, api_key_address: "" },
   registry_url: null,
   ui_language: "zh-TW",
   cloud_consent_text: "",
