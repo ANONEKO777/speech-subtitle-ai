@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { CATALOGS, type Key } from "./catalog";
 
 /**
- * The zh-CN and ja text a person read in W5. A reviewed entry that changes fails here until someone reads
- * the new text and runs `W5_REVIEWED=write npx vitest run src/i18n/reviewed.w5.test.ts`. A key added after
- * W5 is a machine translation nobody has read yet, and does not fail here.
+ * The zh-CN and ja text of the last full reading, an agent's second pass and not a native speaker's.
+ * A pinned entry that changes fails here until someone reads the new text and runs
+ * `W5_REVIEWED=write npx vitest run src/i18n/reviewed.w5.test.ts`. A key added after that reading is
+ * a machine translation, and does not fail here.
  */
 const FIXTURE = new URL("./reviewed.w5.json", import.meta.url);
 const LOCALES = ["zh-CN", "ja"] as const;
@@ -24,7 +25,7 @@ describe.each(LOCALES)("reviewed %s text", (locale) => {
     expect(Object.entries(reviewed[locale]).filter(([, text]) => control.test(text)).map(([key]) => key)).toEqual([]);
   });
 
-  it("is unchanged since a person read it", () => {
+  it("is unchanged since the last full reading", () => {
     const now = current()[locale];
     const changed = Object.entries(reviewed[locale]).filter(([key, text]) => key in now && now[key] !== text);
     expect(changed.map(([key]) => key)).toEqual([]);

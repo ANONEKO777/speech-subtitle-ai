@@ -9,7 +9,7 @@ const ARGS = { size: "1 GB", notInstalled: "X", percent: 50, filesDone: 0, done:
 
 /** Every plural at a count of 1, read by a person. The Record type makes tsc fail when a plural key has no pin. */
 const AT_ONE: Record<PluralBase, Pin> = {
-  "hw.missingTitle": { "zh-CN": "还缺 1 项，共 1 GB：", ja: "あと 1 件が不足しています（合計 1 GB）：" },
+  "hw.missingTitle": { "zh-CN": "还缺 1 项，共 1 GB：", ja: "1 件が不足しています（合計 1 GB）：" },
   "hw.optionMissing": { "zh-CN": "缺少 1 项，要下载 1 GB", ja: "1 件が不足、1 GB のダウンロードが必要です" },
   "download.retries": { "zh-CN": "重试 1 次", ja: "1 回再試行" },
   "models.summary": {
@@ -32,7 +32,7 @@ const AT_ONE: Record<PluralBase, Pin> = {
   "batch.countdown.shutdownAfter": { "zh-CN": "秒后关机。", ja: "秒後にシャットダウンします。" },
   "player.foot.edited": { "zh-CN": "已修改 1 条，重新翻译时会保留", ja: "1 件を編集済み。再翻訳しても保持されます" },
   "player.failedNote": {
-    "zh-CN": "1 条字幕翻译失败：X。原因是模型多次的回答都没有通过检查，例如夹杂日文、字数不合。",
+    "zh-CN": "1 条字幕翻译失败：X。原因是模型多次给出的回答都没有通过检查，例如夹杂日文、字数不符。",
     ja: "1 件の字幕の翻訳に失敗しました：X。モデルの回答が何度もチェックに通らなかったためです（例：日本語が混ざる、文字数が合わない）。",
   },
 };
