@@ -19,19 +19,19 @@ INSTALLER = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
 URL = f"https://github.com/o/r/releases/download/v1.2.3/{INSTALLER}"
 PUB_DATE = "2026-11-28T00:00:00Z"
 
-# A throwaway key made with `tauri signer generate` (id 092CB20C52193D1B), and its `tauri signer
-# sign` signature of CONTENT. The private half was never kept anywhere a test can reach.
+# A throwaway key made with `tauri signer generate` (id A9FC6B1B00809096), and its `tauri signer
+# sign --app-version 1.2.3` signature of CONTENT. The private half was deleted.
 CONTENT = b"hello\n"
 THROWAWAY_KEY = (
-    "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA5MkNCMjBDNTIxOTNEMUIKUldRYlBSbFNETEl"
-    "zQ2Vrd0JNYjFNR28xS2ZzMldaVURDeDAzNUxmeitZQ1VvWnFheDNSaStMN3MK"
+    "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE5RkM2QjFCMDA4MDkwOTYKUldTV2tJQUFHMnY"
+    "4cVMzcXBoTERCZURwb1Y4MzQvSGZBWHF6ZG1KenhRY0ZUYVFRYkJpZG1OTjcK"
 )
 SIGNATURE = (
-    "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYlBSbFNETElzQ2JGMlZ0"
-    "clV6eW93NlRHeUo5RXJFQnV1UnVrZFJPRnFjTnBiWEV1Wm44eGxPTm1JVFVpRWVjcERGRUNvMzJWZStKT3h5d0Fsamw0"
-    "RFc0dndyRW1sUndBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODEyOTA5CWZpbGU6c21hbGwuYmluClpN"
-    "VDJNanhDZnZhZW0wMnN1ZWl2UGJxTVkycGlZZ1hpZVc1TCtuTjFJeXU2NG5JdGlDRElNaWN0OEZ1WDV6QU16a2VOcmVq"
-    "WWt0NkltZjgrZXFuYURBPT0K"
+    "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTV2tJQUFHMnY4cVplNmR"
+    "jOHNFV2xSY0hpTWJNVS9HNThhc0p5RDBRTzROYzJzNkpqZitlWGlKVHJqakFJZHZranVKTGl6bVVBVTNhNk1Td3FlQX"
+    "kvTHgxdURDMnFiNFFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDY0MTUyCWZpbGU6c21hbGwuYmluC"
+    "XZlcnNpb246MS4yLjMKbENoSDlCM3ZVZ2dtdnUwYTk2SUdUQThhcU9zZ29INlFadWtpYlJTdzBYalBBM2gyUm5MZnJK"
+    "RGJQdTViYXcxaDZnbHdzQUJ6MmV2K1dDVC9Wd1VzQVE9PQo="
 )
 
 
@@ -79,7 +79,7 @@ def test_a_folder_signed_with_the_trusted_key_passes(signed: Path) -> None:
 def test_a_signature_from_another_key_names_both_keys(signed: Path) -> None:
     app_key = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["plugins"]["updater"]["pubkey"]
     assert problems(signed, "1.2.3", trusted_key=app_key) == [
-        f"{INSTALLER}.sig was made with key 092CB20C52193D1B, but tauri.conf.json trusts key"
+        f"{INSTALLER}.sig was made with key A9FC6B1B00809096, but tauri.conf.json trusts key"
         " 501D2BFE8D7BD4B3: every installed copy would refuse this update"
     ]
 
@@ -99,7 +99,7 @@ def test_the_command_checks_against_the_key_in_tauri_conf(
 def test_a_damaged_signature_fails(signed: Path, line: int, flip: int) -> None:
     _sign(signed, _damaged(line, flip))
     assert problems(signed, "1.2.3", trusted_key=THROWAWAY_KEY) == [
-        f"{INSTALLER}.sig does not verify against key 092CB20C52193D1B:"
+        f"{INSTALLER}.sig does not verify against key A9FC6B1B00809096:"
         " the signature or file is damaged"
     ]
 
@@ -108,7 +108,7 @@ def test_an_installer_changed_after_signing_fails(signed: Path) -> None:
     (signed / INSTALLER).write_bytes(b"hellp\n")
     _write_sums(signed)
     assert problems(signed, "1.2.3", trusted_key=THROWAWAY_KEY) == [
-        f"{INSTALLER}.sig does not verify against key 092CB20C52193D1B:"
+        f"{INSTALLER}.sig does not verify against key A9FC6B1B00809096:"
         " the signature or file is damaged"
     ]
 
@@ -194,11 +194,24 @@ def _spare_bits(line: str) -> str:
 
 @pytest.mark.parametrize(
     "comment",
-    [GOOD, "timestamp:1\tfile:x\tversion:v1.2.3", "timestamp:1\tfile:x"],
-    ids=["version", "v-prefixed-version", "no-version"],
+    [GOOD, "timestamp:1\tfile:x\tversion:v1.2.3"],
+    ids=["version", "v-prefixed-version"],
 )
 def test_a_signature_the_updater_accepts_passes(signed: Path, comment: str) -> None:
     assert _ours(signed, sign(SIGNER, CONTENT, comment).text()) == []
+
+
+def test_a_signature_that_names_no_version_is_refused(signed: Path) -> None:
+    text = sign(SIGNER, CONTENT, "timestamp:1\tfile:x").text()
+    assert _ours(signed, text) == [
+        f"{INSTALLER}.sig names no version, which the app requires of an update:"
+        " every installed copy would refuse this update"
+    ]
+
+
+def test_the_app_requires_the_version_in_the_signature_of_an_update() -> None:
+    updater = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["plugins"]["updater"]
+    assert updater["requireSignedVersion"] is True
 
 
 @pytest.mark.parametrize("signed_for", ["1.2.4", "1.2.3+build", "1.2.3 "])

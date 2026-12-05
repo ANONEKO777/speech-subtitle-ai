@@ -1,0 +1,27 @@
+{
+  "job.sourceLocked": {
+    "text": "audio: This project's subtitles were made with video language Chinese. A job with video language English would replace them, so it wasn't started. Choose Chinese as the video language.",
+    "notices": [
+      {
+        "code": "job.sourceLocked",
+        "params": {
+          "held": "zh",
+          "wanted": "en"
+        },
+        "message": "This project's subtitles were made with video language Chinese. A job with video language English would replace them, so it wasn't started. Choose Chinese as the video language."
+      }
+    ],
+    "zh": "audio: 這部影片已經有以中文做出的字幕，改用英文處理會蓋掉它們，所以沒有開始。請把影片語言選為中文。"
+  },
+  "job.scriptLocked": {
+    "text": "audio: This video's Chinese subtitles were made with the other setting for Chinese characters. Changing it would replace them, so the job wasn't started.",
+    "notices": [
+      {
+        "code": "job.scriptLocked",
+        "params": {},
+        "message": "This video's Chinese subtitles were made with the other setting for Chinese characters. Changing it would replace them, so the job wasn't started."
+      }
+    ],
+    "zh": "audio: 這部影片的中文字幕是用另一種字形設定做的，改設定會蓋掉它們，所以沒有開始。"
+  }
+}

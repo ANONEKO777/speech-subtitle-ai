@@ -1,5 +1,4 @@
 import { type Backend, fetchSubtitleText, fetchSummary } from "../api/client";
-import type { SourceLang } from "../api/sourceLang";
 import type { Translate } from "../i18n";
 
 export interface ExportItem {
@@ -24,7 +23,7 @@ const stemOf = (videoPath: string) => {
 export class NoSummary extends Error {}
 
 /** What the export menu offers for the language shown: three SRT files, ASS, VTT and the summary. */
-export function exportItems(videoPath: string, lang: string, label: string, source: SourceLang): ExportItem[] {
+export function exportItems(videoPath: string, lang: string, label: string, source: string): ExportItem[] {
   const stem = stemOf(videoPath);
   const subs = (show: "en" | "zh" | "bilingual", format: "srt" | "vtt" | "ass") => (b: Backend, id: string) =>
     fetchSubtitleText(b, id, lang, { show, format });

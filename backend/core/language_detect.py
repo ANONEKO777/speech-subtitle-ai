@@ -12,6 +12,9 @@ Whisper names a language for any sound, so a piece counts only when the voice ac
 also finds speech in it: chord music and noise are named English at 0.7 and the detector hears no
 speech in them.
 
+Chinese is a second question, asked only for a caller that can offer it (`with_chinese`): `decide`
+answers about Japanese and English alone, as it did before Chinese was a source language.
+
 The module only turns the pieces' tags into an answer. Cutting the audio, running Whisper and
 measuring the speech are passed in, so a test can give it fake ones.
 """
@@ -19,10 +22,10 @@ measuring the speech are passed in, so a test can give it fake ones.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from backend.core.source_langs import MIXED_SOURCE
+from backend.core.source_langs import CHINESE, MIXED_SOURCE
 
 SAMPLE_COUNT = 24
 SAMPLE_S = 5.0
@@ -46,7 +49,12 @@ SURE_SHARE = 0.9
 """The larger language holds at least this share of the clear pieces: one language, and sure."""
 
 LANGUAGES = tuple(member.code for member in MIXED_SOURCE.members)
-"""The two languages that can be told apart: the members of the mixed source, in its order."""
+"""The two languages `decide` tells apart: the members of the mixed source, in its order."""
+CHINESE_SHARE = 0.5
+"""Chinese is named when it holds more than this share of the pieces that are clear in Japanese,
+English or Chinese. No source language holds Chinese and another one, so it has to be the larger
+part of the talk. Whisper large-v3 turbo also names Cantonese `zh` (91 of 92 pieces of read
+Cantonese), so a Cantonese talk is answered as Chinese."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,10 +71,10 @@ class Sample:
     heard: Heard
     speech_s: float
 
-    @property
-    def clear(self) -> bool:
+    def clear_in(self, languages: Sequence[str]) -> bool:
+        """Whether the piece counts when the question is which of `languages` is spoken."""
         return (
-            self.heard.code in LANGUAGES
+            self.heard.code in languages
             and self.heard.probability >= MIN_PROBABILITY
             and self.speech_s >= MIN_SPEECH_S
         )
@@ -74,9 +82,10 @@ class Sample:
 
 @dataclass(frozen=True, slots=True)
 class Detection:
-    """The answer: `code` is a source language code (`en`, `ja`, `ja+en`) or None when the video
-    holds too little speech to say. `confidence` is the share of clear pieces in the language
-    that spoke most, and `shares` the share of each of the two languages."""
+    """The answer: `code` is a source language code (`en`, `ja`, `ja+en`, and `zh` from
+    `with_chinese`) or None when the video holds too little speech to say. `confidence` is the
+    share of clear pieces in the language that spoke most, and `shares` the share of each language
+    that was asked about."""
 
     code: str | None
     confidence: float
@@ -111,7 +120,7 @@ def decide(samples: Sequence[Sample]) -> Detection:
     """One language when nearly every clear piece is in it, both when the smaller one holds
     `MIXED_SHARE` or more of at least `MIN_MIXED_PIECES`, and None when fewer than `MIN_PIECES`
     are clear (a piece is clear when it holds speech and Whisper names its language)."""
-    clear = [sample.heard.code for sample in samples if sample.clear]
+    clear = [sample.heard.code for sample in samples if sample.clear_in(LANGUAGES)]
     kept = tuple(samples)
     if len(clear) < MIN_PIECES:
         return Detection(None, 0.0, (), len(clear), kept)
@@ -120,6 +129,24 @@ def decide(samples: Sequence[Sample]) -> Detection:
     if len(clear) >= MIN_MIXED_PIECES and min(value for _, value in shares) >= MIXED_SHARE:
         return Detection(MIXED_SOURCE.code, share, shares, len(clear), kept)
     return Detection(main, share, shares, len(clear), kept)
+
+
+def with_chinese(found: Detection) -> Detection:
+    """`found`, read again for a caller that can also offer Chinese. The answer is Chinese when
+    Chinese holds more than `CHINESE_SHARE` of the clear pieces. When it holds less than
+    `MIXED_SHARE` the answer is `found` unchanged. In between, a Japanese or English answer keeps
+    its name, but its share is counted against the Chinese pieces too, so it is no longer sure."""
+    asked = (*LANGUAGES, CHINESE)
+    clear = [sample.heard.code for sample in found.samples if sample.clear_in(asked)]
+    if len(clear) < MIN_PIECES:
+        return found
+    shares = tuple((code, clear.count(code) / len(clear)) for code in asked)
+    chinese = dict(shares)[CHINESE]
+    if chinese > CHINESE_SHARE:
+        return Detection(CHINESE, chinese, shares, len(clear), found.samples)
+    if chinese < MIXED_SHARE or found.code not in LANGUAGES:
+        return found
+    return replace(found, confidence=dict(shares)[found.code], shares=shares, clear=len(clear))
 
 
 Cut = Callable[[Sequence[float], float], list[Path]]

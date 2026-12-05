@@ -43,7 +43,11 @@ fn plain(error: &Error) -> &'static Template {
         | Error::Semver(_)
         | Error::TargetNotFound(_)
         | Error::TargetsNotFound(_) => &notice::UPDATE_NOT_INFO,
-        Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) => &notice::UPDATE_BAD_SIGNATURE,
+        Error::Minisign(_)
+        | Error::Base64(_)
+        | Error::SignatureUtf8(_)
+        | Error::MissingSignedVersion
+        | Error::SignedVersionMismatch { .. } => &notice::UPDATE_BAD_SIGNATURE,
         _ => &notice::UPDATE_INCOMPLETE,
     }
 }
@@ -188,6 +192,8 @@ mod tests {
             (Error::Serialization(html), "shell.update.notUpdateInfo"),
             (Error::Network("Download request failed with status: 404".into()), "shell.update.unreachable"),
             (Error::SignatureUtf8("x".into()), "shell.update.badSignature"),
+            (Error::MissingSignedVersion, "shell.update.badSignature"),
+            (Error::SignedVersionMismatch { signed: "0.1.0".into(), announced: "0.2.0".into() }, "shell.update.badSignature"),
             (Error::UnsupportedArch, "shell.update.incomplete"),
         ] {
             let said = failed(error);

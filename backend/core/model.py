@@ -155,6 +155,9 @@ class Project:
     source_lang: str = DEFAULT_SOURCE
     """The language the talk is spoken in. The cue files, the ASR and every step after it are
     built for it."""
+    keep_script: bool = False
+    """The Chinese characters were kept as recognized. Only a source with a script conversion
+    sets it."""
 
     def __post_init__(self) -> None:
         if self.schema_version != SCHEMA_VERSION:

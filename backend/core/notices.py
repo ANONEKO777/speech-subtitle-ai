@@ -22,10 +22,11 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Any, Literal, Protocol, TypeVar, cast
 
-ParamKind = Literal["text", "list", "language", "clauses", "word"]
+ParamKind = Literal["text", "list", "language", "source", "clauses", "word"]
 """`text` is shown as it is. A `list` is joined with the separator of the language that shows it,
 and `clauses`, a list of short sentences, with the stronger one (`; ` in English). A `language`
-travels as its code, and the window names it. A `word` is one of a fixed set of English words, such
+travels as its code, and the window names it, and so does a `source`, the language a video is
+spoken in. A `word` is one of a fixed set of English words, such
 as a batch item's state, that the window words from its catalog (`noticeWord.<word>`)."""
 
 ParamValue = str | list[str]
@@ -59,7 +60,7 @@ class Template:
         shown: dict[str, str] = {}
         for name, kind in self.params.items():
             value = given[name]
-            if kind == "language":
+            if kind in ("language", "source"):
                 language = cast("NamedLanguage", value)
                 sent[name], shown[name] = language.code, language.name
             elif kind in ("list", "clauses"):
@@ -127,6 +128,21 @@ NO_JAPANESE_FONT_MACOS = _template(
     "This Mac has no font that can show Japanese subtitles (tried {fonts}), so burned-in "
     "Japanese would turn into empty boxes. Install a Japanese font (such as Hiragino Sans or "
     "Yu Gothic) with Font Book, then try again. " + _SUBTITLE_FILES_FINE,
+    fonts="list",
+)
+NO_CHINESE_FONT = _template(
+    "fonts.noChineseWindows",
+    "This computer has no font that can show Chinese subtitles (tried {fonts}), so burned-in "
+    "Chinese would turn into empty boxes. Install a Chinese font (such as Microsoft JhengHei or "
+    'Microsoft YaHei) in "Settings > Personalization > Fonts", or add the Chinese supplemental '
+    'fonts in "Settings > System > Optional features", then try again. ' + _SUBTITLE_FILES_FINE,
+    fonts="list",
+)
+NO_CHINESE_FONT_MACOS = _template(
+    "fonts.noChineseMac",
+    "This Mac has no font that can show Chinese subtitles (tried {fonts}), so burned-in "
+    "Chinese would turn into empty boxes. Install a Chinese font (such as Heiti TC or "
+    "Heiti SC) with Font Book, then try again. " + _SUBTITLE_FILES_FINE,
     fonts="list",
 )
 MISSING_GLYPHS = _template(
@@ -716,6 +732,34 @@ STORAGE_SET_ASIDE = _template(
     moved="text",
     error="text",
 )
+STORAGE_PARTLY_KEPT = _template(
+    "storage.partlyKept",
+    "some entries in {file} could not be used and were left out: {dropped}. The original was "
+    "moved to {moved}, and a new file keeps the other settings.",
+    file="text",
+    moved="text",
+    dropped="list",
+)
+STORAGE_FOLDER_LOST = _template(
+    "storage.folderLost",
+    "{file} named the models folder {folder}, which could not be kept, so the default models "
+    "folder is used. If your models are in that folder, choose it again in Settings.",
+    file="text",
+    folder="text",
+)
+SERVICE_DATA_UNUSABLE = _template(
+    "service.dataUnusable",
+    "the data folder {folder} cannot be used: {error}",
+    folder="text",
+    error="text",
+)
+QUEUE_CANNOT_SET_ASIDE = _template(
+    "queue.cannotSetAside",
+    "the processing queue {file} is damaged and could not be moved aside: {error}. Close any "
+    "program that holds the file, then open the app again.",
+    file="text",
+    error="text",
+)
 QUEUE_SET_ASIDE = _template(
     "queue.setAside",
     "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue "
@@ -793,6 +837,12 @@ KEY_FOR_OTHER_ADDRESS = _template(
 BATCH_NOT_A_FOLDER = _template("batch.notAFolder", "not a folder")
 BATCH_FOLDER_SLOW = _template(
     "batch.folderSlow", "the folder did not answer within {seconds} s", seconds="text"
+)
+BATCH_FOLDER_UNREADABLE = _template(
+    "batch.folderUnreadable", "the folder could not be read: {error}", error="text"
+)
+BATCH_BAD_NAME = _template(
+    "batch.badName", "the file name holds characters that cannot be stored; rename the file"
 )
 BATCH_NOT_A_FILE = _template("batch.notAFile", "not an existing file with an absolute path")
 BATCH_NOT_MEDIA = _template("batch.notMedia", "not a media file extension")
@@ -962,6 +1012,11 @@ SETTINGS_KEY_FOR_NEW_ADDRESS = _template(
     "the cloud address changed, so the saved API key is not sent to it; "
     "enter the API key for the new address",
 )
+SETTINGS_KEY_NO_ADDRESS = _template(
+    "settings.keyNoAddress",
+    "there is no record of the address the saved API key was entered for, so it is not sent; "
+    "enter the API key again",
+)
 
 # The models folder (`api/downloads.py`, `manager/storage.py`, `manager/storage_move.py`): models
 # left behind by a change of folder, a move that is refused, and what a move could not finish.
@@ -1051,6 +1106,9 @@ PLAYER_THUMBNAIL_FAILED = _template(
 PLAYER_STILL_FAILED = _template(
     "player.stillFailed", "still of {video} failed: {output}", video="text", output="text"
 )
+PLAYER_STILL_NO_PICTURE = _template(
+    "player.stillNoPicture", "{video} has no picture at this time", video="text"
+)
 PLAYER_BURN_FAILED = _template("player.burnFailed", "ffmpeg failed: {output}", output="text")
 PLAYER_BURN_BUSY = _template("player.burnBusy", "another burn-in export is running")
 PLAYER_FOLDER_UNUSABLE = _template(
@@ -1066,6 +1124,20 @@ PLAYER_VIDEO_GONE = _template(
     "player.videoGone", "the video is not at {path} any more", path="text"
 )
 PLAYER_PAST_END = _template("player.pastEnd", "start_s is past the end of the video")
+PROJECT_SET_ASIDE = _template(
+    "project.setAside",
+    "{file} was damaged, so it was moved to {moved} and a new project was started for the video. "
+    "The other files in that folder were kept.",
+    file="text",
+    moved="text",
+)
+PROJECT_UNREADABLE = _template(
+    "project.unreadable",
+    "{file} could not be read and was left as it is: {error}. A newer version of the app may "
+    "have written it.",
+    file="text",
+    error="text",
+)
 UNKNOWN_PROJECT = _template("player.unknownProject", "unknown project {id}", id="text")
 UNKNOWN_EXPORT = _template("player.unknownExport", "unknown export {id}", id="text")
 
@@ -1084,6 +1156,18 @@ CUES_NOTHING_TO_CORRECT = _template(
 )
 CUES_WRONG_IDS = _template("cues.wrongIds", "the cues must have exactly the ids the project has")
 CUES_JOB_USING = _template("cues.jobUsing", "job {job} is using this project", job="text")
+JOB_SOURCE_LOCKED = _template(
+    "job.sourceLocked",
+    "This project's subtitles were made with video language {held}. A job with video language "
+    "{wanted} would replace them, so it wasn't started. Choose {held} as the video language.",
+    held="source",
+    wanted="source",
+)
+JOB_SCRIPT_LOCKED = _template(
+    "job.scriptLocked",
+    "This video's Chinese subtitles were made with the other setting for Chinese characters. "
+    "Changing it would replace them, so the job wasn't started.",
+)
 PROJECT_NOT_A_FILE = _template(
     "project.notAFile",
     "video_path must be the absolute path of an existing file: {path}",

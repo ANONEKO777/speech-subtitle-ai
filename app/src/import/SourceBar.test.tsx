@@ -6,7 +6,7 @@ import { SourceBar } from "./SourceBar";
 
 afterEach(cleanup);
 
-const base = { playing: false, busy: false, sourceLang: "en" as const, unavailable: {}, onSourceLang: () => undefined, found: undefined, experimentalPick: false };
+const base = { playing: false, busy: false, sourceLang: "en" as const, unavailable: {}, onSourceLang: () => undefined, keepScript: false, onKeepScript: () => undefined, found: undefined, experimentalPick: false };
 
 describe("the line under the toolbar", () => {
   it("says the picked subtitle language is not yet judged, when it is not", () => {

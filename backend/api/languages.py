@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.api.deps import Context
 from backend.core.audio import AudioError
-from backend.core.language_detect import Detection
+from backend.core.language_detect import Detection, with_chinese
 from backend.core.languages import DEFAULT_CODE, LANGUAGES
 from backend.core.media import accepted_extensions, is_media
 from backend.core.source_langs import MIXED_SOURCE, SOURCES, SourceLanguage
@@ -44,6 +44,7 @@ def list_languages(request: Request, ctx: Context) -> dict[str, Any]:
                 "code": source.code,
                 "name": source.name,
                 "native_name": source.native,
+                "default_target": source.home,
                 "available": reasons[source.code] is None,
                 "reason": reasons[source.code],
                 "targets": [
@@ -80,6 +81,9 @@ def list_languages(request: Request, ctx: Context) -> dict[str, Any]:
 class DetectBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     video_path: str = Field(min_length=1)
+    offer_chinese: bool = False
+    """The caller offers Chinese as a video language. Without this `detected`, `suggested` and
+    `shares` never name it, because a window that does not know `zh` shows it as English."""
 
 
 def _detected_json(found: Detection, mixed_reason: str | None) -> dict[str, Any]:
@@ -127,4 +131,6 @@ def detect_language(body: DetectBody, request: Request, ctx: Context) -> dict[st
         found = request.app.state.detector(video)
     except (Undetectable, EngineError, AudioError) as exc:
         raise HTTPException(503, str(exc)) from exc
+    if body.offer_chinese:
+        found = with_chinese(found)
     return _detected_json(found, _unavailable(MIXED_SOURCE, request, ctx))

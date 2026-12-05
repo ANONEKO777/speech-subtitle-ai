@@ -47,6 +47,11 @@ const PINS: Record<PluralBase, Pin> = {
     one: "1 subtitle failed to translate: X. The model's answers failed the checks several times, for example by mixing in Japanese or having the wrong length.",
     other: "2 subtitles failed to translate: X. The model's answers failed the checks several times, for example by mixing in Japanese or having the wrong length.",
   },
+  "player.failedNoteZh": {
+    args: { parts: "X" },
+    one: "1 subtitle failed to translate: X. The model's answers failed the checks several times, for example by leaving Chinese in or having the wrong length.",
+    other: "2 subtitles failed to translate: X. The model's answers failed the checks several times, for example by leaving Chinese in or having the wrong length.",
+  },
 };
 
 const say = plural as (locale: "en", base: PluralBase, n: number, args: Pin["args"]) => string;

@@ -34,7 +34,7 @@ describe("every code a sender has", () => {
 
   it("uses only the parameter kinds the window can word", () => {
     for (const sent of Object.values(SENT)) {
-      for (const kind of Object.values(sent.params)) expect(["text", "list", "language", "clauses", "word"]).toContain(kind);
+      for (const kind of Object.values(sent.params)) expect(["text", "list", "language", "source", "clauses", "word"]).toContain(kind);
     }
   });
 
@@ -58,7 +58,7 @@ const withoutData = (text: string, notices: readonly Notice[]) =>
 
 describe("every backend scenario", () => {
   it("has a notice the window keeps, with nothing dropped by the parser", () => {
-    expect(WIRE).toHaveLength(22);
+    expect(WIRE).toHaveLength(24);
     for (const [name, entry] of WIRE) expect(parseNotices(entry.notices), name).toEqual(entry.notices);
   });
 

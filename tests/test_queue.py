@@ -194,7 +194,7 @@ def test_each_item_has_its_own_target_language_and_a_folder_is_scanned(
     )
     langs = {Path(i["video_path"]).stem: i["target_lang"] for i in body["added"]}
     assert langs == {"solo": "zh-CN", "one": "ja", "two": "ja"}
-    assert [p.name for p in scan_folder(folder, False)] == ["one.MP4", "two.mkv"]
+    assert [p.name for p in scan_folder(folder, False).media] == ["one.MP4", "two.mkv"]
 
 
 def test_each_item_carries_its_own_source_language(client: Client, tmp_path: Path) -> None:
@@ -227,6 +227,31 @@ def test_each_item_carries_its_own_source_language(client: Client, tmp_path: Pat
         "/api/queue/items", json={"items": [{"path": str(clip), "source_lang": "xx"}]}
     )
     assert unknown.status_code == 422
+
+
+def test_an_item_that_names_no_target_takes_the_default_of_its_source(
+    client: Client, tmp_path: Path
+) -> None:
+    chinese, english = video(tmp_path, "chinese"), video(tmp_path, "english")
+    response = client.post(
+        "/api/queue/items",
+        json={
+            "items": [{"path": str(chinese), "source_lang": "zh"}, {"path": str(english)}],
+            "options": {"keep_script": True},
+        },
+    )
+    assert response.status_code == 201, response.text
+    added = {Path(i["video_path"]).stem: i for i in response.json()["added"]}
+    assert {name: i["target_lang"] for name, i in added.items()} == {
+        "chinese": "en",
+        "english": "zh-TW",
+    }
+    assert added["chinese"]["options"]["keep_script"] is True
+    refused = client.post(
+        "/api/queue/items",
+        json={"items": [{"path": str(chinese), "source_lang": "zh", "target_lang": "zh-TW"}]},
+    )
+    assert refused.status_code == 422 and "into en, ja, not zh-TW" in refused.text
 
 
 def test_a_queue_saved_before_source_languages_still_loads() -> None:
@@ -694,7 +719,7 @@ def test_a_recursive_scan_does_not_follow_a_junction_or_symlink(tmp_path: Path) 
     (root / "sub" / "b.mkv").write_bytes(b"x")
     (outside / "hidden.mp4").write_bytes(b"x")
     make_link(root / "link", outside)
-    assert [p.name for p in scan_folder(root, True)] == ["a.mp4", "b.mkv"]
+    assert [p.name for p in scan_folder(root, True).media] == ["a.mp4", "b.mkv"]
 
 
 def test_a_folder_that_does_not_answer_is_skipped_quickly(
@@ -832,7 +857,7 @@ def test_every_media_extension_is_queued_and_scanned(client: Client, tmp_path: P
     body = add(client, *paths)
     assert len(body["added"]) == len(exts)
     assert body["skipped"] == []
-    assert {p.suffix for p in scan_folder(paths[0].parent, False)} == set(exts)
+    assert {p.suffix for p in scan_folder(paths[0].parent, False).media} == set(exts)
 
 
 def test_a_wav_item_runs_to_done(client: Client, tmp_path: Path) -> None:

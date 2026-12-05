@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { pickFolder, pickVideos } from "../api/backend";
 import type { Backend, LanguageSet } from "../api/client";
 import { type Detected, detectLine, hintFor, isDetection, preselect, switchLabel } from "../api/detect";
-import { type SourceLang, type Unavailable, parseSourceLang, sourceNote } from "../api/sourceLang";
+import { CHINESE, type SourceLang, type Unavailable, parseSourceLang, sourceNote } from "../api/sourceLang";
 import { isExperimentalTarget, targetsFor, targetsOf } from "../api/targets";
 import { useT } from "../i18n/I18nProvider";
 import { SourceOptions } from "../import/ImportPanel";
+import { KeepScript } from "../import/KeepScript";
 import { useDetections } from "../import/useDetections";
 import { type AddEntry, type Skipped, addToQueue } from "./api";
 import { baseName, classifyPath } from "./paths";
@@ -28,6 +29,8 @@ interface Props {
   readonly backend: Backend;
   readonly languages: LanguageSet;
   readonly initial: readonly AddEntry[];
+  /** The character switch as it stands under the toolbar. */
+  readonly initialKeepScript?: boolean;
   readonly onClose: () => void;
   readonly onAdded: (count: number) => void;
 }
@@ -75,18 +78,20 @@ function RowDetect({ found, row, unavailable, onSwitch }: {
   );
 }
 
-export function AddDialog({ backend, languages, initial, onClose, onAdded }: Props) {
+export function AddDialog({ backend, languages, initial, initialKeepScript = false, onClose, onAdded }: Props) {
   const { t, locale } = useT();
   const [defaultSource, setDefaultSource] = useState<SourceLang>(initial[0]?.source ?? "en");
   const [defaultLangs, setDefaultLangs] = useState<readonly string[]>(() =>
     targetsFor(languages, initial[0]?.source ?? "en", initial[0]?.langs ?? [languages.defaultCode]),
   );
   const [seq, setSeq] = useState(initial.length);
+  const [keepScript, setKeepScript] = useState(initialKeepScript);
   const [rows, setRows] = useState<readonly Row[]>(() => initial.map((e, i) => ({ ...e, key: `r${i}` })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Said | null>(null);
   const [skipped, setSkipped] = useState<readonly Skipped[]>([]);
 
+  const hasChinese = [defaultSource, ...rows.map((r) => r.source)].includes(CHINESE);
   const notes = [
     ...new Set([defaultSource, ...rows.map((r) => r.source)].flatMap((code) => sourceNote(code, t) ?? [])),
     ...(rows.some((r) => r.langs.some((code) => isExperimentalTarget(languages, r.source, code)))
@@ -137,7 +142,7 @@ export function AddDialog({ backend, languages, initial, onClose, onAdded }: Pro
     setBusy(true);
     setError(null);
     try {
-      const result = await addToQueue(backend, rows);
+      const result = await addToQueue(backend, rows, keepScript);
       if (result.skipped.length === 0) {
         onAdded(result.added);
         onClose();
@@ -208,6 +213,7 @@ export function AddDialog({ backend, languages, initial, onClose, onAdded }: Pro
         {notes.length > 0 && (
           <p className="add-note" data-testid="add-source-note">
             {notes.join(" ")}
+            {hasChinese && <> <KeepScript checked={keepScript} onChange={setKeepScript} /></>}
           </p>
         )}
         {rows.length === 0 ? (

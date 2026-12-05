@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import urlsplit
 
+from backend.core.jsontext import parse_json
 from backend.core.notices import (
     SETTINGS_CLOUD_CONSENT,
     SETTINGS_CLOUD_FIELDS_MISSING,
@@ -215,7 +216,7 @@ class SettingsStore:
 
     def _load(self) -> AppSettings:
         try:
-            raw: object = json.loads(read_text_during_replace(self._path))
+            raw = parse_json(read_text_during_replace(self._path))
             return parse_settings(raw)
         except FileNotFoundError:
             return AppSettings()

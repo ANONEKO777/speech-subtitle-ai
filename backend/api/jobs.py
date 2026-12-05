@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
-from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -21,12 +20,12 @@ from backend.core.jobs import (
     ProjectBusy,
     Resolver,
 )
-from backend.core.languages import DEFAULT_CODE
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Step, StepStatus
 from backend.core.notices import CUES_NO_TRANSLATION, UNKNOWN_PROJECT, VIDEO_GONE, noticed
+from backend.core.pipeline import source_refusal
 from backend.core.projects import UnknownProject
-from backend.core.source_langs import get_source
+from backend.core.source_langs import default_engine, default_target, get_source
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
 from backend.manager.profiles import QWEN3_8B
 
@@ -45,20 +44,24 @@ class JobBody(BaseModel):
     exception)."""
 
     model_config = ConfigDict(extra="forbid")
-    engine: str = "whispercpp"
+    engine: str | None = None
+    """None is the source's own default."""
     llm: str = QWEN3_8B
     llm_model: str | None = None
     cpu: bool = False
     glossary: list[GlossaryBody] = []
     summary_en: bool = False
     batch_size: int = Field(default=BATCH_SIZE, ge=1, le=4 * BATCH_SIZE)
-    target_lang: str = DEFAULT_CODE
+    target_lang: str | None = None
+    """None is the source's own default."""
     source_lang: str = DEFAULT_SOURCE
+    keep_script: bool = False
+    """Leave the characters of a Chinese talk as the recogniser wrote them."""
 
     @field_validator("target_lang")
     @classmethod
-    def _known_language(cls, code: str) -> str:
-        return get_language(code).code
+    def _known_language(cls, code: str | None) -> str | None:
+        return None if code is None else get_language(code).code
 
     @field_validator("source_lang")
     @classmethod
@@ -67,25 +70,32 @@ class JobBody(BaseModel):
 
     @model_validator(mode="after")
     def _source_has_target(self) -> JobBody:
+        if isinstance(self, ProjectJobBody) and self.summary_only:
+            return self
         source = get_source(self.source_lang)
-        if not source.supports(get_language(self.target_lang)):
+        if not source.supports(get_language(self.target)):
             raise ValueError(
                 f"{source.name} speech can be translated into {source.allowed_targets()}, "
-                f"not {self.target_lang}"
+                f"not {self.target}"
             )
         return self
 
+    @property
+    def target(self) -> str:
+        return self.target_lang or default_target(self.source_lang)
+
     def options(self) -> JobOptions:
         return JobOptions(
-            self.engine,
+            self.engine or default_engine(self.source_lang),
             self.llm,
             self.llm_model,
             self.cpu,
             tuple(GlossaryEntry(g.term.strip(), g.zh.strip()) for g in self.glossary),
             self.summary_en,
             self.batch_size,
-            self.target_lang,
+            self.target,
             self.source_lang,
+            self.keep_script,
         )
 
 
@@ -122,14 +132,23 @@ def create_job(pid: str, body: ProjectJobBody, request: Request) -> dict[str, An
     busy = jobs.active(pid)
     if busy is not None:
         raise HTTPException(409, f"job {busy.id} is already running on this project")
-    options, only = body.options(), None
+    asked: JobBody = body
+    only = None
     if body.summary_only:
-        translated = info.project.state(Step.TRANSLATE, body.target_lang)
+        lang = body.target_lang or info.project.active_lang
+        translated = info.project.state(Step.TRANSLATE, lang)
         if translated.status is not StepStatus.DONE:
-            raise refused(409, CUES_NO_TRANSLATION(lang=get_language(body.target_lang)))
-        options, only = replace(options, source_lang=info.project.source_lang), Step.SUMMARIZE
+            raise refused(409, CUES_NO_TRANSLATION(lang=get_language(lang)))
+        own = {
+            "source_lang": info.project.source_lang,
+            "keep_script": info.project.keep_script,
+            "target_lang": lang,
+        }
+        asked, only = body.model_copy(update=own), Step.SUMMARIZE
+    if said := source_refusal(info.project, info.folder, asked.source_lang, asked.keep_script):
+        raise refused(409, said)
     try:
-        settings, ports = resolver_of(request)(options, info.folder)
+        settings, ports = resolver_of(request)(asked.options(), info.folder)
     except OptionsError as exc:
         raise HTTPException(422, str(exc)) from exc
     try:

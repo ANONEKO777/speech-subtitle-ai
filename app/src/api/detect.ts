@@ -1,6 +1,6 @@
 import { type Translate, tZhTW } from "../i18n";
 import { type Backend, asRecord, base } from "./client";
-import { MIXED, type SourceLang, type Unavailable, parseSourceLang, sourceLabel } from "./sourceLang";
+import { CHINESE, MIXED, type SourceLang, type Unavailable, offered, sourceLabel } from "./sourceLang";
 
 /** What the backend guessed about the language of a video from a few short pieces of its audio. */
 export interface Detection {
@@ -32,10 +32,9 @@ export function parseDetection(body: unknown): Detection | null {
   const o = asRecord(body);
   if (o === null || typeof o["confidence"] !== "number") return null;
   const shares = asRecord(o["shares"]);
-  const code = (value: unknown): SourceLang | null => (value === null || value === undefined ? null : parseSourceLang(value));
   return {
-    detected: code(o["detected"]),
-    suggested: code(o["suggested"]),
+    detected: offered(o["detected"]),
+    suggested: offered(o["suggested"]),
     mixedUnavailable: typeof o["mixed_unavailable"] === "string" ? o["mixed_unavailable"] : null,
     confidence: o["confidence"],
     sure: o["sure"] === true,
@@ -53,7 +52,7 @@ export async function detectLanguage(b: Backend, videoPath: string, signal: Abor
       method: "POST",
       signal,
       headers: { authorization: `Bearer ${b.token}`, "content-type": "application/json" },
-      body: JSON.stringify({ video_path: videoPath }),
+      body: JSON.stringify({ video_path: videoPath, offer_chinese: true }),
     });
     return res.ok ? parseDetection(await res.json().catch(() => null)) : null;
   } catch {
@@ -88,13 +87,13 @@ export interface Hint {
 /**
  * What to tell a person whose choice differs from a clear guess, with the one-click switch. Null
  * when they agree, the guess is not clear, or the guess is a language the mixed choice already
- * covers: the person who picked mixed knows the talk has a stretch in each.
+ * covers: the person who picked mixed knows the talk has a stretch in English and in Japanese.
  */
 export function hintFor(d: Detection, picked: SourceLang, unavailable: Unavailable, t: Translate = tZhTW): Hint | null {
   if (!d.sure || d.suggested === null || d.suggested === picked || unavailable[d.suggested] !== undefined) return null;
-  if (picked === MIXED) return null;
+  if (picked === MIXED && d.suggested !== CHINESE) return null;
   const choice = sourceLabel(picked, t);
-  if (d.suggested === MIXED) {
+  if (d.suggested === MIXED && picked !== CHINESE) {
     return { text: t("detect.hintBoth", { choice }), switchTo: MIXED };
   }
   const heard = sourceLabel(d.suggested, t);

@@ -135,6 +135,35 @@ def test_the_resource_folder_the_shell_looks_in_is_the_one_the_overlay_fills() -
         assert f"{folder}/" in MAC_OVERLAY["bundle"]["resources"].values()
 
 
+@pytest.mark.parametrize("overlay", ["tauri.bundle.conf.json", "tauri.bundle.mac.conf.json"])
+def test_every_overlay_that_ships_the_backend_is_known_to_the_build_script(overlay: str) -> None:
+    """build.rs tells a build that carries its backend from a developer build by this text."""
+    build_rs = (APP / "src-tauri" / "build.rs").read_text(encoding="utf-8")
+    [marker] = re.findall(r'const SHIPPED_BACKEND: &str = "([^"]+)";', build_rs)
+    resources = json.loads((ROOT / "installer" / overlay).read_text(encoding="utf-8"))["bundle"][
+        "resources"
+    ]
+
+    assert any(marker in source and target == "backend/" for source, target in resources.items())
+
+
+def test_the_window_policy_closes_what_default_src_does_not_cover() -> None:
+    """`base-uri` and `form-action` do not fall back to `default-src`, so an injected `<base>` or
+    form could still point the page elsewhere."""
+    conf = json.loads((APP / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+    policy = dict(
+        directive.strip().split(" ", 1)
+        for directive in conf["app"]["security"]["csp"].split(";")
+        if directive.strip()
+    )
+
+    assert {name: policy.get(name) for name in ("base-uri", "form-action", "object-src")} == {
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "object-src": "'none'",
+    }
+
+
 # --- the build script ---
 
 

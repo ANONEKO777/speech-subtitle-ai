@@ -36,12 +36,12 @@ from backend.api import (
     settings,
 )
 from backend.api import problems as problems_api
-from backend.api.auth import APP_ORIGINS, Guard, GuardConfig, local_hosts, new_token
+from backend.api.auth import Guard, GuardConfig, app_origins, local_hosts, new_token
 from backend.api.deps import noticed_http_error, os_error_response
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
 from backend.core.damaged import ProblemLog
-from backend.core.data_lock import DataFolderInUse, DataFolderLock
+from backend.core.data_lock import DataFolderLock, DataFolderUnusable
 from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
 from backend.core.notices import (
     KEY_FOR_OTHER_ADDRESS,
@@ -58,6 +58,7 @@ from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
 from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
+from backend.engines.base import clear_abandoned_work
 from backend.manager.active import Compute, compute_for
 from backend.manager.context import ManagerContext, build_context
 from backend.manager.detect import Detector, real_detector
@@ -65,7 +66,7 @@ from backend.manager.platforms import check_platform
 from backend.manager.profiles import QWEN3_8B
 from backend.manager.secrets import SecretError, default_secret_store, read_llm_key
 from backend.manager.settings import LlmSource, load_settings
-from backend.manager.storage import default_user_data, set_aside_unreadable_config
+from backend.manager.storage import StorageError, default_user_data, set_aside_unreadable_config
 
 GRACEFUL_SHUTDOWN_S = 5
 
@@ -127,6 +128,7 @@ def default_resolver(user_data: Path) -> Resolver:
             batch_size=options.batch_size,
             target_lang=options.target_lang,
             source_lang=options.source_lang,
+            keep_script=options.keep_script,
         )
         try:
             settings, ports = r.resolve(request, folder)
@@ -141,14 +143,16 @@ def default_resolver(user_data: Path) -> Resolver:
 
 def create_app(config: AppConfig) -> FastAPI:
     """The service on `config.user_data`, which it holds until it stops. Raises `DataFolderInUse`
-    before it touches anything there when another service holds the folder."""
+    before it touches anything there when another service holds the folder, and
+    `DataFolderUnusable` or `StorageError` when the folder cannot be used."""
     held = DataFolderLock.acquire(config.user_data)
+    clear_abandoned_work()
     problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
-    projects_store = ProjectStore(config.projects_dir or config.user_data / "projects")
+    projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)
     queue_store = open_queue(config.user_data / "queue.db", problems)
     set_aside_unreadable_config(config.user_data, problems)
-    burns = BurnBook()
+    burns = BurnBook(config.user_data / "unfinished-burns")
     runner = QueueRunner(
         queue_store,
         projects_store,
@@ -220,7 +224,7 @@ def serve(user_data: Path, projects_dir: Path | None, extra_origins: Sequence[st
     listener.listen(128)
     port: int = listener.getsockname()[1]
     token = new_token()
-    guard = GuardConfig(token, local_hosts(port), APP_ORIGINS | frozenset(extra_origins))
+    guard = GuardConfig(token, local_hosts(port), app_origins() | frozenset(extra_origins))
 
     def ready() -> None:
         print(f"READY port={port} token={token}", flush=True)
@@ -285,7 +289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stop_children_on_signals()
     try:
         serve(args.user_data or default_user_data(), args.projects, args.origin)
-    except DataFolderInUse as exc:
+    except (DataFolderUnusable, StorageError) as exc:
         return _refuse(exc)
     return 0
 

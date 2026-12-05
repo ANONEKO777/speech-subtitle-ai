@@ -416,6 +416,15 @@ wheels = [
 ]
 
 [[package]]
+name = "opencc-purepy"
+version = "1.5.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f5/0b/58ad8cff1321aa129f419c118fc1765e599c85c3e983c331d49e67b98251/opencc_purepy-1.5.3.tar.gz", hash = "sha256:ce2ba3546dc44e1bb47062cb844d81689e6d76d9dfe652ef15fc4d00b9e0b2f2", size = 1469779, upload-time = "2026-12-03T20:42:28.236Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/9f/b46d002704347dcee295a940b78c8e513d7a3cc507c6665aa77d3f01d5c1/opencc_purepy-1.5.3-py3-none-any.whl", hash = "sha256:ca6ed122bc589ba9e475b324605bf4580b3e75420586ded40c16742c122e356c", size = 1442752, upload-time = "2026-12-03T20:42:26.614Z" },
+]
+
+[[package]]
 name = "opentelemetry-api"
 version = "1.45.2"
 source = { registry = "https://pypi.org/simple" }
@@ -948,6 +957,7 @@ dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "onnxruntime" },
+    { name = "opencc-purepy" },
     { name = "uvicorn" },
 ]
 
@@ -969,6 +979,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.162.0" },
     { name = "numpy", specifier = ">=2.4.6" },
     { name = "onnxruntime", specifier = ">=1.31.1" },
+    { name = "opencc-purepy", specifier = ">=1.5.2,<1.6" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 

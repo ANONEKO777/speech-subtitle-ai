@@ -20,6 +20,7 @@ from backend.api.jobs import JobBody, event_stream
 from backend.core.jobs import JobOptions
 from backend.core.languages import get as get_language
 from backend.core.notices import (
+    BATCH_FOLDER_UNREADABLE,
     BATCH_NOT_A_FOLDER,
     BATCH_NOTHING_GIVEN,
     BATCH_REMOVE_FINISHED_ONLY,
@@ -29,7 +30,7 @@ from backend.core.notices import (
 )
 from backend.core.queue_runner import QueueRunner, scan_folder
 from backend.core.queue_store import OnDone, QueueError, QueueSettings
-from backend.core.source_langs import get_source
+from backend.core.source_langs import default_target, get_source
 
 router = APIRouter(prefix="/api/queue", tags=["queue"])
 
@@ -140,15 +141,19 @@ def add_items(body: AddBody, request: Request) -> dict[str, Any]:
         entries.extend((Path(entry.path), options) for options in _with_langs(base, entry, body))
     for folder in body.folders:
         try:
-            found = scan_folder(Path(folder.path), folder.recursive)
+            scan = scan_folder(Path(folder.path), folder.recursive)
         except NotADirectoryError:
             skipped.append(_skipped(folder.path, *_said(BATCH_NOT_A_FOLDER())))
             continue
-        except (OSError, QueueError) as exc:
+        except OSError as exc:
+            skipped.append(_skipped(folder.path, *_unreadable(exc)))
+            continue
+        except QueueError as exc:
             skipped.append(_skipped(folder.path, str(exc), notices_of(exc)))
             continue
+        skipped.extend(_skipped(str(path), *_unreadable(exc)) for path, exc in scan.unreadable)
         per_target = _with_langs(base, folder, body)
-        entries.extend((video, options) for video in found for options in per_target)
+        entries.extend((video, options) for video in scan.media for options in per_target)
     queue = queue_of(request)
     added = queue.add(entries)
     skipped.extend(_skipped(*one) for one in added.skipped)
@@ -160,6 +165,10 @@ def add_items(body: AddBody, request: Request) -> dict[str, Any]:
 
 def _said(notice: Notice) -> tuple[str, tuple[Notice, ...]]:
     return notice.message, (notice,)
+
+
+def _unreadable(exc: OSError) -> tuple[str, tuple[Notice, ...]]:
+    return _said(BATCH_FOLDER_UNREADABLE(error=exc.strerror or str(exc)))
 
 
 def _skipped(path: str, reason: str, notices: Sequence[Notice]) -> dict[str, Any]:
@@ -176,7 +185,8 @@ def _with_langs(options: JobOptions, entry: QueuePath, body: AddBody) -> list[Jo
     elif entry.target_lang is not None:
         targets = [entry.target_lang]
     else:
-        targets = body.target_langs or [options.target_lang]
+        named = body.options.target_lang
+        targets = body.target_langs or [named or default_target(options.source_lang)]
     source = get_source(options.source_lang)
     for target in targets:
         if not source.supports(get_language(target)):

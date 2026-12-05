@@ -24,8 +24,9 @@ from pathlib import Path
 
 from backend.core import cue_edits, cue_failures, notices, summarize, translate
 from backend.core.artifacts import parse_chunks, parse_words, render_chunks, render_words
+from backend.core.audio import partial_name
 from backend.core.ja_terms import SOURCE_FIXES
-from backend.core.languages import DEFAULT_CODE, ENGLISH, Language
+from backend.core.languages import ENGLISH, Language
 from backend.core.languages import get as get_language
 from backend.core.line_breaks import SCREEN_RULES, to_screens
 from backend.core.model import (
@@ -54,12 +55,15 @@ from backend.core.subtitle_io import (
 )
 from backend.core.translate import BATCH_SIZE, DEFAULT_GLOSSARY, GlossaryEntry
 from backend.core.vad import Chunk, VadParams
+from backend.core.zh_script import Conversion
 from backend.llm.ask import ChatFn
 from backend.llm.client import Message
 
 log = logging.getLogger(__name__)
 
 PROJECT_JSON = "project.json"
+LLM_LOG = "llama-server.log"
+"""Where a run on the local model writes the server's log."""
 MIXED_CUT = "pauses-300-guard-tail-1"
 UNSPACED_CUT = "numbers-whole-1"
 """How cues of an unspaced language (Japanese) are cut. A talk cut by an older rule is cut again."""
@@ -94,6 +98,12 @@ class NoSpeechError(Exception):
     """The ASR engine returned no words."""
 
 
+def keeps_script(source_lang: str, keep_script: bool) -> bool:
+    """Whether keeping the recognised characters means anything for this source. Only a source
+    that otherwise rewrites them has the choice."""
+    return keep_script and get_source(source_lang).script is not None
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     """Everything that decides what the outputs are. Identities are strings that change when the
@@ -108,12 +118,19 @@ class Settings:
     cues: CueRules | None = None
     """The cue rules. None takes the source language's own."""
     glossary: tuple[GlossaryEntry, ...] = DEFAULT_GLOSSARY
-    target_lang: str = DEFAULT_CODE
+    target_lang: str = ""
+    """Empty takes the source's own default, so after construction it is always a code."""
     summary_en: bool = False
     batch_size: int = BATCH_SIZE
+    keep_script: bool = False
+    """Leave the recognised characters as the engine wrote them, for a source that otherwise
+    rewrites them (`SourceLanguage.script`)."""
 
     def __post_init__(self) -> None:
         source = get_source(self.source_lang)
+        object.__setattr__(self, "keep_script", keeps_script(self.source_lang, self.keep_script))
+        if not self.target_lang:
+            object.__setattr__(self, "target_lang", source.home)
         if not source.supports(self.lang):
             raise ValueError(
                 f"{source.name} speech can be translated into {source.allowed_targets()}, "
@@ -131,6 +148,11 @@ class Settings:
     @property
     def cue_rules(self) -> CueRules:
         return self.cues or self.source.cues
+
+    @property
+    def conversion(self) -> Conversion | None:
+        """How this job rewrites the recognised characters, if it does."""
+        return None if self.keep_script else self.source.script
 
     def rules_of(self, lang: str) -> CueRules:
         """The cue rules for cues spoken in `lang`."""
@@ -282,6 +304,9 @@ def _asr(ctx: _Ctx) -> None:
 
 def _segment(ctx: _Ctx) -> None:
     words = parse_words(_read(ctx, File.WORDS))
+    if conversion := ctx.settings.conversion:
+        texts = conversion.convert([w.text for w in words])
+        words = [replace(w, text=t) for w, t in zip(words, texts, strict=True)]
     text = " ".join(w.text for w in words)
     segment = Segment(text, words[0].start_ms, words[-1].end_ms, tuple(words))
     settings = ctx.settings
@@ -293,10 +318,19 @@ def _segment(ctx: _Ctx) -> None:
     write_text_file(ctx.path(ctx.settings.source.files.subs), render_subs(cues))
 
 
+def translate_draft(lang: Language) -> str:
+    """Where a translation that is to replace an older one is built, so the older one stays
+    until the new one is whole."""
+    return f"{Path(lang.files.subs).stem}.draft.json"
+
+
 def _translate(ctx: _Ctx) -> None:
+    final = ctx.path(ctx.settings.lang.files.subs)
+    draft = ctx.path(translate_draft(ctx.settings.lang))
+    building = draft if draft.is_file() else final
     translate.translate_file(
         ctx.path(ctx.settings.source.files.subs),
-        ctx.path(ctx.settings.lang.files.subs),
+        building,
         ctx.llm().translate,
         ctx.settings.glossary,
         batch_size=ctx.settings.batch_size,
@@ -306,6 +340,9 @@ def _translate(ctx: _Ctx) -> None:
         source_lang=ctx.settings.source,
         on_failure=ctx.failures.append,
     )
+    if building == draft:
+        write_text_file(final, read_text_file(draft))
+        draft.unlink()
     cue_failures.write(
         ctx.dir,
         ctx.settings.lang,
@@ -404,6 +441,8 @@ def _rules_key(rules: CueRules) -> dict[str, object]:
     """The cue rules for a cache key. The two fields that only unspaced text uses are left out
     while they are at their defaults, so the key of an English project is what it was."""
     key = asdict(rules)
+    if rules.break_words is None:
+        del key["break_words"]
     if not rules.unspaced:
         del key["unspaced"]
     else:
@@ -430,6 +469,11 @@ def _segment_rules_key(settings: Settings) -> object:
     return {m.code: _rules_key(settings.rules_of(m.code)) for m in settings.source.members}
 
 
+def _script_key(settings: Settings) -> dict[str, str]:
+    """The rewriting of the recognised characters. A job that does none adds nothing."""
+    return {"script": settings.conversion.key} if settings.conversion else {}
+
+
 def _glossary(settings: Settings) -> list[dict[str, str]]:
     return [asdict(entry) for entry in settings.glossary]
 
@@ -441,9 +485,14 @@ def _summary_files(settings: Settings) -> tuple[str, ...]:
     )
 
 
-def _summary_partials(settings: Settings) -> tuple[str, ...]:
-    files = settings.lang.files
-    return (files.summary, File.SUMMARY_EN.value, files.summary_parts)
+def _drop_old_english_summary(project: Project, folder: Path, settings: Settings) -> None:
+    """After a summary that includes no English one, remove the English summary an earlier run
+    left, unless another language's finished summary may be what wrote it."""
+    if ENGLISH in settings.summary_langs:
+        return
+    others = (states[Step.SUMMARIZE] for states in project.parked.values())
+    if not any(state.status is StepStatus.DONE for state in others):
+        (folder / File.SUMMARY_EN).unlink(missing_ok=True)
 
 
 STEPS: tuple[_StepSpec, ...] = (
@@ -482,7 +531,7 @@ STEPS: tuple[_StepSpec, ...] = (
         1,
         (Step.ASR,),
         lambda s: (s.source.files.subs,),
-        lambda s, video: {"rules": _segment_rules_key(s)},
+        lambda s, video: {"rules": _segment_rules_key(s), **_script_key(s)},
         _segment,
     ),
     _StepSpec(
@@ -500,6 +549,7 @@ STEPS: tuple[_StepSpec, ...] = (
             **_lang_key(s),
         },
         _translate,
+        partials=lambda s: (translate_draft(s.lang),),
     ),
     _StepSpec(
         Step.EXPORT,
@@ -525,7 +575,7 @@ STEPS: tuple[_StepSpec, ...] = (
             ).hexdigest(),
         },
         _summarize,
-        partials=_summary_partials,
+        partials=lambda s: (s.lang.files.summary_parts,),
     ),
 )
 
@@ -578,10 +628,10 @@ class _Store:
             self.project = self.project.activate(lang)
             write_text_file(self.path, render_project(self.project))
 
-    def use_source(self, code: str) -> None:
-        """Make `code` the language of the talk this run works on."""
-        if code != self.project.source_lang:
-            self.project = replace(self.project, source_lang=code)
+    def use_source(self, code: str, keep_script: bool) -> None:
+        """Make `code`, with or without the recognised characters, the speech this run works on."""
+        if (code, keep_script) != (self.project.source_lang, self.project.keep_script):
+            self.project = replace(self.project, source_lang=code, keep_script=keep_script)
             write_text_file(self.path, render_project(self.project))
 
     def reset(self, step: Step) -> None:
@@ -607,23 +657,16 @@ class _Store:
         write_text_file(self.path, render_project(self.project))
 
 
-def _kept_for_other_languages(name: str, state: StepState, source: SourceLanguage) -> bool:
-    """The source files do not depend on the target language, and a project holds one language
-    after another. The source srt is rewritten by every export, so it is never deleted. The
-    English summary is kept when this language has not run the step yet, because another language
-    made it."""
-    return name == source.files.srt or (name == File.SUMMARY_EN and state.key is None)
-
-
 def _plan(
     store: _Store, folder: Path, settings: Settings, video: str, only: Step | None
 ) -> tuple[dict[Step, str], dict[Step, bool]]:
     """Work out every step's key and whether it is fresh, and fix `project.json` up front.
 
-    A step whose key changed has its files and partial files deleted and goes back to pending.
-    A step that was done but reads from a step that is not fresh goes back to pending too, keeping
-    its key, so no step claims to be done over inputs that are out of date. Doing this before the
-    first step runs means a run that stops early still leaves an honest `project.json`."""
+    A step whose key changed has the partial files a resume would trust deleted and goes back to
+    pending. Its finished files stay until the step writes new ones. A step that was done but reads
+    from a step that is not fresh goes back to pending too, keeping its key, so no step claims to
+    be done over inputs that are out of date. Doing this before the first step runs means a run
+    that stops early still leaves an honest `project.json`."""
     keys: dict[Step, str] = {}
     fresh: dict[Step, bool] = {}
     for spec in STEPS:
@@ -638,9 +681,11 @@ def _plan(
         state = store.project.steps[spec.step]
         outputs = spec.outputs(settings)
         if state.key != key:
-            for stale in (*outputs, *spec.partials(settings)):
-                if not _kept_for_other_languages(stale, state, settings.source):
-                    (folder / stale).unlink(missing_ok=True)
+            for stale in spec.partials(settings):
+                (folder / stale).unlink(missing_ok=True)
+            if spec.step is Step.TRANSLATE and (folder / settings.lang.files.subs).is_file():
+                # An empty draft: nothing of the older translation is resumed from.
+                write_text_file(folder / translate_draft(settings.lang), render_subs([]))
             if state.status is not StepStatus.PENDING or state.key is not None:
                 store.reset(spec.step)
         fresh[spec.step] = (
@@ -655,10 +700,17 @@ def _plan(
 
 
 def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
-    """A run deletes the files of a step whose key changed and writes over the others. Refuse,
-    before anything is touched, when one of them is the input, or when `folder` is no project yet
-    and holds one of them, which makes it the person's own."""
-    written = (n for spec in STEPS for n in (*spec.outputs(settings), *spec.partials(settings)))
+    """A run writes over the files of its steps and removes some. Refuse, before anything is
+    touched, when one of them is the input, or when `folder` is no project yet and holds one of
+    them, which makes it the person's own."""
+    steps = (n for spec in STEPS for n in (*spec.outputs(settings), *spec.partials(settings)))
+    others = (
+        cue_failures.failures_file(settings.lang),
+        File.SUMMARY_EN.value,
+        LLM_LOG,
+        partial_name(File.AUDIO),
+    )
+    written = (*steps, *others)
     held = [name for name in dict.fromkeys(written) if (folder / name).exists()]
     if video.exists() and any(os.path.samefile(video, folder / name) for name in held):
         said = notices.RUN_INPUT_IS_OUTPUT(input=str(video), folder=str(folder))
@@ -667,6 +719,34 @@ def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
     else:
         return
     raise PipelineError(Step.AUDIO, said.message) from noticed(ValueError, said)
+
+
+def _holds_translation(project: Project, folder: Path) -> bool:
+    """Whether any language of the project was ever translated to the end. A later run of the same
+    language that stopped halfway leaves its step unfinished and the older translation in place,
+    and only a finished translation is exported as `.ass`."""
+    return any(
+        states[Step.TRANSLATE].status is StepStatus.DONE
+        or (folder / get_language(lang).files.ass).is_file()
+        for lang, states in project.languages().items()
+    )
+
+
+def source_refusal(
+    project: Project, folder: Path, source_lang: str, keep_script: bool
+) -> notices.Notice | None:
+    """Why a job in `source_lang` may not run on `project`: the project has a finished
+    translation made from other speech, and the job would write over it. None when it may."""
+    keep = keeps_script(source_lang, keep_script)
+    if (source_lang, keep) == (project.source_lang, project.keep_script):
+        return None
+    if not _holds_translation(project, folder):
+        return None
+    if source_lang == project.source_lang:
+        return notices.JOB_SCRIPT_LOCKED()
+    return notices.JOB_SOURCE_LOCKED(
+        held=get_source(project.source_lang), wanted=get_source(source_lang)
+    )
 
 
 def save_edited_cues(folder: Path, cues: Sequence[Cue], lang: Language) -> None:
@@ -697,18 +777,22 @@ def run(
     which the caller has checked are there.
 
     Raises `PipelineError` before touching anything when a file the run writes is not its own to
-    write (`_refuse_to_destroy`).
+    write (`_refuse_to_destroy`), or when the run's speech differs from what a finished translation
+    was made from (`source_refusal`).
 
     A step runs when it is not done under its current key, when a file it writes is missing, or
-    when a step it reads ran in this call. When the key changed, its old files, and the partial
-    files a resume would trust, are deleted before the new key is recorded. A step that stops
-    halfway keeps its key, so the next call resumes it. The LLM server starts only when a step
-    needs it, after ASR has ended, and stops before this function returns.
+    when a step it reads ran in this call. When the key changed, the partial files a resume would
+    trust are deleted before the new key is recorded, and each finished file stays until the step
+    has written its replacement. A step that stops halfway keeps its key, so the next call
+    resumes it. The LLM server starts only when a step needs it, after ASR has ended, and stops
+    before this function returns.
     """
     started = time.perf_counter()
     stop = cancel or threading.Event()
     _refuse_to_destroy(video, folder, settings)
     store = _Store(folder, video)
+    if said := source_refusal(store.project, folder, settings.source_lang, settings.keep_script):
+        raise PipelineError(Step.AUDIO, said.message) from noticed(ValueError, said)
     fingerprint = _video_fingerprint(video)
 
     def report(step: Step, fraction: float, message: str) -> None:
@@ -719,7 +803,7 @@ def run(
     summary_degraded = False
     notes: dict[str, int] = {}
     failures: list[translate.Failure] = []
-    store.use_source(settings.source_lang)
+    store.use_source(settings.source_lang, settings.keep_script)
     store.activate(settings.target_lang)
     keys, fresh = _plan(store, folder, settings, fingerprint, only)
     with ExitStack() as stack:
@@ -727,10 +811,13 @@ def run(
 
         def llm() -> LlmSession:
             """Chat functions that open the LLM on their first call, so a step whose work is all
-            cached never starts the server."""
+            cached never starts the server. A cancelled run asks nothing more, so a reply that is
+            rejected over and over cannot hold the run until a part of it is stored."""
 
             def lazy(pick: Callable[[LlmSession], ChatFn]) -> ChatFn:
                 def chat(messages: Sequence[Message], temperature: float) -> str:
+                    if stop.is_set():
+                        raise Cancelled("cancelled before the next request to the model")
                     if not opened:
                         opened.append(stack.enter_context(ports.open_llm(stop)))
                     return pick(opened[0])(messages, temperature)
@@ -779,6 +866,8 @@ def run(
             seconds = time.perf_counter() - step_started
             degraded = bool(notes.pop("summary_degraded", 0))
             store.mark(spec.step, StepStatus.DONE, key, degraded=degraded)
+            if spec.step is Step.SUMMARIZE:
+                _drop_old_english_summary(store.project, folder, settings)
             summary_degraded = summary_degraded or degraded
             reports.append(StepReport(spec.step, True, seconds))
             report(spec.step, 1.0, "")

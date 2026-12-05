@@ -196,9 +196,9 @@ describe("row actions", () => {
 });
 
 describe("the video language of a queue item", () => {
-  it("reads source_lang and says English when the backend sends none", () => {
+  it("keeps source_lang as the backend wrote it and says English when it sends none", () => {
     expect(parseItem(raw("a", { source_lang: "ja" }))?.sourceLang).toBe("ja");
     expect(parseItem(raw("b"))?.sourceLang).toBe("en");
-    expect(parseItem(raw("c", { source_lang: "xx" }))?.sourceLang).toBe("en");
+    expect(parseItem(raw("c", { source_lang: "xx" }))?.sourceLang).toBe("xx");
   });
 });

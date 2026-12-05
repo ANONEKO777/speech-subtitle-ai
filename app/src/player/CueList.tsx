@@ -1,10 +1,11 @@
 import { Pencil, TriangleAlert } from "lucide-react";
-import { type KeyboardEvent, memo, useEffect, useRef } from "react";
+import { type KeyboardEvent, memo, useContext, useEffect, useRef } from "react";
 import { useT } from "../i18n/I18nProvider";
 import { CueEditor, type EditorHooks } from "../editor/CueEditor";
 import { type Cue, type SubtitleMode } from "./cues";
 import { type FailedKind, failureTitle, translationLang } from "./failures";
 import { LangMark } from "./LangMark";
+import { SpokenLang } from "./spokenLang";
 
 export function clock(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -34,6 +35,7 @@ interface RowProps {
 /** Memoized so a cue change re-renders the two rows whose `active` flipped, not the whole list. */
 const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, target, targetLang, editor, onSeek, onEdit }: RowProps) {
   const { t } = useT();
+  const spoken = useContext(SpokenLang);
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "F2") {
       e.preventDefault();
@@ -77,12 +79,12 @@ const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, tar
           </span>
           <span className="text">
             {mode !== "zh" && (
-              <span className="src" lang={cue.lang} data-cue-lang={cue.lang}>
+              <span className="src" lang={spoken(cue.lang)} data-cue-lang={cue.lang}>
                 {marks && <LangMark lang={cue.lang} />}
                 {cue.src}
               </span>
             )}
-            {mode !== "en" && (failed === "empty" ? <span className="zh missing">{t("player.cue.none")}</span> : <span className="zh" lang={translationLang(cue, targetLang, failed)}>{cue.zh}</span>)}
+            {mode !== "en" && (failed === "empty" ? <span className="zh missing">{t("player.cue.none")}</span> : <span className="zh" lang={spoken(translationLang(cue, targetLang, failed))}>{cue.zh}</span>)}
           </span>
         </button>
       )}

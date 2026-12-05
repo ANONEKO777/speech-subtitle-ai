@@ -20,10 +20,12 @@ from pathlib import Path
 from typing import Any
 
 from backend.core.damaged import ProblemLog, set_aside
+from backend.core.data_lock import DataFolderUnusable
 from backend.core.jobs import JobOptions
 from backend.core.notices import (
     BATCH_ALREADY_IN,
     BATCH_BAD_ORDER,
+    QUEUE_CANNOT_SET_ASIDE,
     QUEUE_SET_ASIDE,
     Notice,
     from_json,
@@ -139,7 +141,12 @@ _ADDED_COLUMNS = {"last_error_notices": "TEXT"}
 
 
 def options_json(options: JobOptions) -> str:
-    return json.dumps(asdict(options), ensure_ascii=False)
+    """A field added later is left out at its default, so that a release before it can still read
+    the queue."""
+    doc = asdict(options)
+    if not options.keep_script:
+        del doc["keep_script"]
+    return json.dumps(doc, ensure_ascii=False)
 
 
 def options_from_json(text: str) -> JobOptions:
@@ -180,7 +187,11 @@ def open_queue(path: Path, problems: ProblemLog) -> QueueStore:
     except sqlite3.OperationalError:
         raise  # busy or cannot be opened: nothing says that its content is damaged
     except sqlite3.DatabaseError as exc:
-        moved = set_aside(path, ("-wal", "-shm"))
+        try:
+            moved = set_aside(path, ("-wal", "-shm"))
+        except OSError as held:
+            said = QUEUE_CANNOT_SET_ASIDE(file=str(path), error=str(held))
+            raise noticed(DataFolderUnusable, said) from held
         problems.add(QUEUE_SET_ASIDE(file=str(path), moved=str(moved), error=str(exc)))
         return QueueStore(path)
 

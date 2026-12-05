@@ -104,6 +104,8 @@ export const player = {
   "player.cue.none": "（沒有翻譯）",
   "player.failedNote.one": "{n} 則字幕翻譯失敗：{parts}。原因是模型多次的回答都沒有通過檢查，例如夾雜日文、字數不合。",
   "player.failedNote.other": "{n} 則字幕翻譯失敗：{parts}。原因是模型多次的回答都沒有通過檢查，例如夾雜日文、字數不合。",
+  "player.failedNoteZh.one": "{n} 則字幕翻譯失敗：{parts}。原因是模型多次的回答都沒有通過檢查，例如夾雜中文、字數不合。",
+  "player.failedNoteZh.other": "{n} 則字幕翻譯失敗：{parts}。原因是模型多次的回答都沒有通過檢查，例如夾雜中文、字數不合。",
   "player.failedEmpty": "{n} 則沒有{target}翻譯，已留空",
   "player.failedEnglish": "{n} 則改用英文顯示",
   "player.failedEmptyTitle": "這一則沒有{target}翻譯（模型多次的回答都沒有通過檢查）。雙語字幕只會顯示原文，可以按兩下自己補上。",

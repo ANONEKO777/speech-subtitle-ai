@@ -62,3 +62,27 @@ describe("a key no header can carry", () => {
     expect((await screen.findByTestId("llm-test-detail")).textContent).toMatch(/^API 金鑰.*請重新輸入金鑰$/);
   });
 });
+
+describe("an Ollama address", () => {
+  it.each([
+    ["http://127.0.0.1:11434", false],
+    ["http://localhost:11434", false],
+    ["http://[::1]:11434", false],
+    ["http://192.168.1.20:11434", true],
+    ["https://ollama.example.test", true],
+    ["http://localhost.example.test", true],
+  ])("%s is warned about when the transcript would leave this computer: %s", async (url, warned) => {
+    vi.stubGlobal("fetch", vi.fn(answer));
+    render(
+      <I18nProvider initial="zh-TW">
+        <LlmSection backend={{ port: 1, token: "t" }} />
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByTestId("llm-source-ollama"));
+    fireEvent.change(screen.getByTestId("ollama-url"), { target: { value: url } });
+
+    const warning = screen.queryByTestId("ollama-warning");
+    expect(warning !== null).toBe(warned);
+    if (warned) expect(warning?.textContent).toContain("傳送到那台電腦");
+  });
+});
