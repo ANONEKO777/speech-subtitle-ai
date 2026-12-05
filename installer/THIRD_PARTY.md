@@ -21,7 +21,7 @@ The `ffmpeg` folder in the install folder holds FFmpeg 8.1.3 as separate program
 
 ## Python backend (inside `backend/`)
 
-Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), click (BSD-3-Clause), opentelemetry-api (Apache-2.0), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it. The license texts of click and opentelemetry-api are in their `.dist-info` folders in `backend/_internal/`.
+Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), click (BSD-3-Clause), opentelemetry-api (Apache-2.0), opencc-purepy (MIT; its OpenCC dictionaries are Apache-2.0, see THIRD-PARTY-NOTICES.md), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it. The license texts of click and opentelemetry-api are in their `.dist-info` folders in `backend/_internal/`.
 
 The Python build it is packed from brings OpenSSL 3 (Apache-2.0; `libcrypto-3.dll`, `libssl-3.dll`), libffi (MIT; `libffi-8.dll`) and SQLite (public domain; `sqlite3.dll`). The license texts of the first two are in `licenses/LICENSES-backend-libraries.txt` in the install folder. Other code compiled into Python's own modules is listed at https://docs.python.org/3.11/license.html.
 

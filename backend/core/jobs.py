@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from backend.core.languages import DEFAULT_CODE
 from backend.core.model import DEFAULT_SOURCE, Step
 from backend.core.notices import Notice, from_json, notices_of, to_json
 from backend.core.pipeline import (
@@ -31,6 +30,7 @@ from backend.core.pipeline import (
     Settings,
     run,
 )
+from backend.core.source_langs import default_target
 from backend.core.translate import GlossaryEntry
 
 log = logging.getLogger(__name__)
@@ -139,8 +139,14 @@ class JobOptions:
     glossary: tuple[GlossaryEntry, ...]
     summary_en: bool
     batch_size: int
-    target_lang: str = DEFAULT_CODE
+    target_lang: str = ""
+    """Empty takes the source's own default, so after construction it is always a code."""
     source_lang: str = DEFAULT_SOURCE
+    keep_script: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.target_lang:
+            object.__setattr__(self, "target_lang", default_target(self.source_lang))
 
 
 class OptionsError(ValueError):

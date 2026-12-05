@@ -7,6 +7,9 @@ on that commit, so it only calls what both versions have. A scenario added since
 inside the Mac app) has there the Traditional Chinese the window is to say. The window's tests word
 each scenario in Traditional Chinese and require `before` back, character for character.
 
+The `font.chinese*` sentences came later, so their `before` is the Traditional Chinese sentence
+written with them.
+
 Paths are written with `/`, so the fixture is the same on every system.
 """
 
@@ -130,6 +133,9 @@ def collect(tmp: Path) -> dict[str, dict[str, Any]]:
             mp.setattr(sys, "platform", system)
             found[f"font.japanese{name}"] = _raised(
                 lambda: burn_font(_cues("日本語です"), _no_font)
+            )
+            found[f"font.chinese{name}"] = _raised(
+                lambda: burn_font(_cues("中文字幕", lang="zh"), _no_font)
             )
     found["font.glyphs"] = _raised(lambda: burn_font(_cues("日本"), _lacking("本", "日")))
     for code, language in LANGUAGES.items():

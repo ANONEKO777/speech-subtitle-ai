@@ -51,6 +51,9 @@ class Profile:
     """Apple silicon: the least unified memory (MiB) a Mac needs for this profile."""
     auto: bool = True
     """Whether `select` may pick it. A profile with False is only ever chosen by the user."""
+    fallback_first: frozenset[str] = frozenset()
+    """The source languages `asr_fallback` does better than `asr`. A job in one of them that names
+    no engine runs on it when its files are on disk."""
 
     @property
     def main_stages(self) -> tuple[Stage, Stage]:
@@ -125,6 +128,7 @@ PROFILES: Mapping[ProfileId, Profile] = MappingProxyType(
                 min_vram_mib=16_000,
                 asr=Stage(WHISPER_TURBO, WHISPER_RUNTIME, Device.CUDA),
                 asr_fallback=Stage(QWEN3_ASR, CRISPASR_RUNTIME, Device.CUDA),
+                fallback_first=frozenset({"zh"}),
                 llm=Stage(QWEN3_8B, LLAMA_RUNTIME, Device.CUDA),
                 recommend_cloud=False,
                 concurrent_stages=True,

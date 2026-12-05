@@ -29,7 +29,7 @@ from backend.core.notices import (
 )
 from backend.core.queue_runner import QueueRunner, scan_folder
 from backend.core.queue_store import OnDone, QueueError, QueueSettings
-from backend.core.source_langs import get_source
+from backend.core.source_langs import default_target, get_source
 
 router = APIRouter(prefix="/api/queue", tags=["queue"])
 
@@ -176,7 +176,8 @@ def _with_langs(options: JobOptions, entry: QueuePath, body: AddBody) -> list[Jo
     elif entry.target_lang is not None:
         targets = [entry.target_lang]
     else:
-        targets = body.target_langs or [options.target_lang]
+        named = body.options.target_lang
+        targets = body.target_langs or [named or default_target(options.source_lang)]
     source = get_source(options.source_lang)
     for target in targets:
         if not source.supports(get_language(target)):
