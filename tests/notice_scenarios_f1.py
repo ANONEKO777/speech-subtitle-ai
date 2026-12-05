@@ -7,6 +7,7 @@ Chinese shows. Paths are written with `/`, so the fixture is the same on every s
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -14,11 +15,13 @@ from typing import Any
 import pytest
 
 from backend.core import data_lock
+from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderLock
-from backend.core.notices import notices_of, to_json
+from backend.core.notices import Notice, notices_of, to_json
+from backend.core.queue_store import open_queue
 from backend.manager import registry as registry_module
 from backend.manager import storage_move
-from backend.manager.storage import Storage
+from backend.manager.storage import Storage, set_aside_unreadable_config
 from backend.manager.storage_move import MoveRunner
 
 Entry = dict[str, Any]
@@ -74,8 +77,26 @@ def _one_folder_two_names(found: dict[str, Entry], tmp: Path) -> None:
         found["move.sameDirectory"] = _raised(lambda: runner.start(old, other), tmp)
 
 
+def _damaged_files(found: dict[str, Entry], tmp: Path) -> None:
+    data = tmp / "damaged"
+    data.mkdir()
+    (data / "storage.json").write_bytes(b"")
+    (data / "queue.db").write_bytes(b"garbage!" * 512)
+    log = ProblemLog(data)
+    open_queue(data / "queue.db", log).close()
+    set_aside_unreadable_config(data, log)
+    for problem in log.all():
+        said = problem[0]
+        moved = str(said.params["moved"])
+        settled = re.sub(r"\d{8}-\d{6}", "20260101-000000", moved)
+        message = said.message.replace(moved, settled)
+        notice = Notice(said.code, {**said.params, "moved": settled}, message)
+        found[said.code] = _entry(message, to_json([notice]), tmp)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
     _held_folder(found, tmp)
     _one_folder_two_names(found, tmp)
+    _damaged_files(found, tmp)
     return found

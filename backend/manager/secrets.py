@@ -5,7 +5,6 @@ The key never goes into `settings.json`, a log line, an API response or a projec
 from __future__ import annotations
 
 import ctypes
-import os
 import sys
 import threading
 from ctypes import wintypes
@@ -18,6 +17,7 @@ from backend.core.notices import (
     SECRETS_NEED_DPAPI,
     noticed,
 )
+from backend.core.subtitle_io import write_bytes_file
 from backend.manager.platforms import WIN_X64, detect_platform
 
 SECRETS_DIR = "secrets"
@@ -89,13 +89,7 @@ class DpapiSecretStore:
     def set(self, name: str, value: str) -> None:
         with self._lock:
             self._dir.mkdir(parents=True, exist_ok=True)
-            target = self._path(name)
-            temp = target.with_name(target.name + ".tmp")
-            with temp.open("wb") as out:
-                out.write(_transform(value.encode("utf-8"), protect=True))
-                out.flush()
-                os.fsync(out.fileno())
-            os.replace(temp, target)
+            write_bytes_file(self._path(name), _transform(value.encode("utf-8"), protect=True))
 
     def clear(self, name: str) -> None:
         with self._lock:

@@ -25,5 +25,35 @@
       }
     ],
     "zh": "<tmp>/other/whisper-large-v3-turbo 和 <tmp>/models/whisper-large-v3-turbo 是同一個資料夾，只是路徑寫法不同，所以沒有搬移任何檔案"
+  },
+  "queue.setAside": {
+    "text": "the processing queue <tmp>/damaged/queue.db was damaged, so it was moved to <tmp>/damaged/queue.db.damaged-20260101-000000 and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: file is not a database",
+    "notices": [
+      {
+        "code": "queue.setAside",
+        "params": {
+          "file": "<tmp>/damaged/queue.db",
+          "moved": "<tmp>/damaged/queue.db.damaged-20260101-000000",
+          "error": "file is not a database"
+        },
+        "message": "the processing queue <tmp>/damaged/queue.db was damaged, so it was moved to <tmp>/damaged/queue.db.damaged-20260101-000000 and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: file is not a database"
+      }
+    ],
+    "zh": "處理佇列 <tmp>/damaged/queue.db 已損壞，已把它移到 <tmp>/damaged/queue.db.damaged-20260101-000000，並建立一個空的新佇列。專案和字幕沒有受影響；還在等候的影片請重新加入。原因：file is not a database"
+  },
+  "storage.setAside": {
+    "text": "<tmp>/damaged/storage.json could not be read, so it was moved to <tmp>/damaged/storage.json.damaged-20260101-000000 and the default settings are used: the models folder is the default one and no download mirror is set. If you had moved the models folder, choose it again in Settings. The reason: Expecting value: line 1 column 1 (char 0)",
+    "notices": [
+      {
+        "code": "storage.setAside",
+        "params": {
+          "file": "<tmp>/damaged/storage.json",
+          "moved": "<tmp>/damaged/storage.json.damaged-20260101-000000",
+          "error": "Expecting value: line 1 column 1 (char 0)"
+        },
+        "message": "<tmp>/damaged/storage.json could not be read, so it was moved to <tmp>/damaged/storage.json.damaged-20260101-000000 and the default settings are used: the models folder is the default one and no download mirror is set. If you had moved the models folder, choose it again in Settings. The reason: Expecting value: line 1 column 1 (char 0)"
+      }
+    ],
+    "zh": "無法讀取 <tmp>/damaged/storage.json，已把它移到 <tmp>/damaged/storage.json.damaged-20260101-000000，現在使用預設設定：模型資料夾改回預設位置，也沒有設定下載鏡像站。如果你之前搬移過模型資料夾，請到「設定」重新選擇。原因：Expecting value: line 1 column 1 (char 0)"
   }
 }

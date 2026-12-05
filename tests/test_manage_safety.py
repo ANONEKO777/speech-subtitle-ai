@@ -18,7 +18,6 @@ from test_manage import (
     _wait_move,  # pyright: ignore[reportPrivateUsage]
 )
 
-from backend.manager import secrets
 from backend.manager.profiles import WHISPER_CPU_RUNTIME
 from backend.manager.secrets import LLM_KEY, DpapiSecretStore
 
@@ -126,8 +125,8 @@ def test_the_key_file_is_flushed_to_disk_before_it_replaces_the_old_one(
         events.append("replace")
         replace(src, dst)
 
-    monkeypatch.setattr(secrets.os, "fsync", flushed)
-    monkeypatch.setattr(secrets.os, "replace", swapped)
+    monkeypatch.setattr(os, "fsync", flushed)
+    monkeypatch.setattr(os, "replace", swapped)
     store = DpapiSecretStore(tmp_path)
 
     store.set(LLM_KEY, "sk-test")

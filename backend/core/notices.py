@@ -681,6 +681,24 @@ SERVICE_DATA_IN_USE = _template(
     "{folder}; close it, then open the app again",
     folder="text",
 )
+STORAGE_SET_ASIDE = _template(
+    "storage.setAside",
+    "{file} could not be read, so it was moved to {moved} and the default settings are used: "
+    "the models folder is the default one and no download mirror is set. If you had moved the "
+    "models folder, choose it again in Settings. The reason: {error}",
+    file="text",
+    moved="text",
+    error="text",
+)
+QUEUE_SET_ASIDE = _template(
+    "queue.setAside",
+    "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue "
+    "was started. Projects and subtitles are not touched; add any video that was still waiting "
+    "again. The reason: {error}",
+    file="text",
+    moved="text",
+    error="text",
+)
 
 
 # Refusals before a run (`manager/resolve.py`, `main.py`): a program or model that is not there,

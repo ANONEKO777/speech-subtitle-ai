@@ -108,6 +108,8 @@ export const notices2 = {
   "notice.switch.unknownMemory": "无法得知这台电脑的内存大小，“{profile}”需要 {need} MiB。如果 GPU 跑不动，自检会改用 CPU。",
   "notice.service.dataInUse": "另一个软件窗口或它的后台服务正在使用文件夹 {folder}；请先关闭它，再重新打开软件",
   "notice.move.sameDirectory": "{target} 和 {source} 是同一个文件夹，只是路径写法不同，所以什么都没有移动",
+  "notice.storage.setAside": "无法读取 {file}，已把它移到 {moved}，现在使用默认设置：模型文件夹改回默认位置，也没有设置下载镜像。如果你之前移动过模型文件夹，请到“设置”里重新选择。原因：{error}",
+  "notice.queue.setAside": "处理队列 {file} 已损坏，已把它移到 {moved}，并新建了一个空队列。项目和字幕不受影响；还在等待的视频请重新添加。原因：{error}",
   "noticeWord.apple-cpu": "Apple 芯片只用处理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "云端服务网址",

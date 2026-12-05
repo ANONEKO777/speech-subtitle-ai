@@ -106,6 +106,8 @@ export const notices2 = {
   "notice.switch.unknownMemory": "This machine's memory is unknown; “{profile}” needs {need} MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
   "notice.service.dataInUse": "another copy of the app or its background service is already using the data folder {folder}; close it, then open the app again",
   "notice.move.sameDirectory": "{target} is the same folder as {source} under another name, so nothing was moved",
+  "notice.storage.setAside": "{file} could not be read, so it was moved to {moved} and the default settings are used: the models folder is the default one and no download mirror is set. If you had moved the models folder, choose it again in Settings. The reason: {error}",
+  "notice.queue.setAside": "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: {error}",
   "noticeWord.apple-cpu": "Apple silicon, processor only",
   "noticeWord.cancelled": "cancelled",
   "noticeWord.cloud_url": "cloud_url",

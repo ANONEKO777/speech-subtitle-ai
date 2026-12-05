@@ -107,6 +107,8 @@ export const notices2 = {
   "notice.switch.unknownMemory": "無法得知這台電腦的記憶體大小，「{profile}」需要 {need} MiB。如果 GPU 跑不動，自檢會改用 CPU。",
   "notice.service.dataInUse": "另一個 App 視窗或它的背景服務正在使用資料夾 {folder}；請先關閉它，再重新開啟 App",
   "notice.move.sameDirectory": "{target} 和 {source} 是同一個資料夾，只是路徑寫法不同，所以沒有搬移任何檔案",
+  "notice.storage.setAside": "無法讀取 {file}，已把它移到 {moved}，現在使用預設設定：模型資料夾改回預設位置，也沒有設定下載鏡像站。如果你之前搬移過模型資料夾，請到「設定」重新選擇。原因：{error}",
+  "notice.queue.setAside": "處理佇列 {file} 已損壞，已把它移到 {moved}，並建立一個空的新佇列。專案和字幕沒有受影響；還在等候的影片請重新加入。原因：{error}",
   "noticeWord.apple-cpu": "Apple 晶片只用處理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "雲端服務網址",

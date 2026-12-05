@@ -108,6 +108,8 @@ export const notices2 = {
   "notice.switch.unknownMemory": "このコンピューターのメモリ容量がわかりません。「{profile}」には {need} MiB 必要です。GPU で動かせない場合、セルフテストは CPU に切り替えます。",
   "notice.service.dataInUse": "別のアプリウィンドウかそのバックグラウンドサービスがフォルダー {folder} を使用中です。それを閉じてから、アプリを開き直してください",
   "notice.move.sameDirectory": "{target} と {source} は別の書き方をした同じフォルダーです。何も移動していません",
+  "notice.storage.setAside": "{file} を読み込めなかったため {moved} に移動し、既定の設定を使います。モデルフォルダーは既定の場所に戻り、ダウンロードミラーも未設定です。モデルフォルダーを移動していた場合は、「設定」でもう一度選んでください。理由：{error}",
+  "notice.queue.setAside": "処理キュー {file} が壊れていたため {moved} に移動し、新しい空のキューを作りました。プロジェクトと字幕に影響はありません。待機中だった動画はもう一度追加してください。理由：{error}",
   "noticeWord.apple-cpu": "Apple シリコン（プロセッサーのみ）",
   "noticeWord.cancelled": "キャンセル済み",
   "noticeWord.cloud_url": "クラウドサービスの URL",

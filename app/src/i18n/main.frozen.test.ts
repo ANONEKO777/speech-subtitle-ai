@@ -15,6 +15,10 @@ const read = (name: string) => fs.readFileSync(new URL(name, import.meta.url), "
 const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "notice.service.dataInUse": "F1: a second service on one data folder is refused",
   "notice.move.sameDirectory": "F1: a move onto the same folder under another name is refused",
+  "notice.storage.setAside": "F1: an unreadable storage.json is moved aside and said",
+  "notice.queue.setAside": "F1: a damaged queue is moved aside and said",
+  "problems.label": "F1: names the banner of a set-aside file",
+  "problems.dismiss": "F1: the button that closes it",
 };
 
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */

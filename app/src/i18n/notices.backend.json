@@ -944,6 +944,14 @@
     "english": "the batch crashed",
     "params": {}
   },
+  "queue.setAside": {
+    "english": "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: {error}",
+    "params": {
+      "file": "text",
+      "moved": "text",
+      "error": "text"
+    }
+  },
   "render.noH264Mac": {
     "english": "The ffmpeg on this Mac has no usable H.264 encoder, so the subtitles can't be burned into the video. In Terminal, run brew install ffmpeg to install the full ffmpeg, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "params": {}
@@ -1247,6 +1255,14 @@
   "storage.notAbsolute": {
     "english": "models_dir must be an absolute path or null",
     "params": {}
+  },
+  "storage.setAside": {
+    "english": "{file} could not be read, so it was moved to {moved} and the default settings are used: the models folder is the default one and no download mirror is set. If you had moved the models folder, choose it again in Settings. The reason: {error}",
+    "params": {
+      "file": "text",
+      "moved": "text",
+      "error": "text"
+    }
   },
   "storage.unmoved": {
     "english": "{count} installed model(s), {size} GiB, stay in {old} and are not moved. The app now looks for models in {new}, so they show as not installed there. To move them, set the folder back, then choose \"Move existing models and switch\".",

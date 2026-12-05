@@ -34,10 +34,12 @@ from backend.api import (
     runtimes,
     settings,
 )
+from backend.api import problems as problems_api
 from backend.api.auth import APP_ORIGINS, Guard, GuardConfig, local_hosts, new_token
 from backend.api.deps import locked_path_response, noticed_http_error
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
+from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderInUse, DataFolderLock
 from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
 from backend.core.notices import SAVED_KEY_UNREADABLE, notice_lines, noticed, notices_of
@@ -46,7 +48,7 @@ from backend.core.power import COUNTDOWN_S, PowerExecutor, system_power
 from backend.core.process_guard import stop_children_on_signals
 from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
-from backend.core.queue_store import QueueStore
+from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
 from backend.manager.active import runs_on_cpu
 from backend.manager.context import ManagerContext, build_context
@@ -55,7 +57,7 @@ from backend.manager.platforms import check_platform
 from backend.manager.profiles import QWEN3_8B
 from backend.manager.secrets import LLM_KEY, SecretError, default_secret_store
 from backend.manager.settings import LlmSource, load_settings
-from backend.manager.storage import default_user_data
+from backend.manager.storage import default_user_data, set_aside_unreadable_config
 
 GRACEFUL_SHUTDOWN_S = 5
 
@@ -127,9 +129,11 @@ def create_app(config: AppConfig) -> FastAPI:
     """The service on `config.user_data`, which it holds until it stops. Raises `DataFolderInUse`
     before it touches anything there when another service holds the folder."""
     held = DataFolderLock.acquire(config.user_data)
+    problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects")
-    queue_store = QueueStore(config.user_data / "queue.db")
+    queue_store = open_queue(config.user_data / "queue.db", problems)
+    set_aside_unreadable_config(config.user_data, problems)
     burns = BurnBook()
     runner = QueueRunner(
         queue_store,
@@ -167,6 +171,7 @@ def create_app(config: AppConfig) -> FastAPI:
     app.state.projects = projects_store
     app.state.burns = burns
     app.state.user_data = config.user_data
+    app.state.problems = problems
     app.state.jobs = jobs_book
     app.state.queue = runner
     app.state.resolver = config.resolver
@@ -182,6 +187,7 @@ def create_app(config: AppConfig) -> FastAPI:
         jobs,
         queue,
         languages,
+        problems_api,
     ):
         app.include_router(module.router)
 

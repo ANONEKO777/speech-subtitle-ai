@@ -19,10 +19,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from backend.core.damaged import ProblemLog, set_aside
 from backend.core.jobs import JobOptions
 from backend.core.notices import (
     BATCH_ALREADY_IN,
     BATCH_BAD_ORDER,
+    QUEUE_SET_ASIDE,
     Notice,
     from_json,
     noticed,
@@ -171,15 +173,39 @@ def _item(row: Sequence[Any]) -> QueueItem:
     )
 
 
+def open_queue(path: Path, problems: ProblemLog) -> QueueStore:
+    """The queue in `path`. A damaged file is set aside and an empty queue takes its place."""
+    try:
+        return QueueStore(path)
+    except sqlite3.OperationalError:
+        raise  # busy or cannot be opened: nothing says that its content is damaged
+    except sqlite3.DatabaseError as exc:
+        moved = set_aside(path, ("-wal", "-shm"))
+        problems.add(QUEUE_SET_ASIDE(file=str(path), moved=str(moved), error=str(exc)))
+        return QueueStore(path)
+
+
 class QueueStore:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._db.executescript(_SCHEMA)
-        self._add_columns()
+        try:
+            self._db.execute("PRAGMA journal_mode=WAL")
+            self._db.execute("PRAGMA synchronous=FULL")
+            self._check()
+            self._db.executescript(_SCHEMA)
+            self._add_columns()
+        except BaseException:
+            self._db.close()
+            raise
+
+    def _check(self) -> None:
+        """Raise `sqlite3.DatabaseError` on a file whose pages are damaged. Opening one succeeds
+        as long as its first page is whole."""
+        found = self._db.execute("PRAGMA quick_check(1)").fetchone()[0]
+        if found != "ok":
+            raise sqlite3.DatabaseError(found)
 
     def _add_columns(self) -> None:
         have = {row[1] for row in self._db.execute("PRAGMA table_info(items)")}

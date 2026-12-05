@@ -3,6 +3,8 @@ import type { shell as en } from "../en/shell";
 export const shell = {
   "common.cancel": "取消",
   "common.close": "關閉",
+  "problems.label": "資料夾問題",
+  "problems.dismiss": "知道了",
   "common.listSeparator": "、",
   "common.clauseSeparator": "；",
   "app.title": "字幕翻譯",
