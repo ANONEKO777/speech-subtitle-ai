@@ -26,6 +26,7 @@ import plistlib
 import re
 import shutil
 import signal
+import socketserver
 import subprocess
 import sys
 import threading
@@ -109,9 +110,16 @@ class _Translator(BaseHTTPRequestHandler):
         pass
 
 
+class _Loopback(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        # The base class looks its own name up, which makes macOS ask to search the local network.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
+
+
 @contextmanager
 def translator() -> Generator[str]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Translator)
+    server = _Loopback(("127.0.0.1", 0), _Translator)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}/v1"
@@ -314,7 +322,7 @@ class Proof:
     def download(self, api: Api) -> None:
         for model in MODELS:
             job = api.call("POST", f"/models/{model}/download")
-            done = api.wait(f"/downloads/{job['job_id']}", ("done", "failed", "cancelled"), 1200)
+            done = api.wait(f"/downloads/{job['id']}", ("done", "failed", "cancelled"), 1200)
             self.report.check(f"downloaded {model} through the app", done["state"] == "done", done)
 
     def job(self, api: Api, llm: str, target: str, cpu: bool) -> dict[str, Any]:
