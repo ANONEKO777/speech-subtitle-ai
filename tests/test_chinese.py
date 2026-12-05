@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -12,13 +13,15 @@ from typing import Any
 import pytest
 from test_pipeline import SETTINGS, Fakes
 from test_resolve import REGISTRY, install
+from test_translate import completion, send, serve
 
 from backend.api.jobs import JobBody
 from backend.core import fonts, translate
 from backend.core.jobs import JobOptions
 from backend.core.languages import get
 from backend.core.model import Cue, Segment, Word
-from backend.core.pipeline import STEPS, Settings, derive_key, run
+from backend.core.pipeline import STEPS, Cancelled, Settings, derive_key, run
+from backend.core.queue_store import options_from_json, options_json
 from backend.core.segmenter import CueRules, to_cues
 from backend.core.source_langs import CHINESE_SOURCE, JAPANESE_SOURCE, default_target
 from backend.core.subtitle_io import parse_subs, read_text_file
@@ -215,6 +218,7 @@ SOURCE = "我們今天要介紹一個新的系統"
     [
         ("今天我们要介绍一个新系统", "Chinese characters Japanese does not write"),
         ("今天介紹新系統内容", "still Chinese"),
+        ("系統功能介紹", "still Chinese"),
         ("We introduce a system", "is not translated into Japanese"),
     ],
 )
@@ -230,6 +234,8 @@ def test_a_japanese_reply_that_is_still_chinese_is_refused(translation: str, pro
         ("東京大学", "東京大學"),
         ("以上。", "以上"),
         ("𠮟られた生徒の話です。", SOURCE),
+        ("販売形態、特徴", "銷售形態和特徵介紹"),
+        ("発売記念公演", "發售紀念公演活動"),
     ],
 )
 def test_a_japanese_reply_is_accepted(translation: str, source: str) -> None:
@@ -410,3 +416,71 @@ def test_a_machine_with_no_chinese_font_is_told_so_in_chinese_terms() -> None:
     with pytest.raises(fonts.FontMissing, match="no font that can show Chinese subtitles"):
         fonts.burn_font(cues, covering())
     assert fonts.fonts_for(ZH.fonts, "darwin") == ("PingFang TC", "PingFang SC")
+
+
+class NeverRight(ChineseTalk):
+    """A model whose replies never pass, with the job cancelled while it writes the first one."""
+
+    stop: threading.Event | None = None
+    replies: int = 0
+
+    def translate(self, messages: Sequence[Message], temperature: float) -> str:
+        assert self.stop is not None
+        self.stop.set()
+        self.replies += 1
+        return "not json"
+
+
+def test_a_cancelled_job_asks_the_model_nothing_more_after_a_rejected_reply(
+    tmp_path: Path,
+) -> None:
+    video = tmp_path / "talk.mp4"
+    video.write_bytes(b"video")
+    fakes = NeverRight(words=words("我们开发软件。"))
+    fakes.stop = threading.Event()
+    settings = Settings(SETTINGS.asr_engine, "a", "v", "l", source_lang="zh")
+    with pytest.raises(Cancelled):
+        run(video, tmp_path / "p", settings, fakes.ports(), cancel=fakes.stop)
+    assert fakes.replies == 1
+
+
+@pytest.mark.parametrize(("source", "cap"), [("zh", 2048), ("en", None), ("ja", None)])
+def test_only_a_chinese_talk_caps_the_length_of_a_translation_reply(
+    tmp_path: Path, source: str, cap: int | None
+) -> None:
+    install(tmp_path)
+    with serve(lambda h, b: send(h, 200, completion("{}"))) as server:
+        request = Request(user_data=tmp_path, source_lang=source, llm=server.url, llm_model="m")
+        _, ports = resolve(request, tmp_path / "p", lambda: SMALL_GPU)
+        with ports.open_llm(threading.Event()) as session:
+            session.translate([{"role": "user", "content": "hi"}], 0.0)
+    assert server.requests[0][1].get("max_tokens") == cap
+
+
+READ_BY_THE_RELEASE_BEFORE_CHINESE = {
+    "engine",
+    "llm",
+    "llm_model",
+    "cpu",
+    "glossary",
+    "summary_en",
+    "batch_size",
+    "target_lang",
+    "source_lang",
+}
+
+
+@pytest.mark.parametrize("source", ["en", "ja", "ja+en"])
+def test_a_queued_job_can_still_be_read_after_going_back_a_release(source: str) -> None:
+    row = options_json(JobBody(source_lang=source).options())
+    stored = json.loads(row)
+    assert set(stored) == READ_BY_THE_RELEASE_BEFORE_CHINESE
+    assert stored["engine"] == "whispercpp"
+    assert options_from_json(row) == JobBody(source_lang=source).options()
+
+
+def test_a_queued_chinese_job_keeps_its_choices() -> None:
+    options = JobBody(source_lang="zh", keep_script=True).options()
+    assert options_from_json(options_json(options)) == options
+    assert options.engine == "auto"
+    assert Request(source_lang="zh").engine == "auto"
