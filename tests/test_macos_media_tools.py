@@ -301,3 +301,49 @@ def test_a_missing_program_is_one_problem(tmp_path: Path) -> None:
 
 def test_the_checks_cover_every_product() -> None:
     assert set(tools.PROGRAMS) == {c.product for c in PINS.components}
+
+
+def whisper_tree(tmp_path: Path, rope_line: str) -> Path:
+    files = {"LICENSE": "MIT License\n\nPermission is hereby granted, free of charge, to any."}
+    for _name, file, marker in tools.WHISPER_VENDORED:
+        files[file] = f"code\n/*\n{marker} two.\n*/\n"
+    files["ggml/src/ggml-cpu/ops.cpp"] = f"// {rope_line}\n"
+    files["ggml/src/ggml-metal/kernels/rope.metal"] = f"// {rope_line}\n"
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_the_notice_of_the_rope_code_in_ggml_goes_with_whisper(tmp_path: Path) -> None:
+    author = "Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng"
+    tree = whisper_tree(tmp_path, f"MIT licensed. {author}.")
+
+    collected = "".join(tools.license_sections(component("whisper.cpp"), tree))
+
+    rope = collected[collected.index("YaRN") :]
+    assert author in rope and "Permission is hereby granted" in rope
+    assert author in NOTICES
+
+
+def test_a_rope_file_that_names_another_author_stops_the_build(tmp_path: Path) -> None:
+    tree = whisper_tree(tmp_path, "Copyright (c) 2027 Somebody Else.")
+
+    with pytest.raises(tools.BuildError):
+        tools.license_sections(component("whisper.cpp"), tree)
+
+
+def test_a_library_packed_with_the_backend_that_the_notices_do_not_name_is_reported(
+    tmp_path: Path,
+) -> None:
+    internal = tmp_path / "backend" / "_internal"
+    internal.mkdir(parents=True)
+    (tmp_path / "THIRD_PARTY.md").write_text(NOTICES, encoding="utf-8")
+    # What PyInstaller packed in CI run 47493491420.
+    for name in ("libcrypto.3.dylib", "libssl.3.dylib", "libncursesw.5.dylib"):
+        (internal / name).write_bytes(b"library")
+
+    assert check_bundle.unnamed_libraries(tmp_path) == []
+
+    (internal / "libgdbm.6.dylib").write_bytes(b"library")
+    assert check_bundle.unnamed_libraries(tmp_path) == ["libgdbm.6.dylib"]
