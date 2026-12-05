@@ -40,7 +40,7 @@ The key used before, id `6B4A3984C4140F4D` at `~/.tauri/video-subtitle-translato
 To make a release:
 
 1. `python scripts/version.py --set X.Y.Z`, commit, merge to `main`.
-2. `git tag -a vX.Y.Z -m "<what changed, for the update prompt>"` on that commit, then `git push origin vX.Y.Z`.
+2. Write the tag message in `docs/release-notes/vX.Y.Z.md`, Traditional Chinese first, then English. It is shown as plain text in the update prompt, and `git tag` drops a line that starts with `#`. Run `git tag -a vX.Y.Z -F docs/release-notes/vX.Y.Z.md` on that commit, then `git push origin vX.Y.Z`.
 3. Approve the `release` environment when GitHub asks.
 4. Read the draft release, then press Publish.
 
