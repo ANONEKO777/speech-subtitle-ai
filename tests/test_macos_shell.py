@@ -113,20 +113,26 @@ def test_the_windows_bundle_is_what_it_was() -> None:
     assert "--bundles nsis" in ps1
 
 
-def test_the_mac_overlay_adds_only_the_backend_folder_and_turns_updater_files_off() -> None:
+def test_the_mac_overlay_adds_the_backend_and_the_programs_and_turns_updater_files_off() -> None:
     bundle = MAC_OVERLAY["bundle"]
 
     assert set(MAC_OVERLAY) == {"bundle"}
     assert bundle["createUpdaterArtifacts"] is False
-    assert bundle["resources"] == {"../../installer/build/backend/": "backend/"}
-    assert "ffmpeg" not in json.dumps(MAC_OVERLAY)
+    assert bundle["resources"] == {
+        "../../installer/build/backend/": "backend/",
+        "../../installer/build/ffmpeg/": "ffmpeg/",
+        "../../installer/build/runtimes/": "runtimes/",
+        "../../installer/THIRD_PARTY.md": None,
+        "../../installer/THIRD_PARTY-macos.md": "THIRD_PARTY.md",
+    }
 
 
 def test_the_resource_folder_the_shell_looks_in_is_the_one_the_overlay_fills() -> None:
     sidecar = (APP / "src-tauri" / "src" / "sidecar.rs").read_text(encoding="utf-8")
 
-    assert 'resources.join("backend")' in sidecar
-    assert "backend/" in MAC_OVERLAY["bundle"]["resources"].values()
+    for folder in ("backend", "ffmpeg", "runtimes"):
+        assert f'resources.join("{folder}")' in sidecar
+        assert f"{folder}/" in MAC_OVERLAY["bundle"]["resources"].values()
 
 
 # --- the build script ---

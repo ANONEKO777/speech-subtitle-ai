@@ -2,7 +2,11 @@
   "bundle": {
     "createUpdaterArtifacts": false,
     "resources": {
-      "../../installer/build/backend/": "backend/"
+      "../../installer/build/backend/": "backend/",
+      "../../installer/build/ffmpeg/": "ffmpeg/",
+      "../../installer/build/runtimes/": "runtimes/",
+      "../../installer/THIRD_PARTY.md": null,
+      "../../installer/THIRD_PARTY-macos.md": "THIRD_PARTY.md"
     }
   }
 }
