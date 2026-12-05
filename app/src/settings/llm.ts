@@ -37,6 +37,16 @@ export const draftFrom = (saved: LlmSaved): LlmDraft => ({
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 const trimmed = (url: string) => url.trim().replace(/\/+$/, "");
 
+/** Whether `url` is a web address of another computer, so what is sent there leaves this one. */
+export function leavesThisComputer(url: string): boolean {
+  try {
+    const { hostname } = new URL(url.trim());
+    return hostname !== "" && !LOOPBACK.has(hostname) && !/^127(\.\d+){3}$/.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** An http(s) address with a host. Cloud addresses must be https unless they point at this machine. */
 function urlError(raw: string, secure: boolean, t: Translate): string | null {
   const text = raw.trim();

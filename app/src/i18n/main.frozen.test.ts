@@ -32,6 +32,7 @@ const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.storage.folderLost": "F2: a models folder that cannot be kept is named",
   "notice.service.dataUnusable": "F2: a data folder that cannot be locked ends the start with a reason",
   "notice.queue.cannotSetAside": "F2: a damaged queue that cannot be moved ends the start with a reason",
+  "llm.ollamaElsewhere": "F2: an Ollama address of another computer is warned about",
   "notice.shell.backend.missing": "F2: an installed app that lacks its backend says so and runs nothing else",
   "notice.project.setAside": "F2: a damaged project.json is moved aside and the video imports again",
   "notice.project.unreadable": "F2: a project.json from another version is refused, not touched",

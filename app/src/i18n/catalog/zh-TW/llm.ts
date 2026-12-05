@@ -13,6 +13,7 @@ export const llm = {
   "llm.currentCloud": "（雲端，內容會離開這台電腦）",
   "llm.problem": "設定檔有問題：{problem}",
   "llm.ollamaUrl": "Ollama 網址",
+  "llm.ollamaElsewhere": "這個 Ollama 網址是另一台電腦。影片的逐字稿與翻譯內容會傳送到那台電腦。",
   "llm.modelName": "模型名稱",
   "llm.modelPlaceholder": "例如 qwen3:8b",
   "llm.leavesTitle": "內容會離開這台電腦",

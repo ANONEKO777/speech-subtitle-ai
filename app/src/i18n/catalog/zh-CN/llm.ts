@@ -14,6 +14,7 @@ export const llm = {
   "llm.currentCloud": "（云端，内容会离开这台电脑）",
   "llm.problem": "设置文件有问题：{problem}",
   "llm.ollamaUrl": "Ollama 网址",
+  "llm.ollamaElsewhere": "这个 Ollama 网址是另一台电脑。视频的逐字稿和翻译内容会发送到那台电脑。",
   "llm.modelName": "模型名称",
   "llm.modelPlaceholder": "例如 qwen3:8b",
   "llm.leavesTitle": "内容会离开这台电脑",

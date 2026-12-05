@@ -14,6 +14,7 @@ export const llm = {
   "llm.currentCloud": "（クラウド、内容はこのコンピューターの外に出ます）",
   "llm.problem": "設定ファイルに問題があります：{problem}",
   "llm.ollamaUrl": "Ollama の URL",
+  "llm.ollamaElsewhere": "この Ollama の URL は別のコンピューターです。動画の文字起こしと翻訳の内容はそのコンピューターに送信されます。",
   "llm.modelName": "モデル名",
   "llm.modelPlaceholder": "例：qwen3:8b",
   "llm.leavesTitle": "内容がこのコンピューターの外に出ます",
