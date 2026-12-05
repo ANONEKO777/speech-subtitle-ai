@@ -85,6 +85,19 @@ describe("cancelling the first run's download", () => {
   });
 });
 
+describe("a download the backend cancelled without the person asking", () => {
+  it("keeps showing what the other downloads really do", async () => {
+    await download([job("1", "downloading", 0, 1_000_000), job("2", "queued")]);
+    await waitFor(() => row("1"), POLL);
+    mocks.listed = [job("1", "cancelled"), job("2", "queued")];
+    await waitFor(() => expect(screen.getByTestId("wizard-download").getAttribute("data-phase")).toBe("cancelled"), POLL);
+    mocks.listed = [job("1", "cancelled"), job("2", "downloading", 40_000_000, 2_000_000)];
+    await waitFor(() => expect(row("2").textContent).toContain("40%"), POLL);
+    expect(row("2").getAttribute("data-state")).toBe("downloading");
+    expect(cancelDownload).not.toHaveBeenCalled();
+  });
+});
+
 describe("a first run's download that failed", () => {
   it("keeps showing what the other downloads really do", async () => {
     await download([job("1", "downloading", 0, 1_000_000), job("2", "queued")]);

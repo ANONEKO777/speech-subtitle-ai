@@ -18,6 +18,8 @@ export type WizardState =
       readonly jobIds: readonly string[];
       readonly jobs: readonly DownloadJob[];
       readonly error: WizardError | null;
+      /** The person pressed cancel, so every unfinished job here was asked to stop. */
+      readonly stopAsked: boolean;
     }
   | { readonly step: "selftest"; readonly view: ProfileView; readonly selected: ProfileId }
   | {
@@ -69,7 +71,7 @@ const halted = (job: DownloadJob): DownloadJob => (isActive(job) ? { ...job, sta
 function whileStopped(state: Downloading, polled: readonly DownloadJob[]): Downloading {
   const mine = mineOf(state, polled);
   if (mine.length === 0) return state;
-  return { ...state, jobs: state.phase === "cancelled" ? mine.map(halted) : mine };
+  return { ...state, jobs: state.stopAsked ? mine.map(halted) : mine };
 }
 
 function afterPoll(state: Downloading, polled: readonly DownloadJob[]): WizardState {
@@ -99,9 +101,9 @@ function whileDownloading(state: Downloading, event: WizardEvent): WizardState {
       if (state.phase === "running") return afterPoll(state, event.jobs);
       return stopped ? whileStopped(state, event.jobs) : state;
     case "cancelDownload":
-      return state.phase === "running" ? { ...state, phase: "cancelled", jobs: state.jobs.map(halted), error: null } : state;
+      return state.phase === "running" ? { ...state, phase: "cancelled", stopAsked: true, jobs: state.jobs.map(halted), error: null } : state;
     case "retry":
-      return stopped ? { ...state, phase: "starting", jobIds: [], jobs: [], error: null } : state;
+      return stopped ? { ...state, phase: "starting", jobIds: [], jobs: [], error: null, stopAsked: false } : state;
     case "back":
       return stopped ? { step: "choose", view: state.view, selected: state.selected } : state;
     default:
@@ -121,7 +123,7 @@ export function reduceWizard(state: WizardState, event: WizardEvent): WizardStat
       if (event.type === "select") return { ...state, selected: event.profile };
       if (event.type === "loaded") return { ...state, view: event.view };
       if (event.type === "start") {
-        return { step: "download", view: state.view, selected: state.selected, phase: "starting", jobIds: [], jobs: [], error: null };
+        return { step: "download", view: state.view, selected: state.selected, phase: "starting", jobIds: [], jobs: [], error: null, stopAsked: false };
       }
       return state;
     case "download":
