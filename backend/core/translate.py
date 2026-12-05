@@ -610,6 +610,7 @@ class _Run:
                 ),
                 label=f"cues {first}-{last}",
                 retries=self.max_retries,
+                echo_limit=source.echo_limit,
                 sleep=self.sleep,
             )
         except RepliesRejected as exc:
@@ -671,6 +672,7 @@ class _Run:
                 ),
                 label=f"cue {self.cues[batch.start].id} in English",
                 retries=self.max_retries,
+                echo_limit=source.echo_limit,
                 sleep=self.sleep,
             )
         except RepliesRejected:

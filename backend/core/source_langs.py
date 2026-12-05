@@ -131,8 +131,8 @@ class SourceLanguage:
     against_source: Callable[[str, str], str | None] | None = None
     """What is wrong with a translation that only its source text shows, given both."""
     kept_note: Callable[[str], str | None] | None = None
-    """What is wrong with a note of the summary that is kept although every reply broke `problem`.
-    None keeps no such note."""
+    """What is wrong with a note that broke `problem` in the last reply, when no reply passed. A
+    note it accepts is kept. None keeps no such reply."""
     script: Conversion | None = None
     """The characters the recognised text is rewritten in before it is cut into cues, unless the
     job keeps the recogniser's own. None leaves it as it was recognised."""
@@ -141,6 +141,9 @@ class SourceLanguage:
     the profile of the machine pick one."""
     reply_tokens: int | None = None
     """The most tokens a reply to a translation request may have, or None for no limit."""
+    echo_limit: int | None = None
+    """A rejected translation of more characters than this is not sent back with the reason, or
+    None to send back any. A model that is shown a runaway reply writes it again."""
     screen: Screen | None = None
     """How the translated subtitles go on screen, for a route that cuts them into screens."""
 
@@ -387,6 +390,7 @@ _CHINESE_BEFORE_ITS_TARGETS = SourceLanguage(
     script=TRADITIONAL,
     engine="auto",
     reply_tokens=2048,
+    echo_limit=1500,
 )
 """What a Mandarin talk is whatever it is translated into. Its home target is a row of
 `zh_routes` like the others, so the fields that change with the target are filled from there."""

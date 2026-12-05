@@ -701,10 +701,15 @@ class _Run:
     def kept_notes(self, window: Window, reply: str) -> MapResult | None:
         """The notes of a reply that broke the language check, where the source says such notes
         are still in the language of the summary. None leaves a gap."""
-        if (check := self.source.kept_note) is None:
+        if (kept := self.source.kept_note) is None:
             return None
+        normal = self.source.problem
+
+        def problem(text: str) -> str | None:
+            return kept(text) if normal(text) else None
+
         try:
-            part = parse_map(reply, window, replace(self.source, problem=check))
+            part = parse_map(reply, window, replace(self.source, problem=problem))
         except ReplyError:
             return None
         return replace(part, degraded=True)
