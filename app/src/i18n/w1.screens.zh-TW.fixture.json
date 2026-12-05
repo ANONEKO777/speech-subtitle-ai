@@ -478,7 +478,7 @@
  "the home screen when an import fails": [
   {
    "error": {
-    "text": "影片語言英文日文日文與英文混合（混合語言需要顯示卡，這台電腦目前以 CPU 執行）字幕繁體中文選擇檔案匯入The file is not there",
+    "text": "影片語言英文日文日文與英文混合（混合語言需要顯示卡，這台電腦目前以 CPU 執行）字幕繁體中文選擇檔案匯入The file is not there匯入一部演講影片貼上影片路徑、按「選擇檔案」，或把檔案拖到視窗上，再按「匯入」。後端已就緒",
     "attrs": [
      "title=批次加入：一次加入多個影片或資料夾",
      "aria-label=批次加入",
@@ -489,7 +489,9 @@
      "aria-label=影片語言",
      "title=混合語言需要顯示卡，這台電腦目前以 CPU 執行",
      "title=字幕要翻成的語言",
-     "title=選擇檔案"
+     "title=選擇檔案",
+     "title=關閉",
+     "aria-label=關閉"
     ]
    }
   }
@@ -560,7 +562,7 @@
  "the processing screen when it fails": [
   {
    "failed": {
-    "text": "影片語言英文日文日文與英文混合（混合語言需要顯示卡，這台電腦目前以 CPU 執行）字幕繁體中文選擇檔案匯入處理失敗：Out of memory",
+    "text": "影片語言英文日文日文與英文混合（混合語言需要顯示卡，這台電腦目前以 CPU 執行）字幕繁體中文選擇檔案匯入處理失敗：Out of memory匯入一部演講影片貼上影片路徑、按「選擇檔案」，或把檔案拖到視窗上，再按「匯入」。後端已就緒",
     "attrs": [
      "title=批次加入：一次加入多個影片或資料夾",
      "aria-label=批次加入",
@@ -571,7 +573,9 @@
      "aria-label=影片語言",
      "title=混合語言需要顯示卡，這台電腦目前以 CPU 執行",
      "title=字幕要翻成的語言",
-     "title=選擇檔案"
+     "title=選擇檔案",
+     "title=關閉",
+     "aria-label=關閉"
     ]
    }
   }
@@ -590,7 +594,9 @@
      "aria-label=影片語言",
      "title=混合語言需要顯示卡，這台電腦目前以 CPU 執行",
      "title=字幕要翻成的語言",
-     "title=選擇檔案"
+     "title=選擇檔案",
+     "title=關閉",
+     "aria-label=關閉"
     ]
    }
   }

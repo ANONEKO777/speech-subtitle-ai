@@ -5,4 +5,10 @@ export const errors = {
   "errors.backendLost": "與背景服務的連線中斷，這次處理停了。程式會自行重新啟動背景服務，不需要重新開啟程式。已完成的步驟會保留，從下方清單再次選這部影片就能繼續。",
   "errors.updateUnreadable": "更新檢查回傳了看不懂的結果。",
   "errors.updateIncomplete": "更新沒有完成。",
+  "errors.fileUnopenable": "無法開啟這個檔案：{file}。請確認檔案還在原本的位置，而且你有讀取它的權限。",
+  "errors.mediaUnreadable": "無法把 {file} 當成影片或音訊檔讀取。檔案可能已損壞或不完整，或者根本不是影片。",
+  "errors.audioUnextracted": "無法從 {file} 取出聲音。檔案可能已損壞，或電腦的記憶體或磁碟空間不足。",
+  "errors.componentsMissing": "需要的元件尚未安裝，可能缺少或仍在下載中。請到「設定」查看並下載。",
+  "errors.details": "技術細節",
+  "errors.openSettings": "前往設定",
 } satisfies Record<keyof typeof en, string>;
