@@ -227,11 +227,19 @@ class Job:
     cpus: int
 
 
+MESON_NATIVE = "\n".join(("[binaries]", "cmake = 'false'", ""))
+"""Meson looks for a library with CMake when pkg-config has none, and CMake finds Homebrew's."""
+
+
 def _meson(job: Job, *options: str) -> None:
-    """A static release build into the prefix. `--auto-features=disabled` turns off everything
-    that is not asked for here, and `--wrap-mode=nodownload` stops meson fetching sources."""
+    """A static release build into the prefix. `--auto-features=disabled` turns off every
+    "feature" option that is not asked for here (an option of another kind must be set by name),
+    and `--wrap-mode=nodownload` stops meson fetching sources."""
     out = job.source / "_build"
+    native = job.prefix / "meson-native.ini"
+    native.write_text(MESON_NATIVE, encoding="utf-8")
     always = (
+        f"--native-file={native}",
         f"--prefix={job.prefix}",
         "--libdir=lib",
         "--buildtype=release",
@@ -244,7 +252,9 @@ def _meson(job: Job, *options: str) -> None:
 
 
 def build_freetype(job: Job) -> None:
-    _meson(job, "-Dzlib=internal")
+    # `harfbuzz` is not a "feature" option, so it has to be named: left alone, FreeType takes
+    # whatever HarfBuzz the machine has.
+    _meson(job, "-Dharfbuzz=disabled", "-Dzlib=internal", "-Dmmap=enabled")
 
 
 def build_fribidi(job: Job) -> None:

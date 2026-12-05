@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      cache:
-        description: Reuse programs built from the same pins. A release build sets false.
+      fresh:
+        description: Compile everything again instead of reusing programs built from the same pins.
         type: boolean
-        default: true
+        default: false
   pull_request:
     paths:
       - .github/workflows/mac-bundle.yml
@@ -49,7 +49,7 @@ jobs:
           cmake --version | head -n 1
           command -v pkg-config || brew install pkgconf
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ inputs.cache != false }}
+        if: ${{ !inputs.fresh }}
         with:
           path: |
             installer/build/ffmpeg
