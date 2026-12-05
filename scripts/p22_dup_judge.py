@@ -68,7 +68,9 @@ def main() -> None:
     far = [pairs[(k + len(pairs) // 2) % len(pairs)][1] for k in range(len(pairs))]
     log = Path(sys.argv[2]).with_suffix(".server.log")
     with LlamaServer(SERVER, GGUF, log_path=log, ctx=8192) as server:
-        config = LlmConfig(server.base_url, "local", extra_body={**NO_THINK, "seed": 20261105})
+        config = LlmConfig(
+            server.base_url, "local", server.api_key, extra_body={**NO_THINK, "seed": 20261105}
+        )
         real = [ask(config, ja, en) for ja, en in pairs]
         shuffled = [ask(config, ja, f) for (ja, _), f in zip(pairs, far, strict=True)]
     summary = {

@@ -77,6 +77,8 @@ export interface Hardware {
   /** The Apple chip's name ("Apple M3 Pro"); null on a PC. */
   readonly chip: string | null;
   readonly gpuName: string | null;
+  /** nvidia-smi gave no answer, so a missing card here says nothing about the machine. */
+  readonly gpuUnchecked?: boolean;
   readonly vramMib: number | null;
   readonly driverVersion: string | null;
   readonly ramMib: number | null;

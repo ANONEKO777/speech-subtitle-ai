@@ -16,14 +16,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.api.deps import refused
 from backend.api.projects import store_of
+from backend.api.queue import queue_of
 from backend.core import notices, render
 from backend.core.audio import AudioError, probe_duration_s
 from backend.core.fonts import FontMissing, burn_font, target_font
 from backend.core.languages import Language, UnknownLanguage, get
-from backend.core.model import Cue
+from backend.core.model import Cue, Step, StepStatus
 from backend.core.notices import noticed, to_json
 from backend.core.playback import MAX_OFFSET_MS, Playback, with_changes
-from backend.core.projects import NotReady, ProjectStore, UnknownProject
+from backend.core.projects import NotReady, ProjectInfo, ProjectStore, UnknownProject
 from backend.core.render import BurnBook, BurnBusy, SubtitleLook
 from backend.core.source_langs import get_source
 from backend.core.target_routes import Screen
@@ -185,15 +186,42 @@ def _cues(store: ProjectStore, pid: str, lang: str | None) -> tuple[str, list[An
         raise HTTPException(409, str(exc)) from exc
 
 
+def _unfinished(info: ProjectInfo) -> tuple[int, dict[str, Any]] | None:
+    """A project that was worked on and has no translation: when it was last worked on, and how
+    the list shows it. None for one that no step ever ran on."""
+    project = info.project
+    states = project.steps
+    if all(s.status is StepStatus.PENDING and s.key is None for s in states.values()):
+        return None
+    stopped = next(step for step in Step if states[step].status is not StepStatus.DONE)
+    video = Path(project.video_path)
+    return max(s.updated_at_ms or 0 for s in states.values()), {
+        "id": info.id,
+        "video_path": str(video),
+        "title": video.stem,
+        "exists": video.is_file(),
+        "source_lang": project.source_lang,
+        "target_lang": project.active_lang,
+        "step": stopped.value,
+    }
+
+
 @router.get("/projects")
 def list_projects(request: Request) -> dict[str, Any]:
-    """Every project with a finished translation, most recently opened first."""
+    """`projects`: every project with a finished translation, most recently opened first.
+    `unfinished`: every other one that a run started on, most recently worked on first, except
+    those the batch still holds, which it shows itself."""
     store = store_of(request)
+    held = queue_of(request).held_projects()
     items: list[dict[str, Any]] = []
+    unfinished: list[tuple[int, dict[str, Any]]] = []
     for pid in store.ids():
         try:
             langs = store.translated_langs(pid)
             if not langs:
+                found = None if pid in held else _unfinished(store.info(pid))
+                if found is not None:
+                    unfinished.append(found)
                 continue
             state = store.playback(pid)
             video = Path(store.info(pid).project.video_path)
@@ -213,7 +241,8 @@ def list_projects(request: Request) -> dict[str, Any]:
         except (UnknownProject, OSError):
             continue
     items.sort(key=lambda i: (-i["opened_at_ms"], i["title"]))
-    return {"projects": items}
+    unfinished.sort(key=lambda found: (-found[0], found[1]["title"]))
+    return {"projects": items, "unfinished": [shown for _, shown in unfinished]}
 
 
 @router.get("/projects/{pid}/playback")

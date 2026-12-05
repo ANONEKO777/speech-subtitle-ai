@@ -119,7 +119,9 @@ def main() -> int:
     results: dict[str, dict[int, str]] = {}
     log = Path(sys.argv[2]).with_suffix(".server.log")
     with LlamaServer(SERVER, GGUF, log_path=log, ctx=8192) as server:
-        config = LlmConfig(server.base_url, "local", extra_body={**NO_THINK, "seed": SEED})
+        config = LlmConfig(
+            server.base_url, "local", server.api_key, extra_body={**NO_THINK, "seed": SEED}
+        )
         for name, (system, key, with_lang) in variants.items():
             started = time.monotonic()
             results[name] = run_variant(config, system, sentences, key, with_lang)

@@ -214,6 +214,11 @@ def _why(code: str, reason: str) -> Template:
 
 WHY_VRAM_FITS = _why("vramFits", "The GPU has enough VRAM for this profile.")
 WHY_NO_NVIDIA_GPU = _why("noNvidiaGpu", "No NVIDIA GPU was found, so GPU runtimes are not used.")
+WHY_GPU_PROBE_FAILED = _why(
+    "gpuProbeFailed",
+    "The graphics card could not be checked (nvidia-smi did not answer), so GPU runtimes are "
+    "not used.",
+)
 WHY_VRAM_UNKNOWN = _why("vramUnknown", "An NVIDIA GPU was found but its VRAM could not be read.")
 WHY_VRAM_TOO_SMALL = _why(
     "vramTooSmall", "The GPU has less VRAM than the smallest GPU profile needs."
@@ -1104,6 +1109,35 @@ NOTHING_TO_UPDATE = _template(
 VERIFY_STOPPED = _template("manage.verifyStopped", "verification stopped")
 STORAGE_CANNOT_READ = _template(
     "storage.cannotRead", "cannot read {path}: {error}", path="text", error="text"
+)
+
+# F5, an operation the system did not finish (`api/deps.py`).
+SERVICE_DISK_FULL = _template(
+    "service.diskFull",
+    "The disk is full, so this was not finished. Free some space on the disk, then try again. "
+    "({error})",
+    error="text",
+)
+SERVICE_SYSTEM_FAILED = _template(
+    "service.operationFailed",
+    "The computer could not carry out a file or system operation, so this was not finished: "
+    "{error}",
+    error="text",
+)
+# F5, nvidia-smi gave no answer (`manager/hardware.py`): a job that runs on the CPU for that
+# reason (`main.py`), and a switch to a GPU profile (`manager/switch.py`).
+RUN_GPU_UNCHECKED = _template(
+    "run.gpuUnchecked",
+    "The graphics card could not be checked (nvidia-smi did not answer), so this video is "
+    "processed on the CPU, which is much slower. To try the graphics card again, cancel this "
+    "video and start it again.",
+)
+SWITCH_GPU_UNCHECKED = _template(
+    "switch.gpuUnchecked",
+    "The graphics card could not be checked, so it is not known whether this machine has the "
+    "{need} MiB of VRAM that “{profile}” needs. " + _FALLS_BACK,
+    profile="word",
+    need="text",
 )
 
 _NOTICE = "_notice"
