@@ -54,6 +54,8 @@ def warnings_for(ctx: ManagerContext, profile: Profile) -> list[Notice]:
             return [notices.SWITCH_LOW_MEMORY(have=str(hardware.ram_mib), profile=named, need=need)]
         return [notices.SWITCH_UNKNOWN_MEMORY(profile=named, need=need)]
     need = str(profile.min_vram_mib)
+    if hardware.gpu_probe_failed:
+        return [notices.SWITCH_GPU_UNCHECKED(profile=named, need=need)]
     if hardware.vram_mib:
         return [notices.SWITCH_LOW_VRAM(have=str(hardware.vram_mib), profile=named, need=need)]
     return [notices.SWITCH_NO_GPU(profile=named, need=need)]

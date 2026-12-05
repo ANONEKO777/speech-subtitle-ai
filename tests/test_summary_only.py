@@ -1,0 +1,123 @@
+"""A summary that never finished can be made on its own: the app closed during that step, or the
+step failed. The translation, and what a person corrected in it, is never made again for it."""
+
+from __future__ import annotations
+
+from collections.abc import Generator, Sequence
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_api import GUARD, Rig, events, make_project, open_client, start_job, wait_status
+
+from backend.core.jobs import JobOptions
+from backend.core.model import Step, StepState, StepStatus
+from backend.core.pipeline import PROJECT_JSON, Ports, Settings
+from backend.core.subtitle_io import parse_project, render_project
+from backend.llm.client import LlmError, Message
+from backend.main import AppConfig, create_app
+
+
+class Summarizing(Rig):
+    """Fake engines whose summary can be made to fail, and whose settings can change."""
+
+    fail_summary = False
+    llm_identity = ""
+
+    def summarize(self, messages: Sequence[Message], temperature: float) -> str:
+        if self.fail_summary:
+            raise LlmError("the server went away", retryable=False)
+        return super().summarize(messages, temperature)
+
+    def resolve(self, options: JobOptions, folder: Path) -> tuple[Settings, Ports]:
+        settings, ports = super().resolve(options, folder)
+        if self.llm_identity:
+            settings = replace(settings, llm_identity=self.llm_identity)
+        return settings, ports
+
+
+@pytest.fixture
+def rig() -> Summarizing:
+    return Summarizing()
+
+
+@pytest.fixture
+def client(tmp_path: Path, rig: Summarizing) -> Generator[Any]:
+    app = create_app(AppConfig(tmp_path / "data", GUARD, rig.resolve))
+    with open_client(app) as c:
+        yield c
+
+
+@pytest.fixture
+def pid(client: Any, tmp_path: Path) -> str:
+    video = tmp_path / "talk.mp4"
+    video.write_bytes(b"not a real video")
+    return make_project(client, video)
+
+
+def _failed_summary(client: Any, rig: Summarizing, pid: str) -> None:
+    rig.fail_summary = True
+    job = start_job(client, pid)
+    wait_status(client, job["id"], "failed")
+    rig.fail_summary = False
+
+
+def _summary(client: Any, pid: str) -> int:
+    return client.get(f"/api/projects/{pid}/summary", params={"lang": "zh-TW"}).status_code
+
+
+def test_it_makes_only_the_summary(client: Any, rig: Summarizing, pid: str) -> None:
+    _failed_summary(client, rig, pid)
+    assert _summary(client, pid) != 200
+    speech, translations = rig.transcribed, rig.translate_calls
+    # a full run would now translate again: another model is configured
+    rig.llm_identity = "another-model|build"
+
+    job = start_job(client, pid, summary_only=True, target_lang="zh-TW")
+    done = wait_status(client, job["id"], "done")
+
+    assert _summary(client, pid) == 200
+    assert (rig.transcribed, rig.translate_calls) == (speech, translations)
+    assert done["overall"] == 1.0
+    progress = [data for name, data in events(client, job["id"]) if name == "progress"]
+    assert {data["step"] for data in progress} == {"summarize"}
+    assert progress[0]["overall"] == 0.0, "the bar of this job starts at the start"
+    project = client.get(f"/api/projects/{pid}").json()
+    assert project["languages"]["zh-TW"]["translate"]["status"] == "done"
+
+
+def test_a_summary_cut_off_by_closing_the_app_can_be_made(
+    client: Any, rig: Summarizing, pid: str, tmp_path: Path
+) -> None:
+    _failed_summary(client, rig, pid)
+    path = next((tmp_path / "data").rglob(PROJECT_JSON))
+    project = parse_project(path.read_text("utf-8"))
+    left = StepState(StepStatus.RUNNING, 1, None, project.steps[Step.SUMMARIZE].key)
+    path.write_text(render_project(project.with_step(Step.SUMMARIZE, left)), "utf-8")
+
+    job = start_job(client, pid, summary_only=True, target_lang="zh-TW")
+    wait_status(client, job["id"], "done")
+
+    assert _summary(client, pid) == 200
+
+
+def test_it_is_refused_without_a_finished_translation(client: Any, pid: str) -> None:
+    reply = client.post(
+        f"/api/projects/{pid}/jobs", json={"summary_only": True, "target_lang": "zh-TW"}
+    )
+
+    assert reply.status_code == 409
+    assert reply.json()["notices"][0]["code"] == "cues.noTranslation"
+
+
+def test_a_batch_item_cannot_ask_for_it(client: Any, tmp_path: Path) -> None:
+    video = tmp_path / "talk.mp4"
+    video.write_bytes(b"not a real video")
+
+    reply = client.post(
+        "/api/queue/items",
+        json={"items": [{"path": str(video)}], "options": {"summary_only": True}},
+    )
+
+    assert reply.status_code == 422

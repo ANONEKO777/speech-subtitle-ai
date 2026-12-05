@@ -39,7 +39,7 @@ from backend.core.model import (
     StepStatus,
     Word,
 )
-from backend.core.notices import noticed
+from backend.core.notices import Notice, noticed
 from backend.core.segmenter import CueRules, to_cues, to_mixed_cues
 from backend.core.source_langs import SourceLanguage, get_source
 from backend.core.subtitle_io import (
@@ -166,6 +166,8 @@ class Ports:
     split_vad: Callable[[Path], list[Chunk]]
     transcribe: Callable[[Path, Sequence[Chunk], ProgressCb, threading.Event], list[Word]]
     open_llm: Callable[[threading.Event], AbstractContextManager[LlmSession]]
+    warnings: tuple[Notice, ...] = ()
+    """What the person should hear about how these ports were chosen, while the run goes on."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -627,7 +629,7 @@ class _Store:
 
 
 def _plan(
-    store: _Store, folder: Path, settings: Settings, video: str
+    store: _Store, folder: Path, settings: Settings, video: str, only: Step | None
 ) -> tuple[dict[Step, str], dict[Step, bool]]:
     """Work out every step's key and whether it is fresh, and fix `project.json` up front.
 
@@ -639,6 +641,12 @@ def _plan(
     keys: dict[Step, str] = {}
     fresh: dict[Step, bool] = {}
     for spec in STEPS:
+        if only not in (None, spec.step):
+            # Left as it is: the step that runs reads its files, and builds its key on this one.
+            state = store.project.steps[spec.step]
+            keys[spec.step] = state.key or ""
+            fresh[spec.step] = state.status is StepStatus.DONE
+            continue
         key = derive_key(spec, settings, video, keys)
         keys[spec.step] = key
         state = store.project.steps[spec.step]
@@ -704,8 +712,12 @@ def run(
     *,
     progress: Callable[[Progress], None] | None = None,
     cancel: threading.Event | None = None,
+    only: Step | None = None,
 ) -> RunReport:
     """Bring `folder` up to date for `video`. Running again with nothing changed does no work.
+
+    With `only`, no other step runs or changes: the step is made from the files the project has,
+    which the caller has checked are there.
 
     Raises `PipelineError` before touching anything when a file the run writes is not its own to
     write (`_refuse_to_destroy`).
@@ -733,7 +745,7 @@ def run(
     failures: list[translate.Failure] = []
     store.use_source(settings.source_lang)
     store.activate(settings.target_lang)
-    keys, fresh = _plan(store, folder, settings, fingerprint)
+    keys, fresh = _plan(store, folder, settings, fingerprint, only)
     with ExitStack() as stack:
         opened: list[LlmSession] = []
 
@@ -752,6 +764,8 @@ def run(
             return LlmSession(lazy(lambda s: s.translate), lazy(lambda s: s.summarize))
 
         for spec in STEPS:
+            if only not in (None, spec.step):
+                continue
             key = keys[spec.step]
             if fresh[spec.step]:
                 reports.append(StepReport(spec.step, False, 0.0))

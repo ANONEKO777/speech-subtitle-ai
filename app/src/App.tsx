@@ -18,6 +18,7 @@ import {
   fetchLanguages,
   fetchProject,
   startJob,
+  startSummary,
 } from "./api/client";
 import { AddDialog, rowsFor } from "./batch/AddDialog";
 import { type AddEntry, cancelPower } from "./batch/api";
@@ -27,7 +28,7 @@ import { type BatchItem, formatEta, overall } from "./batch/model";
 import { notifyWindows } from "./batch/notify";
 import { classifyPath } from "./batch/paths";
 import { useBatch } from "./batch/useBatch";
-import { type LibraryItem, NO_PLAYBACK, type Playback, fetchLibrary, fetchPlayback } from "./api/library";
+import { type LibraryItem, NO_PLAYBACK, NO_PROJECTS, type Playback, type Projects, type UnfinishedItem, fetchLibrary, fetchPlayback } from "./api/library";
 import type { Loaded } from "./editor/useCueEditing";
 import type { Translate } from "./i18n";
 import { useT } from "./i18n/I18nProvider";
@@ -41,9 +42,11 @@ import { useDrops } from "./import/useDrops";
 import { Library } from "./player/Library";
 import { Toast } from "./player/Overlays";
 import { Player } from "./player/Player";
+import type { Tab } from "./player/SidePanel";
 import { useToast } from "./player/useToast";
 import { QUEUE_KEY, dequeue, enqueue, neighbour, parseQueue, playing, pruned } from "./player/queue";
 import { ProgressBar } from "./progress/ProgressBar";
+import type { RunKind } from "./progress/job";
 import type { EditsReport } from "./progress/job";
 import { useJob } from "./progress/useJob";
 import { fetchModelStates } from "./manage/api";
@@ -60,7 +63,10 @@ import { LinkedText } from "./manage/LinkedText";
 import { KEY, parseSettings } from "./settings/settings";
 import { readStored, writeStored } from "./storage";
 
-/** Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection. */
+/**
+ * Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection,
+ * under whose message the home stays: the video is gone on with from its lists.
+ */
 interface ImportError {
   readonly processing: boolean;
   readonly reason: Said | null;
@@ -83,8 +89,7 @@ type Screen =
       readonly jobId: string;
       /** The language the run translates into, or null for the one the project already had. */
       readonly target: string | null;
-      /** The project already has its speech steps, so the run only translates again. */
-      readonly addsTarget: boolean;
+      readonly run: RunKind;
     }
   | {
       readonly kind: "playing";
@@ -99,6 +104,7 @@ type Screen =
       readonly loaded: Loaded;
       readonly playback: Playback;
       readonly notice: string | null;
+      readonly openTab: Tab;
     };
 
 const editsNotice = ({ kept, unmatched }: EditsReport, { t, plural }: Pick<ReturnType<typeof useT>, "t" | "plural">): string | null => {
@@ -145,7 +151,7 @@ function Importing({
             <span className="path">{screen.videoPath}</span>
           </div>
         </div>
-        <ProgressBar view={view} target={targetLabel} addsTarget={screen.addsTarget} />
+        <ProgressBar view={view} target={targetLabel} run={screen.run} />
         <button type="button" className="ghost" onClick={() => void cancelJob(backend, screen.jobId)}>
           <X className="icon" aria-hidden />
           {t("common.cancel")}
@@ -162,7 +168,8 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: "idle" });
   const [settings, setSettings] = useState(() => parseSettings(readStored(KEY)));
   const [queue, setQueue] = useState(() => parseQueue(readStored(QUEUE_KEY)));
-  const [library, setLibrary] = useState<readonly LibraryItem[]>([]);
+  const [projects, setProjects] = useState<Projects>(NO_PROJECTS);
+  const library = projects.items;
   const [languageNames, setLanguageNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [dropping, setDropping] = useState(false);
   const [sourceLang, setSourceLang] = useState<SourceLang>(DEFAULT_SOURCE);
@@ -227,7 +234,7 @@ export function App() {
   }, []);
 
   const show = useCallback(
-    async (b: Backend, videoPath: string, projectId: string, notice: string | null = null, prefer: string | null = null) => {
+    async (b: Backend, videoPath: string, projectId: string, notice: string | null = null, prefer: string | null = null, openTab: Tab = "cues") => {
       const [project, known, playback] = await Promise.all([
         fetchProject(b, projectId),
         fetchLanguages(b),
@@ -246,6 +253,7 @@ export function App() {
         loaded: await load(b, projectId, lang),
         playback,
         notice,
+        openTab,
       });
       setQueue((q) => playing(q, projectId));
     },
@@ -280,7 +288,7 @@ export function App() {
           return;
         }
         const jobId = project.activeJob ?? (await startJob(backend, project.id, plan.source, plan.target, t));
-        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, target: plan.target, addsTarget: plan.addsTarget });
+        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, target: plan.target, run: plan.addsTarget ? "target" : "full" });
       } catch (e) {
         setScreen(failedImport(e));
       }
@@ -293,13 +301,23 @@ export function App() {
       if (!backend || screen.kind !== "playing") return;
       try {
         const jobId = await startJob(backend, screen.projectId, screen.sourceLang, code, t);
-        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, target: code, addsTarget: true });
+        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, target: code, run: "target" });
       } catch (e) {
         setScreen({ ...screen, notice: t("app.addTargetFailed", { reason: word(said(e), locale) }) });
       }
     },
     [backend, screen, t, locale],
   );
+
+  const makeSummary = useCallback(async () => {
+    if (!backend || screen.kind !== "playing") return;
+    try {
+      const jobId = await startSummary(backend, screen.projectId, screen.lang, t);
+      setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, target: screen.lang, run: "summary" });
+    } catch (e) {
+      setScreen({ ...screen, notice: t("app.summaryFailed", { reason: word(said(e), locale) }) });
+    }
+  }, [backend, screen, t, locale]);
 
   const chooseSource = useCallback((code: SourceLang) => {
     pickedByHand.current = true;
@@ -317,24 +335,26 @@ export function App() {
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
+  /** Changes when the queue takes up, lets go of or ends a video, which moves it in the lists. */
+  const queueStates = batch.items.map((i) => `${i.id}:${i.state}`).join();
   useEffect(() => {
     if (!backend || screenKind === "importing") return;
     let alive = true;
     void Promise.all([fetchLibrary(backend), fetchLanguageSet(backend, t)]).then(
-      ([items, set]) => {
+      ([found, set]) => {
         if (!alive) return;
-        setLibrary(items);
+        setProjects(found);
         setLanguageSet(set);
         setSourceLang((picked) => usableSource(picked, set.unavailable));
         setLanguageNames(new Map(set.languages.map((l) => [l.code, languageName(locale, l)])));
-        setQueue((q) => pruned(q, new Set(items.map((i) => i.id))));
+        setQueue((q) => pruned(q, new Set(found.items.map((i) => i.id))));
       },
       () => undefined,
     );
     return () => {
       alive = false;
     };
-  }, [backend, screenKind, playingId, t, locale]);
+  }, [backend, screenKind, playingId, queueStates, t, locale]);
 
   useDrops(
     backend !== null,
@@ -347,6 +367,7 @@ export function App() {
   );
 
   const playItem = useCallback((item: LibraryItem) => void startImport(item.videoPath), [startImport]);
+  const resumeItem = useCallback((item: UnfinishedItem) => void startImport(item.videoPath, null, item.sourceLang, item.target), [startImport]);
   const stepVideo = useCallback(
     (dir: 1 | -1) => {
       const id = neighbour(queue, dir);
@@ -360,6 +381,8 @@ export function App() {
     <Library
       backend={backend}
       items={library}
+      unfinished={projects.unfinished}
+      onResume={resumeItem}
       queue={queue}
       currentId={playingId}
       names={languageNames}
@@ -372,10 +395,8 @@ export function App() {
 
   const experimentalPick = screen.kind !== "playing" && isExperimentalTarget(languageSet, sourceLang, target);
   const playingScreen = screen.kind === "playing" ? screen : null;
-  const addBlocked =
-    playingScreen && batch.items.some((i) => i.projectId === playingScreen.projectId && i.state === "running")
-      ? t("app.addTargetBlocked")
-      : null;
+  const batchRunsThis = playingScreen !== null && batch.items.some((i) => i.projectId === playingScreen.projectId && i.state === "running");
+  const addBlocked = batchRunsThis ? t("app.addTargetBlocked") : null;
   const experimental = new Set(
     playingScreen?.languages.filter((l) => isExperimentalTarget(languageSet, playingScreen.sourceLang, l.code)).map((l) => l.code),
   );
@@ -421,7 +442,7 @@ export function App() {
   const finishImport = useCallback(
     (edits: EditsReport) => {
       if (backend && importing) {
-        show(backend, importing.videoPath, importing.projectId, editsNotice(edits, texts), importing.target).catch((e: unknown) =>
+        show(backend, importing.videoPath, importing.projectId, editsNotice(edits, texts), importing.target, importing.run === "summary" ? "summary" : "cues").catch((e: unknown) =>
           setScreen(failedImport(e)),
         );
       }
@@ -547,7 +568,15 @@ export function App() {
           </div>
         )}
         {backend && screen.kind === "settings" && <SettingsPage backend={backend} updates={updates} />}
-        {screen.kind === "idle" && !screen.error && backend && firstRun === "done" && (
+        {screen.kind === "idle" && screen.error && (
+          <p className="error" role="alert" data-testid="error">
+            <TriangleAlert className="icon" aria-hidden />
+            <span>
+              <LinkedText text={importErrorText(screen.error, t, locale)} />
+            </span>
+          </p>
+        )}
+        {screen.kind === "idle" && (!screen.error || screen.error.reason === null) && backend && firstRun === "done" && (
           <div className="home">
             <div className="empty" data-testid="ready">
               <span className="empty-mark">
@@ -561,16 +590,8 @@ export function App() {
               </span>
             </div>
             <div className="home-batch">{batchView}</div>
-            {library.length > 0 && <div className="home-library">{libraryView}</div>}
+            {library.length + projects.unfinished.length > 0 && <div className="home-library">{libraryView}</div>}
           </div>
-        )}
-        {screen.kind === "idle" && screen.error && (
-          <p className="error" role="alert" data-testid="error">
-            <TriangleAlert className="icon" aria-hidden />
-            <span>
-              <LinkedText text={importErrorText(screen.error, t, locale)} />
-            </span>
-          </p>
         )}
         {backend && importing && (
           <Importing
@@ -595,6 +616,9 @@ export function App() {
             addable={addable}
             onAddTarget={(code) => void addTarget(code)}
             addBlocked={addBlocked}
+            openTab={screen.openTab}
+            onMakeSummary={() => void makeSummary()}
+            summaryBlocked={batchRunsThis ? t("app.summaryBlocked") : null}
             failures={screen.failedCues[screen.lang]}
             loaded={screen.loaded}
             notice={screen.notice}
