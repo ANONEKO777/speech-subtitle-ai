@@ -1,0 +1,670 @@
+"""Use the built Mac app the way an installed copy is used, and write down what happened.
+
+For the GitHub Apple-silicon runner (.github/workflows/mac-bundle.yml), not for a person's Mac: it
+downloads the speech model (1.6 GB), opens the app's window and photographs the screen.
+
+    python prove_bundle.py inputs --ffmpeg <any ffmpeg with libx264> --out <dir>
+    uv run python scripts/mac/prove_bundle.py app --dmg <dmg>
+        --inputs <dir> --work <dir> --out <dir>
+
+`inputs` makes the test videos with speech from `say`. `app` copies the app out of the disk image,
+starts the backend inside it with the environment the window gives it and an empty data folder, and:
+reads the Models page and licence answers, downloads the speech model through the app, runs a whole
+job (the bundled whisper-cli transcribes; a stand-in on this machine plays the translator, so no
+translation quality is judged), burns Traditional Chinese and Japanese subtitles with the bundled
+FFmpeg, decodes AV1, VP9 and HEVC, and opens and quits the window. `--out` receives report.txt and
+the pictures. Exit status 1 when a required check failed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import plistlib
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, cast
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEECH = (
+    "This sentence tests the subtitles that are burned into a video on this computer. "
+    "The weather is nice today, and we are going to read a long book in the library. "
+    "After lunch we will walk home slowly and talk about the music we heard last night."
+)
+SPOKEN_WORDS = ("subtitles", "weather", "library", "music")
+STAND_IN = {
+    "zh-TW": "這是燒錄在影片上的繁體中文字幕測試，今天天氣很好，我們一起讀書聽音樂。",
+    "ja": "これは動画に焼き込んだ日本語字幕のテストです。今日はいい天気なので、本を読みます。",
+}
+OTHER_CODECS = {
+    "av1.mp4": ["-c:v", "libsvtav1", "-preset", "10", "-c:a", "aac"],
+    "vp9.webm": ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-c:a", "libopus"],
+    "hevc.mp4": ["-c:v", "libx265", "-preset", "ultrafast", "-tag:v", "hvc1", "-c:a", "aac"],
+}
+MODELS = ("whisper-large-v3-turbo", "silero-vad-onnx-v6.2.3")
+WHISPER = "whispercpp-b5454-macos-metal"
+_MARKER = re.compile(r"\[\[(\d+)\]\]")
+
+
+def stand_in_text(english: str, sentence: str) -> str:
+    """Characters of the target language, as many as a translation of `english` may have."""
+    wanted = max(2, round(len(english.strip()) / 2.5))
+    return (sentence * (wanted // len(sentence) + 1))[:wanted]
+
+
+def stand_in_reply(messages: list[Mapping[str, str]]) -> str:
+    """The reply of a translator that keeps every marker and writes fixed text of the target
+    language, so the app's own checks accept it. Raises for any other request."""
+    system, user = messages[0]["content"], messages[-1]["content"]
+    shape = re.search(r'\{"translations": \[\{"id": 12, "(\w+)"', system)
+    if shape is None:
+        raise ValueError("not a translation request")
+    key = shape.group(1)
+    sentence = STAND_IN["ja" if "into Japanese" in system else "zh-TW"]
+    entries: list[dict[str, object]] = []
+    for entry in json.loads(user)["translate"]:
+        text = next(v for k, v in entry.items() if k != "id")
+        parts = _MARKER.split(text)
+        if len(parts) == 1:
+            said = stand_in_text(text, sentence)
+        else:
+            said = "".join(
+                f"[[{mark}]]{stand_in_text(piece, sentence)}"
+                for mark, piece in zip(parts[1::2], parts[2::2], strict=True)
+            )
+        entries.append({"id": entry["id"], key: said})
+    return json.dumps({"translations": entries}, ensure_ascii=False)
+
+
+class _Translator(BaseHTTPRequestHandler):
+    def do_POST(self) -> None:  # noqa: N802
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        try:
+            reply = stand_in_reply(body["messages"])
+        except (ValueError, KeyError, StopIteration):
+            self.send_error(400, "the stand-in only translates")
+            return
+        out = json.dumps({"choices": [{"message": {"content": reply}}]}).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+        pass
+
+
+@contextmanager
+def translator() -> Generator[str]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Translator)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/v1"
+    finally:
+        server.shutdown()
+
+
+class Report:
+    def __init__(self, out: Path) -> None:
+        out.mkdir(parents=True, exist_ok=True)
+        self.out, self.failed = out, 0
+        self.file = (out / "report.txt").open("w", encoding="utf-8")
+
+    def say(self, line: str) -> None:
+        print(line, flush=True)
+        self.file.write(line + "\n")
+        self.file.flush()
+
+    def check(self, what: str, passed: bool, detail: object = "") -> bool:
+        self.failed += not passed
+        self.say(f"{'PASS' if passed else 'FAIL'}  {what}" + (f"  [{detail}]" if detail else ""))
+        return passed
+
+    def step(self, name: str, work: Callable[[], None]) -> None:
+        """One group of checks. A crash fails it and the next group still runs."""
+        self.say(f"\n== {name}")
+        started = time.monotonic()
+        try:
+            work()
+        except Exception:
+            self.check(f"{name} ran to its end", False)
+            self.say(traceback.format_exc())
+        self.say(f"-- {name}: {time.monotonic() - started:.0f} s")
+
+
+def run(
+    command: list[str], timeout: float = 600, **kwargs: Any
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        command, capture_output=True, text=True, errors="replace", timeout=timeout, **kwargs
+    )
+
+
+def must(command: list[str], timeout: float = 600) -> str:
+    done = run(command, timeout)
+    if done.returncode != 0:
+        raise RuntimeError(f"{command[0]} exited {done.returncode}: {done.stderr[-2000:]}")
+    return done.stdout
+
+
+def make_inputs(ffmpeg: str, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    voice = out / "speech.aiff"
+    must(["say", "-v", "Samantha", "-r", "165", "-o", str(voice), SPEECH])
+    picture = ["-f", "lavfi", "-i", "color=c=0x24344d:s=1280x720:r=30"]
+    must(
+        [ffmpeg, "-y", "-v", "error", *picture, "-i", str(voice), "-shortest", "-c:v", "libx264",
+         "-pix_fmt", "yuv420p", "-c:a", "aac", str(out / "speech.mp4")]
+    )  # fmt: skip
+    short = ["-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=3",
+             "-f", "lavfi", "-i", "sine=d=3"]  # fmt: skip
+    for name, codec in OTHER_CODECS.items():
+        must([ffmpeg, "-y", "-v", "error", *short, *codec, "-pix_fmt", "yuv420p", str(out / name)])
+    print("\n".join(f"{p.name} {p.stat().st_size} bytes" for p in sorted(out.iterdir())))
+
+
+class Api:
+    def __init__(self, port: str, token: str) -> None:
+        self.base, self.token = f"http://127.0.0.1:{port}/api", token
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def raw(self, method: str, path: str, body: object = None) -> bytes:
+        request = urllib.request.Request(  # noqa: S310
+            self.base + path,
+            data=None if body is None else json.dumps(body).encode(),
+            method=method,
+            headers={"authorization": f"Bearer {self.token}", "content-type": "application/json"},
+        )
+        try:
+            with self.opener.open(request, timeout=180) as reply:
+                return reply.read()
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"{method} {path}: {exc.code} {exc.read()[:800]!r}") from exc
+
+    def call(self, method: str, path: str, body: object = None) -> Any:
+        return json.loads(self.raw(method, path, body) or b"null")
+
+    def wait(self, path: str, finished: tuple[str, ...], timeout: float, key: str = "state") -> Any:
+        until = time.monotonic() + timeout
+        while True:
+            now = self.call("GET", path)
+            if now[key] in finished:
+                return now
+            if time.monotonic() > until:
+                raise TimeoutError(f"{path} was still {now[key]} after {timeout:.0f} s")
+            time.sleep(2)
+
+
+def shell_environment(resources: Path, home: Path) -> dict[str, str]:
+    """What an app opened from Finder gets: a bare PATH, plus what the shell adds."""
+    return {
+        "HOME": os.environ["HOME"],
+        "TMPDIR": os.environ.get("TMPDIR", "/tmp"),  # noqa: S108
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "LANG": "en_US.UTF-8",
+        "VST_BUNDLE_DIR": str(resources),
+        "VST_FFMPEG_DIR": str(resources / "ffmpeg"),
+        "VST_USER_DATA": str(home / "data"),
+    }
+
+
+@contextmanager
+def backend(resources: Path, work: Path, log: Path) -> Generator[Api]:
+    with log.open("w", encoding="utf-8") as errors:
+        process = subprocess.Popen(  # noqa: S603
+            [str(resources / "backend" / "vst-backend")],
+            env=shell_environment(resources, work),
+            cwd=resources / "backend",
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            text=True,
+        )
+        try:
+            assert process.stdout is not None
+            watchdog = threading.Timer(120, process.kill)
+            watchdog.start()
+            ready = re.match(r"READY port=(\d+) token=(\S+)", process.stdout.readline())
+            watchdog.cancel()
+            if ready is None:
+                raise RuntimeError(f"the backend did not say READY; see {log.name}")
+            yield Api(ready.group(1), ready.group(2))
+        finally:
+            process.send_signal(signal.SIGTERM)
+            try:
+                process.wait(30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+
+def copy_out_of_dmg(report: Report, dmg: Path, work: Path) -> Path:
+    mount = work / "mount"
+    mount.mkdir(parents=True)
+    must(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", str(mount), str(dmg)])
+    try:
+        [inside] = list(mount.glob("*.app"))
+        app = work / "Applications" / inside.name
+        must(["ditto", str(inside), str(app)])
+    finally:
+        run(["hdiutil", "detach", str(mount)])
+    size = must(["du", "-sk", str(app)]).split()[0]
+    report.say(f"disk image {dmg.stat().st_size} bytes; app {int(size) * 1024} bytes on disk")
+    for folder in sorted((app / "Contents" / "Resources").iterdir()):
+        if folder.is_dir():
+            report.say(f"  Resources/{folder.name}: {must(['du', '-sh', str(folder)]).split()[0]}")
+    return app
+
+
+class Proof:
+    def __init__(self, report: Report, app: Path, inputs: Path, work: Path) -> None:
+        self.report, self.app, self.inputs, self.work = report, app, inputs, work
+        self.resources = app / "Contents" / "Resources"
+        self.ffmpeg = str(self.resources / "ffmpeg" / "ffmpeg")
+        self.project = ""
+
+    def signature(self) -> None:
+        done = run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(self.app)])
+        self.report.check(
+            "codesign accepts the copied app", done.returncode == 0, done.stderr[-600:]
+        )
+        checked = run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "mac" / "check_bundle.py"),
+                "--app",
+                str(self.app),
+            ]
+        )
+        self.report.say(checked.stdout[-4000:])
+        self.report.check("check_bundle accepts the copied app", checked.returncode == 0)
+
+    def pages(self, api: Api) -> None:
+        rows = {e["id"]: e for e in api.call("GET", "/inventory")["assets"]}
+        row = rows[WHISPER]
+        self.report.say(
+            json.dumps({k: row[k] for k in ("state", "bundled", "path", "installed_version")})
+        )
+        self.report.check(
+            "the Models page lists the bundled whisper-cli as installed",
+            row["state"] == "installed"
+            and row["bundled"]
+            and row["path"] == str(self.resources / "runtimes" / WHISPER / "whisper-cli"),
+        )
+        licenses = api.call("GET", "/licenses")
+        self.report.check(
+            "the licence page is told the app carries FFmpeg", licenses.get("ffmpeg_in_app") is True
+        )
+        self.report.say("hardware: " + json.dumps(api.call("GET", "/hardware"))[:600])
+
+    def download(self, api: Api) -> None:
+        for model in MODELS:
+            job = api.call("POST", f"/models/{model}/download")
+            done = api.wait(f"/downloads/{job['job_id']}", ("done", "failed", "cancelled"), 1200)
+            self.report.check(f"downloaded {model} through the app", done["state"] == "done", done)
+
+    def job(self, api: Api, llm: str, target: str, cpu: bool) -> dict[str, Any]:
+        body = {
+            "llm": llm,
+            "llm_model": "stand-in",
+            "target_lang": target,
+            "source_lang": "en",
+            "cpu": cpu,
+        }
+        job = api.call("POST", f"/projects/{self.project}/jobs", body)
+        return api.wait(f"/jobs/{job['id']}", ("done", "failed", "cancelled"), 900, key="status")
+
+    def subtitles(self, api: Api, target: str) -> str:
+        path = f"/projects/{self.project}/subtitles?lang=bilingual&format=srt&target_lang={target}"
+        return api.raw("GET", path).decode("utf-8")
+
+    def transcribe_and_translate(self, api: Api) -> None:
+        video = self.inputs / "speech.mp4"
+        self.project = api.call("POST", "/projects", {"video_path": str(video)})["id"]
+        with translator() as llm:
+            for target in STAND_IN:
+                for cpu in (False, True):
+                    ended = self.job(api, llm, target, cpu)
+                    self.report.say(
+                        f"job into {target}, processor only asked: {cpu}: {ended['status']} "
+                        f"at step {ended['step']}; {ended['error'] or ''}"
+                    )
+                    if ended["status"] == "done":
+                        break
+                text = self.subtitles(api, target)
+                (self.report.out / f"speech.{target}.srt").write_text(text, encoding="utf-8")
+                heard = [w for w in SPOKEN_WORDS if w in text.lower()]
+                self.report.check(
+                    f"the bundled whisper-cli transcribed the speech ({target})",
+                    len(heard) >= 3,
+                    f"heard {heard}",
+                )
+                self.report.check(
+                    f"the {target} subtitles are in the project", STAND_IN[target][:2] in text
+                )
+
+    def whisper_directly(self) -> None:
+        wav = self.work / "speech16k.wav"
+        must(
+            [
+                self.ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(self.inputs / "speech.mp4"),
+                "-ar",
+                "16000",
+                "-ac",
+                "1",
+                str(wav),
+            ]
+        )
+        model = next((self.work / "data").rglob("ggml-large-v3-turbo*.bin"))
+        program = str(self.resources / "runtimes" / WHISPER / "whisper-cli")
+        for name, extra in (("Metal", []), ("CPU", ["-ng"])):
+            started = time.monotonic()
+            try:
+                done = run([program, "-m", str(model), "-l", "en", "-f", str(wav), *extra], 900)
+            except subprocess.TimeoutExpired:
+                self.report.say(f"INFO  whisper-cli {name}: no result in 900 s")
+                continue
+            (self.report.out / f"whisper-cli.{name}.log").write_text(
+                done.stdout + done.stderr, encoding="utf-8"
+            )
+            used = [
+                line for line in done.stderr.splitlines() if "ggml_metal" in line and "GPU" in line
+            ][:4]
+            self.report.say(
+                f"INFO  whisper-cli {name}: exit {done.returncode} "
+                f"in {time.monotonic() - started:.0f} s"
+            )
+            self.report.say("\n".join(used))
+            self.report.say(done.stdout.strip()[:600])
+
+    def first_cue_time(self, api: Api) -> float:
+        stamp = re.search(r"(\d\d):(\d\d):(\d\d),(\d{3}) --> ", self.subtitles(api, "zh-TW"))
+        assert stamp is not None
+        h, m, s, ms = map(int, stamp.groups())
+        return h * 3600 + m * 60 + s + ms / 1000 + 0.5
+
+    def changed_pixels(self, one: Path, other: Path) -> int:
+        grays: list[bytes] = []
+        for picture in (one, other):
+            raw = self.work / f"{picture.stem}.gray"
+            must(
+                [
+                    self.ffmpeg,
+                    "-y",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(picture),
+                    "-vf",
+                    "crop=iw:ih/3:0:2*ih/3",
+                    "-f",
+                    "rawvideo",
+                    "-pix_fmt",
+                    "gray",
+                    str(raw),
+                ]
+            )
+            grays.append(raw.read_bytes())
+        return sum(abs(a - b) > 40 for a, b in zip(*grays, strict=True))
+
+    def burn(self, api: Api) -> None:
+        at = self.first_cue_time(api)
+        plain = api.call("POST", f"/projects/{self.project}/screenshot", {"time_s": at})
+        for target in STAND_IN:
+            body = {"time_s": at, "burn": True, "lang": target, "mode": "both", "size_ratio": 0.06}
+            still = api.call("POST", f"/projects/{self.project}/screenshot", body)
+            picture = self.report.out / f"still.{target}.png"
+            picture.write_bytes(base64.b64decode(still["png_base64"]))
+            changed = self.changed_pixels(Path(plain["path"]), picture)
+            self.report.check(
+                f"a still has the {target} subtitle burned in",
+                changed > 2000,
+                f"{changed} pixels changed",
+            )
+            self.libass_log(target, at)
+            started = api.call(
+                "POST", f"/projects/{self.project}/burn", {"lang": target, "size_ratio": 0.06}
+            )
+            done = api.wait(f"/burns/{started['id']}", ("done", "failed", "cancelled"), 600)
+            if not self.report.check(
+                f"the app exports a video with {target} subtitles",
+                done["state"] == "done",
+                done["error"],
+            ):
+                self.videotoolbox_diagnosis()
+                continue
+            frame = self.report.out / f"export.{target}.png"
+            must(
+                [
+                    self.ffmpeg,
+                    "-y",
+                    "-v",
+                    "error",
+                    "-ss",
+                    f"{at:.3f}",
+                    "-i",
+                    done["output"],
+                    "-frames:v",
+                    "1",
+                    str(frame),
+                ]
+            )
+            self.report.say(
+                must(
+                    [
+                        str(Path(self.ffmpeg).with_name("ffprobe")),
+                        "-v",
+                        "error",
+                        "-show_entries",
+                        "stream=codec_name,width,height:format=duration",
+                        "-of",
+                        "compact",
+                        done["output"],
+                    ]
+                )
+            )
+            changed = self.changed_pixels(Path(plain["path"]), frame)
+            self.report.check(
+                f"the exported video shows the {target} subtitle",
+                changed > 2000,
+                f"{changed} pixels changed",
+            )
+
+    def libass_log(self, target: str, at: float) -> None:
+        """The same script the app writes for a burn, drawn once more with libass talking."""
+        from backend.core.fonts import burn_font, target_font
+        from backend.core.languages import get
+        from backend.core.projects import ProjectStore
+        from backend.core.subtitle_io import render_burn_ass
+
+        lang = get(target)
+        cues = ProjectStore(self.work / "data" / "projects").cues(self.project, target)
+        folder = self.work / f"ass-{target}"
+        folder.mkdir(exist_ok=True)
+        script = render_burn_ass(
+            cues, lang.wrap, mode="both", zh_first=True, size_ratio=0.06, color="#ffffff",
+            source_font=burn_font(cues), target_font=target_font(cues, lang),
+        )  # fmt: skip
+        (folder / "sub.ass").write_text(script, encoding="utf-8")
+        video = str(self.inputs / "speech.mp4")
+        done = run(
+            [self.ffmpeg, "-v", "verbose", "-nostdin", "-i", video, "-ss", f"{at:.3f}",
+             "-vf", "ass=sub.ass", "-frames:v", "1", "-f", "null", "-"],
+            cwd=folder,
+        )  # fmt: skip
+        (self.report.out / f"libass.{target}.log").write_text(done.stderr, encoding="utf-8")
+        lines = [line for line in done.stderr.splitlines() if "ass" in line.lower()]
+        for line in lines:
+            if re.search("fontselect|font provider|API version|not found|failed", line):
+                self.report.say("  " + line)
+        missing = [line for line in lines if re.search("failed to find any fallback", line)]
+        self.report.check(
+            f"libass found a glyph for every {target} character",
+            done.returncode == 0 and not missing,
+            missing[:3],
+        )
+
+    def videotoolbox_diagnosis(self) -> None:
+        source = ["-f", "lavfi", "-i", "color=c=black:s=1280x720:r=30:d=1"]
+        for extra in ([], ["-allow_sw", "1"]):
+            done = run(
+                [
+                    self.ffmpeg,
+                    "-v",
+                    "verbose",
+                    "-nostdin",
+                    *source,
+                    "-c:v",
+                    "h264_videotoolbox",
+                    *extra,
+                    "-q:v",
+                    "65",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-f",
+                    "null",
+                    "-",
+                ]
+            )
+            said = [
+                line
+                for line in done.stderr.splitlines()
+                if "videotoolbox" in line.lower() or "rror" in line
+            ]
+            called = " ".join(extra) or "(as the app calls it)"
+            self.report.say(f"INFO  h264_videotoolbox {called}: exit {done.returncode}")
+            self.report.say("\n".join(said[-6:]))
+
+    def other_codecs(self, api: Api) -> None:
+        for name in OTHER_CODECS:
+            made = api.call("POST", "/projects", {"video_path": str(self.inputs / name)})
+            jpeg = api.raw("GET", f"/projects/{made['id']}/thumbnail")
+            self.report.check(
+                f"the bundled FFmpeg decodes {name}",
+                jpeg[:2] == b"\xff\xd8",
+                f"{len(jpeg)} byte picture",
+            )
+
+    def processes(self) -> list[tuple[int, int, str]]:
+        found: list[tuple[int, int, str]] = []
+        for line in must(["ps", "-Ao", "pid=,ppid=,command="]).splitlines():
+            pid, ppid, command = line.split(None, 2)
+            if str(self.app) in command:
+                found.append((int(pid), int(ppid), command))
+        return found
+
+    def window(self) -> None:
+        info = plistlib.loads((self.app / "Contents" / "Info.plist").read_bytes())
+        program = self.app / "Contents" / "MacOS" / info["CFBundleExecutable"]
+        home = self.work / "window"
+        home.mkdir()
+        env = shell_environment(self.resources, home)
+        del env["VST_BUNDLE_DIR"], env["VST_FFMPEG_DIR"]
+        with (self.report.out / "window.log").open("w") as log:
+            shell = subprocess.Popen([str(program)], env=env, cwd="/", stdout=log, stderr=log)  # noqa: S603
+            try:
+                time.sleep(30)
+                children = [
+                    p for p in self.processes() if p[1] == shell.pid and "vst-backend" in p[2]
+                ]
+                self.report.check(
+                    "the window is running and started the backend inside the app",
+                    shell.poll() is None and bool(children),
+                    self.processes(),
+                )
+                if children:
+                    told = must(["ps", "eww", "-o", "command=", "-p", str(children[0][0])])
+                    for name, folder in (
+                        ("VST_BUNDLE_DIR", self.resources),
+                        ("VST_FFMPEG_DIR", self.resources / "ffmpeg"),
+                    ):
+                        self.report.check(
+                            f"the window told the backend {name}", f"{name}={folder}" in told
+                        )
+                shot = run(["screencapture", "-x", str(self.report.out / "window.png")], 60)
+                self.report.say(f"INFO  screencapture exit {shot.returncode} {shot.stderr.strip()}")
+            finally:
+                if shell.poll() is None:
+                    shell.terminate()
+                    try:
+                        shell.wait(30)
+                    except subprocess.TimeoutExpired:
+                        shell.kill()
+        time.sleep(8)
+        left = self.processes()
+        self.report.check(
+            "nothing from the app is left running after the window is ended", not left, left
+        )
+        for pid, _, _ in left:
+            run(["kill", "-9", str(pid)])
+
+
+def prove(dmg: Path, inputs: Path, work: Path, out: Path) -> int:
+    sys.path.insert(0, str(ROOT))
+    report = Report(out)
+    work.mkdir(parents=True)
+    report.say(must(["sw_vers"]).strip())
+    for tool in ("ffmpeg", "ffprobe", "whisper-cli"):
+        for folder in ("/opt/homebrew/bin", "/usr/local/bin"):
+            report.check(
+                f"no {tool} in {folder} that the app could borrow", not Path(folder, tool).exists()
+            )
+    proof = Proof(report, copy_out_of_dmg(report, dmg, work), inputs.resolve(), work.resolve())
+    report.step("signature and contents", proof.signature)
+    log = out / "backend.log"
+    try:
+        with backend(proof.resources, proof.work, log) as api:
+            report.step("what the app says it has", lambda: proof.pages(api))
+            report.step("model download", lambda: proof.download(api))
+            report.step("transcribe and translate", lambda: proof.transcribe_and_translate(api))
+            report.step("burned subtitles", lambda: proof.burn(api))
+            report.step("other codecs", lambda: proof.other_codecs(api))
+    except Exception:
+        report.check("the backend inside the app starts", False)
+        report.say(traceback.format_exc() + log.read_text(errors="replace")[-4000:])
+    report.step("whisper-cli on its own", proof.whisper_directly)
+    report.step("the window", proof.window)
+    report.say(f"\n{report.failed} check(s) failed")
+    return 1 if report.failed else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0] if __doc__ else None)
+    sub = parser.add_subparsers(dest="what", required=True)
+    inputs = sub.add_parser("inputs")
+    inputs.add_argument("--ffmpeg", required=True)
+    inputs.add_argument("--out", type=Path, required=True)
+    app = sub.add_parser("app")
+    for name in ("--dmg", "--inputs", "--work", "--out"):
+        app.add_argument(name, type=Path, required=True)
+    args = parser.parse_args(argv)
+    if sys.platform != "darwin":
+        parser.error("this runs on a Mac")
+    if args.what == "inputs":
+        make_inputs(args.ffmpeg, cast("Path", args.out))
+        return 0
+    shutil.rmtree(args.work, ignore_errors=True)
+    return prove(args.dmg.resolve(), args.inputs, args.work, args.out.resolve())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

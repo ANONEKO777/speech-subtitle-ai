@@ -66,3 +66,38 @@ jobs:
           path: installer/build/mac-sources/
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - name: Build the app and the disk image
+        run: bash scripts/mac/build_app.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app
+          path: app/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+      - name: Tests of the app shell on macOS
+        working-directory: app/src-tauri
+        run: cargo test --locked
+      - name: Test videos with speech, made by a Homebrew FFmpeg that is removed again
+        run: |
+          brew install ffmpeg
+          python3 scripts/mac/prove_bundle.py inputs --ffmpeg "$(brew --prefix)/bin/ffmpeg" --out "$RUNNER_TEMP/vst-inputs"
+          brew uninstall --ignore-dependencies ffmpeg
+          if brew list whisper-cpp >/dev/null 2>&1; then brew uninstall --ignore-dependencies whisper-cpp; fi
+      - name: Use the app as installed from the disk image
+        run: |
+          dmg="$(ls app/src-tauri/target/release/bundle/dmg/*.dmg)"
+          uv run python scripts/mac/prove_bundle.py app --dmg "$dmg" --inputs "$RUNNER_TEMP/vst-inputs" \
+            --work "$RUNNER_TEMP/vst-proof" --out "$RUNNER_TEMP/vst-report"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mac-proof
+          path: ${{ runner.temp }}/vst-report/
+          if-no-files-found: warn
+          retention-days: 14
