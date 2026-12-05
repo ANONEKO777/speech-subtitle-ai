@@ -4,6 +4,8 @@ import type { shell as en } from "../en/shell";
 export const shell = {
   "common.cancel": "取消",
   "common.close": "关闭",
+  "problems.label": "数据文件夹问题",
+  "problems.dismiss": "知道了",
   "common.listSeparator": "、",
   "common.clauseSeparator": "；",
   "app.title": "字幕翻译",

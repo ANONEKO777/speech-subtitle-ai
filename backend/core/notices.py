@@ -675,6 +675,48 @@ SUMMARY_NO_TEXT = _template("summary.noText", "the transcript has no text to sum
 SUMMARY_NO_PART = _template("summary.noPart", "no part of the talk could be summarised")
 
 
+SERVICE_DATA_IN_USE = _template(
+    "service.dataInUse",
+    "another copy of the app or its background service is already using the data folder "
+    "{folder}; close it, then open the app again",
+    folder="text",
+)
+STORAGE_SET_ASIDE = _template(
+    "storage.setAside",
+    "{file} could not be read, so it was moved to {moved} and the default settings are used: "
+    "the models folder is the default one and no download mirror is set. If you had moved the "
+    "models folder, choose it again in Settings. The reason: {error}",
+    file="text",
+    moved="text",
+    error="text",
+)
+QUEUE_SET_ASIDE = _template(
+    "queue.setAside",
+    "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue "
+    "was started. Projects and subtitles are not touched; add any video that was still waiting "
+    "again. The reason: {error}",
+    file="text",
+    moved="text",
+    error="text",
+)
+
+
+RUN_FOLDER_NOT_A_PROJECT = _template(
+    "run.folderNotAProject",
+    "{folder} has no project.json and already holds {files}, which a run would replace, so "
+    "nothing was done. Choose an empty folder or a project folder.",
+    folder="text",
+    files="list",
+)
+RUN_INPUT_IS_OUTPUT = _template(
+    "run.inputIsOutput",
+    "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another "
+    "project folder.",
+    input="text",
+    folder="text",
+)
+
+
 # Refusals before a run (`manager/resolve.py`, `main.py`): a program or model that is not there,
 # a choice this computer cannot run, a saved key that cannot be read.
 def _not_found(code: str, what: str) -> Template:
@@ -710,6 +752,12 @@ MIXED_NOT_INSTALLED = _template(
 )
 SAVED_KEY_UNREADABLE = _template(
     "resolve.keyUnreadable", "cannot read the saved API key: {error}", error="text"
+)
+KEY_FOR_OTHER_ADDRESS = _template(
+    "refuse.keyForOtherAddress",
+    "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key "
+    "for this address again in Settings",
+    url="text",
 )
 
 # W4b part 2. Each group is in its own block, so the part 1 fix round and this one merge cleanly.
@@ -909,6 +957,12 @@ MOVE_SAME_FOLDER = _template("move.sameFolder", "source and target are the same 
 MOVE_NESTED = _template("move.nested", "source and target must not contain each other")
 MOVE_NO_MODELS = _template(
     "move.noModels", "no installed models were found in {folder}", folder="text"
+)
+MOVE_SAME_DIRECTORY = _template(
+    "move.sameDirectory",
+    "{target} is the same folder as {source} under another name, so nothing was moved",
+    target="text",
+    source="text",
 )
 MOVE_CLASH = _template(
     "move.clash",

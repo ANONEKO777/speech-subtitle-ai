@@ -11,8 +11,10 @@ from types import MappingProxyType
 from typing import cast
 
 from backend.core import notices
-from backend.core.notices import noticed
+from backend.core.damaged import ProblemLog, set_aside
+from backend.core.notices import noticed, notices_of
 from backend.manager.registry import Model, Runtime
+from backend.manager.settings import write_json_atomic
 
 USER_DATA_ENV = "VST_USER_DATA"
 CONFIG_FILE = "storage.json"
@@ -73,6 +75,27 @@ def parse_config(raw: object) -> StorageConfig:
     return StorageConfig(Path(models_dir) if models_dir else None, MappingProxyType(checked))
 
 
+def _read_config(path: Path) -> StorageConfig:
+    return parse_config(json.loads(path.read_text(encoding="utf-8")))
+
+
+def set_aside_unreadable_config(user_data: Path, problems: ProblemLog) -> None:
+    """Before a service opens `Storage`: a config file whose content cannot be used is moved
+    away, so that the defaults apply. One that cannot be opened at all stays, and `Storage`
+    refuses it."""
+    path = user_data / CONFIG_FILE
+    if not path.is_file():
+        return
+    try:
+        _read_config(path)
+    except OSError:
+        return
+    except ValueError as exc:
+        moved = set_aside(path)
+        said = notices.STORAGE_SET_ASIDE(file=str(path), moved=str(moved), error=str(exc))
+        problems.add(said, *notices_of(exc))
+
+
 class Storage:
     def __init__(self, user_data: Path) -> None:
         self.user_data = user_data
@@ -113,15 +136,11 @@ class Storage:
 
     def update(self, config: StorageConfig) -> None:
         with self._lock:
-            target = self.user_data / CONFIG_FILE
-            target.parent.mkdir(parents=True, exist_ok=True)
-            temp = target.with_name(target.name + ".tmp")
             payload = {
                 "models_dir": str(config.models_dir) if config.models_dir else None,
                 "mirrors": dict(config.mirrors),
             }
-            temp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-            os.replace(temp, target)
+            write_json_atomic(self.user_data / CONFIG_FILE, payload)
             self._config = config
 
     def _load(self) -> StorageConfig:
@@ -129,7 +148,7 @@ class Storage:
         if not path.is_file():
             return StorageConfig()
         try:
-            return parse_config(json.loads(path.read_text(encoding="utf-8")))
+            return _read_config(path)
         except (OSError, ValueError) as exc:
             said = notices.STORAGE_CANNOT_READ(path=str(path), error=str(exc))
             raise noticed(StorageError, said) from exc
