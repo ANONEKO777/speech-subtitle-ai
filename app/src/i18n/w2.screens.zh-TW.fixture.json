@@ -20,7 +20,7 @@
     ]
    },
    "cpu picked, with the cloud advice": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。CPU 設定檔沒有 GPU 加速，本機內建的 LLM 會慢很多。建議改用雲端 LLM：翻譯快、品質好，差別是影片的逐字稿與字幕內容會傳送到雲端服務，離開這台電腦。內建與 Ollama 全程在本機，不會外傳。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cpu執行檔8.58 MB—共 1.50 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。CPU 設定檔沒有 GPU 加速，本機內建的 LLM 會慢很多。建議改用雲端 LLM：翻譯快、品質好，差別是影片的逐字稿與字幕內容會傳送到雲端服務，離開這台電腦。內建與 Ollama 全程在本機，不會外傳。只量過一次：在 8 核心的桌上型處理器（AMD Ryzen 7 9700X）上，用只用 CPU 的設定檔處理 45 秒的英文影片，語音辨識約 80 秒，開始後 2 分 20 秒翻譯仍未完成。你的電腦和影片可能不同。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cpu執行檔8.58 MB—共 1.50 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
@@ -36,7 +36,7 @@
  "wizard: a PC that is short of everything": [
   {
    "no vc runtime, tight disk, unknown memory": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090記憶體 — · 磁碟可用 0.98 GB這台電腦缺少 Microsoft Visual C++ 可轉散發套件（x64），語音辨識和翻譯程式無法啟動。請先到 Microsoft 下載並安裝 vc_redist.x64.exe，裝好後再按「下載並開始」。建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。這台電腦可能不夠用8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 0.98 GB磁碟空間可能不夠，下載可能會失敗。下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090記憶體 — · 磁碟可用 0.98 GB這台電腦缺少 Microsoft Visual C++ 可轉散發套件（x64），語音辨識和翻譯程式無法啟動。請先到 Microsoft 下載並安裝 vc_redist.x64.exe，裝好後再按「下載並開始」。建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。這台電腦可能不夠用8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 0.98 GB磁碟空間可能不夠，下載可能會失敗。共 1.95 GB，磁碟可用 0.98 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]

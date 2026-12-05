@@ -19,7 +19,7 @@ import { bytes, mib, speed } from "../manage/format";
 import { JobRow } from "../manage/JobRow";
 import type { DownloadJob, LicenseEntry, ProfileId } from "../manage/types";
 import { useDownloads } from "../manage/useDownloads";
-import { SelfTestPanel, cpuNotice } from "../settings/HardwareSection";
+import { CpuMeasured, SelfTestPanel, cpuNotice } from "../settings/HardwareSection";
 import { chipOrGpu, isCpuProfile, isMac } from "../manage/hardwareText";
 import { localBuildText, toBuild, toDownload } from "../manage/localBuild";
 import { profileBlurb, profileName } from "../manage/profileText";
@@ -164,6 +164,7 @@ export function Wizard({
               {state.phase === "cancelled" && t("wizard.cancelled", { resume: t("wizard.resume") })}
               {state.phase === "failed" && t("wizard.failed")}
             </p>
+            {state.phase === "running" && <Waiting jobs={state.jobs} />}
             {state.jobs.length > 0 && <OverallLine jobs={state.jobs} />}
             {state.error && (
               <p className="note bad" role="alert" data-testid="wizard-error">
@@ -193,7 +194,7 @@ export function Wizard({
             {state.jobs.length > 0 && (
               <div className="jobs scroll" data-testid="wizard-jobs">
                 {state.jobs.map((j) => (
-                  <JobRow key={j.id} job={j} testId={`wizard-job-${j.assetId}`} />
+                  <JobRow key={j.id} job={j} testId={`wizard-job-${j.assetId}`} noteSaidAbove />
                 ))}
               </div>
             )}
@@ -242,6 +243,18 @@ export function Wizard({
 
 const errorText = (error: WizardError, t: Translate, locale: Locale): string =>
   "assetId" in error ? t("wizard.jobFailed", { id: error.assetId, message: error.message ? word(error.message, locale) : t("wizard.downloadFailed") }) : word(error, locale);
+
+/** Why nothing is arriving, above the progress it explains. One download runs at a time, so one line is enough. */
+function Waiting({ jobs }: { jobs: readonly DownloadJob[] }) {
+  const { locale } = useT();
+  const note = jobs.find((j) => isActive(j) && j.note)?.note;
+  if (!note) return null;
+  return (
+    <p className="note warn" role="status" data-testid="wizard-waiting">
+      {word(note, locale)}
+    </p>
+  );
+}
 
 function OverallLine({ jobs }: { jobs: readonly DownloadJob[] }) {
   const { t, locale } = useT();
@@ -294,6 +307,7 @@ function Choose({
   const builds = toBuild(plan.items);
   const tight = hw.diskFreeMib !== null && plan.totalBytes > hw.diskFreeMib * 1024 * 1024;
   const disk = mib(hw.diskFreeMib, locale);
+  const total = totalText(downloads.length === 0 && builds.length > 0, plan.totalBytes, hw.diskFreeMib !== null ? disk : null, locale, t);
   return (
     <div data-testid="wizard-choose">
       <div className="detected" data-testid="wizard-hardware">
@@ -345,7 +359,10 @@ function Choose({
       {option?.recommendCloud && (
         <p className="note cloud" data-testid="wizard-cpu-note">
           <Cloud className="icon" aria-hidden />
-          {cpuNotice(option.id, t)}
+          <span>
+            {cpuNotice(option.id, t)}
+            <CpuMeasured id={option.id} />
+          </span>
         </p>
       )}
 
@@ -394,16 +411,19 @@ function Choose({
         </table>
       )}
       <p className="sub" data-testid="wizard-total">
-        {totalText(downloads.length === 0 && builds.length > 0, plan.totalBytes, hw.diskFreeMib !== null ? disk : null, locale, t)}
+        {total}
       </p>
-      {tight && (
-        <p className="note bad" role="alert" data-testid="wizard-disk-warning">
-          <TriangleAlert className="icon" aria-hidden />
-          {t("wizard.diskWarning")}
-        </p>
-      )}
 
       <div className="dialog-buttons start sticky-actions">
+        {tight && (
+          <p className="note bad" role="alert" data-testid="wizard-disk-warning">
+            <TriangleAlert className="icon" aria-hidden />
+            <span>
+              {t("wizard.diskWarning")}
+              <span className="sub">{total}</span>
+            </span>
+          </p>
+        )}
         <button type="button" className="primary" data-testid="wizard-start" onClick={onStart}>
           {downloads.length === 0 ? t("wizard.start.selftest") : t("wizard.start.download")}
         </button>

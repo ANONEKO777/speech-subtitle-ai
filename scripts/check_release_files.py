@@ -6,7 +6,8 @@ Every file is listed in SHA256SUMS.txt with its hash. There is one installer for
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
 version, the installer and that signature, in the shape installer/build.ps1 writes, and the .sig
 verifies against the updater public key in app/src-tauri/tauri.conf.json the way the app's updater
-checks it; an unsigned build has neither file. Prints the installer's name. Standard library only.
+checks it, which includes naming the version it was signed for; an unsigned build has neither file.
+Prints the installer's name. Standard library only.
 """
 
 from __future__ import annotations
@@ -164,7 +165,12 @@ def signature_problems(
         damaged = "the signature or file is damaged"
         return [f"{name} does not verify against key {key_id(key)}: {damaged}"]
     signed = next((f[8:] for f in comment.split("\t") if f.startswith("version:")), None)
-    if signed is not None and not _same_version(signed, version):
+    if signed is None:
+        return [
+            f"{name} names no version, which the app requires of an update:"
+            " every installed copy would refuse this update"
+        ]
+    if not _same_version(signed, version):
         return [
             f"{name} was signed for version {signed}, but latest.json announces {version}:"
             " every installed copy would refuse this update"

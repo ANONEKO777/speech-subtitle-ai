@@ -24,6 +24,14 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "notice.refuse.keyForOtherAddress": "F1: a job does not send the key to an address it was not entered for",
 };
 
+/** Sentences of the first-run follow-ups. Main has no text for them, in either language. */
+const ADDED_BY_F6: Readonly<Record<string, string>> = {
+  "notice.download.unreachable": "F6: names the download host that cannot be reached",
+  "notice.download.waiting": "F6: said while a download retries and no data arrives",
+  "hw.cpuMeasured": "F6: the one CPU run that was timed",
+  "app.cpuRun": "F6: the progress screen says that the run uses the processor",
+};
+
 /** Keys main did not have, in both languages. */
 const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   [
@@ -37,6 +45,24 @@ const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
     "notice.updates.inTheApp",
   ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
 );
+
+/** Sentences the audit follow-ups added. */
+const ADDED_BY_F2: Readonly<Record<string, string>> = {
+  "notice.settings.keyNoAddress": "F2: a saved key with no recorded address is not said to have moved",
+  "llm.err.keyNoAddress": "F2: the same, in the settings form",
+  "notice.storage.partlyKept": "F2: the valid entries of a damaged storage.json are kept",
+  "notice.storage.folderLost": "F2: a models folder that cannot be kept is named",
+  "notice.service.dataUnusable": "F2: a data folder that cannot be locked ends the start with a reason",
+  "notice.queue.cannotSetAside": "F2: a damaged queue that cannot be moved ends the start with a reason",
+  "notice.player.stillNoPicture": "F2: a screenshot where no picture is says so",
+  "llm.ollamaElsewhere": "F2: an Ollama address of another computer is warned about",
+  "notice.shell.file.networkNotPicked": "F2: a typed network path is opened only after a dialog picked it",
+  "notice.shell.backend.missing": "F2: an installed app that lacks its backend says so and runs nothing else",
+  "notice.project.setAside": "F2: a damaged project.json is moved aside and the video imports again",
+  "notice.project.unreadable": "F2: a project.json from another version is refused, not touched",
+  "notice.batch.folderUnreadable": "F2: a folder that cannot be listed is named and the rest is queued",
+  "notice.batch.badName": "F2: a name that cannot be stored is skipped",
+};
 
 /** F4 replaced a refusal that most of its causes no longer reach with one that says what to do. */
 const CHANGED_BY_F4: Readonly<Record<string, string>> = {
@@ -73,8 +99,10 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
+    ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...ADDED_BY_F2,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
     "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
@@ -93,8 +121,10 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
+    ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...ADDED_BY_F2,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",

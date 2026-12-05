@@ -5,7 +5,7 @@ import type { DownloadJob } from "./types";
 import { word } from "../i18n/notice";
 
 /** One download: name, a bar, bytes, speed, and the reason when it failed. */
-export function JobRow({ job, testId }: { job: DownloadJob; testId: string }) {
+export function JobRow({ job, testId, noteSaidAbove = false }: { job: DownloadJob; testId: string; noteSaidAbove?: boolean }) {
   const { t, plural, locale } = useT();
   const percent = Math.round(fraction(job) * 100);
   return (
@@ -26,6 +26,11 @@ export function JobRow({ job, testId }: { job: DownloadJob; testId: string }) {
         {job.resumedFrom > 0 && <span>{t("download.resumedFrom", { size: bytes(job.resumedFrom, locale) })}</span>}
         {job.retries > 0 && isActive(job) && <span>{plural("download.retries", job.retries)}</span>}
       </div>
+      {job.note && isActive(job) && !noteSaidAbove && (
+        <p className="note warn" role="status" data-testid={`${testId}-waiting`}>
+          {word(job.note, locale)}
+        </p>
+      )}
       {job.state === "held" && (
         <p className="note" data-testid={`${testId}-held`}>
           {t("download.heldHint")}

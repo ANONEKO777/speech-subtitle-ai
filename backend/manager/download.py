@@ -14,6 +14,7 @@ import tarfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 import zipfile
@@ -209,8 +210,11 @@ class JobStatus:
     resumed_from: int
     retries: int
     note: str | None
+    """Set while an attempt has failed and no data has arrived since: why, and which retry
+    is next."""
     outcome: Outcome | None
     failure: Failure | None
+    note_notices: tuple[Notice, ...] = ()
 
 
 Opener = Callable[[urllib.request.Request, float], Any]
@@ -262,6 +266,7 @@ class Job:
         self._resumed_from = 0
         self._retries = 0
         self._note: str | None = None
+        self._note_notices: tuple[Notice, ...] = ()
         self._outcome: Outcome | None = None
         self._failure: Failure | None = None
 
@@ -280,6 +285,7 @@ class Job:
                 note=self._note,
                 outcome=self._outcome,
                 failure=self._failure,
+                note_notices=self._note_notices,
             )
 
     def move(self, state: JobState) -> None:
@@ -311,12 +317,12 @@ class Job:
         self.move(JobState.DONE)
         with self._lock:
             self._outcome = outcome
-            self._note = None
+            self._note, self._note_notices = None, ()
 
     def fail(self, failure: Failure) -> None:
         with self._lock:
             self._failure = failure
-            self._note = None
+            self._note, self._note_notices = None, ()
         self.move(JobState.FAILED)
 
     def raise_if_cancelled(self) -> None:
@@ -343,11 +349,14 @@ class Job:
         with self._lock:
             self._resumed_from = offset
 
-    def note_retry(self, note: str | None) -> None:
+    def note_retry(self, said: Notice, *quoted: Notice) -> None:
         with self._lock:
-            if note is not None:
-                self._retries += 1
-            self._note = note
+            self._retries += 1
+            self._note, self._note_notices = said.message, (said, *quoted)
+
+    def note_flowing(self) -> None:
+        with self._lock:
+            self._note, self._note_notices = None, ()
 
 
 def _anchor(path: Path) -> Path:
@@ -431,7 +440,8 @@ def _attempt(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy
         answered = notices.DOWNLOAD_HTTP(url=url, status=str(exc.code))
         raise _failed(FailureKind.HTTP, answered) from exc
     except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
-        raise _Transient(str(exc)) from exc
+        host = urllib.parse.urlsplit(url).netloc
+        raise noticed(_Transient, notices.DOWNLOAD_UNREACHABLE(host=host, error=str(exc))) from exc
     with response:
         append = False
         if start:
@@ -466,6 +476,7 @@ def _attempt(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy
                     digest.update(view[:got])
                     received += got
                     job.advance(received)
+                    job.note_flowing()
                 out.flush()
                 os.fsync(out.fileno())
         except OSError as exc:
@@ -534,8 +545,26 @@ def _disk_failure(exc: OSError) -> DownloadError:
     return _failed(kind, notices.DISK_WRITE_FAILED(error=str(exc)))
 
 
-def fetch(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy) -> None:
-    if _present(item):
+def _holds_other_content(item: Item, job: Job) -> bool:
+    """Hash a file this job did not download. One with other bytes of the right size is removed."""
+    job.move(JobState.VERIFYING)
+    try:
+        if _hash_existing(item.dest, job).hexdigest() == item.sha256:
+            return False
+        item.dest.unlink()
+    except OSError as exc:
+        raise _disk_failure(exc) from exc
+    log.warning("%s was not the file expected; downloading it again", item.dest)
+    job.move(JobState.DOWNLOADING)
+    return True
+
+
+def fetch(
+    item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy, *, to_unpack: bool = False
+) -> None:
+    """Make `item.dest` the file `item` names. A file already there with the right size is taken as
+    it is, unless its content is about to be unpacked and run."""
+    if _present(item) and not (to_unpack and _holds_other_content(item, job)):
         job.settle(item.size_bytes)
         return
     item.dest.parent.mkdir(parents=True, exist_ok=True)
@@ -556,9 +585,12 @@ def fetch(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy) -
                 )
                 raise _failed(FailureKind.NETWORK, stopped, *notices_of(exc)) from exc
             delay = min(policy.backoff_s * 2 ** (failures - 1), policy.max_backoff_s)
-            job.note_retry(f"{exc}; retrying in {delay:.0f}s ({failures}/{policy.max_failures})")
+            waiting = notices.DOWNLOAD_WAITING(
+                reason=str(exc), attempt=str(failures), max=str(policy.max_failures)
+            )
+            job.note_retry(waiting, *notices_of(exc))
             job.cancel.wait(delay)
-    job.note_retry(None)
+    job.note_flowing()
     job.move(JobState.VERIFYING)
     if actual != item.sha256:
         part.unlink(missing_ok=True)
@@ -1014,7 +1046,14 @@ class JobRunner:
             fresh = tuple(item for item in plan.items if item in staged or not _present(item))
             for item in work:
                 job.move(JobState.DOWNLOADING)
-                fetch(item, job, self._resolve_url(item.url), self._opener, self._policy)
+                fetch(
+                    item,
+                    job,
+                    self._resolve_url(item.url),
+                    self._opener,
+                    self._policy,
+                    to_unpack=plan.unpack_to is not None,
+                )
             for item, new in staged.items():
                 os.replace(new.dest, item.dest)
             if plan.unpack_to is not None:

@@ -11,43 +11,91 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import stat
 import sys
 import tempfile
+import time
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from backend.core.data_lock import try_lock
+from backend.core.private_dir import make_private_dir
+
 _FALLBACK_TEMP = "vst-tmp"
 _WORK_PREFIX = "vst-asr-"
+_IN_USE = "in-use.lock"
+_UNMARKED_AGE_S = 86400.0
 log = logging.getLogger(__name__)
+
+
+def work_base() -> Path:
+    """Where the work folders go: the temp folder, or the root of its drive when a Windows user
+    name puts the temp folder out of ASCII."""
+    temp = Path(tempfile.gettempdir())
+    return temp if str(temp).isascii() else Path(temp.anchor)
 
 
 @contextmanager
 def ascii_temp_dir(otherwise: Path | None = None) -> Generator[Path]:
-    """A fresh work folder, removed afterwards, with a plain ASCII path where one can be made.
+    """A fresh work folder with a plain ASCII path where one can be made, which other accounts
+    cannot open, at the root of a drive too. It is marked as in use until this ends, and then
+    removed.
 
-    It is in the system temp folder, or on the root of that folder's drive when a Windows user
-    name puts the temp folder out of ASCII. When the root cannot be written either, it is made in
+    It is made in `work_base()`. When the root of the drive cannot be written, it is made in
     `otherwise`, or in the system temp folder after all."""
-    work = Path(_make_work_dir(otherwise))
+    work = _make_work_dir(otherwise)
     try:
-        yield work
+        with (work / _IN_USE).open("wb") as mark:
+            try_lock(mark.fileno())
+            yield work
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _make_work_dir(otherwise: Path | None) -> str:
-    temp = Path(tempfile.gettempdir())
-    if str(temp).isascii():
-        return tempfile.mkdtemp(prefix=_WORK_PREFIX, dir=temp)
-    root = Path(temp.anchor) / _FALLBACK_TEMP
+def _make_work_dir(otherwise: Path | None) -> Path:
+    base, temp = work_base(), Path(tempfile.gettempdir())
     try:
-        root.mkdir(exist_ok=True)
-        return tempfile.mkdtemp(prefix=_WORK_PREFIX, dir=root)
+        return make_private_dir(_WORK_PREFIX, base)
     except OSError as exc:
-        log.warning("cannot use %s for work files: %s", root, exc)
-    return tempfile.mkdtemp(prefix=_WORK_PREFIX, dir=otherwise or temp)
+        if base == temp:
+            raise
+        log.warning("cannot use %s for work files: %s", base, exc)
+    return make_private_dir(_WORK_PREFIX, otherwise or temp)
+
+
+def _abandoned(folder: Path) -> bool:
+    """Whether no running process works in `folder`. A folder of another account cannot be opened
+    and counts as in use."""
+    try:
+        found = folder.lstat()
+        # A link or a junction is not a folder this made.
+        if getattr(found, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            return False
+        if not stat.S_ISDIR(found.st_mode):
+            return False
+        try:
+            with (folder / _IN_USE).open("r+b") as mark:
+                return try_lock(mark.fileno())
+        except FileNotFoundError:
+            # Made by an earlier version, or this very moment: only age tells them apart.
+            return time.time() - found.st_mtime > _UNMARKED_AGE_S
+    except OSError:
+        return False
+
+
+def clear_abandoned_work() -> None:
+    """Remove the work folders of runs that ended without tidying up: they hold the audio of
+    videos. Earlier versions put theirs in `vst-tmp` at the root of the drive. A temp folder that
+    is not plain ASCII holds some when the root refused them."""
+    temp, base = Path(tempfile.gettempdir()), work_base()
+    places = [temp] if base == temp else [base, base / _FALLBACK_TEMP, temp]
+    for place in places:
+        for folder in place.glob(f"{_WORK_PREFIX}*"):
+            if _abandoned(folder):
+                log.info("removing %s, left by a run that did not finish", folder)
+                shutil.rmtree(folder, ignore_errors=True)
 
 
 def _working_folder(files: Sequence[Path]) -> Path | None:
