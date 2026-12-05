@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import struct
 import subprocess
 import sys
@@ -55,23 +54,36 @@ class ExtractResult:
     skipped: bool
 
 
+def _program(folder: str, name: str) -> Path | None:
+    """The program `name` in `folder`. Not `shutil.which`, which on Windows looks in the current
+    folder before the one it is given: the folder of a video could then supply the ffmpeg."""
+    extensions = [""]
+    if sys.platform == "win32":
+        named = os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").lower().split(";")
+        extensions = [extension for extension in named if extension]
+    for extension in extensions:
+        program = Path(folder) / f"{name}{extension}"
+        if program.is_file() and os.access(program, os.X_OK):
+            return program
+    return None
+
+
 def find_tool(name: str, tool_dir: Path | None = None, system: str | None = None) -> Path:
     """Look in `tool_dir`, then in `$VST_FFMPEG_DIR`, then on PATH, and on a Mac then in the
-    Homebrew folders. `system` is a `sys.platform` value."""
+    Homebrew folders. A PATH entry that is not a full path means the current folder, or one under
+    it, and is passed over. `system` is a `sys.platform` value."""
     env_dir = os.environ.get(TOOL_DIR_ENV)
-    search = [str(d) for d in (tool_dir, env_dir and Path(env_dir)) if d]
-    for directory in search:
-        found = shutil.which(name, path=directory)
-        if found:
-            return Path(found)
-    found = shutil.which(name)
+    folders = [str(d) for d in (tool_dir, env_dir and Path(env_dir)) if d]
+    on_path = (entry.strip('"') for entry in os.environ.get("PATH", os.defpath).split(os.pathsep))
+    folders += [entry for entry in on_path if os.path.isabs(entry)]
     mac = (sys.platform if system is None else system) == "darwin"
-    if found is None and mac:
-        found = shutil.which(name, path=os.pathsep.join(HOMEBREW_DIRS))
-    if found is None:
-        missing = notices.TOOL_MISSING_MAC if mac else notices.TOOL_MISSING
-        raise noticed(AudioError, missing(tool=name, variable=TOOL_DIR_ENV))
-    return Path(found)
+    if mac:
+        folders += HOMEBREW_DIRS
+    for folder in folders:
+        if found := _program(folder, name):
+            return found
+    missing = notices.TOOL_MISSING_MAC if mac else notices.TOOL_MISSING
+    raise noticed(AudioError, missing(tool=name, variable=TOOL_DIR_ENV))
 
 
 def _run(
