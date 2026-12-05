@@ -22,6 +22,7 @@ vi.mock("./api/backend", () => ({
   saveExport: () => Promise.resolve(null),
 }));
 vi.mock("./batch/useBatch", () => ({ useBatch: () => EMPTY_BATCH }));
+vi.mock("./progress/useJob", () => ({ useJob: () => ({ kind: "waiting" }) }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
 vi.mock("./batch/BatchPanel", () => ({ BatchPanel: () => null }));
 vi.mock("./wizard/Wizard", () => ({
@@ -37,6 +38,7 @@ const PROGRAM = "whispercpp-b5454-win-cuda12.4";
 let missing: { id: string; type: string; size_bytes: number; local_build: boolean }[] = [];
 let jobs: unknown[] = [];
 let posts: string[] = [];
+let onCpu = false;
 /** What the next `/api/setup` answer waits for, and its status. */
 let setupAnswers: Promise<number> = Promise.resolve(200);
 
@@ -44,13 +46,15 @@ const job = (state: string) => ({ id: "j1", asset_id: PROGRAM, state, bytes_done
 
 const reply = (path: string, method: string): unknown => {
   if (method === "POST") posts.push(path);
-  if (path === "/api/setup") return { profile: "gpu-24gb", missing, download_bytes: missing.reduce((n, m) => n + m.size_bytes, 0) };
+  if (path === "/api/setup") return { profile: onCpu ? "cpu" : "gpu-24gb", on_cpu: onCpu, missing, download_bytes: missing.reduce((n, m) => n + m.size_bytes, 0) };
   if (path === "/api/registry") return { models: [{ kind: "asr", state: "installed" }, { kind: "llm", state: "installed" }], runtimes: [] };
   if (path === "/api/profile/download") {
     jobs = [job("downloading")];
     return { profile: "gpu-24gb", jobs };
   }
   if (path === "/api/downloads") return jobs;
+  if (path === "/api/projects" && method === "POST") return { id: "p1", video_path: "C:/invented/p1.mp4", active_job: null, active_lang: "zh-TW", source_lang: "en", steps: {}, languages: {}, failed_cues: {} };
+  if (path === "/api/projects/p1/jobs") return { id: "job1" };
   if (path === "/api/projects") return { projects: [] };
   if (path === "/api/languages") return { default: "zh-TW", languages: [], sources: [] };
   return {};
@@ -61,6 +65,7 @@ beforeEach(() => {
   missing = [{ id: PROGRAM, type: "runtime", size_bytes: 684_913_404, local_build: false }];
   jobs = [];
   posts = [];
+  onCpu = false;
   setupAnswers = Promise.resolve(200);
   vi.stubGlobal(
     "fetch",
@@ -142,3 +147,19 @@ describe("a first run that stopped before the programs", () => {
     expect(screen.queryByTestId("setup-card")).toBeNull();
   });
 });
+
+describe("a processor that was chosen in the settings", () => {
+  it("is said on the progress screen of an import started without going home first", async () => {
+    localStorage.setItem("vst.wizard.skipped", "1");
+    missing = [];
+    render(<App />);
+    await screen.findByTestId("ready");
+    fireEvent.click(screen.getByTestId("settings-open"));
+    onCpu = true;
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+    await screen.findByTestId("importing");
+    expect(await screen.findByTestId("importing-cpu")).toBeTruthy();
+  });
+});
+

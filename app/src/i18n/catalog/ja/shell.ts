@@ -17,6 +17,7 @@ export const shell = {
   "app.importHint": "動画のパスを貼り付けるか、「ファイルを選択」を押すか、ファイルをウィンドウにドラッグして、「インポート」を押してください。",
   "app.dropHint": "ドロップしてこのファイルをインポート",
   "app.processing": "処理中",
+  "app.cpuRun": "このコンピューターでは、音声認識と内蔵の翻訳モデルは GPU ではなくプロセッサーで動くため、かなり時間がかかります。",
   "app.processingFailed": "処理に失敗しました：{reason}",
   "app.libraryTitle": "ライブラリに戻る",
   "app.library": "ライブラリ",

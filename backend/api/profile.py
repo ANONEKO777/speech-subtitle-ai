@@ -10,6 +10,7 @@ from backend.api.deps import Context, job_json
 from backend.core import vc_runtime
 from backend.core.notices import to_json
 from backend.manager import profiles
+from backend.manager.active import selection_runs_on_cpu
 from backend.manager.profiles import ProfileId, profiles_for
 from backend.manager.switch import current, download_missing, needs_of, requirements, warnings_for
 
@@ -106,6 +107,7 @@ def get_setup(ctx: Context) -> dict[str, Any]:
     need = needs_of(ctx, selection)
     return {
         "profile": selection.profile.id.value,
+        "on_cpu": selection_runs_on_cpu(selection.profile, ctx.selftest),
         "missing": [asdict(m) for m in need.missing],
         "download_bytes": need.download_bytes,
     }

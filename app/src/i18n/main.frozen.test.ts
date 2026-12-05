@@ -24,6 +24,14 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "notice.refuse.keyForOtherAddress": "F1: a job does not send the key to an address it was not entered for",
 };
 
+/** Sentences of the first-run follow-ups. Main has no text for them, in either language. */
+const ADDED_BY_F6: Readonly<Record<string, string>> = {
+  "notice.download.unreachable": "F6: names the download host that cannot be reached",
+  "notice.download.waiting": "F6: said while a download retries and no data arrives",
+  "hw.cpuMeasured": "F6: the one CPU run that was timed",
+  "app.cpuRun": "F6: the progress screen says that the run uses the processor",
+};
+
 /** Keys main did not have, in both languages. */
 const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   [
@@ -67,6 +75,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
+    ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
     ...CHANGED_BY_F4,
@@ -86,6 +95,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
+    ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
     ...CHANGED_BY_F4,

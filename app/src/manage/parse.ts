@@ -96,7 +96,7 @@ export function parseJob(raw: unknown): DownloadJob {
     speedBps: num(o, "speed_bps"),
     resumedFrom: num(o, "resumed_from"),
     retries: num(o, "retries"),
-    note: strOrNull(o, "note"),
+    note: saidOrNull(o, "note"),
     failure: f ? { kind: str(f, "kind"), message: saidField(f, "message") } : null,
   };
 }
@@ -122,7 +122,7 @@ const missing = (raw: unknown): MissingAsset => {
 
 export function parseSetup(raw: unknown): Setup {
   const o = rec(raw);
-  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
+  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), onCpu: bool(o, "on_cpu"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
 }
 
 function parseOption(raw: unknown): ProfileOption {

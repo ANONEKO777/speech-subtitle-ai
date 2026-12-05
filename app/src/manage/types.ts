@@ -68,7 +68,8 @@ export interface DownloadJob {
   readonly speedBps: number;
   readonly resumedFrom: number;
   readonly retries: number;
-  readonly note: string | null;
+  /** Why no data is arriving while the job still retries, or null. */
+  readonly note: Said | null;
   readonly failure: JobFailure | null;
 }
 
@@ -97,6 +98,8 @@ export interface MissingAsset {
 /** What the active profile still lacks to run a job with the saved settings. Nothing missing means set up. */
 export interface Setup {
   readonly profile: ProfileId;
+  /** A job started now runs on the processor: a CPU profile, or a GPU profile whose self-test fell back. */
+  readonly onCpu: boolean;
   readonly missing: readonly MissingAsset[];
   readonly downloadBytes: number;
 }
