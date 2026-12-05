@@ -78,9 +78,12 @@ version test. No GitHub runner has macOS 13, so nothing has run the programs the
 
 Burned subtitles use fonts that ship with macOS: Heiti TC for Traditional Chinese, Heiti SC for
 Simplified Chinese, Hiragino Sans for Japanese, Apple SD Gothic Neo for Korean, and Arial for
-English, the other languages in Latin letters and Russian. PingFang is not used. On macOS 15 it
-exists only in a format that the subtitle renderer (libass) cannot open, and Chinese then burns as
-empty boxes without any error.
+English, the other languages in Latin letters and Russian. A translation in Latin letters with a
+character Arial lacks, such as a name in kanji, burns in Heiti TC as a whole: on the runner libass
+found no font to fall back to from Arial for kanji. An English line of the spoken language is in
+Arial even with kanji in it, which would then not be drawn (inferred, not changed here). PingFang
+is not used. On macOS 15 it exists only in a format that the subtitle renderer (libass) cannot open,
+and Chinese then burns as empty boxes without any error.
 
 The window tells the backend where these folders are (`VST_BUNDLE_DIR`, `VST_FFMPEG_DIR`). Set
 `VST_FFMPEG_DIR` yourself to use another FFmpeg.

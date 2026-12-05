@@ -137,11 +137,10 @@ not listed (Arial ships with macOS) stays as it is. Chinese goes to Heiti TC, no
 keeps PingFang in a format that libass cannot open, and Chinese then burns as empty boxes."""
 MACOS_LATIN_TARGETS = ("de", "en", "es", "fr", "id", "it", "pt", "vi")
 MACOS_TARGET_FONTS: Mapping[str, str] = MappingProxyType(
-    {"ja": "Hiragino Sans", "zh-CN": "Heiti SC", **dict.fromkeys(MACOS_LATIN_TARGETS, "Arial")}
+    {"ja": "Hiragino Sans", "zh-CN": "Heiti SC"}
 )
 """Translations that burn in the default font on Windows but in a font of their own on a Mac: Heiti
-TC sets Japanese and Simplified Chinese with the punctuation and letter forms of Taiwan, and its
-Latin letters are thin, so Latin-script translations use Arial, as the English source line does."""
+TC sets Japanese and Simplified Chinese with the punctuation and letter forms of Taiwan."""
 MACOS_FONT_DIRS = (
     "/System/Library/Fonts",
     "/Library/Fonts",
@@ -391,17 +390,36 @@ def burn_font(cues: Sequence[Cue], lookup: Lookup | None = None) -> str:
     )
 
 
+def _beyond_ascii(cues: Sequence[Cue]) -> set[str]:
+    """The characters of the translation of `cues` that a font is asked about."""
+    return {c for cue in cues for c in cue.zh if ord(c) > 0x7F and not c.isspace()}
+
+
+def _macos_latin_font(cues: Sequence[Cue], otherwise: str, lookup: Lookup) -> str:
+    """Arial, as the English source line uses, for a translation in Latin letters: the letters of
+    the default font are thin. A translation with a character Arial lacks, such as a name in kanji,
+    stays in `otherwise`: from Arial, libass finds no font to fall back to for kanji."""
+    needed = _beyond_ascii(cues)
+    if not needed:
+        return "Arial"
+    found = lookup(needed)("Arial")
+    return "Arial" if found is not None and not found[1] else otherwise
+
+
 def target_font(cues: Sequence[Cue], lang: Language, lookup: Lookup | None = None) -> str:
     """The font to burn the translation of `cues` in. A language that keeps the default font
-    (Chinese, English) is not looked up, as before; a Mac has its own choice for some of them. A
+    (Chinese, English) is not looked up, as before; a Mac has its own choice for some of them, and
+    for one in Latin letters asks whether Arial draws it. A
     language with fonts of its own (Korean, Russian) goes to the first installed one that draws
     every character of its text, or raises `FontMissing` saying what is missing."""
     families = fonts_for(lang.fonts)
     if lang.fonts == (DEFAULT_FONT,):
-        if sys.platform == "darwin":
-            return MACOS_TARGET_FONTS.get(lang.code, families[0])
-        return families[0]
-    needed = {c for cue in cues for c in cue.zh if ord(c) > 0x7F and not c.isspace()}
+        if sys.platform != "darwin":
+            return families[0]
+        if lang.code in MACOS_LATIN_TARGETS:
+            return _macos_latin_font(cues, families[0], lookup or system_coverage)
+        return MACOS_TARGET_FONTS.get(lang.code, families[0])
+    needed = _beyond_ascii(cues)
     if not needed:
         return families[0]
     return _first_covering(
