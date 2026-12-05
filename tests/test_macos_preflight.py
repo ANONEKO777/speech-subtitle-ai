@@ -263,6 +263,18 @@ def test_a_nearly_full_disk_and_an_old_macos_are_problems() -> None:
 
 
 @needs_bash
+@pytest.mark.parametrize(
+    ("version", "too_old"), [("13.3", True), ("13.7.8", True), ("14.0", False), ("15.8", False)]
+)
+def test_the_oldest_macos_the_app_accepts_is_14(version: str, too_old: bool) -> None:
+    sw_vers = f"printf 'ProductName:\\t\\tmacOS\\nProductVersion:\\t\\t{version}\\n'"
+
+    _, out, _ = run_preflight(GOOD | {"sw_vers": sw_vers})
+
+    assert (f"macOS 版本太舊（{version}）" in out) == too_old
+
+
+@needs_bash
 def test_a_df_that_prints_nothing_is_a_problem_not_a_crash() -> None:
     code, out, _ = run_preflight(GOOD | {"df": "exit 1"})
 

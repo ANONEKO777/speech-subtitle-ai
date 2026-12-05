@@ -109,6 +109,11 @@ FOUND_ELSEWHERE = _template(
     where="text",
     folder="text",
 )
+INSIDE_THE_APP = _template(
+    "runtime.insideTheApp",
+    "The app didn't delete {program}: it came inside the app and is removed only with the app.",
+    program="text",
+)
 NO_JAPANESE_FONT = _template(
     "fonts.noJapaneseWindows",
     "This computer has no font that can show Japanese subtitles (tried {fonts}), so burned-in "
@@ -161,6 +166,12 @@ NO_H264_MACOS = _template(
     "The ffmpeg on this Mac has no usable H.264 encoder, so the subtitles can't be burned into "
     "the video. In Terminal, run brew install ffmpeg to install the full ffmpeg, then try "
     "again. " + _SUBTITLE_FILES_FINE,
+)
+NO_H264_MAC_BUNDLED = _template(
+    "render.noH264MacBundled",
+    "This Mac's H.264 encoder (VideoToolbox) didn't start, so the subtitles can't be burned into "
+    "the video. Restart the Mac and try again. If it still fails, update macOS. "
+    + _SUBTITLE_FILES_FINE,
 )
 UNSUPPORTED_PLATFORM = _template(
     "platform.unsupported",
@@ -362,6 +373,11 @@ LOCAL_BUILD_ELSEWHERE_UNTRACKED = _template(
     "updates.localBuildElsewhere",
     "found on your PATH or in a Homebrew folder, not built by the app, so the app does not track "
     "its version",
+)
+PROGRAM_IN_APP_UNTRACKED = _template(
+    "updates.inTheApp",
+    "came inside the app, so it has no update check of its own; a newer version of the app brings "
+    "a newer one",
 )
 ITEM_MATCHES_REMOTE = _template(
     "updates.itemMatchesRemote",

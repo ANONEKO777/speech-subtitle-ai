@@ -13,6 +13,10 @@ export const localBuildElsewhereText = (t: Translate): string => t("localBuild.e
 export const localBuildNoUpdateText = (t: Translate): string => t("localBuild.noUpdate", { script: LOCAL_BUILD_SCRIPT });
 export const localBuildElsewhereNoUpdateText = (t: Translate): string => t("localBuild.elsewhereNoUpdate");
 
+/** Said under a program that came inside the app, and where its update check would be. */
+export const bundledText = (t: Translate): string => t("bundled.text");
+export const bundledNoUpdateText = (t: Translate): string => t("bundled.noUpdate");
+
 export const toDownload = <T extends Pick<MissingAsset, "localBuild">>(list: readonly T[]): T[] => list.filter((m) => !m.localBuild);
 
 export const toBuild = <T extends Pick<MissingAsset, "localBuild">>(list: readonly T[]): T[] => list.filter((m) => m.localBuild);

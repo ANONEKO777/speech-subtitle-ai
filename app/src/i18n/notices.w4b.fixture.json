@@ -3234,5 +3234,17 @@
       }
     ],
     "zh": "影片已經不在原本的位置：/vst/gone.mp4"
+  },
+  "updates.item.inApp": {
+    "before": "came inside the app, so it has no update check of its own; a newer version of the app brings a newer one",
+    "text": "came inside the app, so it has no update check of its own; a newer version of the app brings a newer one",
+    "notices": [
+      {
+        "code": "updates.inTheApp",
+        "params": {},
+        "message": "came inside the app, so it has no update check of its own; a newer version of the app brings a newer one"
+      }
+    ],
+    "zh": "這是內附在 App 裡的程式，沒有自己的更新檢查；更新 App 時會一併換成新版"
   }
 }

@@ -66,6 +66,8 @@ export const hardware = {
   "localBuild.elsewhere": "不是 App 建置的，是在 PATH 或 Homebrew 的資料夾找到的。App 不會刪它，要移除請自己處理。",
   "localBuild.noUpdate": "自行建置的程式沒有更新檢查，要換新版請重新執行 {script}",
   "localBuild.elsewhereNoUpdate": "沒有更新檢查",
+  "bundled.noUpdate": "沒有單獨的更新檢查，更新 App 時一併換新",
+  "bundled.text": "內附於 App，不需要另外安裝",
   "download.state.queued": "等待中",
   "download.state.resumed": "下載中（已續傳）",
   "download.state.downloading": "下載中",

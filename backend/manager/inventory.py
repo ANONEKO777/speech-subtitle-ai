@@ -32,7 +32,7 @@ from backend.manager.profiles import (
     required_assets,
 )
 from backend.manager.registry import Model, Registry, Runtime
-from backend.manager.runtimes import found_outside_runtimes, program_of, runtime_executable
+from backend.manager.runtimes import Origin, local_program, program_of, runtime_executable
 from backend.manager.storage import Storage
 
 
@@ -90,6 +90,8 @@ class Entry:
     found_outside_runtimes: bool
     """A local build that was found on PATH or in Homebrew. `path` says where; the app does not own
     it and refuses to delete it."""
+    bundled: bool
+    """A program that came inside the app. There is nothing to download, build or delete."""
 
 
 def asset(registry: Registry, asset_id: str) -> Model | Runtime | None:
@@ -175,6 +177,7 @@ class Inventory:
             if asset_id in profile_assets(p.id, self.registry)
         )
         blockers = self.blockers(asset_id, active)
+        local = local_program(found, self.storage) if isinstance(found, Runtime) else None
         return Entry(
             id=asset_id,
             type=AssetType.MODEL if is_model else AssetType.RUNTIME,
@@ -182,7 +185,10 @@ class Inventory:
             installed=installed,
             state=plan_state if not installed else InstallState.INSTALLED,
             version=found.version,
-            installed_version=self._installed_version(installed, record),
+            # A program inside the app is the version its folder is named for.
+            installed_version=found.version
+            if local is not None and local.origin is Origin.BUNDLED
+            else self._installed_version(installed, record),
             size_bytes=found.size_bytes,
             size_on_disk=self._size_on_disk(found) if installed else None,
             path=self._path(found, installed),
@@ -200,8 +206,8 @@ class Inventory:
             license=found.license,
             license_url=found.license_url,
             local_build=isinstance(found, Runtime) and found.is_local_build,
-            found_outside_runtimes=isinstance(found, Runtime)
-            and found_outside_runtimes(found, self.storage) is not None,
+            found_outside_runtimes=local is not None and local.origin is Origin.SYSTEM,
+            bundled=local is not None and local.origin is Origin.BUNDLED,
         )
 
     def _path(self, found: Model | Runtime, installed: bool) -> str | None:

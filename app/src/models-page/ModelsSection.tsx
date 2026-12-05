@@ -16,7 +16,7 @@ import {
 } from "../manage/api";
 import { fraction, isActive, stateLabel } from "../manage/downloads";
 import { bytes, shortVersion, speed } from "../manage/format";
-import { localBuildElsewhereNoUpdateText, localBuildElsewhereText, localBuildNoUpdateText, localBuildText } from "../manage/localBuild";
+import { bundledNoUpdateText, bundledText, localBuildElsewhereNoUpdateText, localBuildElsewhereText, localBuildNoUpdateText, localBuildText } from "../manage/localBuild";
 import type { Downloads } from "../manage/useDownloads";
 import type { Asset, DownloadJob, Inventory, UpdateReport } from "../manage/types";
 import { DeleteDialog } from "./DeleteDialog";
@@ -224,6 +224,11 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                           {localBuildText(t)}
                         </span>
                       )}
+                      {asset.bundled && (
+                        <span className="sub" data-testid={`inv-${asset.id}-bundled`}>
+                          {bundledText(t)}
+                        </span>
+                      )}
                       {asset.path && asset.state !== "not_installed" && (
                         <span className="sub path-line" title={asset.path}>
                           {asset.path}
@@ -263,15 +268,17 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                       </span>
                       {update && update.status !== "not_installed" && (
                         <span className={`sub ${update.status === "update_available" ? "ok" : ""}`} data-testid={`inv-${asset.id}-update`} title={word(update.message, locale)}>
-                          {asset.localBuild
-                            ? asset.foundOutsideRuntimes
-                              ? localBuildElsewhereNoUpdateText(t)
-                              : localBuildNoUpdateText(t)
-                            : update.status === "update_available"
-                              ? update.installable
-                                ? t("models.update.available")
-                                : t("models.update.needsApp")
-                              : t("models.update.current")}
+                          {asset.bundled
+                            ? bundledNoUpdateText(t)
+                            : asset.localBuild
+                              ? asset.foundOutsideRuntimes
+                                ? localBuildElsewhereNoUpdateText(t)
+                                : localBuildNoUpdateText(t)
+                              : update.status === "update_available"
+                                ? update.installable
+                                  ? t("models.update.available")
+                                  : t("models.update.needsApp")
+                                : t("models.update.current")}
                         </span>
                       )}
                     </td>

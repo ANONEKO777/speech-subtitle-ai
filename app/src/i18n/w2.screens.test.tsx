@@ -178,6 +178,7 @@ const asset = (id: string, type: Asset["type"], over: Partial<Asset> = {}): Asse
   licenseUrl: "https://spdx.org/licenses/MIT.html",
   localBuild: false,
   foundOutsideRuntimes: false,
+  bundled: false,
   ...over,
 });
 

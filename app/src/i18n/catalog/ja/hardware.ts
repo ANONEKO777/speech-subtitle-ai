@@ -67,6 +67,8 @@ export const hardware = {
   "localBuild.elsewhere": "アプリがビルドしたものではなく、PATH または Homebrew のフォルダーで見つかったものです。アプリは削除しないので、不要な場合はご自身で削除してください。",
   "localBuild.noUpdate": "自分でビルドした実行ファイルには更新の確認がありません。新しいバージョンにするには {script} をもう一度実行してください。",
   "localBuild.elsewhereNoUpdate": "更新の確認はありません",
+  "bundled.noUpdate": "個別の更新確認はありません。アプリの更新と一緒に置き換わります。",
+  "bundled.text": "アプリに同梱されています。別途インストールする必要はありません。",
   "download.state.queued": "待機中",
   "download.state.resumed": "ダウンロード中（再開済み）",
   "download.state.downloading": "ダウンロード中",
