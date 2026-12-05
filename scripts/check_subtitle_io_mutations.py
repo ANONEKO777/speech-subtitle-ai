@@ -40,8 +40,8 @@ MUTATIONS = [
     Mutation(
         "write_text_file never retries a denied replace",
         TARGET,
-        "            if delay is None:\n",
-        "            if True:\n",
+        "            elif delay is None:\n",
+        "            elif True:\n",
     ),
     Mutation(
         "SRT/VTT seconds >= 60 accepted",
