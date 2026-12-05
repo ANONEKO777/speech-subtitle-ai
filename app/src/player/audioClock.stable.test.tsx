@@ -80,7 +80,7 @@ const opts = { backend, projectId: "p", savedPosition: 0, onResumed: () => undef
 describe("the clock of a file with no picture, with a stable ref", () => {
   it("useActiveCue leaves no rAF loop after unmount", () => {
     const m = fakeMedia(0);
-    const { unmount } = renderHook(() => useActiveCue(refOf(m), CUES));
+    const { unmount } = renderHook(() => useActiveCue(refOf(m), CUES).cue);
     refresh();
     refresh();
     expect(pending.size).toBe(1);
@@ -99,7 +99,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
 
   it("both hooks together: exactly 2 loops while mounted, 0 after", () => {
     const m = fakeMedia(0);
-    const a = renderHook(() => useActiveCue(refOf(m), CUES));
+    const a = renderHook(() => useActiveCue(refOf(m), CUES).cue);
     const b = renderHook(() => useTransport(refOf(m), opts));
     expect(pending.size).toBe(2);
     a.unmount();
@@ -110,7 +110,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
   it("project switch (new cues array, new projectId) never stacks loops", () => {
     const m = fakeMedia(0);
     const cuesB = [cue(9, 0, 100000)];
-    const a = renderHook(({ c }) => useActiveCue(refOf(m), c), { initialProps: { c: CUES } });
+    const a = renderHook(({ c }) => useActiveCue(refOf(m), c).cue, { initialProps: { c: CUES } });
     const b = renderHook(({ id }) => useTransport(refOf(m), { ...opts, projectId: id }), { initialProps: { id: "p" } });
     for (let i = 0; i < 5; i++) {
       a.rerender({ c: i % 2 ? CUES : cuesB });
@@ -128,7 +128,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
   it("an unloaded video (readyState 0, width 0) reports nothing; once loaded as a video it still reports nothing", () => {
     const m = fakeMedia(0);
     m.raw.readyState = 0;
-    const { result } = renderHook(() => useActiveCue(refOf(m), CUES));
+    const { result } = renderHook(() => useActiveCue(refOf(m), CUES).cue);
     m.raw.currentTime = 2.5;
     refresh();
     expect(result.current).toBe(0);
@@ -142,7 +142,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
 
   it("the same element turns from audio to video (new source): the clock stops, frames take over", () => {
     const m = fakeMedia(0);
-    const { result } = renderHook(() => useActiveCue(refOf(m), CUES));
+    const { result } = renderHook(() => useActiveCue(refOf(m), CUES).cue);
     m.raw.currentTime = 2.5;
     refresh();
     expect(result.current).toBe(1);
@@ -157,7 +157,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
   it("readyState 1 (metadata only) is enough to read the clock", () => {
     const m = fakeMedia(0);
     m.raw.readyState = 1;
-    const { result } = renderHook(() => useActiveCue(refOf(m), CUES));
+    const { result } = renderHook(() => useActiveCue(refOf(m), CUES).cue);
     m.raw.currentTime = 2.5;
     refresh();
     expect(result.current).toBe(1);
@@ -166,7 +166,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
   it("seek while paused on an mp3 still updates through `seeked`", () => {
     const m = fakeMedia(0);
     m.raw.paused = true;
-    const { result } = renderHook(() => useActiveCue(refOf(m), CUES));
+    const { result } = renderHook(() => useActiveCue(refOf(m), CUES).cue);
     m.raw.currentTime = 6.5;
     act(() => m.raw.dispatch("seeked"));
     expect(result.current).toBe(2);
@@ -175,7 +175,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
   it("editing cues while an mp3 plays: the list is replaced, the clock keeps driving the new list", () => {
     const m = fakeMedia(0);
     m.raw.currentTime = 2.5;
-    const { result, rerender } = renderHook(({ c }) => useActiveCue(refOf(m), c), { initialProps: { c: CUES } });
+    const { result, rerender } = renderHook(({ c }) => useActiveCue(refOf(m), c).cue, { initialProps: { c: CUES } });
     refresh();
     expect(result.current).toBe(1);
     const edited = [cue(1, 0, 2000), cue(2, 2000, 2400), cue(3, 2400, 8000)];
@@ -220,7 +220,7 @@ describe("the clock of a file with no picture, with a stable ref", () => {
 
   it("offset change re-arms the clock with the new offset", () => {
     const m = fakeMedia(0);
-    const { result, rerender } = renderHook(({ o }) => useActiveCue(refOf(m), CUES, o), { initialProps: { o: 0 } });
+    const { result, rerender } = renderHook(({ o }) => useActiveCue(refOf(m), CUES, o).cue, { initialProps: { o: 0 } });
     m.raw.currentTime = 2.5;
     refresh();
     expect(result.current).toBe(1);
