@@ -344,6 +344,13 @@ function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, on
           );
         })}
       </span>
+      {/* An item has warnings only while it runs, and its last error is cleared when it starts. */}
+      {item.warnings?.map((warning) => (
+        <p key={warning.text} className="batch-error note warn" role="status" data-testid={`qwarning-${item.id}`}>
+          <TriangleAlert className="icon" aria-hidden />
+          <span>{word(warning, locale)}</span>
+        </p>
+      ))}
       {item.error && (
         <p className="batch-error" role="alert" data-testid={`qerror-${item.id}`}>
           <TriangleAlert className="icon" aria-hidden />

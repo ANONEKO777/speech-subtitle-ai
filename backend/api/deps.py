@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import errno
+import functools
 import logging
 import sqlite3
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Annotated, Any, cast
 
 from fastapi import Depends, HTTPException, Request
@@ -21,7 +22,10 @@ log = logging.getLogger(__name__)
 
 
 def get_context(request: Request) -> ManagerContext:
-    return request.app.state.manager
+    """The manager for one request. The hardware is probed at most once in it, so one answer of
+    nvidia-smi decides every part of the reply."""
+    shared: ManagerContext = request.app.state.manager
+    return replace(shared, detect_hardware=functools.cache(shared.detect_hardware))
 
 
 Context = Annotated[ManagerContext, Depends(get_context)]

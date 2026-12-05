@@ -37,7 +37,7 @@ from backend.core.model import (
     StepStatus,
     Word,
 )
-from backend.core.notices import noticed
+from backend.core.notices import Notice, noticed
 from backend.core.segmenter import CueRules, to_cues, to_mixed_cues
 from backend.core.source_langs import SourceLanguage, get_source
 from backend.core.subtitle_io import (
@@ -162,6 +162,8 @@ class Ports:
     split_vad: Callable[[Path], list[Chunk]]
     transcribe: Callable[[Path, Sequence[Chunk], ProgressCb, threading.Event], list[Word]]
     open_llm: Callable[[threading.Event], AbstractContextManager[LlmSession]]
+    warnings: tuple[Notice, ...] = ()
+    """What the person should hear about how these ports were chosen, while the run goes on."""
 
 
 @dataclass(frozen=True, slots=True)

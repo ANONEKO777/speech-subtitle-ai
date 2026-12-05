@@ -1,4 +1,6 @@
+import { TriangleAlert } from "lucide-react";
 import { useT } from "../i18n/I18nProvider";
+import { word } from "../i18n/notice";
 import { ADD_TARGET_STEPS, type JobView, STEPS, stepLabel } from "./job";
 
 interface Props {
@@ -10,7 +12,7 @@ interface Props {
 }
 
 export function ProgressBar({ view, target, addsTarget = false }: Props) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const running = view.kind === "running" ? view : null;
   const percent = Math.round((view.kind === "done" ? 1 : (running?.overall ?? 0)) * 100);
   const stepIndex = running?.step ? STEPS.indexOf(running.step) + 1 : 0;
@@ -32,6 +34,13 @@ export function ProgressBar({ view, target, addsTarget = false }: Props) {
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
         <div className="bar-fill" style={{ width: `${percent}%` }} />
       </div>
+      {(view.kind === "waiting" || view.kind === "running") &&
+        view.warnings?.map((warning) => (
+          <p key={warning.text} className="note warn" role="status" data-testid="job-warning">
+            <TriangleAlert className="icon" aria-hidden />
+            <span>{word(warning, locale)}</span>
+          </p>
+        ))}
       {addsTarget && (
         <p className="progress-note" data-testid="rerun-note">
           {t("progress.rerun", { target })}

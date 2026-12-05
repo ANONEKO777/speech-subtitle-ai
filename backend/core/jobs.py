@@ -177,8 +177,17 @@ def _report_json(report: RunReport) -> dict[str, object]:
     }
 
 
+def warned(warnings: tuple[Notice, ...]) -> dict[str, object]:
+    """The warnings of a run for a reply or an event: their sentences, and the notices beside
+    them. A run without any adds no field."""
+    if not warnings:
+        return {}
+    return {"warnings": [n.message for n in warnings], "warnings_notices": to_json(warnings)}
+
+
 class Job:
-    def __init__(self, project_id: str) -> None:
+    def __init__(self, project_id: str, warnings: tuple[Notice, ...] = ()) -> None:
+        self.warnings = warnings
         self.id = uuid.uuid4().hex
         self.project_id = project_id
         self.created_at_ms = _now_ms()
@@ -192,7 +201,7 @@ class Job:
         self._error: str | None = None
         self._error_notices: tuple[Notice, ...] = ()
         self._lock = threading.Lock()
-        self.log.append(EventKind.STATUS, {"status": JobStatus.QUEUED.value})
+        self.log.append(EventKind.STATUS, {"status": JobStatus.QUEUED.value, **warned(warnings)})
 
     @property
     def status(self) -> JobStatus:
@@ -211,6 +220,7 @@ class Job:
                 "error": self._error,
                 "error_notices": to_json(self._error_notices),
                 "created_at_ms": self.created_at_ms,
+                **warned(self.warnings),
             }
 
     def start(self) -> bool:
@@ -317,7 +327,7 @@ class JobBook:
             busy = self._active(project_id)
             if busy is not None:
                 raise ProjectBusy(busy.id)
-            job = Job(project_id)
+            job = Job(project_id, ports.warnings)
             self._jobs[job.id] = job
         self._pool.submit(_work, job, video, folder, settings, ports)
         for listener in self._submit_listeners:

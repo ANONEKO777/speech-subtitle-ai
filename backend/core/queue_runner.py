@@ -29,6 +29,7 @@ from backend.core.jobs import (
     JobStatus,
     ProjectBusy,
     Resolver,
+    warned,
 )
 from backend.core.media import is_media
 from backend.core.model import Step
@@ -425,6 +426,7 @@ class QueueRunner:
     def _item_json(self, item: QueueItem, eta: Mapping[str, float | None]) -> dict[str, Any]:
         with self._lock:
             live = self._live if item.id == self._current else None
+            job = self._job if item.id == self._current else None
         waiting = item.state in (ItemState.RUNNING, ItemState.QUEUED)
         return {
             "id": item.id,
@@ -446,6 +448,7 @@ class QueueRunner:
             "finished_at_ms": item.finished_at_ms,
             "audio_s": item.audio_s,
             "job_id": live.job_id if live else None,
+            **(warned(job.warnings) if job else {}),
         }
 
     def describe(self) -> dict[str, Any]:

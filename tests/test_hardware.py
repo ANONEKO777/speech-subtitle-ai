@@ -240,7 +240,7 @@ class TestRealSubprocessBoundary:
 
         assert (found.gpu_name, found.vram_mib, found.driver_version) == (None, None, None)
         assert found.ram_mib is not None
-        assert elapsed < 6
+        assert elapsed < 9, "two tries of 3 s and no more"
 
 
 class TestFindingNvidiaSmi:

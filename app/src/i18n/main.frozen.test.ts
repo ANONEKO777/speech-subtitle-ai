@@ -25,9 +25,19 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
 };
 
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
+const ADDED_BY_F5: Readonly<Record<string, string>> = {
+  "notice.service.diskFull": "F5: a full disk is answered inside CORS and said",
+  "notice.service.operationFailed": "F5: any other system error is answered inside CORS and said",
+  "notice.profile.why.gpuProbeFailed": "F5: nvidia-smi that gives no answer is not said to be no card",
+  "notice.run.gpuUnchecked": "F5: a job on the CPU for that reason says so",
+  "notice.switch.gpuUnchecked": "F5: a switch to a GPU profile does not claim there is no card",
+  "hw.gpuUnchecked": "F5: the hardware card says the check failed",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...ADDED_BY_F1,
+    ...ADDED_BY_F5,
     "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
@@ -36,6 +46,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   },
   en: {
     ...ADDED_BY_F1,
+    ...ADDED_BY_F5,
     "noticeWord.apple-cpu":"P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
