@@ -15,7 +15,7 @@ export const editor = {
   "editor.problem.outOfOrder": "开始时间早于上一条",
   "editor.problem.sourceLocked": "原文不能修改，只能改译文和时间",
   "editor.problem.badText": "文字有多余的空格或换行",
-  "editor.tooLong": "长 {seconds} 秒，超过 7 秒的上限",
+  "editor.tooLong": "时长 {seconds} 秒，超过 7 秒上限",
   "editor.outOfOrder": "开始时间早于上一条（{time}）",
   "editor.overlapBefore": "与上一条重叠，上一条到 {time} 才结束",
   "editor.overlapAfter": "与下一条重叠，下一条从 {time} 开始",
