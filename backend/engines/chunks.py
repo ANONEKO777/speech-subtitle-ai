@@ -23,6 +23,7 @@ from backend.engines.base import (
 from backend.engines.paths import ascii_temp_dir
 
 SENTENCE_PAUSE_GAP_MS = 150
+_SAME_WORD_MS = 200
 _SENTENCE_END = ".?!…"
 _CLOSERS = "\"'”’»)]}"
 _NON_WORD = re.compile(r"\W+")
@@ -104,6 +105,20 @@ def _within_audio(word: Word, left: Chunk, right: Chunk) -> Word:
     return replace(word, start_ms=min(word.start_ms, limit), end_ms=limit)
 
 
+def _without_version_of(word: Word, heard: Sequence[Word], kept: Sequence[Word]) -> list[Word]:
+    """`kept` without the word of `heard` that is a second hearing of `word`: the same text,
+    starting closest to it."""
+    near = [
+        w
+        for w in heard
+        if _norm(w.text) == _norm(word.text) and abs(w.start_ms - word.start_ms) <= _SAME_WORD_MS
+    ]
+    if not near:
+        return list(kept)
+    twin = min(near, key=lambda w: abs(w.start_ms - word.start_ms))
+    return [w for w in kept if w is not twin]
+
+
 def trim_overlaps(chunks: Sequence[Chunk], per_chunk: Sequence[list[Word]]) -> list[list[Word]]:
     """Leave each stretch of audio to the words of one chunk.
 
@@ -115,12 +130,18 @@ def trim_overlaps(chunks: Sequence[Chunk], per_chunk: Sequence[list[Word]]) -> l
     kept = [list(words) for words in per_chunk]
     for index in range(len(chunks) - 1):
         left, right = chunks[index], chunks[index + 1]
-        kept[index] = [_within_audio(w, left, right) for w in kept[index]]
+        bounded = [_within_audio(w, left, right) for w in kept[index]]
         if left.end_ms <= right.start_ms:
+            kept[index] = bounded
             continue
         twice_mid = left.end_ms + right.start_ms
-        kept[index] = [w for w in kept[index] if w.start_ms + w.end_ms < twice_mid]
-        kept[index + 1] = [w for w in kept[index + 1] if w.start_ms + w.end_ms >= twice_mid]
+        late = [new for old, new in zip(kept[index], bounded, strict=True) if new is not old]
+        kept[index] = [w for w in bounded if w.start_ms + w.end_ms < twice_mid]
+        heard = kept[index + 1]
+        kept[index + 1] = [w for w in heard if w.start_ms + w.end_ms >= twice_mid]
+        for word in late:
+            if word in kept[index]:
+                kept[index + 1] = _without_version_of(word, heard, kept[index + 1])
     return kept
 
 
