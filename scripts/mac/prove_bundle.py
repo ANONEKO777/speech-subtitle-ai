@@ -12,8 +12,8 @@ starts the backend inside it with the environment the window gives it and an emp
 reads the Models page and licence answers, downloads the speech model through the app, runs a whole
 job (the bundled whisper-cli transcribes; a stand-in on this machine plays the translator, so no
 translation quality is judged), burns Traditional Chinese and Japanese subtitles with the bundled
-FFmpeg, decodes AV1, VP9 and HEVC, and opens and quits the window. `--out` receives report.txt and
-the pictures. Exit status 1 when a required check failed.
+FFmpeg, decodes AV1, VP9 and HEVC, opens the window, reads the first-run page from a photograph of
+the screen, and ends the window. `--out` receives report.txt and the pictures. Exit status 1 when a required check failed.
 """
 
 from __future__ import annotations
@@ -52,6 +52,8 @@ WHISPER_RUNS = (
     ("Metal", (), "whisper_backend_init_gpu: using MTL0 backend"),
     ("processor", ("-ng",), "whisper_backend_init_gpu: no GPU found"),
 )
+# `wizard.title` of the English catalog: the heading of the page a first start shows.
+FIRST_RUN_HEADING = "Set up the models you need to translate"
 # A subtitle changes part of the bottom third of the 1280x720 picture. Another picture, such as a
 # black or broken frame, changes most of it.
 SUBTITLE_PIXELS = range(2001, 1280 * 240 // 2)
@@ -628,6 +630,22 @@ class Proof:
                 found.append((int(pid), int(ppid), command))
         return found
 
+    def first_run_page(self, seconds: float = 120) -> None:
+        """Photographs the screen until macOS reads the heading of the first-run page in it."""
+        picture = self.report.out / "window.png"
+        reader = str(ROOT / "scripts" / "mac" / "read_screen.swift")
+        until = time.monotonic() + seconds
+        while True:
+            must(["screencapture", "-x", str(picture)], 60)
+            read = " ".join(must(["swift", reader, str(picture)], 300).split())
+            shown = FIRST_RUN_HEADING in read
+            if shown or time.monotonic() >= until:
+                break
+            time.sleep(5)
+        self.report.check(
+            "the window shows the first-run page", shown, "" if shown else f"read: {read[:400]}"
+        )
+
     def window(self) -> None:
         info = plistlib.loads((self.app / "Contents" / "Info.plist").read_bytes())
         program = self.app / "Contents" / "MacOS" / info["CFBundleExecutable"]
@@ -656,8 +674,7 @@ class Proof:
                         self.report.check(
                             f"the window told the backend {name}", f"{name}={folder}" in told
                         )
-                shot = run(["screencapture", "-x", str(self.report.out / "window.png")], 60)
-                self.report.say(f"INFO  screencapture exit {shot.returncode} {shot.stderr.strip()}")
+                self.first_run_page()
             finally:
                 if shell.poll() is None:
                     shell.terminate()

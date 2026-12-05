@@ -161,3 +161,27 @@ def test_a_broken_export_fails_the_proof(
     api: Any = BurnApi()
     proof.report.step("burned subtitles", lambda: proof.burn(api))
     assert proof.report.failed == failed
+
+
+@pytest.mark.parametrize(
+    ("read", "failed"),
+    [
+        pytest.param(f"First run\n{prove_bundle.FIRST_RUN_HEADING}\n", 0, id="first-run page"),
+        pytest.param("Video Subtitle Translator\nFile\nEdit\n", 1, id="empty window"),
+    ],
+)
+def test_a_window_that_does_not_show_the_first_run_page_fails_the_proof(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, read: str, failed: int
+) -> None:
+    must_answers(monkeypatch, read)
+    proof = proof_in(tmp_path)
+
+    proof.first_run_page(seconds=0)
+
+    assert proof.report.failed == failed
+
+
+def test_the_heading_the_proof_reads_is_the_one_the_first_run_page_shows() -> None:
+    catalog = ROOT / "app" / "src" / "i18n" / "catalog" / "en" / "wizard.ts"
+
+    assert f'"wizard.title": "{prove_bundle.FIRST_RUN_HEADING}"' in catalog.read_text("utf-8")
