@@ -16,6 +16,8 @@ export const notices = {
   "notice.audio.videoNotFound": "video not found: {video}",
   "notice.audio.wavCutShort": "{file} is cut short: {actual} bytes, its header promises {promised}",
   "notice.audio.wrongFormat": "{file} is not 16 kHz mono 16-bit PCM",
+  "notice.download.unreachable": "cannot reach {host}: {error}",
+  "notice.download.waiting": "No data is arriving ({reason}). Check the network connection. The app keeps trying (retry {attempt} of {max}).",
   "notice.download.cutShort": "connection closed before the whole file arrived",
   "notice.download.hashMismatch": "{file} failed its SHA256 check (expected {expected}, got {actual}); the download was deleted.",
   "notice.download.http": "{url} answered HTTP {status}",

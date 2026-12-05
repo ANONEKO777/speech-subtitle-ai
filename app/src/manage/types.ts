@@ -66,7 +66,8 @@ export interface DownloadJob {
   readonly speedBps: number;
   readonly resumedFrom: number;
   readonly retries: number;
-  readonly note: string | null;
+  /** Why no data is arriving while the job still retries, or null. */
+  readonly note: Said | null;
   readonly failure: JobFailure | null;
 }
 

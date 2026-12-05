@@ -8,11 +8,14 @@ Chinese shows. Paths are written with `/`, so the fixture is the same on every s
 from __future__ import annotations
 
 import re
+import urllib.error
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from download_support import wait_until
 from test_pipeline import SETTINGS, Fakes
 
 from backend import main as app_main
@@ -24,6 +27,7 @@ from backend.core.pipeline import run
 from backend.core.queue_store import open_queue
 from backend.manager import registry as registry_module
 from backend.manager import storage_move
+from backend.manager.download import Item, JobRunner, JobStatus, Plan, RetryPolicy
 from backend.manager.secrets import MemorySecretStore, save_llm_key
 from backend.manager.settings import AppSettings, LlmSettings, LlmSource, SettingsStore
 from backend.manager.storage import Storage, set_aside_unreadable_config
@@ -137,6 +141,28 @@ def _a_key_for_another_address(found: dict[str, Entry], tmp: Path) -> None:
         )
 
 
+def _no_network(found: dict[str, Entry], tmp: Path) -> None:
+    def refused(request: urllib.request.Request, timeout: float) -> Any:
+        raise urllib.error.URLError("getaddrinfo failed")
+
+    downloads = JobRunner(policy=RetryPolicy(backoff_s=30, max_backoff_s=30), opener=refused)
+    item = Item("http://offline.invalid/m.bin", tmp / "net" / "m.bin", "0" * 64, 10)
+    job = downloads.submit(Plan("m", (item,)))
+    waiting: list[JobStatus] = []
+
+    def said() -> bool:
+        status = downloads.status(job.id)
+        assert status is not None
+        waiting[:] = [status]
+        return status.note is not None
+
+    wait_until(said)
+    downloads.cancel(job.id)
+    note = waiting[0].note
+    assert note is not None
+    found["download.waiting"] = _entry(note, to_json(waiting[0].note_notices), tmp)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
     _held_folder(found, tmp)
@@ -144,4 +170,5 @@ def collect(tmp: Path) -> dict[str, Entry]:
     _damaged_files(found, tmp)
     _a_run_that_would_destroy(found, tmp)
     _a_key_for_another_address(found, tmp)
+    _no_network(found, tmp)
     return found

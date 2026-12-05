@@ -461,6 +461,17 @@ DOWNLOAD_INTERRUPTED = _template(
     retries="text",
     reason="text",
 )
+DOWNLOAD_UNREACHABLE = _template(
+    "download.unreachable", "cannot reach {host}: {error}", host="text", error="text"
+)
+DOWNLOAD_WAITING = _template(
+    "download.waiting",
+    "No data is arriving ({reason}). Check the network connection. The app keeps trying "
+    "(retry {attempt} of {max}).",
+    reason="text",
+    attempt="text",
+    max="text",
+)
 RESUME_REFUSED = _template("download.rangeRefused", "server refused the resume range, restarting")
 CONNECTION_CUT = _template("download.cutShort", "connection closed before the whole file arrived")
 HASH_MISMATCH = _template(

@@ -95,7 +95,7 @@ export function parseJob(raw: unknown): DownloadJob {
     speedBps: num(o, "speed_bps"),
     resumedFrom: num(o, "resumed_from"),
     retries: num(o, "retries"),
-    note: strOrNull(o, "note"),
+    note: saidOrNull(o, "note"),
     failure: f ? { kind: str(f, "kind"), message: saidField(f, "message") } : null,
   };
 }

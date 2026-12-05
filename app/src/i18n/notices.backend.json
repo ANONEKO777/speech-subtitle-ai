@@ -247,6 +247,13 @@
       "seconds": "text"
     }
   },
+  "download.unreachable": {
+    "english": "cannot reach {host}: {error}",
+    "params": {
+      "host": "text",
+      "error": "text"
+    }
+  },
   "download.unsafeLink": {
     "english": "unsafe link in archive: {name} -> {target}",
     "params": {
@@ -270,6 +277,14 @@
     "english": "unsupported entry in archive: {name}",
     "params": {
       "name": "text"
+    }
+  },
+  "download.waiting": {
+    "english": "No data is arriving ({reason}). Check the network connection. The app keeps trying (retry {attempt} of {max}).",
+    "params": {
+      "reason": "text",
+      "attempt": "text",
+      "max": "text"
     }
   },
   "download.writeFailed": {

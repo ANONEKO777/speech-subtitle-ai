@@ -1,19 +1,23 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Backend } from "../api/client";
 import { licenses, macView, windowsView } from "../manage/screens.fixture";
-import type { ProfileView } from "../manage/types";
+import { parseJob } from "../manage/parse";
+import type { DownloadJob, ProfileView } from "../manage/types";
 import { Wizard } from "./Wizard";
 
-const mocks = vi.hoisted(() => ({ view: null as ProfileView | null }));
+const mocks = vi.hoisted(() => ({ view: null as ProfileView | null, jobs: [] as DownloadJob[] }));
 
 vi.mock("../manage/api", async (orig) => ({
   ...(await orig<typeof import("../manage/api")>()),
   fetchProfile: vi.fn(() => Promise.resolve(mocks.view)),
   fetchLicenses: vi.fn(() => Promise.resolve(licenses)),
+  chooseProfile: vi.fn(() => Promise.resolve()),
+  downloadProfileAssets: vi.fn(() => Promise.resolve(mocks.jobs)),
+  startAsset: vi.fn(() => Promise.resolve(mocks.jobs[0])),
 }));
-vi.mock("../manage/useDownloads", () => ({ useDownloads: () => ({ list: [], byAsset: new Map(), refresh: () => undefined }) }));
+vi.mock("../manage/useDownloads", () => ({ useDownloads: () => ({ list: mocks.jobs, byAsset: new Map(), refresh: () => undefined }) }));
 
 const backend = { port: 1, token: "t" } as Backend;
 
@@ -56,5 +60,28 @@ describe("the wizard's profile step", () => {
     expect(screen.getByTestId("wizard-total").textContent).toContain("沒有要下載的項目");
     expect(screen.getByTestId("wizard-start").textContent).toBe("開始自檢");
     expect(screen.getByTestId("wizard-assets-title").textContent).toBe("要自行建置的項目");
+  });
+});
+
+describe("a download that gets no data", () => {
+  it("says why and that it keeps trying, once, while the job is still running", async () => {
+    const reason = "cannot reach offline.invalid: <urlopen error getaddrinfo failed>";
+    const message = `No data is arriving (${reason}). Check the network connection. The app keeps trying (retry 1 of 10).`;
+    mocks.jobs = [
+      parseJob({
+        id: "j1", asset_id: "whisper-large-v3-turbo", state: "downloading", bytes_done: 0, bytes_total: 10, speed_bps: 0, resumed_from: 0, retries: 1, failure: null,
+        note: message,
+        note_notices: [
+          { code: "download.waiting", params: { reason, attempt: "1", max: "10" }, message },
+          { code: "download.unreachable", params: { host: "offline.invalid", error: "<urlopen error getaddrinfo failed>" }, message: reason },
+        ],
+      }),
+    ];
+    await choose(windowsView(), false);
+    fireEvent.click(screen.getByTestId("wizard-start"));
+    const said = await screen.findByTestId("wizard-waiting");
+    expect(said.textContent).toBe("目前收不到資料（連不上 offline.invalid：<urlopen error getaddrinfo failed>）。請檢查網路連線。程式會自動重試（第 1 次，最多 10 次）。");
+    expect(screen.getByTestId("wizard-download").textContent?.split("目前收不到資料").length).toBe(2);
+    mocks.jobs = [];
   });
 });
