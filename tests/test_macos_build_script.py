@@ -106,6 +106,6 @@ def test_the_page_names_the_script_the_folders_and_every_mac_profile() -> None:
 def test_the_page_says_it_has_not_been_run_on_a_mac_and_lists_what_a_mac_must_prove() -> None:
     text = DOC.read_text(encoding="utf-8")
 
-    assert "not yet run on a Mac" in text
+    assert "Nobody has run it on their own Mac yet" in " ".join(text.split())
     assert "What only a Mac can prove" in text
     assert "Intel" in text

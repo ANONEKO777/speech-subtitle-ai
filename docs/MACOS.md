@@ -1,11 +1,13 @@
-# Running the backend on a Mac (command line)
+# The Mac app, and the backend from a terminal
 
-Status: written on Windows and **not yet run on a Mac**. Everything below the "Steps" heading is
-what the code is built to do; the check on a real Mac is P37d. Speed and memory numbers do not
-exist yet: any figure you see in the profiles is a design limit, not a measurement.
+Status: written on Windows. **Nobody has run it on their own Mac yet.** The disk image is built and
+tried on a GitHub Apple-silicon runner ("What the runner proves" below); the check on a real Mac is
+`docs/MAC-CHECK.zh-TW.md`. Speed and memory numbers do not exist yet: any figure you see in the
+profiles is a design limit, not a measurement.
 
-Scope of this page: the Python backend from a terminal (`python -m backend.cli` and the local
-service), then the desktop window and its disk image built on your Mac ("Build the app" below).
+The desktop app carries FFmpeg and `whisper-cli` inside it, so a person who has the disk image
+installs nothing else. Homebrew, CMake and the rest are needed only to run from a terminal
+("Steps" below) or to build the app yourself ("Build the app").
 
 ## What is supported
 
@@ -28,7 +30,6 @@ Not available yet:
 - Updates from inside the app. "Check for updates" on the settings page says that this platform
   has no automatic update; install a newer build by hand (see "Updating" below). The app does not
   check at start on a Mac, and the "Check for updates at startup" switch is off and says why.
-- ffmpeg inside the app. The app uses the Homebrew `ffmpeg` (step 2), so it is not packed in.
 
 ## What is installed where
 
@@ -39,16 +40,41 @@ The app's data folder on a Mac is `~/Library/Application Support/video-subtitle-
 |---|---|
 | `runtimes/llama.cpp-b12068-macos-metal/` | `llama-server`, downloaded (about 16 MB) |
 | `runtimes/crispasr-v0.8.49-macos-metal/` | `crispasr`, downloaded (about 18 MB) |
-| `runtimes/whispercpp-b5454-macos-metal/` | `whisper-cli`, **built on your Mac** by the script below |
+| `runtimes/whispercpp-b5454-macos-metal/` | a `whisper-cli` you built yourself with the script below, if you did |
 | `models/` | the model files, downloaded by the app |
 
-whisper.cpp publishes no ready-made macOS program, so `whisper-cli` is built once on your Mac.
-The app looks for it in the folder above first, then on `PATH`, then in `/opt/homebrew/bin` and
-`/usr/local/bin`. If it is missing, the program stops with a message that names the script. A copy
-found on `PATH` or in a Homebrew folder is listed on the Models page with the folder it was found in
-and no delete button, because the app only deletes what is in its own runtimes folder. "Check for
-updates" has nothing to check for a program built on the Mac: build it again with the script to
-get a newer one.
+whisper.cpp publishes no ready-made macOS program, so the app carries its own, built from a pinned
+commit. `whisper-cli` is looked for in the runtimes folder above first, then inside the app, then on
+`PATH`, then in `/opt/homebrew/bin` and `/usr/local/bin`. The Models page says where the one in use
+came from. The app deletes only what is in its own runtimes folder, and "Check for updates" has
+nothing to check for any of the others: the one inside the app changes with the app.
+
+## Programs inside the app
+
+`Contents/Resources` of the app holds:
+
+| Folder | Holds |
+|---|---|
+| `backend/` | the Python backend, packed by PyInstaller |
+| `ffmpeg/` | `ffmpeg` and `ffprobe`, with `BUILD.txt` and `LICENSES.txt` |
+| `runtimes/whispercpp-b5454-macos-metal/` | `whisper-cli`, with `BUILD.txt` and `LICENSES.txt` |
+
+Both programs are compiled from the sources pinned in `installer/mac-tools.json` by
+`scripts/mac/build_media_tools.py`. FFmpeg is an LGPL-2.1-or-later build: no `--enable-gpl`, no
+`--enable-nonfree`, no x264 or x265. It has libass (with FreeType, FriBidi, HarfBuzz and
+libunibreak, linked in, finding fonts through Core Text), dav1d for AV1 and VideoToolbox for H.264.
+No ready-made macOS arm64 FFmpeg of known origin without GPL parts was found, which is why it is
+compiled. The notices are in `installer/THIRD_PARTY-macos.md`, which the app carries as
+`THIRD_PARTY.md`. The exact sources are kept as the `mac-corresponding-source` artifact of the
+build, and a release that carries the Mac app has to offer them too.
+
+Burned subtitles use fonts that ship with macOS: Heiti TC for Traditional Chinese, Heiti SC for
+Simplified Chinese, Hiragino Sans for Japanese and Apple SD Gothic Neo for Korean. PingFang is not
+used. On macOS 15 it exists only in a format that the subtitle renderer (libass) cannot open, and
+Chinese then burns as empty boxes without any error.
+
+The window tells the backend where these folders are (`VST_BUNDLE_DIR`, `VST_FFMPEG_DIR`). Set
+`VST_FFMPEG_DIR` yourself to use another FFmpeg.
 
 ## Steps
 
@@ -139,11 +165,14 @@ get a newer one.
 This makes `Video Subtitle Translator.app` and a `.dmg` disk image on your own Mac. Nothing here
 needs `sudo` or an Apple account.
 
-1. Do steps 1 to 4 of "Steps" above (command line tools, Homebrew packages, the code and `uv sync`,
-   `whisper-cli`). Then install Node.js and Rust, which only the build needs:
+You only need this to change the app. A ready disk image comes from the **mac bundle** workflow of
+the repository (artifact `mac-app`).
+
+1. Do steps 1 to 3 of "Steps" above (command line tools, Homebrew, the code and `uv sync`). Then
+   install what only the build needs:
 
    ```
-   brew install node
+   brew install node cmake pkgconf uv
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
    ```
 
@@ -155,8 +184,9 @@ needs `sudo` or an Apple account.
    bash scripts/mac/build_app.sh
    ```
 
-   It packs the backend with PyInstaller, installs the frontend packages, and runs `tauri build`
-   for the `app` and `dmg` bundles. The first run compiles Rust and downloads packages: expect
+   It compiles FFmpeg and `whisper-cli` from the pinned sources (it downloads them and checks
+   each hash or commit), packs the backend with PyInstaller, installs the frontend packages, runs
+   `tauri build` for the `app` and `dmg` bundles, and checks the result. The first run compiles Rust and downloads packages: expect
    tens of minutes. It prints the two paths when it is done, under
    `app/src-tauri/target/release/bundle/` (`macos/` for the app, `dmg/` for the disk image).
 
@@ -208,26 +238,9 @@ stay.
 
 ### What the build cannot promise
 
-- Nobody has built or run this on a Mac. The Mac-specific code was checked by unit tests only.
-  Two files of the desktop shell, `group.rs` and `platform.rs`, were type-checked for
-  `aarch64-apple-darwin`. The whole shell crate was not compiled for macOS, because the machine that
-  checked it has no macOS C compiler. That the whole crate compiles on a Mac is the first thing P37d
-  shows.
-- What did run, on Debian Linux (under WSL, with the Tauri system packages installed there): the
-  whole shell crate with `cargo check --all-targets` (no errors, no warnings) and `cargo test` (44
-  tests passed). That covers the Unix-only code that Windows skips: the process group and its
-  SIGTERM then SIGKILL (`group.rs`), the replaced backend ending the group of the one it replaces
-  (`adopt` in `sidecar.rs`), the packaged-backend and virtual-environment command paths, and the
-  update check refusing a system without updates. Linux is not macOS: nothing here proves a macOS
-  call (`open -R`, `pmset`, Gatekeeper, WebKit, the Metal programs), the macOS kernel's signal and
-  process-group behaviour, or the file locations on a Mac. Every item under "What only a Mac can
-  prove" is still open.
-- A copy of the app for other people. Without a paid Apple Developer account the app cannot be
-  notarized, so each person who receives it must do the "Open Anyway" steps above, and a later macOS
-  release may make them harder. A notarized build needs the paid account and is a separate step.
-- ffmpeg is not inside the app, so every Mac that runs it needs `brew install ffmpeg`.
-- The PyInstaller backend has not been started from inside the `.app`. If the window says the
-  backend did not start, that is the first place to look.
+A copy of the app for other people. Without a paid Apple Developer account the app cannot be
+notarized, so each person who receives it must do the "Open Anyway" steps above, and a later macOS
+release may make them harder. A notarized build needs the paid account and is a separate step.
 
 ## Keyboard and menu
 
@@ -255,34 +268,53 @@ no such variable and keeps running until you stop it. If something was killed ha
 "Sleep" runs `pmset sleepnow`. "Shut down" asks System Events to shut down, and macOS asks once
 whether this app may control System Events. If you refuse, the machine does not shut down.
 
+## What the runner proves
+
+The **mac bundle** workflow builds the disk image on a GitHub runner (macOS 15, a virtual Apple M1
+with 7 GB of memory), removes Homebrew's FFmpeg, and uses the app copied out of the disk image
+(`scripts/mac/prove_bundle.py`; the report and pictures are the `mac-proof` artifact). It checks
+that:
+
+- `codesign --verify --deep --strict` accepts the app, and the two programs inside it are arm64,
+  load only libraries that macOS has, and FFmpeg reports the LGPL;
+- the packed backend lists the bundled `whisper-cli` as installed and downloads the speech models;
+- the bundled `whisper-cli` transcribes synthetic English speech, with Metal on the runner's virtual
+  GPU and on the processor;
+- the bundled FFmpeg burns Traditional Chinese and Japanese subtitles into stills and into an
+  exported H.264 video (VideoToolbox), and libass finds a glyph for every character;
+- one line in each of Traditional Chinese, Simplified Chinese, Japanese, Korean, Russian, Thai and
+  Vietnamese burns with every glyph found, on macOS 15 and again on macOS 26;
+- the bundled FFmpeg decodes AV1, VP9 and HEVC;
+- the window opens on the first-run page, starts the backend inside the app, and leaves nothing
+  running when its process is ended with a signal.
+
+The translation in that run is a stand-in that answers with fixed text, and no summary is made. The
+run says nothing about quality or speed.
+
 ## What only a Mac can prove (P37d)
 
-Nothing below has been run:
+None of this has been run:
 
-- that `llama-server`, `crispasr` and the built `whisper-cli` start and use Metal;
+- that `llama-server` and `crispasr` start and use Metal;
 - that the downloaded programs run without a Gatekeeper prompt (downloads made by the app are
   not quarantined, but this was not tried);
 - Qwen3-ASR quality and speed on Metal, and whether the Q8 model files load in this CrispASR;
-- speed and memory of any stage, and whether the 36 GB default can run both models at once;
-- the VideoToolbox quality value (`-q:v 65`) and the look of burned-in subtitles;
-- that libass in the Homebrew ffmpeg finds the system fonts, and that `PingFang TC`, `Apple SD
-  Gothic Neo` and `Hiragino Sans` are found in the folders the code scans (the
-  `/System/Library/AssetsV2` folder for newer system fonts is a guess);
+- speed and memory of any stage on a real GPU, and whether the 36 GB default can run both models at
+  once;
+- the VideoToolbox quality value (`-q:v 65`) and the look of burned-in subtitles on your display;
 - the self-test on Metal: the checks only start the programs, they do not yet look for the word
   "Metal" in their output;
-- stopping child programs after a signal;
-- the window: that the built `.app` opens, shows the chip name and "unified memory" on the hardware
-  page and the profile name for your memory size, starts the backend packed inside it, plays a
-  video, and that "show in folder" opens Finder (`open -R`);
+- stopping a running model program after a signal;
+- the window: the hardware page and the profile name for your memory size, playing a video, and
+  that "show in folder" opens Finder (`open -R`);
 - that the notification permission prompt appears when a queue ends, and that the notification
   shows;
 - that the native folder dialog opens and returns the folder you pick;
+- the "Open Anyway" steps on a downloaded copy;
 - that the app works when it is run straight from the disk image: macOS may start such an app from a
   randomised read-only copy (App Translocation), which can break the paths the app expects;
 - that Cmd+Q and Cmd+W stop the backend (nothing left in `ps aux | grep vst-backend`), and that
   force-quitting the window ends the backend within a few seconds;
-- that ad hoc signing is enough for the PyInstaller folder inside the app (the build script runs
-  `codesign --verify --deep --strict` and only prints a warning if it fails);
 - whether the macOS web view (WebKit) plays the files and draws the page as the Windows one does.
 
-Not run on a Mac: every line above.
+Not run on a Mac that anyone owns: every line above.
