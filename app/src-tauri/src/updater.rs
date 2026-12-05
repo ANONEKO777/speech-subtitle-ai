@@ -464,7 +464,7 @@ mod tests {
 
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         context.package_info_mut().version = "0.0.1".parse().unwrap();
-        let config = serde_json::json!({ "pubkey": pubkey.trim(), "endpoints": [format!("{base}/latest.json")], "dangerousInsecureTransportProtocol": true });
+        let config = serde_json::json!({ "pubkey": pubkey.trim(), "endpoints": [format!("{base}/latest.json")], "requireSignedVersion": true, "dangerousInsecureTransportProtocol": true });
         context.config_mut().plugins.0.insert("updater".into(), config);
         let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
         let updater = app.handle().updater_builder().executable_path(&exe).build().unwrap();

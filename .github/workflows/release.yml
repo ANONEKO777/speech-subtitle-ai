@@ -200,9 +200,11 @@ jobs:
           password="$(openssl rand -hex 16)"
           cli=app/node_modules/@tauri-apps/cli/tauri.js
           node "$cli" signer generate --write-keys "$key" --password "$password" --ci >/dev/null
+          # The key's text in the variable, as the release step gets it from the secret.
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password"
           installer="Video-Subtitle-Translator_${VERSION}_x64-setup.exe"
           for file in "$installer" "Video-Subtitle-Translator_${VERSION}_aarch64.app.tar.gz"; do
-            node "$cli" signer sign --private-key-path "$key" --password "$password" --app-version "$VERSION" "dist/$file" >/dev/null
+            node "$cli" signer sign --app-version "$VERSION" "dist/$file" >/dev/null
           done
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
           jq -n --arg version "$VERSION" --rawfile signature "dist/$installer.sig" --arg url "$base/$installer" \
