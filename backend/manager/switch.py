@@ -60,13 +60,21 @@ def warnings_for(ctx: ManagerContext, profile: Profile) -> list[Notice]:
 
 
 def download_missing(ctx: ManagerContext, profile_id: ProfileId) -> list[JobStatus]:
-    """Start a download for each missing asset. A runtime's add-ons come with it."""
+    """Start the downloads that fetch what the profile lacks. A runtime's add-ons and a model's
+    needs come with it, so they get no job of their own, and the jobs add up to the listed size."""
+    missing = [item.id for item in requirements(ctx, profile_id).missing]
+    models = ctx.registry.models
+    carried = {
+        need for asset_id in missing if asset_id in models for need in models[asset_id].needs
+    }
     jobs: list[JobStatus] = []
-    for item in requirements(ctx, profile_id).missing:
-        found = ctx.registry.runtimes.get(item.id)
-        if found is not None and (found.executable is None or found.is_local_build):
+    for asset_id in missing:
+        found = ctx.registry.runtimes.get(asset_id)
+        if asset_id in carried or (
+            found is not None and (found.executable is None or found.is_local_build)
+        ):
             continue
-        jobs.append(ctx.runner.submit(plan_of(ctx, item.id)))
+        jobs.append(ctx.runner.submit(plan_of(ctx, asset_id).without_present_shared()))
     return jobs
 
 

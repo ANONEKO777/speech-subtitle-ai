@@ -149,6 +149,16 @@ class Plan:
     shared: tuple[Item, ...] = ()
     replacing: bool = False
 
+    def without_present_shared(self) -> Plan:
+        """The plan without the needed files that are already here, so its size is what is left
+        to fetch."""
+        here = {item for item in self.shared if _present(item)}
+        return replace(
+            self,
+            items=tuple(i for i in self.items if i not in here),
+            shared=tuple(i for i in self.shared if i not in here),
+        )
+
     def is_satisfied(self) -> bool:
         if self.replacing:
             return False
