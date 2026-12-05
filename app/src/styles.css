@@ -2981,6 +2981,12 @@ header:has(.settings) .field input {
   background: var(--hover);
 }
 
+/* both lists of subtitle languages are given the room the window has, and scroll beyond it */
+.target-choice-list,
+.add-target-list {
+  overflow-y: auto;
+}
+
 /* the project view: adding a language, and the cues a translation could not do */
 .menu-note {
   margin: 0;
