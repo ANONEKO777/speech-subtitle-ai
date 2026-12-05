@@ -91,6 +91,17 @@ def test_the_next_start_removes_what_a_killed_run_left_and_nothing_in_use(temp: 
     assert other.is_dir()
 
 
+def test_a_work_folder_that_ends_while_it_is_looked_at_does_not_stop_the_start(
+    temp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def listed(folder: Path, _pattern: str) -> list[Path]:
+        return [folder / "vst-asr-gone"]
+
+    monkeypatch.setattr(Path, "glob", listed)
+
+    clear_abandoned_work()
+
+
 @pytest.mark.parametrize(("age_s", "kept"), [(60, True), (2 * 86400, False)])
 def test_a_work_folder_with_no_mark_goes_only_when_it_is_old(
     temp: Path, age_s: int, kept: bool

@@ -715,8 +715,8 @@ def run(
     when a step it reads ran in this call. When the key changed, the partial files a resume would
     trust are deleted before the new key is recorded, and each finished file stays until the step
     has written its replacement. A step that stops halfway keeps its key, so the next call
-    resumes it. The LLM server starts only when a step
-    needs it, after ASR has ended, and stops before this function returns.
+    resumes it. The LLM server starts only when a step needs it, after ASR has ended, and stops
+    before this function returns.
     """
     started = time.perf_counter()
     stop = cancel or threading.Event()

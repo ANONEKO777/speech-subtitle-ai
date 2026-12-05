@@ -148,11 +148,12 @@ def _abandoned(folder: Path) -> bool:
             return False
         if not stat.S_ISDIR(found.st_mode):
             return False
-        with (folder / _IN_USE).open("r+b") as mark:
-            return try_lock(mark.fileno())
-    except FileNotFoundError:
-        # Made by an earlier version, or this very moment: only age tells them apart.
-        return time.time() - folder.stat().st_mtime > _UNMARKED_AGE_S
+        try:
+            with (folder / _IN_USE).open("r+b") as mark:
+                return try_lock(mark.fileno())
+        except FileNotFoundError:
+            # Made by an earlier version, or this very moment: only age tells them apart.
+            return time.time() - found.st_mtime > _UNMARKED_AGE_S
     except OSError:
         return False
 
