@@ -396,15 +396,16 @@ def _beyond_ascii(cues: Sequence[Cue]) -> set[str]:
     return {c for cue in cues for c in cue.zh if ord(c) > 0x7F and not c.isspace()}
 
 
-def _macos_latin_font(cues: Sequence[Cue], otherwise: str, lookup: Lookup) -> str:
-    """Arial, as the English source line uses, for a translation in Latin letters: the letters of
-    the default font are thin. A translation with a character Arial lacks, such as a name in kanji,
-    stays in `otherwise`: from Arial, libass finds no font to fall back to for kanji."""
-    needed = _beyond_ascii(cues)
+def _arial_on_a_mac(cues: Sequence[Cue], lookup: Lookup) -> str:
+    """Arial, when it draws the whole translation. One with a character Arial lacks, such as a name
+    in kanji or the wide space of Japanese text, goes to the default font of a Mac: from Arial,
+    libass finds no font to fall back to for kanji. Unlike where fonts of a language are tried, a
+    space counts here, because there is a font to go to for it."""
+    needed = {c for cue in cues for c in cue.zh if ord(c) > 0x7F}
     if not needed:
         return "Arial"
     found = lookup(needed)("Arial")
-    return "Arial" if found is not None and not found[1] else otherwise
+    return "Arial" if found is not None and not found[1] else fonts_for((DEFAULT_FONT,))[0]
 
 
 def target_font(
@@ -425,15 +426,18 @@ def target_font(
         if sys.platform != "darwin":
             return families[0]
         if lang.code in MACOS_LATIN_TARGETS:
-            return _macos_latin_font(cues, families[0], lookup or system_coverage)
+            return _arial_on_a_mac(cues, lookup or system_coverage)
         return MACOS_TARGET_FONTS.get(lang.code, families[0])
     needed = _beyond_ascii(cues)
-    if not needed:
-        return families[0]
-    return _first_covering(
-        needed,
-        families,
-        lookup or system_coverage,
-        lambda tried: NO_TARGET_FONT(language=lang, fonts=tried),
-        lambda font, chars: MISSING_TARGET_GLYPHS(font=font, language=lang, chars=chars),
-    )
+    family = families[0]
+    if needed:
+        family = _first_covering(
+            needed,
+            families,
+            lookup or system_coverage,
+            lambda tried: NO_TARGET_FONT(language=lang, fonts=tried),
+            lambda font, chars: MISSING_TARGET_GLYPHS(font=font, language=lang, chars=chars),
+        )
+    if family == "Arial" and sys.platform == "darwin":
+        return _arial_on_a_mac(cues, lookup or system_coverage)
+    return family
