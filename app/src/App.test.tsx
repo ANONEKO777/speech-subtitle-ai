@@ -13,6 +13,8 @@ let problems: unknown[] = [];
 let summaryNow: { text: string | null; degraded: boolean } | null = null;
 let jobView: JobView = { kind: "waiting" };
 let jobBodies: unknown[] = [];
+let unfinished: unknown[] = [];
+let translated = true;
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("./api/backend", () => ({
@@ -70,8 +72,8 @@ const reply = (path: string, method: string): unknown => {
   if (path === "/api/problems/dismiss") return { problems: (problems = []) };
   if (path === "/api/problems") return { problems };
   if (path.startsWith("/api/languages")) return languages;
-  if (path === "/api/projects" && method === "POST") return project("p1");
-  if (path === "/api/projects") return { projects: [] };
+  if (path === "/api/projects" && method === "POST") return translated ? project("p1") : { ...project("p1"), steps: {}, languages: {} };
+  if (path === "/api/projects") return { projects: [], unfinished };
   if (/^\/api\/projects\/[^/]+\/subtitles/.test(path)) return { cues: [cue] };
   if (/^\/api\/projects\/[^/]+\/edits/.test(path)) return { ids: [] };
   if (/^\/api\/projects\/[^/]+\/playback/.test(path)) return { position_s: 0, duration_s: 10, offset_ms: 0 };
@@ -88,6 +90,16 @@ beforeEach(() => {
   summaryNow = null;
   jobView = { kind: "waiting" };
   jobBodies = [];
+  unfinished = [];
+  translated = true;
+  // jsdom has no IntersectionObserver; a card's thumbnail waits on one.
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
@@ -234,6 +246,33 @@ describe("a video whose summary never finished", () => {
 
     expect((await openSummary()).disabled).toBe(true);
     expect(screen.getByTestId("summary-blocked").textContent).toBe(tZhTW("app.summaryBlocked"));
+  });
+});
+
+describe("a video whose processing never reached a translation", () => {
+  const stopped = { id: "p1", video_path: "C:/invented/p1.mp4", title: "p1", exists: true, source_lang: "ja", target_lang: "ko", step: "translate" };
+
+  it("is listed on the home screen with where it stopped, and goes on in its own languages", async () => {
+    unfinished = [stopped];
+    translated = false;
+    render(<App />);
+
+    const card = await screen.findByTestId("unfinished-p1");
+    expect(screen.getByTestId("unfinished-step-p1").textContent).toBe("停在：翻譯成한국어");
+    fireEvent.click(screen.getByTestId("unfinished-resume-p1"));
+
+    await screen.findByTestId("importing");
+    expect(card.isConnected).toBe(false);
+    expect(jobBodies).toEqual([{ source_lang: "ja", target_lang: "ko" }]);
+  });
+
+  it("cannot be resumed once its video file is gone, and says that", async () => {
+    unfinished = [{ ...stopped, exists: false }];
+    render(<App />);
+
+    const resume = (await screen.findByTestId("unfinished-resume-p1")) as HTMLButtonElement;
+    expect(resume.disabled).toBe(true);
+    expect(resume.textContent).toContain(tZhTW("player.lib.missing"));
   });
 });
 

@@ -14,7 +14,7 @@ import { type BatchItem, formatEta, overall } from "./batch/model";
 import { notifyWindows } from "./batch/notify";
 import { classifyPath } from "./batch/paths";
 import { useBatch } from "./batch/useBatch";
-import { type LibraryItem, NO_PLAYBACK, type Playback, fetchLibrary, fetchPlayback } from "./api/library";
+import { type LibraryItem, NO_PLAYBACK, NO_PROJECTS, type Playback, type Projects, type UnfinishedItem, fetchLibrary, fetchPlayback } from "./api/library";
 import type { Loaded } from "./editor/useCueEditing";
 import type { Translate } from "./i18n";
 import { useT } from "./i18n/I18nProvider";
@@ -151,7 +151,8 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: "idle" });
   const [settings, setSettings] = useState(() => parseSettings(readStored(KEY)));
   const [queue, setQueue] = useState(() => parseQueue(readStored(QUEUE_KEY)));
-  const [library, setLibrary] = useState<readonly LibraryItem[]>([]);
+  const [projects, setProjects] = useState<Projects>(NO_PROJECTS);
+  const library = projects.items;
   const [languageNames, setLanguageNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [dropping, setDropping] = useState(false);
   const [sourceLang, setSourceLang] = useState<SourceLang>(DEFAULT_SOURCE);
@@ -317,24 +318,26 @@ export function App() {
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
+  /** Changes when the queue takes up, lets go of or ends a video, which moves it in the lists. */
+  const queueStates = batch.items.map((i) => `${i.id}:${i.state}`).join();
   useEffect(() => {
     if (!backend || screenKind === "importing") return;
     let alive = true;
     void Promise.all([fetchLibrary(backend), fetchLanguageSet(backend, t)]).then(
-      ([items, set]) => {
+      ([found, set]) => {
         if (!alive) return;
-        setLibrary(items);
+        setProjects(found);
         setLanguageSet(set);
         setSourceLang((picked) => usableSource(picked, set.unavailable));
         setLanguageNames(new Map(set.languages.map((l) => [l.code, languageName(locale, l)])));
-        setQueue((q) => pruned(q, new Set(items.map((i) => i.id))));
+        setQueue((q) => pruned(q, new Set(found.items.map((i) => i.id))));
       },
       () => undefined,
     );
     return () => {
       alive = false;
     };
-  }, [backend, screenKind, playingId, t, locale]);
+  }, [backend, screenKind, playingId, queueStates, t, locale]);
 
   useDrops(
     backend !== null,
@@ -347,6 +350,7 @@ export function App() {
   );
 
   const playItem = useCallback((item: LibraryItem) => void startImport(item.videoPath), [startImport]);
+  const resumeItem = useCallback((item: UnfinishedItem) => void startImport(item.videoPath, null, item.sourceLang, item.target), [startImport]);
   const stepVideo = useCallback(
     (dir: 1 | -1) => {
       const id = neighbour(queue, dir);
@@ -360,6 +364,8 @@ export function App() {
     <Library
       backend={backend}
       items={library}
+      unfinished={projects.unfinished}
+      onResume={resumeItem}
       queue={queue}
       currentId={playingId}
       names={languageNames}
@@ -559,7 +565,7 @@ export function App() {
               </span>
             </div>
             <div className="home-batch">{batchView}</div>
-            {library.length > 0 && <div className="home-library">{libraryView}</div>}
+            {library.length + projects.unfinished.length > 0 && <div className="home-library">{libraryView}</div>}
           </div>
         )}
         {screen.kind === "idle" && screen.error && (

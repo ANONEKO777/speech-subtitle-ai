@@ -11,4 +11,7 @@ export const robustness = {
   "app.summaryBlocked": "這部影片正在處理中，等它完成後才能製作重點摘要",
   "app.summaryFailed": "無法製作重點摘要：{reason}",
   "progress.summaryOnly": "只會製作重點摘要，字幕和翻譯不會重做。",
+  "player.lib.unfinished": "未完成的影片",
+  "player.lib.stoppedStep": "停在：{step}",
+  "player.lib.resume": "繼續處理",
 } satisfies Record<keyof typeof en, string>;

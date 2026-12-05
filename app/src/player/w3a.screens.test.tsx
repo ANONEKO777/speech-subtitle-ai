@@ -156,6 +156,8 @@ const libraryProps = (items: readonly LibraryItem[], queue = { ids: [] as string
   onEnqueue: () => undefined,
   onDequeue: () => undefined,
   onQueueAll: () => undefined,
+  unfinished: [],
+  onResume: () => undefined,
 });
 
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));

@@ -404,6 +404,10 @@ class QueueRunner:
             counts[item.state.value] += 1
         return counts
 
+    def held_projects(self) -> frozenset[str]:
+        """The projects with an item the batch has not finished."""
+        return frozenset(i.project_id for i in self._store.items() if not i.state.finished)
+
     def describe_item(self, item_id: str) -> dict[str, Any]:
         items = self._store.items()
         item = next((i for i in items if i.id == item_id), None)

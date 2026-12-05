@@ -36,6 +36,9 @@ const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "app.summaryBlocked": "F5: why the summary cannot be made now",
   "app.summaryFailed": "F5: the summary could not be started",
   "progress.summaryOnly": "F5: what a summary-only run does",
+  "player.lib.unfinished": "F5: videos a run started on and never translated are listed",
+  "player.lib.stoppedStep": "F5: where such a video stopped",
+  "player.lib.resume": "F5: goes on with it",
 };
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
@@ -88,6 +91,10 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
   ".target-choice-list": {
     body: "overflow-y: auto;",
     reason: "J9: thirteen languages ran off a 960 by 600 window; a list that fits draws as before",
+  },
+  ".lib-resume": {
+    body: "display: inline-flex; align-items: center; gap: 4px; color: var(--on-accent-light); font-size: var(--text-xs); font-weight: var(--weight-semibold);",
+    reason: "F5: the resume action on the card of an unfinished video",
   },
   ".summary-empty p": {
     body: "margin: var(--space-3) 0;",

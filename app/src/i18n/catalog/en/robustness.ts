@@ -10,4 +10,7 @@ export const robustness = {
   "app.summaryBlocked": "This video is being processed. You can make the summary once it finishes.",
   "app.summaryFailed": "Couldn't make the summary: {reason}",
   "progress.summaryOnly": "Only the summary is made. The subtitles and the translation are not redone.",
+  "player.lib.unfinished": "Unfinished",
+  "player.lib.stoppedStep": "Stopped at: {step}",
+  "player.lib.resume": "Resume",
 } as const;

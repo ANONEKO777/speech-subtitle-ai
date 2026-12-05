@@ -1848,6 +1848,15 @@ kbd {
   color: var(--danger);
 }
 
+.lib-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--on-accent-light);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
 .lib-progress {
   height: 3px;
   border-radius: 2px;

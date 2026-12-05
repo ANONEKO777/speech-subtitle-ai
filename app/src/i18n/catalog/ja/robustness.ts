@@ -12,4 +12,7 @@ export const robustness = {
   "app.summaryBlocked": "この動画は処理中です。完了すると要約を作成できます",
   "app.summaryFailed": "要約を作成できませんでした：{reason}",
   "progress.summaryOnly": "要約だけを作成します。字幕と翻訳はやり直しません。",
+  "player.lib.unfinished": "未完了の動画",
+  "player.lib.stoppedStep": "中断した工程：{step}",
+  "player.lib.resume": "処理を再開",
 } satisfies Record<keyof typeof en, string>;
