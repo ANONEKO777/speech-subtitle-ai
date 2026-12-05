@@ -17,6 +17,9 @@ T = TypeVar("T")
 MAX_RETRIES = 3
 RETRY_TEMPERATURE = 0.3
 MAX_BACKOFF_S = 60.0
+_REFUSED_FOR_ITS_CONTENT = frozenset({400, 413, 422})
+"""The HTTP statuses a server may refuse a request with because of what it holds. A wrong key or
+address answers with another, and sending less cannot help there."""
 
 ChatFn = Callable[[Sequence[Message], float], str]
 
@@ -80,7 +83,7 @@ def ask(
     `RepliesRejected` says why the last answer failed. A rejected reply longer than `echo_limit`
     characters is not sent back, only the reason. A server that refuses a request carrying the
     rejected reply (one that filled the context does not fit a second time) is asked again
-    without it.
+    without it, and the refused request does not count as an attempt.
     """
     attempts = retries + 1
     sent: list[Message] = list(messages)
@@ -91,17 +94,21 @@ def ask(
     """What gave `reason`, so the error raised at the end carries its notice."""
     server_error: LlmError | None = None
     answered = False
-    for attempt in range(1, attempts + 1):
+    attempt = 0
+    while attempt < attempts:
+        attempt += 1
         try:
             text = chat(sent, 0.0 if attempt == 1 else RETRY_TEMPERATURE)
         except LlmError as exc:
             if not exc.retryable:
-                if not echoed:
+                if not (echoed and exc.status in _REFUSED_FOR_ITS_CONTENT):
                     raise
                 log.warning(
                     "%s attempt %d refused with the reply sent back: %s", label, attempt, exc
                 )
                 sent, echoed = [*messages, sent[-1]], False
+                # this ends: only another rejected reply, which counts, sends a reply back again
+                attempt -= 1
                 continue
             reason, said_why, server_error = str(exc), exc, exc
             log.warning("%s attempt %d failed: %s", label, attempt, reason)
