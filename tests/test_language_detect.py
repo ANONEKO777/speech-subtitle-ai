@@ -11,6 +11,7 @@ import pytest
 
 from backend.core import audio, language_detect
 from backend.core.language_detect import (
+    CHINESE_SHARE,
     MIN_MIXED_PIECES,
     MIN_SPEECH_S,
     MIXED_SHARE,
@@ -21,6 +22,7 @@ from backend.core.language_detect import (
     decide,
     detect,
     sample_starts,
+    with_chinese,
 )
 from backend.engines.base import EngineFailedError, EngineOutputError, EngineTimeoutError
 from backend.engines.whispercpp import name_languages
@@ -134,6 +136,95 @@ def test_too_little_speech_says_nothing() -> None:
 
 def test_the_languages_are_the_members_of_the_mixed_source() -> None:
     assert language_detect.LANGUAGES == ("ja", "en")
+
+
+def talk(zh: int = 0, ja: int = 0, en: int = 0, other: int = 0) -> list[Sample]:
+    return samples(*["zh"] * zh, *["ja"] * ja, *["en"] * en, *["ko"] * other)
+
+
+def test_chinese_speech_is_no_guess_until_chinese_is_asked_about() -> None:
+    plain = decide(talk(zh=24))
+    assert plain.code is None
+    found = with_chinese(plain)
+    assert found.code == "zh"
+    assert found.confidence == 1.0
+    assert found.sure
+    assert dict(found.shares) == {"ja": 0.0, "en": 0.0, "zh": 1.0}
+    assert found.clear == 24
+    assert found.samples == plain.samples
+
+
+def test_a_chinese_talk_with_asides_is_chinese_whatever_the_two_languages_said() -> None:
+    plain = decide(talk(zh=19, en=5))
+    assert plain.code == "en"
+    assert plain.sure
+    found = with_chinese(plain)
+    assert found.code == "zh"
+    assert found.confidence == pytest.approx(19 / 24)
+    assert not found.sure
+    assert with_chinese(decide(talk(zh=22, en=2))).sure
+    assert not with_chinese(decide(talk(zh=21, en=3))).sure
+
+
+def test_chinese_has_to_be_more_than_half_of_the_talk() -> None:
+    assert CHINESE_SHARE == 0.5
+    assert with_chinese(decide(talk(zh=13, en=11))).code == "zh"
+    assert with_chinese(decide(talk(zh=12, en=12))).code == "en"
+    assert with_chinese(decide(talk(zh=13, ja=6, en=5))).code == "zh"
+    assert with_chinese(decide(talk(zh=12, ja=6, en=6))).code == "ja+en"
+
+
+@pytest.mark.parametrize("code", ["ja", "en"])
+def test_a_talk_with_much_chinese_keeps_its_language_but_is_not_sure(code: str) -> None:
+    pieces = talk(zh=4, **{code: 20})
+    plain = decide(pieces)
+    assert plain.sure
+    assert plain.confidence == 1.0
+    found = with_chinese(plain)
+    assert found.code == code
+    assert found.confidence == pytest.approx(20 / 24)
+    assert not found.sure
+    assert found.clear == 24
+    assert dict(found.shares)["zh"] == pytest.approx(4 / 24)
+
+
+@pytest.mark.parametrize(
+    "pieces",
+    [
+        talk(ja=24),
+        talk(en=24),
+        talk(ja=12, en=12),
+        talk(zh=3, en=21),
+        talk(zh=3, ja=21),
+        talk(zh=3, ja=10, en=11),
+        talk(zh=8, ja=8, en=8),
+        talk(zh=11, ja=6, en=6),
+        talk(zh=2),
+        talk(other=24),
+        talk(zh=1, en=2),
+    ],
+)
+def test_asking_about_chinese_changes_nothing_here(pieces: list[Sample]) -> None:
+    plain = decide(pieces)
+    assert with_chinese(plain) == plain
+
+
+def test_chinese_counts_only_in_pieces_that_are_clear() -> None:
+    quiet = samples(*["zh"] * 24, speech_s=0.0)
+    unsure = samples(*["zh"] * 24, p=0.49)
+    assert with_chinese(decide(quiet)).code is None
+    assert with_chinese(decide(unsure)).code is None
+    english = samples(*["en"] * 6)
+    assert with_chinese(decide(english + quiet)).code == "en"
+    assert with_chinese(decide(english + unsure)).sure
+
+
+def test_chinese_needs_as_many_pieces_as_any_answer() -> None:
+    assert with_chinese(decide(talk(zh=2, other=22))).code is None
+    assert with_chinese(decide(talk(zh=3, other=21))).code == "zh"
+    short = with_chinese(decide(talk(zh=2, en=1)))
+    assert short.code == "zh"
+    assert not short.sure
 
 
 def fake_cut(seen: list[tuple[list[float], float]]) -> language_detect.Cut:
