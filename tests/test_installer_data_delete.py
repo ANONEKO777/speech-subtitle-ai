@@ -1,7 +1,9 @@
 """The uninstaller deletes the data folder only, however the person linked folders inside it.
 
 These build small NSIS programs around `installer/hooks.nsh`. The ones that run a program do so
-only on a GitHub runner: nothing an installer compiler made is started on a person's PC.
+only on a GitHub runner: nothing an installer compiler made is started on a person's PC. The
+release workflow runs them right after it builds the installer, with the NSIS that built it, and
+sets VST_REQUIRE_NSIS so that they cannot be skipped there.
 """
 
 from __future__ import annotations
@@ -38,8 +40,8 @@ def makensis() -> Path:
     for place in places:
         if place and Path(place).is_file():
             return Path(place)
-    if ON_A_RUNNER:
-        pytest.fail("the runner has no makensis, so the uninstaller's delete is unproven")
+    if os.environ.get("VST_REQUIRE_NSIS") == "1":
+        pytest.fail("no makensis, so the uninstaller's delete is unproven")
     pytest.skip("makensis is not installed (Tauri downloads it on the first installer build)")
 
 

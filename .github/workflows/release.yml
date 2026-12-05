@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - installer/**
+      - tests/test_installer_data_delete.py
       - scripts/version.py
       - scripts/check_release_files.py
       - app/src-tauri/tauri.conf.json
@@ -115,6 +116,12 @@ jobs:
         run: |
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'The release environment has no TAURI_SIGNING_PRIVATE_KEY secret (docs/RELEASE-KEY.zh-TW.md)' }
           ./installer/build.ps1 -UpdateBaseUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/" -Notes ("$env:NOTES".Trim())
+      # Not on a tag: test packages have no place beside a signed build.
+      - name: The uninstaller's delete stays inside the data folder
+        if: github.event_name == 'pull_request'
+        env:
+          VST_REQUIRE_NSIS: "1"
+        run: uv run --locked pytest tests/test_installer_data_delete.py -rs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ needs.version.outputs.version }}

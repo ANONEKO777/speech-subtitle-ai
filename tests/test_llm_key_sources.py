@@ -15,6 +15,7 @@ from test_resolve import install
 from backend.api.jobs import JobBody
 from backend.core.pipeline import Ports
 from backend.main import default_resolver
+from backend.manager.profiles import ProfileId
 from backend.manager.resolve import Request, resolve
 from backend.manager.settings import AppSettings, LlmSettings, LlmSource, SettingsStore
 
@@ -66,7 +67,8 @@ def test_a_job_of_the_service_does_not_send_ollama_the_key_in_the_environment(
 ) -> None:
     install(tmp_path)
     ollama = LlmSettings(source=LlmSource.OLLAMA, ollama_url=endpoint.url, ollama_model="m")
-    SettingsStore(tmp_path).save(AppSettings(llm=ollama))
+    # A chosen profile: a PC without a GPU would otherwise ask for the CPU engine.
+    SettingsStore(tmp_path).save(AppSettings(profile=ProfileId.GPU_8GB, llm=ollama))
 
     _, ports = default_resolver(tmp_path)(JobBody().options(), tmp_path / "p")
     ask(ports)
