@@ -35,7 +35,7 @@ from backend.api import (
     settings,
 )
 from backend.api import problems as problems_api
-from backend.api.auth import APP_ORIGINS, Guard, GuardConfig, local_hosts, new_token
+from backend.api.auth import Guard, GuardConfig, app_origins, local_hosts, new_token
 from backend.api.deps import locked_path_response, noticed_http_error
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
@@ -214,7 +214,7 @@ def serve(user_data: Path, projects_dir: Path | None, extra_origins: Sequence[st
     listener.listen(128)
     port: int = listener.getsockname()[1]
     token = new_token()
-    guard = GuardConfig(token, local_hosts(port), APP_ORIGINS | frozenset(extra_origins))
+    guard = GuardConfig(token, local_hosts(port), app_origins() | frozenset(extra_origins))
 
     def ready() -> None:
         print(f"READY port={port} token={token}", flush=True)

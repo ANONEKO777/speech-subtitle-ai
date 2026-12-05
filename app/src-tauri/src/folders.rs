@@ -19,6 +19,18 @@ pub fn user_data() -> PathBuf {
     platform::here::data_base().join(APP_DIR)
 }
 
+/// `VST_EXPORT_DIR`, the folder the drivers save exports into, since they cannot use the native
+/// dialog. A build that carries its backend does not read it, so an installed app always asks.
+#[cfg(not(ships_backend))]
+pub fn export_override() -> Option<PathBuf> {
+    std::env::var_os("VST_EXPORT_DIR").map(PathBuf::from)
+}
+
+#[cfg(ships_backend)]
+pub fn export_override() -> Option<PathBuf> {
+    None
+}
+
 fn real(path: &Path) -> Option<PathBuf> {
     path.canonicalize().ok()
 }
@@ -74,9 +86,7 @@ impl Folders {
             .collect();
         roots.push(self.user_data.join("screenshots"));
         roots.push(self.user_data.join("exports"));
-        if let Some(dir) = std::env::var_os("VST_EXPORT_DIR") {
-            roots.push(PathBuf::from(dir));
-        }
+        roots.extend(export_override());
         roots.iter().filter_map(|r| real(r)).filter(|r| !is_network(r)).collect()
     }
 

@@ -1,11 +1,13 @@
 //! Starts the Python backend, reads its `READY port=<n> token=<t>` line, and kills it, with every
 //! process it started, when the window closes or the app exits.
 //!
-//! An installed app runs the packaged backend (`backend/vst-backend.exe` in the resource folder, or
-//! `backend/vst-backend` on a Mac) with the bundled FFmpeg. `tauri dev` runs it from the
-//! repository's virtual environment.
+//! A build made with an installer overlay (see `build.rs`) runs the packaged backend
+//! (`backend/vst-backend.exe` in the resource folder, or `backend/vst-backend` on a Mac) with the
+//! bundled FFmpeg. A developer build, from `tauri dev` or `tauri build` without an overlay, runs it
+//! from the repository's virtual environment.
 
 use serde::Serialize;
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -146,29 +148,23 @@ pub fn revive<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+/// The repository this build was made from. A build that carries its backend has none, so the path
+/// on the machine that built it is never run.
+#[cfg(not(ships_backend))]
+fn repository() -> Option<PathBuf> {
+    Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(".."))
+}
+
+#[cfg(ships_backend)]
+fn repository() -> Option<PathBuf> {
+    None
 }
 
 /// The packaged backend and its FFmpeg, in the folders the installer puts beside the app.
+#[derive(Debug, PartialEq)]
 struct Packaged {
     exe: PathBuf,
     ffmpeg: PathBuf,
-}
-
-/// An exe inside this crate's own `target` folder is a developer build. `tauri build` leaves a copy
-/// of the packaged backend beside it that goes stale, so it must not win over the `.venv`.
-fn in_build_tree(exe: &Path) -> bool {
-    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("target");
-    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    canon(exe).starts_with(canon(&target))
-}
-
-fn packaged<R: Runtime>(app: &AppHandle<R>) -> Option<Packaged> {
-    if std::env::current_exe().is_ok_and(|exe| in_build_tree(&exe)) {
-        return None;
-    }
-    packaged_in(&app.path().resource_dir().ok()?)
 }
 
 fn packaged_in(resources: &Path) -> Option<Packaged> {
@@ -176,20 +172,33 @@ fn packaged_in(resources: &Path) -> Option<Packaged> {
     exe.is_file().then(|| Packaged { exe, ffmpeg: resources.join("ffmpeg") })
 }
 
-/// The repository's own interpreter running the backend, for `tauri dev`. `python` is the
-/// `VST_BACKEND_PYTHON` override.
-fn dev_command(python: Option<std::ffi::OsString>, root: PathBuf) -> Command {
-    let python = python.map(PathBuf::from).unwrap_or_else(|| root.join(platform::here::venv_python()));
-    let mut cmd = Command::new(python);
-    cmd.args(["-m", "backend.main"]).current_dir(root);
-    cmd
+/// What runs the backend.
+#[derive(Debug, PartialEq)]
+enum Source {
+    Packaged(Packaged),
+    /// An interpreter running the backend of a repository.
+    Repository { python: PathBuf, root: PathBuf },
 }
 
-/// `VST_BACKEND_PYTHON` wins (the drivers use it), then the packaged executable, then the
-/// repository's own virtual environment for `tauri dev`.
-fn command<R: Runtime>(app: &AppHandle<R>) -> Command {
-    let mut cmd = match (std::env::var_os("VST_BACKEND_PYTHON"), packaged(app)) {
-        (None, Some(p)) => {
+/// A developer build runs the interpreter `python` names (`VST_BACKEND_PYTHON`, which the drivers
+/// set) on its repository, or else the repository's own virtual environment. A build without a
+/// repository runs the backend beside it and nothing else, whatever `python` says. `Err` is the
+/// program such a build lacks.
+fn source(repository: Option<PathBuf>, python: Option<OsString>, resources: &Path) -> Result<Source, PathBuf> {
+    let Some(root) = repository else {
+        let expected = || resources.join("backend").join(platform::here::packaged_backend());
+        return packaged_in(resources).map(Source::Packaged).ok_or_else(expected);
+    };
+    let python = python.map(PathBuf::from).unwrap_or_else(|| root.join(platform::here::venv_python()));
+    Ok(Source::Repository { python, root })
+}
+
+fn command<R: Runtime>(app: &AppHandle<R>) -> Result<Command, Said> {
+    let resources = app.path().resource_dir().unwrap_or_default();
+    let chosen = source(repository(), std::env::var_os("VST_BACKEND_PYTHON"), &resources)
+        .map_err(|missing| notice::BACKEND_MISSING.with(&[("path", &missing.to_string_lossy())]))?;
+    let mut cmd = match chosen {
+        Source::Packaged(p) => {
             let mut cmd = Command::new(&p.exe);
             if let Some(dir) = p.exe.parent() {
                 cmd.current_dir(dir);
@@ -199,12 +208,16 @@ fn command<R: Runtime>(app: &AppHandle<R>) -> Command {
             }
             cmd
         }
-        (python, _) => dev_command(python, repo_root()),
+        Source::Repository { python, root } => {
+            let mut cmd = Command::new(python);
+            cmd.args(["-m", "backend.main"]).current_dir(root);
+            cmd
+        }
     };
     if let Some(dir) = std::env::var_os("VST_PROJECTS") {
         cmd.arg("--projects").arg(dir);
     }
-    cmd
+    Ok(cmd)
 }
 
 fn parse_ready(line: &str) -> Option<Backend> {
@@ -298,7 +311,13 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
     if app.state::<BackendState>().0.lock().unwrap().stopped {
         return;
     }
-    let mut cmd = command(&app);
+    let mut cmd = match command(&app) {
+        Ok(cmd) => cmd,
+        Err(said) => {
+            app.state::<BackendState>().fail(said, &mut |news| announce(&app, news));
+            return;
+        }
+    };
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     {
@@ -550,11 +569,6 @@ mod tests {
         assert_eq!(told, [News::Ready(ready_backend())]);
     }
 
-    #[test]
-    fn a_binary_built_in_this_crate_is_a_developer_build() {
-        assert!(in_build_tree(&std::env::current_exe().unwrap()));
-    }
-
     fn long_lived() -> Command {
         #[cfg(unix)]
         let mut cmd = {
@@ -693,40 +707,58 @@ mod tests {
         let _ = kept.wait();
     }
 
-    #[test]
-    fn the_packaged_backend_is_found_by_the_name_of_this_system() {
-        let resources = std::env::temp_dir().join(format!("vst-packaged-{}", std::process::id()));
+    /// A resource folder, with the packaged backend in it when `filled`.
+    fn resources(name: &str, filled: bool) -> PathBuf {
+        let resources = std::env::temp_dir().join(format!("vst-{name}-{}", std::process::id()));
         let backend = resources.join("backend");
         std::fs::create_dir_all(&backend).unwrap();
-        assert!(packaged_in(&resources).is_none());
-        std::fs::write(backend.join(platform::here::packaged_backend()), b"x").unwrap();
+        if filled {
+            std::fs::write(backend.join(platform::here::packaged_backend()), b"x").unwrap();
+        }
+        resources
+    }
 
-        let found = packaged_in(&resources).unwrap();
+    #[test]
+    fn a_build_that_carries_its_backend_runs_it_whatever_the_environment_names() {
+        let resources = resources("packaged", true);
+
+        let chosen = source(None, Some("custom-python".into()), &resources);
         std::fs::remove_dir_all(&resources).unwrap();
 
-        assert_eq!(found.exe, backend.join(platform::here::packaged_backend()));
-        assert_eq!(found.ffmpeg, resources.join("ffmpeg"));
+        let exe = resources.join("backend").join(platform::here::packaged_backend());
+        assert_eq!(chosen, Ok(Source::Packaged(Packaged { exe, ffmpeg: resources.join("ffmpeg") })));
     }
 
     #[test]
-    fn the_developer_command_runs_the_virtual_environment_python_of_this_system() {
+    fn a_build_that_lacks_its_backend_names_it_and_runs_nothing_else() {
+        let resources = resources("lacking", false);
+
+        let chosen = source(None, Some("custom-python".into()), &resources);
+        std::fs::remove_dir_all(&resources).unwrap();
+
+        assert_eq!(chosen, Err(resources.join("backend").join(platform::here::packaged_backend())));
+    }
+
+    #[test]
+    fn a_developer_build_runs_its_virtual_environment_even_beside_a_packaged_backend() {
+        let resources = resources("developer", true);
         let root = PathBuf::from("repo");
-        let cmd = dev_command(None, root.clone());
 
-        assert_eq!(cmd.get_program(), root.join(platform::here::venv_python()).as_os_str());
-        assert_eq!(cmd.get_args().collect::<Vec<_>>(), ["-m", "backend.main"]);
-        assert_eq!(cmd.get_current_dir(), Some(root.as_path()));
+        let chosen = source(Some(root.clone()), None, &resources);
+        std::fs::remove_dir_all(&resources).unwrap();
+
+        assert_eq!(chosen, Ok(Source::Repository { python: root.join(platform::here::venv_python()), root }));
     }
 
     #[test]
-    fn an_explicit_python_beats_the_virtual_environment() {
-        let cmd = dev_command(Some("custom-python".into()), PathBuf::from("repo"));
+    fn in_a_developer_build_an_explicit_python_beats_the_virtual_environment() {
+        let chosen = source(Some("repo".into()), Some("custom-python".into()), Path::new("nowhere"));
 
-        assert_eq!(cmd.get_program(), "custom-python");
+        assert_eq!(chosen, Ok(Source::Repository { python: "custom-python".into(), root: "repo".into() }));
     }
 
     #[test]
-    fn an_installed_copy_elsewhere_is_not() {
-        assert!(!in_build_tree(&std::env::temp_dir().join("Video Subtitle Translator").join("app.exe")));
+    fn this_build_of_the_tests_has_the_repository_it_was_made_from() {
+        assert!(repository().is_some_and(|root| root.join("backend").join("main.py").is_file()));
     }
 }

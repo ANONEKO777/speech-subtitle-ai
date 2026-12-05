@@ -129,6 +129,18 @@ def test_the_resource_folder_the_shell_looks_in_is_the_one_the_overlay_fills() -
     assert "backend/" in MAC_OVERLAY["bundle"]["resources"].values()
 
 
+@pytest.mark.parametrize("overlay", ["tauri.bundle.conf.json", "tauri.bundle.mac.conf.json"])
+def test_every_overlay_that_ships_the_backend_is_known_to_the_build_script(overlay: str) -> None:
+    """build.rs tells a build that carries its backend from a developer build by this text."""
+    build_rs = (APP / "src-tauri" / "build.rs").read_text(encoding="utf-8")
+    [marker] = re.findall(r'const SHIPPED_BACKEND: &str = "([^"]+)";', build_rs)
+    resources = json.loads((ROOT / "installer" / overlay).read_text(encoding="utf-8"))["bundle"][
+        "resources"
+    ]
+
+    assert any(marker in source and target == "backend/" for source, target in resources.items())
+
+
 # --- the build script ---
 
 

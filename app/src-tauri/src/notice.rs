@@ -27,6 +27,7 @@ macro_rules! templates {
 templates! {
     BACKEND_SPAWN_FAILED: "shell.backend.spawnFailed", ["error"], "Couldn't start the backend: {error}";
     BACKEND_EXITED_EARLY: "shell.backend.exitedEarly", ["detail"], "The backend stopped before it was ready.\n{detail}";
+    BACKEND_MISSING: "shell.backend.missing", ["path"], "The app's backend program is missing: {path}. Download the installer again from the project page and install the app again.";
     BACKEND_STOPPED: "shell.backend.stopped", [], "The backend stopped, and restarting it several times didn't help. Close the app and open it again.";
     UPDATE_UNSUPPORTED: "shell.update.unsupported", [], "This platform doesn't have automatic updates yet. Download the new installer from the project page and replace the app you have.";
     UPDATE_STALLED: "shell.update.stalled", [], "The download stopped receiving data partway, so the app gave up on it. Check your internet connection.";

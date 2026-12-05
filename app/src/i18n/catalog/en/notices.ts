@@ -129,6 +129,7 @@ export const notices = {
   "notice.server.notReady": "llama-server was not ready after {seconds} s; see {log}",
   "notice.server.programMissing": "llama-server not found: {path}",
   "notice.shell.backend.exitedEarly": "The backend stopped before it was ready.\n{detail}",
+  "notice.shell.backend.missing": "The app's backend program is missing: {path}. Download the installer again from the project page and install the app again.",
   "notice.shell.backend.spawnFailed": "Couldn't start the backend: {error}",
   "notice.shell.backend.stopped": "The backend stopped, and restarting it several times didn't help. Close the app and open it again.",
   "notice.shell.update.badSignature": "The signature of the downloaded update doesn't match, so the app discarded it and won't install it. Download the installer again from the project page.",

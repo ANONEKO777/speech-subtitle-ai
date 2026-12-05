@@ -127,6 +127,7 @@ export const notices = {
   "notice.server.notReady": "llama-server 超过 {seconds} 秒仍未就绪，详情见 {log}",
   "notice.server.programMissing": "找不到 llama-server：{path}",
   "notice.shell.backend.exitedEarly": "后端在就绪前就结束了。\n{detail}",
+  "notice.shell.backend.missing": "找不到软件的后台程序：{path}。请到项目页面重新下载安装程序，再安装一次。",
   "notice.shell.backend.spawnFailed": "无法启动后端：{error}",
   "notice.shell.backend.stopped": "后端已停止，多次重新启动仍然失败。请关闭本软件后重新打开。",
   "notice.shell.update.badSignature": "下载的更新文件签名不符，已放弃，不会安装。请到项目网页重新下载安装程序。",

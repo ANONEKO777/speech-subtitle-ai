@@ -114,13 +114,13 @@ fn plain_name(name: &str) -> Result<String, Said> {
 
 /// Opens the native save dialog and writes `content` to the file chosen, as UTF-8. The dialog runs
 /// here, not in the page, so a page script cannot choose a path. Returns the path written, or None
-/// when the person cancelled. When `VST_EXPORT_DIR` is set the file goes there under `name` with
-/// no dialog, which is how the automated drivers, which cannot click a native dialog, collect exports.
+/// when the person cancelled. In a developer build with `VST_EXPORT_DIR` set the file goes there
+/// under `name` with no dialog, which is how the automated drivers collect exports.
 #[tauri::command]
 async fn save_export(app: AppHandle, folders: tauri::State<'_, Folders>, name: String, content: String) -> Result<Option<String>, Said> {
     let name = plain_name(&name)?;
-    let path = if let Some(dir) = std::env::var_os("VST_EXPORT_DIR") {
-        PathBuf::from(dir).join(&name)
+    let path = if let Some(dir) = folders::export_override() {
+        dir.join(&name)
     } else {
         let ext = Path::new(&name).extension().and_then(|e| e.to_str()).unwrap_or("txt").to_owned();
         let Some(file) = app
