@@ -258,7 +258,11 @@ def test_a_move_refuses_a_target_that_reports_itself_a_link_to_the_source(
     dest = _hold(rig, target, SILERO_GGML)
     os.link(source, dest)
     is_symlink = Path.is_symlink
-    monkeypatch.setattr(Path, "is_symlink", lambda self: self == dest or is_symlink(self))
+
+    def says_it_is_a_link(path: Path) -> bool:
+        return path == dest or is_symlink(path)
+
+    monkeypatch.setattr(Path, "is_symlink", says_it_is_a_link)
 
     reply = rig.client.post("/api/storage/move", json={"target": str(target)})
     _wait_move(rig)

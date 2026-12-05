@@ -42,8 +42,19 @@ def own_files(folder: Path, names: Sequence[str]) -> Path:
         ("failures.zh-TW.json",),
         ("llama-server.log",),
         (".audio.wav.partial",),
+        ("subs.zh-TW.draft.json",),
+        ("summary.en.md",),
     ],
-    ids=["many", "one-subtitle", "one-cache", "failures", "llm-log", "audio-partial"],
+    ids=[
+        "many",
+        "one-subtitle",
+        "one-cache",
+        "failures",
+        "llm-log",
+        "audio-partial",
+        "translate-draft",
+        "english-summary",
+    ],
 )
 def test_a_folder_that_is_no_project_but_holds_a_file_a_run_writes_is_left_alone(
     tmp_path: Path, names: tuple[str, ...]
