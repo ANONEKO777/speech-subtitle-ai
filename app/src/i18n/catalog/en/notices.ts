@@ -27,6 +27,7 @@ export const notices = {
   "notice.download.noEntryPoint": "archive does not contain {file}",
   "notice.download.noSpace": "Not enough free disk space on {folder}: need {needed} more, {free} is free.",
   "notice.download.rangeRefused": "server refused the resume range, restarting",
+  "notice.download.readOnly": "{path} is read-only. Clear the read-only setting in its properties, then try again.",
   "notice.download.unsafeLink": "unsafe link in archive: {name} -> {target}",
   "notice.download.unsafeLinkEntry": "unsafe link in archive: {name}",
   "notice.download.unsafePath": "unsafe path in archive: {name}",

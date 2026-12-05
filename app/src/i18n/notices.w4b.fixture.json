@@ -2190,6 +2190,20 @@
     ],
     "zh": "執行檔或模型的某個檔案或資料夾正被其他程式鎖定。請關閉占用它的程式（例如正在執行的語音辨識或 LLM 伺服器、命令列視窗，或開著那個資料夾的檔案總管視窗），然後再試一次。"
   },
+  "download.readOnly": {
+    "before": "/vst/llama-server.exe is read-only. Clear the read-only setting in its properties, then try again.",
+    "text": "/vst/llama-server.exe is read-only. Clear the read-only setting in its properties, then try again.",
+    "notices": [
+      {
+        "code": "download.readOnly",
+        "params": {
+          "path": "/vst/llama-server.exe"
+        },
+        "message": "/vst/llama-server.exe is read-only. Clear the read-only setting in its properties, then try again."
+      }
+    ],
+    "zh": "/vst/llama-server.exe 是唯讀檔案。請在檔案的「內容」中取消勾選「唯讀」，然後再試一次。"
+  },
   "download.writeFailed": {
     "before": "disk write failed: [Errno 28] No space left on device",
     "text": "disk write failed: [Errno 28] No space left on device",
