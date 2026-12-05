@@ -108,6 +108,8 @@ export const notices2 = {
   "notice.move.sameDirectory": "{target} is the same folder as {source} under another name, so nothing was moved",
   "notice.storage.setAside": "{file} could not be read, so it was moved to {moved} and the default settings are used: the models folder is the default one and no download mirror is set. If you had moved the models folder, choose it again in Settings. The reason: {error}",
   "notice.queue.setAside": "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: {error}",
+  "notice.run.folderNotAProject": "{folder} has no project.json and already holds {files}, which a run would replace, so nothing was done. Choose an empty folder or a project folder.",
+  "notice.run.inputIsOutput": "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another project folder.",
   "noticeWord.apple-cpu": "Apple silicon, processor only",
   "noticeWord.cancelled": "cancelled",
   "noticeWord.cloud_url": "cloud_url",

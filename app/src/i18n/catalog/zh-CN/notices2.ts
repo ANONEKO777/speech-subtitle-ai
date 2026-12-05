@@ -110,6 +110,8 @@ export const notices2 = {
   "notice.move.sameDirectory": "{target} 和 {source} 是同一个文件夹，只是路径写法不同，所以什么都没有移动",
   "notice.storage.setAside": "无法读取 {file}，已把它移到 {moved}，现在使用默认设置：模型文件夹改回默认位置，也没有设置下载镜像。如果你之前移动过模型文件夹，请到“设置”里重新选择。原因：{error}",
   "notice.queue.setAside": "处理队列 {file} 已损坏，已把它移到 {moved}，并新建了一个空队列。项目和字幕不受影响；还在等待的视频请重新添加。原因：{error}",
+  "notice.run.folderNotAProject": "{folder} 里没有 project.json，却已经有 {files}，运行时会把它们替换掉，所以什么都没有做。请选择空文件夹或项目文件夹。",
+  "notice.run.inputIsOutput": "{input} 是这次运行会在 {folder} 里写入的文件之一，所以什么都没有做。请选择其他项目文件夹。",
   "noticeWord.apple-cpu": "Apple 芯片只用处理器",
   "noticeWord.cancelled": "已取消",
   "noticeWord.cloud_url": "云端服务网址",

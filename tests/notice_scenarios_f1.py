@@ -13,11 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_pipeline import SETTINGS, Fakes
 
 from backend.core import data_lock
 from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderLock
 from backend.core.notices import Notice, notices_of, to_json
+from backend.core.pipeline import run
 from backend.core.queue_store import open_queue
 from backend.manager import registry as registry_module
 from backend.manager import storage_move
@@ -94,9 +96,24 @@ def _damaged_files(found: dict[str, Entry], tmp: Path) -> None:
         found[said.code] = _entry(message, to_json([notice]), tmp)
 
 
+def _a_run_that_would_destroy(found: dict[str, Entry], tmp: Path) -> None:
+    mine = tmp / "my videos"
+    mine.mkdir()
+    (mine / "zh-TW.srt").write_text("mine", encoding="utf-8")
+    (mine / "audio.wav").write_bytes(b"mine")
+    other = tmp / "talk.mp4"
+    other.write_bytes(b"x")
+    for code, video in (
+        ("run.folderNotAProject", other),
+        ("run.inputIsOutput", mine / "audio.wav"),
+    ):
+        found[code] = _raised(lambda v=video: run(v, mine, SETTINGS, Fakes().ports()), tmp)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
     _held_folder(found, tmp)
     _one_folder_two_names(found, tmp)
     _damaged_files(found, tmp)
+    _a_run_that_would_destroy(found, tmp)
     return found

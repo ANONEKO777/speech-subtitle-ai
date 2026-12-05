@@ -701,6 +701,22 @@ QUEUE_SET_ASIDE = _template(
 )
 
 
+RUN_FOLDER_NOT_A_PROJECT = _template(
+    "run.folderNotAProject",
+    "{folder} has no project.json and already holds {files}, which a run would replace, so "
+    "nothing was done. Choose an empty folder or a project folder.",
+    folder="text",
+    files="list",
+)
+RUN_INPUT_IS_OUTPUT = _template(
+    "run.inputIsOutput",
+    "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another "
+    "project folder.",
+    input="text",
+    folder="text",
+)
+
+
 # Refusals before a run (`manager/resolve.py`, `main.py`): a program or model that is not there,
 # a choice this computer cannot run, a saved key that cannot be read.
 def _not_found(code: str, what: str) -> Template:

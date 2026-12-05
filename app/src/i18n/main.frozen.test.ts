@@ -19,6 +19,8 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "notice.queue.setAside": "F1: a damaged queue is moved aside and said",
   "problems.label": "F1: names the banner of a set-aside file",
   "problems.dismiss": "F1: the button that closes it",
+  "notice.run.folderNotAProject": "F1: a run refuses to replace files of a folder that is no project",
+  "notice.run.inputIsOutput": "F1: a run refuses an input that it would write",
 };
 
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
