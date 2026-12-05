@@ -40,3 +40,32 @@ describe("the closed target control", () => {
     expect(onChange).toHaveBeenCalledWith(["en", "ko"]);
   });
 });
+
+describe("the open list", () => {
+  const at = (top: number) =>
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top, bottom: top + 32, left: 500, right: 700, width: 200, height: 32, x: 500, y: top, toJSON: () => ({}) });
+  const many = Array.from({ length: 13 }, (_, i) => ({ code: `x${i}`, name: `x${i}`, nativeName: `x${i}`, experimental: false }));
+  const open = (top: number, height: number) => {
+    const spy = at(top);
+    vi.stubGlobal("innerHeight", height);
+    render(<TargetChoice targets={many} value={["x0"]} onChange={() => undefined} label="字幕語言" testid="pick" />);
+    fireEvent.click(screen.getByTestId("pick"));
+    const style = screen.getByTestId("pick-list").style;
+    const placed = { top: style.top, bottom: style.bottom, maxHeight: style.maxHeight };
+    cleanup();
+    spy.mockRestore();
+    vi.unstubAllGlobals();
+    return placed;
+  };
+
+  it("opens below when thirteen languages fit there", () => {
+    const style = open(100, 720);
+    expect(style.top).toBe("136px");
+    expect(style.maxHeight).toBe("580px");
+  });
+
+  it("opens to the side with more room and scrolls inside the window when they fit on neither", () => {
+    expect(open(343, 600)).toEqual({ top: "", bottom: "261px", maxHeight: "335px" });
+    expect(open(150, 600)).toEqual({ top: "186px", bottom: "", maxHeight: "410px" });
+  });
+});

@@ -11,16 +11,25 @@ output characters to Japanese characters.
 
 The rules text is the home text with the lines that are about Taiwan Chinese replaced. The lines
 about the speech itself (fillers, the dropped subject, numbers, names in Latin letters) are shared.
+
+The nine languages after Korean are one row each of `_WIDE`. A translation of Japanese in a script
+written in words is about twice as wide as its cue was cut for, so their subtitles are cut into
+screens of two lines (`Screen`). Their length limits are the P25 proposal in
+`docs/p25/ja-multilang-evidence.md`, and all nine are experimental: no reader of any has judged
+them.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from backend.core.ja_terms import JA_TERMS, JaTerm
-from backend.core.languages import Density
-from backend.core.target_routes import OnFailure, SummaryNotes, TargetRoute
+from backend.core.languages import LANGUAGES, Density
+from backend.core.latin_words import other_language
+from backend.core.target_routes import OnFailure, Screen, SummaryNotes, TargetRoute
 from backend.core.zh_tw import japanese_only_chars
 
 HOME_RULES = """\
@@ -291,6 +300,324 @@ _KO_EXAMPLE = (
     '{"id": 9, "text": "PR을 2,000개 올렸습니다."}]}'
 )
 
+_LINE_COLUMNS = 42
+"""A line of a translation written in words. It is the length subtitle style guides commonly give
+for Latin and Cyrillic text, a little over the 40 columns of the Japanese cue."""
+_LATIN_IN_CYRILLIC = re.compile("[Ѐ-ӿ][a-z]|[a-z][Ѐ-ӿ]")
+_VIETNAMESE_MARKS = re.compile(
+    "[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.IGNORECASE
+)
+_MIN_PLAIN_WORDS = 5
+_COMPANY = (JaTerm("東洋テクニカ", "Toyo Corporation"),)
+"""A spelling of the company's name that the speech recognition writes and the default glossary
+does not list."""
+
+
+def _product_terms(branch: JaTerm, workflow: str) -> tuple[JaTerm, ...]:
+    """The product names, the Perforce words that keep their English, and the fixed word of the
+    language for a branch and a workflow."""
+    shelve, sparse, stream, _, _, changelist, _, _ = _PERFORCE
+    return (
+        *NAME_TERMS,
+        *_COMPANY,
+        shelve,
+        sparse,
+        stream,
+        changelist,
+        branch,
+        JaTerm("ワークフロー", workflow),
+    )
+
+
+def _branch(word: str, *avoid: str) -> JaTerm:
+    return JaTerm("ブランチ", word, ("(?i:industr)", *avoid))
+
+
+def _latin_problem(code: str) -> Callable[[str], str | None]:
+    name = LANGUAGES[code].name
+
+    def problem(text: str) -> str | None:
+        if found := _no_kana(text):
+            return found
+        if other := other_language(text, code):
+            return f"is written in {other}; translate it into {name}"
+        return None
+
+    return problem
+
+
+def _vietnamese_problem(text: str) -> str | None:
+    if found := _latin_problem("vi")(text):
+        return found
+    if len(_LOWERCASE_WORD.findall(text)) >= _MIN_PLAIN_WORDS and not _VIETNAMESE_MARKS.search(
+        text
+    ):
+        return "has no Vietnamese diacritics; write Vietnamese with every diacritic"
+    return None
+
+
+def _russian_problem(text: str) -> str | None:
+    if found := _no_kana(text):
+        return found
+    if _LATIN_IN_CYRILLIC.search(text):
+        return "has Latin letters inside a Russian word; write the whole word in Cyrillic"
+    return _english_tail(text)
+
+
+def _thai_problem(text: str) -> str | None:
+    return _no_kana(text) or _english_tail(text)
+
+
+@dataclass(frozen=True, slots=True)
+class _Wide:
+    """What differs between the targets written in words. `script` replaces the rule about Japanese
+    characters, `link` is the pair of linking phrases a translation must not add, `wording` the
+    rules of the language itself and `said` the two translations of the prompt's worked example."""
+
+    code: str
+    link: str
+    wording: str
+    said: tuple[str, str]
+    most_per_ja_char: float
+    branch: JaTerm
+    workflow: str
+    problem: Callable[[str], str | None]
+    script: str = ""
+    fonts: tuple[str, ...] = ()
+    point_limit: str = "35 words"
+    topic_limit: str = "12 words"
+
+
+def _latin_script(name: str) -> str:
+    return (
+        f"- Write {name} only. Never leave a kana or a kanji in the translation: a name that has "
+        f"no usual {name} spelling is written in Latin letters."
+    )
+
+
+def _own_script(name: str, script: str) -> str:
+    return (
+        f"- Write {name} in {script}. Never leave a kana or a kanji in the translation. Product, "
+        "company and person names stay in Latin letters."
+    )
+
+
+_KEEPS_NAMES = (
+    "- Translate every Japanese word except names, product names and technical terms that are "
+    "normally written in Latin letters. Do not leave Japanese words or kana in the <<NAME>>."
+)
+
+
+def _wide_route(row: _Wide) -> TargetRoute:
+    name = LANGUAGES[row.code].name
+    first, second = row.said
+    return TargetRoute(
+        rules=_rules(
+            row.script or _latin_script(name),
+            _names(name, _NAMES_LATIN),
+            row.link,
+            row.wording,
+        ),
+        leftover=_KEEPS_NAMES,
+        example=(
+            f'{{"translations": [{{"id": 7, "text": "{first}"}}, {{"id": 9, "text": "{second}"}}]}}'
+        ),
+        density=Density(row.most_per_ja_char, 8, 0.3),
+        problem=row.problem,
+        needs_script=_needs_script,
+        clean=_middle_dot,
+        terms=_product_terms(row.branch, row.workflow),
+        notes=SummaryNotes(
+            _ENGLISH_NOTES.file,
+            _swap(_ENGLISH_NOTES.rule, "field in English", f"field in {name}"),
+            row.point_limit,
+            row.topic_limit,
+        ),
+        on_failure=OnFailure.LEAVE_EMPTY,
+        experimental=True,
+        screen=Screen(_LINE_COLUMNS, row.fonts),
+    )
+
+
+def _spoken(name: str, address: str, terms: str) -> str:
+    return (
+        f"- Write natural spoken {name}. {address} Use the software terms {terms} and the term "
+        "table below when it names one."
+    )
+
+
+_WIDE = (
+    _Wide(
+        "es",
+        '"para resolver este problema" or "por eso"',
+        _spoken(
+            "Spanish",
+            "Address the listeners formally throughout, as usted or ustedes, never as tú or "
+            "vosotros.",
+            "Spanish-speaking engineers use (commit, pipeline, repositorio)",
+        ),
+        (
+            "[[7]]El mes pasado hice algo un poco [[8]]descabellado.",
+            "Envié 2.000 PR.",
+        ),
+        5.0,
+        _branch("rama"),
+        "flujo de trabajo",
+        _latin_problem("es"),
+    ),
+    _Wide(
+        "fr",
+        '"pour résoudre ce problème" or "donc"',
+        _spoken(
+            "French",
+            "Address the listeners as vous throughout, never as tu. Put a space before ?, !, : "
+            "and ;.",
+            "French engineers use (commit, pipeline, dépôt)",
+        ),
+        (
+            "[[7]]Le mois dernier, j'ai fait un truc un peu [[8]]fou.",
+            "J'ai soumis 2 000 PR.",
+        ),
+        5.8,
+        _branch("branche"),
+        "workflow",
+        _latin_problem("fr"),
+    ),
+    _Wide(
+        "de",
+        '"um dieses Problem zu lösen" or "deshalb"',
+        _spoken(
+            "German",
+            "Address the listeners as Sie throughout, never as du or ihr. A branch of Perforce "
+            "or Git is a Branch, never a Branche, which is an industry.",
+            "German engineers use (Commit, Pipeline, Repository)",
+        ),
+        (
+            "[[7]]Letzten Monat habe ich etwas ziemlich [[8]]Verrücktes gemacht.",
+            "Ich habe 2.000 PRs eingereicht.",
+        ),
+        5.1,
+        _branch("Branch", "Branche"),
+        "Workflow",
+        _latin_problem("de"),
+    ),
+    _Wide(
+        "pt",
+        '"para resolver esse problema" or "por isso"',
+        _spoken(
+            "Brazilian Portuguese",
+            "Address the listeners as você or vocês throughout, never as tu or vós.",
+            "Brazilian engineers use (commit, pipeline, repositório)",
+        ),
+        (
+            "[[7]]No mês passado, eu fiz uma coisa meio [[8]]absurda.",
+            "Enviei 2.000 PRs.",
+        ),
+        5.0,
+        _branch("branch"),
+        "fluxo de trabalho",
+        _latin_problem("pt"),
+    ),
+    _Wide(
+        "it",
+        '"per risolvere questo problema" or "quindi"',
+        _spoken(
+            "Italian",
+            "Address the listeners as voi throughout, never as tu or Lei.",
+            "Italian engineers use (commit, pipeline, repository)",
+        ),
+        (
+            "[[7]]Il mese scorso ho fatto una cosa un po' [[8]]assurda.",
+            "Ho inviato 2.000 PR.",
+        ),
+        4.9,
+        _branch("branch"),
+        "flusso di lavoro",
+        _latin_problem("it"),
+    ),
+    _Wide(
+        "ru",
+        '"чтобы решить эту проблему" or "поэтому"',
+        _spoken(
+            "Russian",
+            "Address the listeners as вы throughout, never as ты. Put the subject of a sentence "
+            "in the nominative: a Japanese topic marked with は is usually that subject, not a "
+            "genitive. Decline a term of the table as the sentence needs.",
+            "Russian engineers use (коммит, пайплайн, репозиторий)",
+        ),
+        (
+            "[[7]]В прошлом месяце я сделал нечто [[8]]безумное.",
+            "Я отправил 2000 PR.",
+        ),
+        4.7,
+        _branch("ветка"),
+        "рабочий процесс",
+        _russian_problem,
+        script=_own_script("Russian", "Cyrillic"),
+        fonts=("Arial",),
+    ),
+    _Wide(
+        "vi",
+        '"để giải quyết vấn đề này" or "vì vậy"',
+        _spoken(
+            "Vietnamese",
+            "Write every diacritic. Address the listeners as bạn or các bạn throughout. Write an "
+            "English term with exactly its English letters or translate it; never add or change "
+            "a letter of it.",
+            "Vietnamese engineers use (commit, pipeline, kho mã nguồn)",
+        ),
+        (
+            "[[7]]Tháng trước, tôi đã làm một việc hơi [[8]]khó tin.",
+            "Tôi đã gửi 2.000 PR.",
+        ),
+        4.5,
+        _branch("nhánh"),
+        "quy trình làm việc",
+        _vietnamese_problem,
+        fonts=("Arial", "Segoe UI", "Tahoma"),
+    ),
+    _Wide(
+        "th",
+        '"เพื่อแก้ปัญหานี้" or "ดังนั้น"',
+        _spoken(
+            "Thai",
+            "Keep one neutral register with no polite particles such as ครับ, ค่ะ or คะ. Never "
+            "add an apology, a thank-you or a courtesy phrase that the Japanese does not say. "
+            "Separate phrases with spaces.",
+            "Thai engineers use (commit, pipeline, repository)",
+        ),
+        (
+            "[[7]]เดือนที่แล้ว ฉันได้ทำสิ่งที่ค่อนข้าง[[8]]เหลือเชื่อ",
+            "ฉันส่ง PR ไป 2,000 รายการ",
+        ),
+        4.2,
+        _branch("branch"),
+        "เวิร์กโฟลว์",
+        _thai_problem,
+        script=_own_script("Thai", "Thai script"),
+        fonts=("Leelawadee UI", "Tahoma"),
+        point_limit="90 Thai characters",
+        topic_limit="30 Thai characters",
+    ),
+    _Wide(
+        "id",
+        '"untuk mengatasi masalah ini" or "oleh karena itu"',
+        _spoken(
+            "Indonesian",
+            "Address the listeners as Anda throughout, never as kamu.",
+            "Indonesian engineers use (commit, pipeline, repositori)",
+        ),
+        (
+            "[[7]]Bulan lalu, saya melakukan sesuatu yang agak [[8]]gila.",
+            "Saya mengirim 2.000 PR.",
+        ),
+        5.3,
+        _branch("branch"),
+        "alur kerja",
+        _latin_problem("id"),
+    ),
+)
+
 ROUTES = MappingProxyType(
     {
         "en": TargetRoute(
@@ -365,5 +692,6 @@ ROUTES = MappingProxyType(
             on_failure=OnFailure.ENGLISH_PIVOT,
             experimental=True,
         ),
+        **{row.code: _wide_route(row) for row in _WIDE},
     }
 )

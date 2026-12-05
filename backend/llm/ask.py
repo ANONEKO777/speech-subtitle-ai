@@ -78,11 +78,14 @@ def ask(
     retryable `LlmError` waits (`Retry-After` capped at `MAX_BACKOFF_S`) and asks again. A
     non-retryable one raises at once, as does a server that failed every attempt. Otherwise
     `RepliesRejected` says why the last answer failed. A rejected reply longer than `echo_limit`
-    characters is not sent back, only the reason, so a runaway reply cannot push the retry over
-    the context.
+    characters is not sent back, only the reason. A server that refuses a request carrying the
+    rejected reply (one that filled the context does not fit a second time) is asked again
+    without it.
     """
     attempts = retries + 1
     sent: list[Message] = list(messages)
+    echoed = False
+    """Whether `sent` carries a rejected reply back."""
     reason, text = "", ""
     said_why: Exception | None = None
     """What gave `reason`, so the error raised at the end carries its notice."""
@@ -93,7 +96,13 @@ def ask(
             text = chat(sent, 0.0 if attempt == 1 else RETRY_TEMPERATURE)
         except LlmError as exc:
             if not exc.retryable:
-                raise
+                if not echoed:
+                    raise
+                log.warning(
+                    "%s attempt %d refused with the reply sent back: %s", label, attempt, exc
+                )
+                sent, echoed = [*messages, sent[-1]], False
+                continue
             reason, said_why, server_error = str(exc), exc, exc
             log.warning("%s attempt %d failed: %s", label, attempt, reason)
             delay = min(2.0 ** (attempt - 1), 8.0)
