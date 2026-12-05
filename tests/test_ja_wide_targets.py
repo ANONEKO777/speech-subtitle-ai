@@ -569,7 +569,9 @@ class TestProject:
         save_edited_cues(folder, edited, get_language("fr"))
         assert len(parse_srt(read_text_file(folder / "fr.srt"), "zh")) == len(cues)
 
-    def test_the_api_exports_screens_and_serves_whole_cues(self, tmp_path: Path) -> None:
+    def test_the_api_serves_whole_cues_with_the_screens_of_its_exports(
+        self, tmp_path: Path
+    ) -> None:
         rig = QueueRig()
         app = create_app(AppConfig(tmp_path / "data", GUARD, rig.resolve))
         video = tmp_path / "talk.mp4"
@@ -581,10 +583,17 @@ class TestProject:
             run(video, folder, ja_settings(target_lang="fr", summary_en=False), fakes().ports())
             base = f"/api/projects/{pid}/subtitles?target_lang=fr"
             cues = client.get(f"{base}&format=json").json()["cues"]
-            screens = to_screens(
-                parse_subs(read_text_file(folder / "subs.fr.json")), Wrap.SPACES, FR
-            )
+            stored = parse_subs(read_text_file(folder / "subs.fr.json"))
+            screens = to_screens(stored, Wrap.SPACES, FR)
+            assert [c["zh"] for c in cues] == [c.zh for c in stored]
             assert len(cues) < len(screens)
+            assert [
+                (part["start_ms"], part["end_ms"], part["zh"])
+                for c in cues
+                for part in c["screens"]
+            ] == [(s.start_ms, s.end_ms, s.zh) for s in screens]
+            spoken = client.get(f"{base}&format=json&lang=en").json()["cues"]
+            assert not any("screens" in c for c in spoken)
             for fmt in ("srt", "vtt"):
                 for lang in ("zh", "bilingual"):
                     text = client.get(f"{base}&format={fmt}&lang={lang}").text
@@ -647,6 +656,31 @@ class TestProject:
             for a, b in zip(before, after, strict=True)
         ]
         assert changed == [["export"], [], []]
+
+    def test_the_api_leaves_the_line_breaks_of_a_thai_screen_to_the_window(
+        self, tmp_path: Path
+    ) -> None:
+        rig = QueueRig()
+        app = create_app(AppConfig(tmp_path / "data", GUARD, rig.resolve))
+        video = tmp_path / "talk.mp4"
+        video.write_bytes(b"x")
+        with open_client(app) as client:
+            pid = client.post("/api/projects", json={"video_path": str(video)}).json()["id"]
+            folder = app.state.projects.folder(pid)
+            run(
+                video,
+                folder,
+                ja_settings(target_lang="th", summary_en=False),
+                fakes(ThaiFakes).ports(),
+            )
+            base = f"/api/projects/{pid}/subtitles?target_lang=th"
+            cues = client.get(f"{base}&format=json").json()["cues"]
+            exported = client.get(f"{base}&format=srt&lang=zh").text
+        parts = [part["zh"] for c in cues for part in c["screens"]]
+        assert len(parts) > len(cues) and not any("\n" in text for text in parts)
+        blocks = exported.strip().split("\n\n")
+        assert len(blocks) == len(parts)
+        assert any(len(block.split("\n")) == 4 for block in blocks)
 
     def test_the_ass_files_of_a_thai_translation_name_its_font(self, tmp_path: Path) -> None:
         rig = QueueRig()

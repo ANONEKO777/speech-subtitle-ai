@@ -72,7 +72,7 @@ function panel(tab: Tab, editingId: number | null = null) {
   );
 }
 
-function player() {
+function player(shown: readonly Cue[] = cues) {
   const props: ComponentProps<typeof Player> = {
     backend: { port: 1, token: "t" },
     projectId: "p",
@@ -88,7 +88,7 @@ function player() {
     onAddTarget: () => undefined,
     addBlocked: null,
     failures: { failed: [2], english: [2] },
-    loaded: { cues, editedIds: [] },
+    loaded: { cues: shown, editedIds: [] },
     notice: null,
     playback: { positionS: 0, durationS: 3, offsetMs: 0 },
     hasPrevVideo: false,
@@ -153,5 +153,16 @@ describe("translated text carries its language", () => {
     expect(underVideoAt(0.5)).toEqual(["你好。", "zh-CN"]);
     expect(underVideoAt(1.5)).toEqual(["Thank you.", "en"]);
     expect(underVideoAt(2.5)).toEqual(["さようなら。", "ja"]);
+  });
+
+  it("shows under the video the screen of a long translation whose time it is, and the whole of it in the cue list", () => {
+    const screens = [
+      { startMs: 0, endMs: 600, zh: "The first screen" },
+      { startMs: 600, endMs: 1000, zh: "and the second" },
+    ];
+    player([{ id: 1, startMs: 0, endMs: 1000, src: "こんにちは。", lang: "ja", zh: "The first screen and the second", screens }]);
+    expect(underVideoAt(0.1)[0]).toBe("The first screen");
+    expect(underVideoAt(0.8)[0]).toBe("and the second");
+    expect(screen.getByTestId("cue-1").querySelector(".zh")?.textContent).toBe("The first screen and the second");
   });
 });

@@ -166,7 +166,7 @@ class ProjectStore:
             case "ass":
                 return render_ass(cues, get(code).wrap, screen)
             case "json":
-                return render_api_subs(cues)
+                return render_api_subs(cues, get(code).wrap, None if lang == "en" else screen)
 
     def summary(self, pid: str, lang: Lang | None = None) -> bytes:
         info = self.info(pid)

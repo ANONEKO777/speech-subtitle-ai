@@ -478,6 +478,21 @@ def _screen_starts(cue: Cue, screens: list[str]) -> list[int]:
     return [*starts, cue.end_ms]
 
 
+def _screens_of(cue: Cue, wrap: Wrap, limit: int) -> list[Cue]:
+    """The screens the translation of `cue` takes, each with its share of the cue's time and its
+    text on one line."""
+    text = " ".join(part.strip() for part in cue.zh.split("\n")).strip()
+    screens: list[str] | None = [text]
+    if text and not _is_screen(text, wrap, limit):
+        screens = _screen_texts(text, wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
+    screens = screens or [text]
+    times = itertools.pairwise(_screen_starts(cue, screens))
+    return [
+        replace(cue, start_ms=start, end_ms=end, zh=part)
+        for part, (start, end) in zip(screens, times, strict=True)
+    ]
+
+
 def to_screens(cues: Iterable[Cue], wrap: Wrap, screen: Screen | None) -> list[Cue]:
     """The cues as their translation goes on screen. Without a `screen` they are `cues` as they
     are. With one, each translation is broken into lines, and a cue that needs more than two is
@@ -487,21 +502,11 @@ def to_screens(cues: Iterable[Cue], wrap: Wrap, screen: Screen | None) -> list[C
     if screen is None:
         return list(cues)
     limit = screen.line_columns
-    shown: list[Cue] = []
-    for cue in cues:
-        text = " ".join(part.strip() for part in cue.zh.split("\n")).strip()
-        if not text:
-            shown.append(cue)
-            continue
-        screens: list[str] | None = [text]
-        if not _is_screen(text, wrap, limit):
-            screens = _screen_texts(text, wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
-        screens = screens or [text]
-        times = itertools.pairwise(_screen_starts(cue, screens))
-        shown.extend(
-            replace(cue, start_ms=start, end_ms=end, zh="\n".join(_screen_lines(part, wrap, limit)))
-            for part, (start, end) in zip(screens, times, strict=True)
-        )
+    shown = [
+        replace(part, zh="\n".join(_screen_lines(part.zh, wrap, limit)))
+        for cue in cues
+        for part in _screens_of(cue, wrap, limit)
+    ]
     return [replace(cue, id=number) for number, cue in enumerate(shown, start=1)]
 
 
@@ -719,16 +724,28 @@ def render_subs(cues: Iterable[Cue]) -> str:
     )
 
 
-def render_api_subs(cues: Iterable[Cue]) -> str:
+def render_api_subs(
+    cues: Iterable[Cue], wrap: Wrap = Wrap.CJK, screen: Screen | None = None
+) -> str:
     """The cue JSON the HTTP API answers with. A cue of another language than English also carries
     its source text under `en`, because the UI reads that key. Temporary alias: P24 moves the UI to
-    `src` and deletes it. The files on disk never have it."""
-    return _dump_json(
-        {
-            "schema_version": SUBS_SCHEMA_VERSION,
-            "cues": [{**_cue_json(cue), "en": cue.src} for cue in _check_unique_ids(list(cues))],
-        }
-    )
+    `src` and deletes it. The files on disk never have it. With a `screen`, each cue also lists the
+    screens its translation goes on, for the player. Their lines are broken as in the exported
+    files, except Thai: the window knows where Thai words end and `wrap_line` does not."""
+    entries: list[dict[str, object]] = []
+    for cue in _check_unique_ids(list(cues)):
+        entry = {**_cue_json(cue), "en": cue.src}
+        if screen:
+            parts = (
+                _screens_of(cue, wrap, screen.line_columns)
+                if wrap is Wrap.THAI
+                else to_screens([cue], wrap, screen)
+            )
+            entry["screens"] = [
+                {"start_ms": part.start_ms, "end_ms": part.end_ms, "zh": part.zh} for part in parts
+            ]
+        entries.append(entry)
+    return _dump_json({"schema_version": SUBS_SCHEMA_VERSION, "cues": entries})
 
 
 def parse_subs(text: str) -> list[Cue]:
