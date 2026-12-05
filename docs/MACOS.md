@@ -177,8 +177,9 @@ The window tells the backend where these folders are (`VST_BUNDLE_DIR`, `VST_FFM
 This makes `Video Subtitle Translator.app` and a `.dmg` disk image on your own Mac. Nothing here
 needs `sudo` or an Apple account.
 
-You only need this to change the app. A ready disk image comes from the **mac bundle** workflow of
-the repository (artifact `mac-app`).
+You only need this to change the app. A ready disk image is attached to each release that carries the
+Mac app, with a zip of the exact sources of the programs inside it. The **mac bundle** workflow of
+the repository also builds one on request (artifact `mac-app`).
 
 1. Do steps 1 to 3 of "Steps" above (command line tools, Homebrew, the code and `uv sync`). Then
    install what only the build needs:

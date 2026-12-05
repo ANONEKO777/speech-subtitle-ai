@@ -141,6 +141,10 @@ This project is developed and measured on one machine: Windows 11, an NVIDIA RTX
 - Disk for the runtimes and models: about 12 GB for the default profile, which also fetches a fallback speech engine, and about 8 GB for the 8 GB profile. Add room for project folders.
 - ffmpeg on `PATH`, or its folder in `VST_FFMPEG_DIR`.
 
+### Mac
+
+There is also a Mac build, for Apple silicon (M1 or later) with macOS 14 or later. A release attaches it as a `.dmg`. The app carries FFmpeg and `whisper-cli`, so you install no other program. It is signed ad hoc and not notarized by Apple, so macOS blocks the first start: open **System Settings**, then **Privacy & Security**, and select **Open Anyway**. It is built and tried on GitHub's macOS runners and has not yet been run on a person's own Mac. [docs/MACOS.md](docs/MACOS.md) says what is supported.
+
 ## Install and run from source
 
 **The app is not packaged yet.** There is no installer or download, so you build it yourself. These steps are for developers.

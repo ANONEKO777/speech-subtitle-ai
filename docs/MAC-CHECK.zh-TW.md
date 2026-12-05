@@ -5,9 +5,14 @@
 
 ## 1. 取得安裝檔
 
-1. 登入 GitHub，打開這個專案的 **Actions**，左側選 **mac bundle**。
-2. 點 **Run workflow**（分支選 `main`），等它跑完（約半小時）。
-3. 打開那次執行，在頁面下方 **Artifacts** 下載 `mac-app`，解壓縮得到 `.dmg`。
+1. 打開這個專案的 **Releases** 頁面，在要驗收的版本下方 **Assets** 下載
+   `Video-Subtitle-Translator_<版本>_aarch64.dmg`。草稿版本要先登入有權限的 GitHub 帳號才看得到。
+2. 要核對下載的檔案，在「終端機」執行 `shasum -a 256 <檔名>`，結果要和同一頁
+   `SHA256SUMS.txt` 裡那個檔案的那一行相同。
+
+還沒有任何發行版本、或要驗收還沒發行的分支時：打開 **Actions**，左側選 **mac bundle**，點
+**Run workflow**（選分支），等它跑完（約半小時），在那次執行頁面下方 **Artifacts** 下載
+`mac-app`，解壓縮得到 `.dmg`。
 
 ## 2. 安裝與第一次開啟
 

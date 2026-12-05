@@ -141,6 +141,10 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 - 執行環境與模型的磁碟空間：預設設定檔約 12 GB（會多下載一個備援語音引擎），8 GB 設定檔約 8 GB。另外要預留專案資料夾的空間。
 - `PATH` 裡要有 ffmpeg，或把它的資料夾設在 `VST_FFMPEG_DIR`。
 
+### Mac
+
+另外有 Mac 版，需要 Apple 晶片（M1 以後）與 macOS 14 以上。發行版本會附上 `.dmg`。App 內附 FFmpeg 與 `whisper-cli`，不需要另外安裝其他程式。App 只做了 ad hoc 簽章，沒有經過 Apple 公證，所以第一次開啟會被 macOS 擋下：打開「**系統設定**」的「**隱私權與安全性**」，按「**仍要打開**」。這個版本在 GitHub 的 macOS 機器上建置與試跑，還沒有在任何人自己的 Mac 上執行過。支援範圍見 [docs/MACOS.md](docs/MACOS.md)。
+
 ## 從原始碼安裝與執行
 
 **程式還沒有打包。** 目前沒有安裝程式，也沒有下載連結，必須自己建置。以下步驟寫給開發者。
