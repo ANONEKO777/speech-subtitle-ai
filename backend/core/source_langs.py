@@ -22,7 +22,7 @@ from backend.core.kana import romanize_katakana
 from backend.core.languages import LANGUAGES, Density, Language
 from backend.core.model import DEFAULT_SOURCE
 from backend.core.segmenter import CueRules
-from backend.core.target_routes import OnFailure, TargetRoute
+from backend.core.target_routes import OnFailure, Screen, TargetRoute
 from backend.core.zh_tw import (
     japanese_only_chars,
     taiwan_terms_from_japanese,
@@ -123,6 +123,8 @@ class SourceLanguage:
     """The text for the marks in the summary notes prompt, when the prompt has any."""
     on_failure: OnFailure = OnFailure.KEEP_SOURCE
     """What a cue gets when every attempt at it failed."""
+    screen: Screen | None = None
+    """How the translated subtitles go on screen, for a route that cuts them into screens."""
 
     @property
     def mixed(self) -> bool:
@@ -182,6 +184,7 @@ class SourceLanguage:
             needs_script=route.needs_script,
             summary_marks=MappingProxyType(route.notes.marks),
             on_failure=route.on_failure,
+            screen=route.screen,
         )
 
     def example(self, target: Language) -> str:

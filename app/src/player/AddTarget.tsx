@@ -16,6 +16,8 @@ interface Props {
 export function AddTarget({ targets, blocked, onAdd }: Props) {
   const { t, locale } = useT();
   const [open, setOpen] = useState(false);
+  /** How far the menu may reach below its button before the window ends. It scrolls beyond that. */
+  const [room, setRoom] = useState<number>();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -47,12 +49,16 @@ export function AddTarget({ targets, blocked, onAdd }: Props) {
         aria-expanded={open}
         disabled={blocked !== null}
         data-blocked={blocked !== null}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          const box = root.current?.getBoundingClientRect();
+          if (box) setRoom(window.innerHeight - box.bottom - 12);
+          setOpen((v) => !v);
+        }}
       >
         <Languages className="icon" aria-hidden />
       </button>
       {open && (
-        <div className="menu-list add-target-list" role="menu" data-testid="add-target-list">
+        <div className="menu-list add-target-list" role="menu" data-testid="add-target-list" style={{ maxHeight: room }}>
           <p className="menu-note">{t("player.addTargetNote")}</p>
           {targets.map((target) => (
             <button key={target.code} type="button" role="menuitem" data-testid={`add-target-${target.code}`} onClick={() => {

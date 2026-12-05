@@ -253,6 +253,21 @@ def test_non_retryable_llm_error_stops_at_once() -> None:
     assert len(llm.calls) == 1
 
 
+@pytest.mark.parametrize("retries", [3, 1])
+def test_a_runaway_reply_the_server_will_not_take_back_does_not_end_the_run(retries: int) -> None:
+    """A reply that filled the model's context no longer fits when the retry sends it back, and
+    llama-server answers 400. The cue is asked again without it, also when that was the last try."""
+
+    def script(n: int, m: Sequence[Message]) -> str | None:
+        if any(message["role"] == "assistant" for message in m):
+            raise LlmError("answered HTTP 400: the request exceeds the available context size")
+        return "la " * 5000 if n == 1 else None
+
+    llm = FakeLlm(script)
+    result = run_all(make_cues(3), llm, max_retries=retries)
+    assert all(c.zh for c in result)
+
+
 def test_retryable_llm_error_backs_off_then_succeeds() -> None:
     delays: list[float] = []
 
