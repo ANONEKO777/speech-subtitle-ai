@@ -310,7 +310,7 @@ def test_the_prompts_of_a_chinese_video_are_filled(target: str) -> None:
     assert "Mandarin" in notes and "<<" not in notes
 
 
-@pytest.mark.parametrize("said", ["我們使用虛幻引擎做遊戲", "我们使用虚幻引擎做游戏"])
+@pytest.mark.parametrize("said", ["這座橋的模型用虛幻引擎算圖", "这座桥的模型用虚幻引擎算图"])
 @pytest.mark.parametrize("target", ["en", "ja"])
 def test_a_name_chinese_spells_its_own_way_is_given_to_the_model(said: str, target: str) -> None:
     lang = get(target)
@@ -569,3 +569,43 @@ def test_a_degraded_note_is_still_degraded_when_the_summary_resumes() -> None:
         )
         assert doc.result.degraded
         parts = summarize.parse_parts(summarize.render_parts(parts))
+
+
+def test_a_short_note_in_kanji_stays_with_the_notes_that_are_kept() -> None:
+    quoting = "話し手はアルバム『你好嗎我的朋友』を紹介しました。"
+    reply = {
+        "topic": JA_WRITTEN,
+        "points": [{"at": "00:00", "text": "新作発売"}, {"at": "00:02", "text": quoting}],
+    }
+    lines = [summarize.Line(0, 2000, "新的專輯"), summarize.Line(2000, 4000, "今天介紹")]
+
+    def chat(messages: Sequence[Message], temperature: float) -> str:
+        if messages[1]["content"].startswith("Part "):
+            return json.dumps(reply)
+        return note_chat(quoting, JA_WRITTEN)(messages, temperature)
+
+    doc = summarize.run(lines, chat, "ja", source=ZH.toward(JA))
+    assert doc.result.degraded and not doc.gaps
+
+
+@pytest.mark.parametrize(("source", "sent_back"), [(ZH, False), (JAPANESE_SOURCE, True)])
+def test_a_long_rejected_reply_is_not_sent_back_for_a_chinese_talk(
+    source: Any, sent_back: bool
+) -> None:
+    runaway = '{"translations": [{"id": 1, "text": "' + "ララ" * 1000
+    asked: list[list[Message]] = []
+
+    def chat(messages: Sequence[Message], temperature: float) -> str:
+        asked.append(list(messages))
+        return runaway
+
+    cues = [Cue(1, 0, 4000, "今天介紹一張新的專輯", lang=source.code)]
+    translate.run(
+        cues,
+        chat,
+        keep_english=True,
+        lang=get("en"),
+        max_retries=1,
+        source=source,
+    )
+    assert any(message["content"] == runaway for message in asked[1]) is sent_back
