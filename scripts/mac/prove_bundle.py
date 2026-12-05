@@ -90,7 +90,7 @@ FONT_SAMPLES = {
     "it": ("en", "A font test.", "it", "Perché è così? Città, più, però, lunedì. ÀÈÌÒÙ"),
     "id": ("en", "A font test.", "id", "Ini adalah uji coba takarir bahasa Indonesia."),
     "en": ("en", "A font test.", "en", "A plain English line: “quotes” – done…"),
-    # Arial has no kanji, so libass has to find another font for the two in this English line.
+    # Arial has no kanji, so the app keeps this English line in Heiti TC, which has them.
     "en-kanji": ("ja", "東京に着きました。", "en", "We reached 東京 at noon."),
 }
 # The samples whose every line is in Arial and in letters Arial has.
