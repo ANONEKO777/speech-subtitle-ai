@@ -90,12 +90,12 @@ def _joined(lines: list[str]) -> list[str]:
 
 
 def _commands(lines: list[str]) -> list[str]:
-    parts = (part for line in _joined(lines) for part in re.split(r";|&&|\|\|?|\$\(", line))
+    parts = (part for line in _joined(lines) for part in re.split(r";|&&?|\|\|?|\$\(|<\(|`", line))
     return [part.strip() for part in parts if part.strip()]
 
 
 RELEASE_CREATE = r"gh release create "
-API_READ = r"gh api(?=\s)(?!.*\s(-[a-zA-Z]*[XfF]|--method|--field|--raw-field|--input))"
+API_READ = r"""gh api(?=\s)(?!.*\s["']?(-[a-zA-Z]*[XfF]|--method|--field|--raw-field|--input))"""
 ALLOWED_GH = f"{RELEASE_CREATE}|{API_READ}"
 
 
@@ -139,6 +139,11 @@ WRITES = [
     f"{NEXT_LINE}gh api --method=PATCH {RELEASE_URL}",
     f'{NEXT_LINE}FIELD="$A=$B"; gh api -F "$FIELD" {RELEASE_URL}',
     f"{NEXT_LINE}gh api {RELEASE_URL} --jq '.id | tostring' -X DELETE",
+    f'{NEXT_LINE}gh api "-X" DELETE {RELEASE_URL}',
+    f"{NEXT_LINE}gh api '--method=PATCH' {RELEASE_URL}",
+    ' & gh release delete "$TAG" --yes',
+    ' --target "`gh release delete $TAG --yes`"',
+    ' < <(gh release delete "$TAG" --yes)',
 ]
 
 
