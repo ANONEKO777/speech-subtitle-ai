@@ -100,7 +100,7 @@ export function reduceWizard(state: WizardState, event: WizardEvent): WizardStat
   switch (state.step) {
     case "detect":
     case "detect-failed":
-      if (event.type === "loaded") return { step: "choose", view: event.view, selected: event.view.recommended.id };
+      if (event.type === "loaded") return { step: "choose", view: event.view, selected: event.view.active.id };
       if (event.type === "loadFailed") return { step: "detect-failed", error: event.error };
       return state;
     case "choose":

@@ -20,6 +20,7 @@ export const notices = {
   "notice.download.locked": "{path} 正被其他程式鎖定。請關閉占用它的程式（例如正在執行的語音辨識或 LLM 伺服器、命令列視窗，或開著那個資料夾的檔案總管視窗），然後再試一次。",
   "notice.download.lockedMoving": "{path}（要移到 {target}）正被其他程式鎖定。請關閉占用它的程式（例如正在執行的語音辨識或 LLM 伺服器、命令列視窗，或開著那個資料夾的檔案總管視窗），然後再試一次。",
   "notice.download.lockedUnknown": "執行檔或模型的某個檔案或資料夾正被其他程式鎖定。請關閉占用它的程式（例如正在執行的語音辨識或 LLM 伺服器、命令列視窗，或開著那個資料夾的檔案總管視窗），然後再試一次。",
+  "notice.download.unpackHeld": "Windows 在 {seconds} 秒內一直不讓解壓縮好的程式移到 {target}，因為還有其他程式（例如防毒軟體）開著其中的新檔案。請等一分鐘再下載一次。已下載的檔案會保留，不會重新下載。如果仍然失敗，請重新開機後再下載一次。",
   "notice.download.missingLinkTarget": "壓縮檔裡有連結指向不存在的檔案：{name}",
   "notice.download.noEntryPoint": "壓縮檔裡沒有 {file}",
   "notice.download.noSpace": "{folder} 的磁碟空間不足：還需要 {needed}，目前只剩 {free}。",

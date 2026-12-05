@@ -10,7 +10,6 @@ const backend = { port: 1, token: "t" };
 type Status = { kind: "starting" } | { kind: "ready"; backend: typeof backend } | { kind: "failed"; error: unknown };
 
 const mocks = vi.hoisted(() => ({
-  models: [] as { kind: string; state: string }[],
   setStatus: (_: unknown) => undefined as void,
   setJobs: (_: readonly unknown[]) => undefined as void,
   selfTest: null as { resolve: (v: null) => void } | null,
@@ -48,7 +47,7 @@ vi.mock("./manage/api", async (orig) => {
   const job = (id: string) => ({ id, assetId: `asset-${id}`, state: "downloading", bytesDone: 1, bytesTotal: 2, speedBps: 1, resumedFrom: 0, retries: 0, note: null, failure: null });
   return {
     ...(await orig<typeof import("./manage/api")>()),
-    fetchModelStates: () => Promise.resolve(mocks.models),
+    fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing: windowsView().profiles[0]!.missing, downloadBytes: 1 }),
     fetchProfile: () => Promise.resolve(windowsView()),
     fetchLicenses: () => Promise.resolve([]),
     chooseProfile: () => Promise.resolve({}),
@@ -71,7 +70,6 @@ const done = (id: string): DownloadJob => ({ id, assetId: `asset-${id}`, state: 
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(UPDATES_KEY, JSON.stringify({ checkAtStart: true, lastCheckAt: Date.now(), found: { state: "available", current: "0.1.0", version: "0.2.0", notes: null } }));
-  mocks.models = [];
   mocks.selfTest = null;
   vi.stubGlobal(
     "fetch",

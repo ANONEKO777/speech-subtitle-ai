@@ -23,6 +23,7 @@ export const notices = {
   "notice.download.locked": "{path} is locked by another program. Close the program that holds it, such as a running transcription or LLM server, a command window or a File Explorer window open in that folder, then try again.",
   "notice.download.lockedMoving": "{path} (while moving it to {target}) is locked by another program. Close the program that holds it, such as a running transcription or LLM server, a command window or a File Explorer window open in that folder, then try again.",
   "notice.download.lockedUnknown": "a file or folder of the runtime or model is locked by another program. Close the program that holds it, such as a running transcription or LLM server, a command window or a File Explorer window open in that folder, then try again.",
+  "notice.download.unpackHeld": "Windows would not move the unpacked program to {target} for {seconds} seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more.",
   "notice.download.missingLinkTarget": "link to a missing file: {name}",
   "notice.download.noEntryPoint": "archive does not contain {file}",
   "notice.download.noSpace": "Not enough free disk space on {folder}: need {needed} more, {free} is free.",

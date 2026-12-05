@@ -49,7 +49,8 @@ export interface Inventory {
   readonly assets: readonly Asset[];
 }
 
-export type JobState = "queued" | "downloading" | "verifying" | "extracting" | "done" | "failed" | "cancelled";
+/** `held`: unpacking waits for another program to let go of the unpacked files. */
+export type JobState = "queued" | "downloading" | "verifying" | "extracting" | "held" | "done" | "failed" | "cancelled";
 
 export interface JobFailure {
   readonly kind: string;
@@ -87,6 +88,13 @@ export interface MissingAsset {
   readonly sizeBytes: number;
   /** Built on this machine by a script, so there is nothing to download (`sizeBytes` is 0). */
   readonly localBuild: boolean;
+}
+
+/** What the active profile still lacks to run a job with the saved settings. Nothing missing means set up. */
+export interface Setup {
+  readonly profile: ProfileId;
+  readonly missing: readonly MissingAsset[];
+  readonly downloadBytes: number;
 }
 
 export interface ProfileOption {

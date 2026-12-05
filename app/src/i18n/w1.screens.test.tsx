@@ -81,7 +81,7 @@ vi.mock("../manage/api", async (orig) => ({
   fetchLicenses: () => Promise.resolve(mocks.licenses),
   openUrl: () => Promise.resolve(),
   fetchDownloads: () => Promise.resolve([]),
-  fetchModelStates: () => (mocks.checking ? new Promise(() => undefined) : Promise.resolve([])),
+  fetchSetup: () => (mocks.checking ? new Promise(() => undefined) : Promise.resolve({ profile: "gpu-24gb", missing: [], downloadBytes: 0 })),
   saveUiLanguage: () => Promise.resolve(),
 }));
 vi.mock("../settings/update", async (orig) => {

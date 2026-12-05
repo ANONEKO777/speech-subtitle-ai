@@ -7,7 +7,7 @@ import storageProblem from "./i18n/notices.f1.fixture.json";
 
 const backend = { port: 1, token: "t" };
 let batch: Batch = EMPTY_BATCH;
-let models: { kind: string; state: string }[] = [];
+let missing: unknown[] = [];
 let problems: unknown[] = [];
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
@@ -26,7 +26,7 @@ vi.mock("./api/backend", () => ({
 }));
 vi.mock("./batch/useBatch", () => ({ useBatch: () => batch }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
-vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchModelStates: () => Promise.resolve(models) }));
+vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing, downloadBytes: 0 }) }));
 vi.mock("./summary/useSummary", () => ({ useSummary: () => null }));
 import { App } from "./App";
 
@@ -77,7 +77,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   batch = EMPTY_BATCH;
-  models = [];
+  missing = [];
   problems = [];
   vi.stubGlobal(
     "fetch",
@@ -134,7 +134,10 @@ describe("a file of the data folder that was set aside at the start", () => {
     ["the main window", true],
     ["the first-run wizard", false],
   ])("is said in %s, in the language of the window, until the person dismisses it", async (_where, skipped) => {
-    if (!skipped) localStorage.removeItem("vst.wizard.skipped");
+    if (!skipped) {
+      localStorage.removeItem("vst.wizard.skipped");
+      missing = [{ id: "whisper-large-v3-turbo", type: "model", sizeBytes: 1, localBuild: false }];
+    }
     problems = [reported];
     render(<App />);
 
@@ -195,10 +198,6 @@ describe("adding a subtitle language to the open project", () => {
 
 describe("a window whose storage throws", () => {
   it("still opens, plays a project and changes the volume", async () => {
-    models = [
-      { kind: "asr", state: "installed" },
-      { kind: "llm", state: "installed" },
-    ];
     const blocked = () => {
       throw new DOMException("The operation is insecure.", "SecurityError");
     };

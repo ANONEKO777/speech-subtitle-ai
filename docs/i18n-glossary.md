@@ -248,3 +248,10 @@ Here the English came first and `zh-TW` is new text.
 | later (until the next start) | 稍後 | 稍后 | 後で | Later |  |
 | skip this version | 略過此版本 | 跳过此版本 | このバージョンをスキップ | Skip this version | Skips that one version only. |
 | what's new (release notes) | 更新內容 | 更新内容 | 更新内容 | What's new | The notes are data from `latest.json` and are not translated. |
+
+## F3 (a setup that did not finish)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| a setup that did not finish | 尚未完成設定 | 尚未完成设置 | セットアップが終わっていません | Setup is not finished | The home screen's card. It lists the missing items with the words of the hardware page. |
+| waiting to move the files | 等待移入檔案 | 等待移动文件 | ファイルの移動を待機中 | Waiting to move the files | A download whose unpacked files another program still reads. |

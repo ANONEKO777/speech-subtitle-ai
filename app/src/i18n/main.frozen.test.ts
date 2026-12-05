@@ -33,6 +33,11 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
     "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
+    "setup.title": "F3: new, the home screen's card for a setup that did not finish",
+    "setup.hint": "F3: new, as above",
+    "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
+    "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
+    "download.heldHint": "F3: new, as above",
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
@@ -49,6 +54,11 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.switch.lowVram": "P68: the profile's name is in quotes",
     "notice.switch.noGpu": "P68: the profile's name is in quotes",
     "notice.switch.unknownMemory": "P68: the profile's name is in quotes",
+    "setup.title": "F3: new, the home screen's card for a setup that did not finish",
+    "setup.hint": "F3: new, as above",
+    "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
+    "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
+    "download.heldHint": "F3: new, as above",
   },
 };
 

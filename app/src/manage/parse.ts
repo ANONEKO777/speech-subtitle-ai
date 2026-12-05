@@ -18,6 +18,7 @@ import type {
   ProfileView,
   SelfTest,
   SettingsView,
+  Setup,
   StageResult,
   UpdateItem,
   UpdateReport,
@@ -43,7 +44,7 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], what: string): T
 
 const STATES = ["not_installed", "partial", "installing", "installed"] as const;
 const SHA = ["verified", "unchecked", "corrupt", "not_installed"] as const;
-const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "done", "failed", "cancelled"];
+const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "held", "done", "failed", "cancelled"];
 const SOURCES: readonly LlmSource[] = ["builtin", "ollama", "cloud"];
 
 export function parseAsset(raw: unknown): Asset {
@@ -116,6 +117,11 @@ const missing = (raw: unknown): MissingAsset => {
   const o = rec(raw);
   return { id: str(o, "id"), type: str(o, "type"), sizeBytes: num(o, "size_bytes"), localBuild: bool(o, "local_build") };
 };
+
+export function parseSetup(raw: unknown): Setup {
+  const o = rec(raw);
+  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
+}
 
 function parseOption(raw: unknown): ProfileOption {
   const o = rec(raw);
