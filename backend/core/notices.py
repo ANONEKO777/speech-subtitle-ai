@@ -439,6 +439,15 @@ LOCKED_WHILE_MOVING = _template(
 LOCKED_SOMEWHERE = _template(
     "download.lockedUnknown", "a file or folder of the runtime or model" + _IS_LOCKED
 )
+UNPACK_HELD = _template(
+    "download.unpackHeld",
+    "Windows would not move the unpacked program to {target} for {seconds} seconds, because "
+    "another program, such as a virus scanner, still had one of the new files open. Wait a "
+    "minute, then download it again. The downloaded file is kept, so it is not fetched twice. "
+    "If it fails again, restart the computer and download it once more.",
+    target="text",
+    seconds="text",
+)
 DISK_WRITE_FAILED = _template("download.writeFailed", "disk write failed: {error}", error="text")
 DOWNLOAD_INTERRUPTED = _template(
     "download.interrupted",

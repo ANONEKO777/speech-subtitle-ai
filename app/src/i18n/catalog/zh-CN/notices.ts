@@ -21,6 +21,7 @@ export const notices = {
   "notice.download.locked": "{path} 被其他程序锁定。请关闭占用它的程序（例如正在运行的语音识别或 LLM 服务器、命令行窗口，或打开着该文件夹的文件资源管理器窗口），然后重试。",
   "notice.download.lockedMoving": "{path}（要移动到 {target}）被其他程序锁定。请关闭占用它的程序（例如正在运行的语音识别或 LLM 服务器、命令行窗口，或打开着该文件夹的文件资源管理器窗口），然后重试。",
   "notice.download.lockedUnknown": "可执行文件或模型的某个文件或文件夹被其他程序锁定。请关闭占用它的程序（例如正在运行的语音识别或 LLM 服务器、命令行窗口，或打开着该文件夹的文件资源管理器窗口），然后重试。",
+  "notice.download.unpackHeld": "在 {seconds} 秒内，Windows 一直不允许把解压好的程序移动到 {target}，因为还有其他程序（例如杀毒软件）打开着其中的新文件。请等一分钟再下载一次。已下载的文件会保留，不会重新下载。如果仍然失败，请重启电脑后再下载一次。",
   "notice.download.missingLinkTarget": "压缩包中有链接指向不存在的文件：{name}",
   "notice.download.noEntryPoint": "压缩包中没有 {file}",
   "notice.download.noSpace": "{folder} 的磁盘空间不足：还需要 {needed}，目前仅剩 {free}。",

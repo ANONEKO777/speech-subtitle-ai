@@ -745,10 +745,40 @@ def recover_swap(folder: Path, entry_point: str | None) -> bool:
         return True
 
 
-def _swap_folder(staging: Path, folder: Path) -> None:
-    """Put `staging` at `folder`. An existing folder is set aside first and put back if the
-    swap fails, so a failed replace leaves the old files as they were. A kill between the two
-    renames is settled by `recover_swap`."""
+UNPACKED_HOLD_LIMIT_S = 30.0
+"""How long the move of a freshly unpacked folder into place is tried again."""
+
+
+def _swap_folder(staging: Path, folder: Path, job: Job) -> None:
+    """Put `staging` at `folder`, waiting while Windows refuses to move the new files.
+
+    It refuses while any file inside is open, and a virus scanner reads program files just after
+    they are written. No program of ours holds them then, and the filesystem may name nobody, so
+    all that can be done is to try again for a while. A refusal to set aside the installed folder
+    is not waited out: a program is using it, and the person has to close it."""
+    began = time.monotonic()
+    pause = 0.05
+    while True:
+        try:
+            return _swap_once(staging, folder)
+        except OSError as exc:
+            held = getattr(exc, "winerror", None) in _LOCKED_WINERRORS
+            if not held or exc.filename != str(staging):
+                raise
+            waited = time.monotonic() - began
+            if waited >= UNPACKED_HOLD_LIMIT_S:
+                log.warning("unpacked folder still held after %.1f s: %r", waited, exc)
+                said = notices.UNPACK_HELD(target=str(folder), seconds=str(round(waited)))
+                raise _failed(FailureKind.IO, said) from exc
+        job.cancel.wait(pause)
+        job.raise_if_cancelled()
+        pause = min(pause * 2, 1.0)
+
+
+def _swap_once(staging: Path, folder: Path) -> None:
+    """One try at the swap. An existing folder is set aside first and put back if the swap
+    fails, so a failed replace leaves the old files as they were. A kill between the two renames
+    is settled by `recover_swap`."""
     old = old_of(folder)
     with _swap_lock:
         if not folder.exists():
@@ -778,7 +808,7 @@ def unpack(plan: Plan, job: Job) -> None:
         if plan.entry_point and not (staging / plan.entry_point).is_file():
             lacking = notices.ARCHIVE_LACKS_PROGRAM(file=plan.entry_point)
             raise _failed(FailureKind.ARCHIVE, lacking)
-        _swap_folder(staging, folder)
+        _swap_folder(staging, folder, job)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise

@@ -234,6 +234,13 @@
     "english": "server refused the resume range, restarting",
     "params": {}
   },
+  "download.unpackHeld": {
+    "english": "Windows would not move the unpacked program to {target} for {seconds} seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more.",
+    "params": {
+      "target": "text",
+      "seconds": "text"
+    }
+  },
   "download.unsafeLink": {
     "english": "unsafe link in archive: {name} -> {target}",
     "params": {
