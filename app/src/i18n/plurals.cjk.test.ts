@@ -37,6 +37,15 @@ const AT_ONE: Record<PluralBase, Pin> = {
   },
 };
 
+describe("zh-TW plurals", () => {
+  const catalog = CATALOGS["zh-TW"] as Readonly<Record<string, string>>;
+
+  it.each(Object.keys(AT_ONE))("%s.one says the same as .other, since .one is never shown", (base) => {
+    expect(new Intl.PluralRules("zh-TW").select(1)).toBe("other");
+    expect(catalog[`${base}.one`]).toBe(catalog[`${base}.other`]);
+  });
+});
+
 const say = plural as (locale: Locale, base: PluralBase, n: number, args: typeof ARGS) => string;
 const LOCALES: readonly Locale[] = ["zh-CN", "ja"];
 
