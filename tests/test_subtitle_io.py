@@ -14,9 +14,9 @@ import pytest
 
 from backend.core import model
 from backend.core.languages import Wrap
+from backend.core.line_breaks import ASS_ZH_LINE_COLUMNS, wrap_line
 from backend.core.model import Cue, FormatError, Project, Segment, Step, StepState, StepStatus, Word
 from backend.core.subtitle_io import (
-    ASS_ZH_LINE_COLUMNS,
     parse_ass,
     parse_project,
     parse_srt,
@@ -28,7 +28,6 @@ from backend.core.subtitle_io import (
     render_srt,
     render_subs,
     render_vtt,
-    wrap_line,
     write_text_file,
 )
 

@@ -25,6 +25,7 @@ from typing import Literal
 from backend.core import process_guard
 from backend.core.audio import AudioError, find_tool
 from backend.core.languages import Wrap
+from backend.core.line_breaks import to_screens
 from backend.core.model import Cue
 from backend.core.notices import (
     NO_H264_MACOS,
@@ -39,7 +40,7 @@ from backend.core.notices import (
     notices_of,
 )
 from backend.core.playback import shift_cues
-from backend.core.subtitle_io import BurnMode, render_burn_ass, to_screens, write_text_file
+from backend.core.subtitle_io import BurnMode, render_burn_ass, write_text_file
 from backend.core.target_routes import Screen
 
 CRF = 20

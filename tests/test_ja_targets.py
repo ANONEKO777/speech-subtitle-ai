@@ -385,7 +385,7 @@ class TestLength:
         assert "shorter" in refused(code, {"en": "Yes.", "zh-CN": "是。", "ko": "네."}[code], text)
 
     def test_a_long_english_cue_wraps_with_the_existing_renderer(self) -> None:
-        from backend.core.subtitle_io import ASS_ZH_LINE_COLUMNS, wrap_line
+        from backend.core.line_breaks import ASS_ZH_LINE_COLUMNS, wrap_line
 
         cue = "So last month I created a branch in Perforce and shelved my changes to share them"
         lines = wrap_line(cue, EN.wrap)
