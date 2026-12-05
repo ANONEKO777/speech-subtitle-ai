@@ -13,8 +13,9 @@ installs nothing else. Homebrew, CMake and the rest are needed only to run from 
 
 - A Mac with Apple silicon (M1 or later). An Intel Mac and Linux are not supported: the program
   stops at start with one sentence that says so.
-- macOS 13.3 or later: `whisper-cli` calls a function of Apple's Accelerate library that macOS has
-  from 13.3. That the prebuilt llama.cpp and CrispASR archives run there is assumed (not checked).
+- macOS 14.0 or later: the NumPy modules and ONNX Runtime packed with the backend say that they
+  need it. The programs the app downloads, llama.cpp and CrispASR, are checked on the runner not to
+  ask for more. Nothing has been run on macOS 14 itself.
 - The default profile for a Mac with 32 GB or more of memory is `metal-32gb`: the speech model
   and the translation model run **one after the other**, never together. A second profile,
   `metal-32gb-parallel`, runs both at once. Nothing selects it for you; choose it on the profile
@@ -69,18 +70,17 @@ compiled. The notices are in `installer/THIRD_PARTY-macos.md`, which the app car
 `THIRD_PARTY.md`. The exact sources are kept as the `mac-corresponding-source` artifact of the
 build, and a release that carries the Mac app has to offer them too.
 
-`whisper-cli` is built with ggml's BLAS part, which calls `cblas_sgemm` of macOS 13.3 without asking
-which macOS it runs on, so the app does not accept an older one. Building without that part would
-keep 13.0, but on a `macos-15` runner the same speech then took about 40% longer on the processor.
-`scripts/mac/check_bundle.py` fails when a bundled program imports a symbol weakly (a macOS without
-it leaves it empty) and the name is not on its short list of imports whose use is guarded by a
-version test. No GitHub runner has macOS 13, so nothing has run the programs there.
+`scripts/mac/check_bundle.py` fails when any program or library in the app says it needs a newer
+macOS than the app declares. It also fails when `ffmpeg`, `ffprobe` or `whisper-cli` imports a
+symbol weakly (a macOS without it leaves it empty) and the name is not on its short list of imports
+whose use is guarded by a version test.
 
 Burned subtitles use fonts that ship with macOS: Heiti TC for Traditional Chinese, Heiti SC for
 Simplified Chinese, Hiragino Sans for Japanese, Apple SD Gothic Neo for Korean, and Arial for
 English, the other languages in Latin letters and Russian. A translation in Latin letters with a
-character Arial lacks, such as a name in kanji, burns in Heiti TC as a whole: on the runner libass
-found no font to fall back to from Arial for kanji. An English line of the spoken language is in
+character Arial lacks, such as a name in kanji or the wide space of Japanese text, burns in Heiti TC
+as a whole: on the runner libass found no font to fall back to from Arial for kanji. So does a
+Russian translation with such a space. An English line of the spoken language is in
 Arial even with kanji in it, which would then not be drawn (inferred, not changed here). PingFang
 is not used. On macOS 15 it exists only in a format that the subtitle renderer (libass) cannot open,
 and Chinese then burns as empty boxes without any error.
@@ -217,7 +217,7 @@ trust this app.
 - **macOS 15 (Sequoia) and later.** Open the app once (double-click). A window says the app cannot be
   checked. Click **Done**. Then open **System Settings**, **Privacy & Security**, scroll down to the
   line that names the app and click **Open Anyway**, enter your Mac password, and click **Open**.
-- **macOS 14 (Sonoma) and earlier.** In Finder, right-click (or Control-click) the app and choose
+- **macOS 14 (Sonoma).** In Finder, right-click (or Control-click) the app and choose
   **Open**, then click **Open** in the window that appears. A plain double-click does not offer that
   button.
 - **If neither shows a button**, remove the "downloaded from the Internet" mark in Terminal and open
@@ -287,10 +287,12 @@ with 7 GB of memory), removes Homebrew's FFmpeg, and uses the app copied out of 
 (`scripts/mac/prove_bundle.py`; the report and pictures are the `mac-proof` artifact). It checks
 that:
 
-- `codesign --verify --deep --strict` accepts the app, the programs inside it (`ffmpeg`,
-  `ffprobe`, `whisper-cli`) are arm64, load only libraries that macOS has and import nothing weakly
-  beyond the listed guarded names, FFmpeg reports the LGPL, and the app's notices name every
-  library packed beside the backend;
+- `codesign --verify --deep --strict` accepts the app, no program or library in it asks for a newer
+  macOS than 14.0, the programs inside it (`ffmpeg`, `ffprobe`, `whisper-cli`) are arm64, load only
+  libraries that macOS has and import nothing weakly beyond the listed guarded names, FFmpeg reports
+  the LGPL, and the app's notices name every library packed beside the backend;
+- the app downloads the llama.cpp and CrispASR runtimes, and no program or library in them asks for
+  a newer macOS than 14.0 (they are not started);
 - the packed backend lists the bundled `whisper-cli` as installed and downloads the speech models;
 - a job with the default settings transcribes synthetic English speech and goes as far as the
   summary;

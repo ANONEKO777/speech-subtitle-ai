@@ -5,12 +5,12 @@ with them. Nothing is compiled here: that happens on a macOS runner."""
 from __future__ import annotations
 
 import json
-import struct
 import sys
 from os import linesep
 from pathlib import Path
 
 import pytest
+from macho_support import ARM64, X86_64, mach_o, universal
 
 from backend.manager import registry as registry_module
 from backend.manager.platforms import MACOS_ARM64
@@ -219,39 +219,6 @@ def test_a_library_a_mac_does_not_come_with_is_named() -> None:
     ]
 
 
-ARM64, X86_64 = 0x0100000C, 0x01000007
-
-
-def packed(version: str) -> int:
-    major, minor, patch = (*map(int, version.split(".")), 0)[:3]
-    return major << 16 | minor << 8 | patch
-
-
-def mach_o(minos: str | None, *, cpu: int = ARM64, old_command: bool = False) -> bytes:
-    """A Mach-O file of load commands only: the one that says the oldest macOS, in the form of a
-    new or an old linker, and one that says something else."""
-    uuid = struct.pack("<II16x", 0x1B, 24)
-    commands = [uuid]
-    if minos is not None:
-        commands.append(
-            struct.pack("<IIII", 0x24, 16, packed(minos), packed("15.5"))
-            if old_command
-            else struct.pack("<IIIIII", 0x32, 24, 1, packed(minos), packed("15.5"), 0)
-        )
-    body = b"".join(commands)
-    header = struct.pack("<IIIIIIII", 0xFEEDFACF, cpu, 0, 6, len(commands), len(body), 0, 0)
-    return header + body
-
-
-def universal(*slices: tuple[int, bytes]) -> bytes:
-    table, body, offset = b"", b"", 4096
-    for cpu, data in slices:
-        table += struct.pack(">IIIII", cpu, 0, offset, len(data), 12)
-        body += data.ljust(4096, b"\0")
-        offset += 4096
-    return (struct.pack(">II", 0xCAFEBABE, len(slices)) + table).ljust(4096, b"\0") + body
-
-
 @pytest.mark.parametrize(
     ("data", "oldest"),
     [
@@ -323,7 +290,11 @@ def test_the_check_of_the_app_looks_at_every_library_in_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app = packed_app(tmp_path, numpy=mach_o("26.0"))
-    monkeypatch.setattr(check_bundle, "output_of", lambda *_command: "")
+
+    def silent(*command: str | Path) -> str:
+        return ""
+
+    monkeypatch.setattr(check_bundle, "output_of", silent)
 
     problems = check_bundle.check_app(app, PINS)
 
@@ -373,7 +344,7 @@ def problems_of_whisper(tmp_path: Path) -> list[str]:
     program = tmp_path / "whisper-cli"
     program.write_bytes(b"program")
     program.chmod(0o755)
-    return [p for p in check_bundle.check_program(program, PINS) if "not executable" not in p]
+    return [p for p in check_bundle.check_program(program) if "not executable" not in p]
 
 
 def test_imports_that_are_asked_for_first_are_accepted(
@@ -403,7 +374,7 @@ def test_a_list_of_imports_that_cannot_be_read_is_reported(
 
 
 def test_a_missing_program_is_one_problem(tmp_path: Path) -> None:
-    problems = check_bundle.check_program(tmp_path / "ffmpeg", PINS)
+    problems = check_bundle.check_program(tmp_path / "ffmpeg")
 
     assert problems == [f"missing: {tmp_path / 'ffmpeg'}"]
 

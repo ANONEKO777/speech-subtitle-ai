@@ -54,7 +54,7 @@
       "../../installer/LICENSES-backend-libraries.txt": "licenses/LICENSES-backend-libraries.txt"
     },
     "macOS": {
-      "minimumSystemVersion": "13.3",
+      "minimumSystemVersion": "14.0",
       "signingIdentity": "-"
     },
     "windows": {
