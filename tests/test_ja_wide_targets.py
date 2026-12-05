@@ -388,9 +388,39 @@ class TestScreens:
         )
         assert [(c.id, c.zh) for c in cues] == [(1, ""), (2, "Oui.")]
 
-    def test_a_translation_already_in_lines_is_broken_again_to_the_width(self) -> None:
-        (cue,) = shown("Oui,\nbien sûr.")
-        assert cue.zh == "Oui, bien sûr."
+    def test_two_lines_a_person_broke_stay_as_they_broke_them(self) -> None:
+        (cue,) = shown("- Les fichiers sont prêts ?\n- Pas encore.")
+        assert cue.zh == "- Les fichiers sont prêts ?\n- Pas encore."
+
+    def test_more_lines_than_a_screen_holds_are_shown_two_at_a_time(self) -> None:
+        screens = shown("Le premier\nLe deuxième\nLe troisième\nLe quatrième", ms=4000)
+        assert [c.zh for c in screens] == ["Le premier\nLe deuxième", "Le troisième\nLe quatrième"]
+
+    def test_a_long_line_a_person_broke_is_wrapped_and_its_end_stays_a_line_end(self) -> None:
+        text = f"{LONG}\nMerci.\nÀ demain."
+        screens = shown(text)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert lines[-2:] == ["Merci.", "À demain."]
+        assert " ".join(lines[:-2]) == LONG
+        assert all(len(c.zh.split("\n")) <= 2 and c.end_ms - c.start_ms >= 1000 for c in screens)
+        assert all(width(line) <= 42 for line in lines)
+
+    def test_a_cue_with_no_time_for_screens_keeps_the_lines_a_person_made(self) -> None:
+        (cue,) = shown("Un\nDeux\nTrois", ms=1500)
+        assert cue.zh == "Un\nDeux\nTrois"
+
+    def test_two_full_lines_a_person_made_are_one_screen(self) -> None:
+        text = "a" * 20 + " " + "b" * 21 + "\n" + "c" * 20 + " " + "d" * 21
+        (cue,) = shown(text)
+        assert cue.zh == text
+
+    @pytest.mark.parametrize("wrap", [Wrap.SPACES, Wrap.THAI])
+    def test_the_window_gets_the_lines_a_person_made(self, wrap: Wrap) -> None:
+        cue = Cue(1, 0, 6000, "原文", "Un (1)\nDeux\\\nTrois", "ja")
+        (entry,) = json.loads(render_api_subs([cue], wrap, FR))["cues"]
+        screens = [s["zh"] for s in entry["screens"]]
+        assert screens == [c.zh for c in to_screens([cue], wrap, FR)] and len(screens) == 2
+        assert "\n".join(screens).split("\n") == ["Un (1)", "Deux\\", "Trois"]
 
     def test_a_word_wider_than_a_line_is_kept_whole(self) -> None:
         word = "x" * 120

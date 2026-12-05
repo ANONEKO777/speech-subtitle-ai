@@ -422,7 +422,8 @@ def _width(text: str) -> int:
 
 class _Said(NamedTuple):
     """A translation, or a stretch of one, and the places a line of it may end: the index each next
-    line would start at, in order."""
+    line would start at, in order. A newline in the text is a line break a person made, and a line
+    ends there."""
 
     text: str
     breaks: tuple[int, ...]
@@ -438,7 +439,12 @@ class _Said(NamedTuple):
 
 def _said(text: str, wrap: Wrap) -> _Said:
     return _Said(
-        text, tuple(i for i in range(1, len(text)) if _can_break(text[i - 1], text[i], wrap))
+        text,
+        tuple(
+            i
+            for i in range(1, len(text))
+            if text[i - 1] == "\n" or (text[i] != "\n" and _can_break(text[i - 1], text[i], wrap))
+        ),
     )
 
 
@@ -474,8 +480,19 @@ def _wrapped(said: _Said, wrap: Wrap, limit: int) -> list[str]:
 
 
 def _screen_lines(said: _Said, wrap: Wrap, limit: int) -> list[str]:
-    """`said` as lines of at most `limit` columns. A part with no place to break that is wider than
-    that has a line to itself."""
+    """`said` as lines of at most `limit` columns, with a person's own line breaks kept. A part
+    with no place to break that is wider than that has a line to itself."""
+    if "\n" not in said.text:
+        return _broken_lines(said, wrap, limit)
+    ends = list(itertools.accumulate(len(line) + 1 for line in said.text.split("\n")))
+    return [
+        line
+        for start, end in itertools.pairwise((0, *ends))
+        for line in _broken_lines(said.stretch(start, end - 1), wrap, limit)
+    ]
+
+
+def _broken_lines(said: _Said, wrap: Wrap, limit: int) -> list[str]:
     lines: list[str] = []
     done = 0
     for start, end in _wide_parts(said, limit).items():
@@ -511,12 +528,13 @@ def _is_screen(said: _Said, wrap: Wrap, limit: int) -> bool:
 
 def _screen_break_cost(text: str, end: int, wrap: Wrap) -> float:
     """How bad it is to end a screen at `end` of `text`, on the scale of `_screen_spans`: a screen
-    that ends a sentence costs nothing, and one that ends inside a Thai word costs the most."""
+    that ends a sentence or at a person's line break costs nothing, and one that ends inside a Thai
+    word costs the most."""
     at = end
     while at and text[at - 1].isspace():
         at -= 1
     last = text[at - 1 : at]
-    if last and last in _SENTENCE_BREAKS:
+    if "\n" in text[at:end] or (last and last in _SENTENCE_BREAKS):
         return 0.0
     if last and last in _CLAUSE_BREAKS:
         return 0.15
@@ -535,8 +553,11 @@ class _Screens:
         self._ends = (*said.breaks, len(text))
         self._index = {start: number for number, start in enumerate((0, *said.breaks))}
         self._columns = list(itertools.accumulate(map(_columns, text), initial=0))
-        # what a wide part has beyond one line does not count against the two lines of a screen
+        # neither a newline nor what a wide part has beyond one line fills the two lines
         beyond = {a: _width(text[a:b].strip()) - limit for a, b in _wide_parts(said, limit).items()}
+        for a, b in itertools.pairwise((0, *self._ends)):
+            if found := text.count("\n", a, b):
+                beyond[a] = beyond.get(a, 0) + found
         parts = (beyond.get(start, 0) for start in (0, *said.breaks))
         self._excused = list(itertools.accumulate(parts, initial=0))
         self._fits: dict[tuple[int, int], bool] = {}
@@ -564,7 +585,10 @@ class _Screens:
     def fits(self, start: int, end: int) -> bool:
         if (known := self._fits.get((start, end))) is None:
             head, tail = self._ink(start, end)
-            one_line = self._columns[tail] - self._columns[head] <= self._limit
+            one_line = (
+                self._columns[tail] - self._columns[head] <= self._limit
+                and "\n" not in self._text[head:tail]
+            )
             known = head < tail and (
                 one_line or _is_screen(self._said.stretch(start, end), self._wrap, self._limit)
             )
@@ -578,7 +602,7 @@ def _screen_spans(said: _Said, wrap: Wrap, limit: int, most: int) -> list[tuple[
     sentence or a clause ends. None when no cut fits."""
     text = said.text
     total = _width(text)
-    least = max(2, -(-total // (SCREEN_LINES * limit)))
+    least = max(2, -(-(total - text.count("\n")) // (SCREEN_LINES * limit)))
     if least > most:
         return None
     screens = _Screens(said, wrap, limit)
@@ -657,9 +681,8 @@ def _screen_starts(cue: Cue, screens: list[str]) -> list[int]:
 def _screens_of(cue: Cue, wrap: Wrap, limit: int, *, broken: bool) -> list[Cue]:
     """The screens the translation of `cue` takes, each with its share of the cue's time. With
     `broken` the text of each is broken into its lines, else it is the stretch of the translation
-    the screen shows, on one line."""
-    text = " ".join(part.strip() for part in cue.zh.split("\n")).strip()
-    screens = _cut(_said(text, wrap), wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
+    the screen shows, with only a person's line breaks."""
+    screens = _cut(_said(cue.zh, wrap), wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
     times = itertools.pairwise(_screen_starts(cue, [screen.text for screen in screens]))
     return [
         replace(cue, start_ms=start, end_ms=end, zh="\n".join(s.lines) if broken else s.text)
