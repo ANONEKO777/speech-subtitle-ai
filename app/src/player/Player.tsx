@@ -105,7 +105,7 @@ export function Player(props: Props) {
   const summary = useSummary(backend, projectId, lang);
   const cues = editing.state.cues;
   const { offsetMs, change: changeOffset } = useOffset(backend, projectId, playback.offsetMs);
-  const active = useActiveCue(video, cues, offsetMs);
+  const { cue: active, screen } = useActiveCue(video, cues, offsetMs);
   const cue = active >= 0 ? cues[active] : undefined;
   const failed = useMemo(() => openFailures(props.failures, cues, editing.state.edited), [props.failures, cues, editing.state.edited]);
 
@@ -319,7 +319,7 @@ export function Player(props: Props) {
 
   const lines: Array<{ side: "src" | "zh"; lang: string; text: string }> = [];
   if (cue && settings.mode !== "zh") lines.push({ side: "src", lang: cue.lang, text: cue.src });
-  if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.zh });
+  if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.screens?.[screen]?.zh ?? cue.zh });
   if (settings.zhFirst) lines.reverse();
 
   const subtitleStyle = {

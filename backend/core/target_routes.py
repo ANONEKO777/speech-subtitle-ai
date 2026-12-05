@@ -3,9 +3,9 @@
 The source language's own fields describe the translation into its home target (for Japanese,
 Traditional Chinese). Every other target a source supports is a `TargetRoute`: the rules text and
 worked example the prompt gets, how long a translation may be, the checks and clean-up its text
-must pass, the term table, the notes prompt of the summary, whether the language is experimental
-and what happens to a cue that fails every attempt. Adding a target is adding a row and its
-tests, not a branch in the code that translates.
+must pass, the term table, the notes prompt of the summary, whether the language is experimental,
+what happens to a cue that fails every attempt and how its subtitles go on screen. Adding a target
+is adding a row and its tests, not a branch in the code that translates.
 """
 
 from __future__ import annotations
@@ -53,6 +53,17 @@ class SummaryNotes:
 
 
 @dataclass(frozen=True, slots=True)
+class Screen:
+    """How the translated subtitles of a route go on screen, in every file and video made from
+    them. A line holds at most `line_columns` display columns and a screen at most two lines. A cue
+    that needs more is shown as several screens, one after another, within its own time. `fonts`
+    are the families to write it in, best first, in place of the target language's own."""
+
+    line_columns: int
+    fonts: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class TargetRoute:
     """The fields of a `SourceLanguage` that change with the target. `rules` replaces the prompt's
     rules about the speech, `example` is the reply to the prompt's worked example and `leftover` is
@@ -70,3 +81,5 @@ class TargetRoute:
     notes: SummaryNotes
     on_failure: OnFailure
     experimental: bool = False
+    screen: Screen | None = None
+    """None leaves each cue as one block of text, wrapped as the file format does."""

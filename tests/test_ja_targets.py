@@ -99,22 +99,18 @@ def refused(code: str, reply: str, text: str = BRANCH) -> str:
 
 
 class TestTable:
-    def test_a_japanese_talk_has_four_targets_and_korean_is_experimental(self) -> None:
-        assert JAPANESE_SOURCE.targets == {"zh-TW", "en", "zh-CN", "ko"}
-        assert JAPANESE_SOURCE.allowed_targets() == "zh-TW, zh-CN, en, ko"
-        assert JAPANESE_SOURCE.targets is not None
-        assert {
-            c: JAPANESE_SOURCE.experimental(get_language(c)) for c in JAPANESE_SOURCE.targets
-        } == {
-            "zh-TW": False,
-            "en": False,
-            "zh-CN": False,
-            "ko": True,
-        }
-
-    def test_the_other_nine_languages_are_not_targets_of_a_japanese_talk(self) -> None:
-        for code in ("es", "fr", "de", "pt", "it", "ru", "vi", "th", "id", "ja"):
-            assert not JAPANESE_SOURCE.supports(get_language(code)), code
+    def test_a_japanese_talk_has_every_language_but_japanese(self) -> None:
+        assert (
+            JAPANESE_SOURCE.allowed_targets()
+            == "zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id"
+        )
+        assert not JAPANESE_SOURCE.supports(get_language("ja"))
+        supported = JAPANESE_SOURCE.supported_targets()
+        assert [c.code for c in supported if not JAPANESE_SOURCE.experimental(c)] == [
+            "zh-TW",
+            "zh-CN",
+            "en",
+        ]
 
     def test_a_mixed_talk_still_has_traditional_chinese_only(self) -> None:
         assert MIXED_SOURCE.allowed_targets() == "zh-TW"
@@ -125,7 +121,8 @@ class TestTable:
         assert len(ENGLISH_SOURCE.supported_targets()) == len(LANGUAGES) - 1
 
     def test_a_row_exists_for_each_new_target_and_a_target_is_a_data_change(self) -> None:
-        assert set(ROUTES) == set(NEW_TARGETS)
+        assert JAPANESE_SOURCE.targets is not None
+        assert set(ROUTES) == JAPANESE_SOURCE.targets - {"zh-TW"}
         assert [ROUTES[c].experimental for c in NEW_TARGETS] == [False, False, True]
         assert ROUTES["ko"].on_failure is OnFailure.ENGLISH_PIVOT
         assert ROUTES["en"].on_failure is ROUTES["zh-CN"].on_failure is OnFailure.LEAVE_EMPTY
@@ -699,8 +696,10 @@ class TestProject:
         assert pipeline._translate_prompt_digest("en", "ja") == before
 
     def test_a_target_the_source_does_not_have_is_refused_with_the_ones_it_has(self) -> None:
-        with pytest.raises(ValueError, match="zh-TW, zh-CN, en, ko, not fr"):
-            ja_settings(target_lang="fr")
+        with pytest.raises(
+            ValueError, match="zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id, not ja"
+        ):
+            ja_settings(target_lang="ja")
 
     def test_an_english_summary_is_not_asked_twice_for_an_english_target(self) -> None:
         assert ja_settings(target_lang="en", summary_en=True).summary_langs == ("en",)
@@ -1040,13 +1039,8 @@ class TestApi:
         body = api.get("/api/languages").json()
         by_code = {s["code"]: s["targets"] for s in body["sources"]}
         ja = {t["code"]: t for t in by_code["ja"]}
-        assert list(ja) == ["zh-TW", "zh-CN", "en", "ko"]
-        assert {c: t["experimental"] for c, t in ja.items()} == {
-            "zh-TW": False,
-            "zh-CN": False,
-            "en": False,
-            "ko": True,
-        }
+        assert ", ".join(ja) == "zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id"
+        assert [c for c, t in ja.items() if not t["experimental"]] == ["zh-TW", "zh-CN", "en"]
         assert ja["en"]["name"] == "English" and ja["ko"]["native_name"] == "한국어"
         assert [t["code"] for t in by_code["ja+en"]] == ["zh-TW"]
         en = {t["code"]: t for t in by_code["en"]}
@@ -1067,10 +1061,13 @@ class TestApi:
         path.write_bytes(b"x")
         pid = api.post("/api/projects", json={"video_path": str(path)}).json()["id"]
         refused = api.post(
-            f"/api/projects/{pid}/jobs", json={"source_lang": "ja", "target_lang": "fr"}
+            f"/api/projects/{pid}/jobs", json={"source_lang": "ja", "target_lang": "ja"}
         )
         assert refused.status_code == 422
-        assert "zh-TW, zh-CN, en, ko" in refused.text and "not fr" in refused.text
+        assert (
+            "zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id" in refused.text
+            and "not ja" in refused.text
+        )
         english = api.post(
             f"/api/projects/{pid}/jobs", json={"source_lang": "en", "target_lang": "en"}
         )
@@ -1172,12 +1169,15 @@ class TestQueue:
         response = client.post(
             "/api/queue/items",
             json={
-                "items": [{"path": str(clip), "target_langs": ["en", "fr"]}],
+                "items": [{"path": str(clip), "target_langs": ["en", "ja"]}],
                 "options": {"source_lang": "ja"},
             },
         )
         assert response.status_code == 422
-        assert "zh-TW, zh-CN, en, ko" in response.text and "not fr" in response.text
+        assert (
+            "zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id" in response.text
+            and "not ja" in response.text
+        )
         assert client.get("/api/queue").json()["items"] == []
 
     @pytest.mark.parametrize(
