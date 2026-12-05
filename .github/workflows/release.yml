@@ -1,7 +1,8 @@
 # A v* tag builds the signed Windows installer and the Mac app and opens a draft release; the
-# operator publishes it. A pull request that touches the release files or the app builds both with
-# no secret and keeps the release folder as a workflow artifact. The Mac app is built here, through
-# mac-bundle.yml, and nowhere else on a pull request. installer/README.md describes both.
+# operator publishes it. A pull request that touches the release files or the app builds both,
+# rehearses the signing of the Mac update with a key made in the run, reading no secret, and keeps
+# that folder as a workflow artifact. The Mac app is built here, through mac-bundle.yml, and
+# nowhere else on a pull request. installer/README.md describes both.
 name: release
 
 on:
@@ -136,17 +137,28 @@ jobs:
     with:
       fresh: ${{ github.event_name == 'push' }}
 
-  # The folder a release uploads: what the installer job made, with the Mac files added.
+  # The folder a release uploads: what the installer job made, with the Mac files added and the Mac
+  # update signed. Nothing is built here, and the one step with the key runs the signer alone.
   files:
     needs: [version, tests, installer, mac]
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') && needs.installer.result == 'success' && needs.mac.result == 'success' }}
     runs-on: ubuntu-latest
+    # Only a tag build reaches the signing key, and the release environment asks the operator first.
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
     permissions:
       contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: The Tauri CLI from the lock file, with no package script run
+        run: npm --prefix app ci --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: installer-${{ needs.version.outputs.version }}
@@ -159,26 +171,58 @@ jobs:
         with:
           name: mac-corresponding-source
           path: mac/sources
-      - name: Add the disk image and the zip of its sources
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: python3 -m scripts.mac_release dist "$VERSION" --dmg mac/dmg --sources mac/sources
-      - name: Check the folder of a tag build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-update
+          path: mac/update
+      - name: Add the Mac files to the release folder
+        run: python3 -m scripts.mac_release add dist "$VERSION" --dmg mac/dmg --sources mac/sources --update mac/update
+      - name: Sign the Mac update with the release key
         if: github.event_name == 'push'
         env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: python3 scripts/check_release_files.py dist "$VERSION" --mac
-      - name: Check the folder of an unsigned build
-        if: github.event_name == 'pull_request'
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node app/node_modules/@tauri-apps/cli/tauri.js signer sign --app-version "$VERSION" "dist/Video-Subtitle-Translator_${VERSION}_aarch64.app.tar.gz"
+      - name: Announce the Mac update and check the folder of a tag build
+        if: github.event_name == 'push'
         env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: python3 scripts/check_release_files.py dist "$VERSION" --unsigned --mac
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 -m scripts.mac_release announce dist "$VERSION" --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
+          python3 scripts/check_release_files.py dist "$VERSION" --mac
+      # The pull request's installer is unsigned, so the rehearsal signs it too, to have the
+      # latest.json a tag build starts from.
+      - name: Rehearse the signing with a key made for this run
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 scripts/check_release_files.py dist "$VERSION" --unsigned --mac
+          key="$RUNNER_TEMP/throwaway-key"
+          password="$(openssl rand -hex 16)"
+          cli=app/node_modules/@tauri-apps/cli/tauri.js
+          node "$cli" signer generate --write-keys "$key" --password "$password" --ci >/dev/null
+          installer="Video-Subtitle-Translator_${VERSION}_x64-setup.exe"
+          for file in "$installer" "Video-Subtitle-Translator_${VERSION}_aarch64.app.tar.gz"; do
+            node "$cli" signer sign --private-key-path "$key" --password "$password" --app-version "$VERSION" "dist/$file" >/dev/null
+          done
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
+          jq -n --arg version "$VERSION" --rawfile signature "dist/$installer.sig" --arg url "$base/$installer" \
+            '{version: $version, notes: "Rehearsal.", pub_date: (now | todate), platforms: {"windows-x86_64": {signature: ($signature | rtrimstr("\n")), url: $url}}}' > dist/latest.json
+          (cd dist && sha256sum "$installer.sig" latest.json >> SHA256SUMS.txt)
+          python3 -m scripts.mac_release announce dist "$VERSION" --base-url "$base/"
+          python3 scripts/check_release_files.py dist "$VERSION" --mac --pubkey "$key.pub"
+          # Installed copies trust the release key alone, so these signatures must not pass for it.
+          status=0
+          python3 scripts/check_release_files.py dist "$VERSION" --mac || status=$?
+          test "$status" -eq 1
+          cat dist/latest.json dist/SHA256SUMS.txt
+          ls -l dist
+      # A rehearsal's folder is signed with a key nothing trusts, so its name says what it is.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-${{ needs.version.outputs.version }}
+          name: ${{ github.event_name == 'push' && 'release' || 'rehearsal' }}-${{ needs.version.outputs.version }}
           path: dist/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'push' && 14 || 3 }}
 
   draft:
     if: github.event_name == 'push'

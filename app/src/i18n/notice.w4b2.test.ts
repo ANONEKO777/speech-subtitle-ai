@@ -97,6 +97,7 @@ const SHELL_ZH: Readonly<Record<string, string>> = {
   "shell.folder.missing": "C:\videos\talk.mp4 不存在",
   "shell.link.notPlain": "http://example.com/x 不是標準格式的 https 網址，所以不會開啟",
   "shell.link.hostNotAllowed": "這個 App 不會開啟 example.com 的連結",
+  "shell.update.moveToApplications": "macOS 正在從唯讀的位置執行這份 App，沒辦法在這裡更新。請結束 App，把它拖到「應用程式」資料夾，從那裡打開後再檢查一次。",
 };
 
 /** A shell rejection as `notice.rs` makes it: the template filled, and itself as the one notice. */

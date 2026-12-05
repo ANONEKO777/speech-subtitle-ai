@@ -64,9 +64,16 @@ DMG="$(find "$BUNDLE/dmg" -maxdepth 1 -name '*.dmg' | head -n 1)"
 [ -n "$APP" ] || fail "no .app was produced under $BUNDLE/macos"
 [ -n "$DMG" ] || fail "no .dmg was produced under $BUNDLE/dmg"
 
+# What an installed copy updates itself from. Packed here, not by `createUpdaterArtifacts`, which
+# needs the signing key in the build; release.yml signs it in a job that builds nothing. Without
+# COPYFILE_DISABLE tar adds ._ files, which would break the signature of the unpacked app.
+UPDATE="$APP.tar.gz"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$UPDATE" -C "$BUNDLE/macos" "$(basename "$APP")"
+
 echo "5/5 Checking the signature and the programs inside the app ..."
 uv run --no-project --python 3.11 python "$ROOT/scripts/mac/check_bundle.py" --app "$APP"
 
 echo
 echo "App: $APP"
 echo "Disk image: $DMG"
+echo "Update archive: $UPDATE"

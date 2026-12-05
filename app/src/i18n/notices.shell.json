@@ -81,6 +81,10 @@
     "english": "The update didn't finish. Try again later, or download the installer again from the project page.",
     "params": {}
   },
+  "shell.update.moveToApplications": {
+    "english": "macOS is running this copy of the app from a read-only place, so it can't be updated here. Quit the app, drag it into the Applications folder, open it from there, and check again.",
+    "params": {}
+  },
   "shell.update.noSource": {
     "english": "This version has no update source set up, so it can't check for updates.",
     "params": {}

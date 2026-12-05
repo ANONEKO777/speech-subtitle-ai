@@ -81,9 +81,33 @@ jobs:
           path: app/src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-update
+          path: app/src-tauri/target/release/bundle/macos/*.app.tar.gz
+          if-no-files-found: error
+          retention-days: 14
       - name: Tests of the app shell on macOS
         working-directory: app/src-tauri
         run: cargo test --locked
+      # The app's own updater, on the archive just packed, signed with a key that exists only here.
+      - name: The updater replaces an installed copy with the update archive
+        run: |
+          work="$RUNNER_TEMP/vst-update"
+          mkdir -p "$work/installed"
+          cp app/src-tauri/target/release/bundle/macos/*.app.tar.gz "$work/update.app.tar.gz"
+          cli="$PWD/app/node_modules/@tauri-apps/cli/tauri.js"
+          password="$(openssl rand -hex 16)"
+          version="$(python3 scripts/version.py)"
+          node "$cli" signer generate --write-keys "$work/key" --password "$password" --ci >/dev/null
+          node "$cli" signer sign --private-key-path "$work/key" --password "$password" \
+            --app-version "$version" "$work/update.app.tar.gz" >/dev/null
+          export VST_UPDATE_ARCHIVE="$work/update.app.tar.gz" VST_UPDATE_PUBKEY="$work/key.pub"
+          export VST_UPDATE_VERSION="$version" VST_UPDATE_INSTALL_DIR="$work/installed"
+          (cd app/src-tauri && cargo test --locked --lib the_updater_replaces_an_installed_app -- --ignored) | tee "$work/test.log"
+          grep -q "test result: ok. 1 passed" "$work/test.log"
+          uv run --no-project --python 3.11 python scripts/mac/check_bundle.py \
+            --app "$work/installed/Video Subtitle Translator.app"
       - name: Test videos with speech, made by a Homebrew FFmpeg that is removed again
         run: |
           brew install ffmpeg

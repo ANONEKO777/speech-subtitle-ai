@@ -136,6 +136,7 @@ export const notices = {
   "notice.shell.update.badUrl": "VST_UPDATE_URL 不是有效的网址。",
   "notice.shell.update.checkFirst": "请先检查更新。",
   "notice.shell.update.incomplete": "更新没有完成。请稍后再试，或到项目网页重新下载安装程序。",
+  "notice.shell.update.moveToApplications": "macOS 正在从只读位置运行这份软件，无法在这里更新。请退出本软件，把它拖到“应用程序”文件夹，从那里打开后再检查一次。",
   "notice.shell.update.noSource": "此版本没有设置更新来源，无法检查更新。",
   "notice.shell.update.notDownloaded": "更新文件还没有下载完成。",
   "notice.shell.update.notUpdateInfo": "更新来源返回的不是更新信息（网址可能已失效，或需要先登录）。请稍后再试，或到项目网页重新下载安装程序。",

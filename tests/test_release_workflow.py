@@ -205,7 +205,21 @@ def test_the_draft_holds_the_mac_app_built_from_clean_after_the_tests() -> None:
     _assert_runs_after_its_needs("mac", mac)
     _assert_runs_after_its_needs("files", files)
     assert _value(files, JOB_KEY, "needs") == "[version, tests, installer, mac]"
+    assert _value(files, JOB_KEY, "environment") == RELEASE_ON_PUSH
     assert _value(jobs["draft"], JOB_KEY, "needs") == "[version, files]"
+
+
+def test_the_step_that_holds_the_key_for_the_mac_update_only_signs() -> None:
+    files = _jobs()["files"]
+    (step,) = [s for s in _steps(files) if any(_reads_secrets(line) for line in s)]
+    assert _value(step, STEP_KEY, "if") == PUSH_ONLY
+    held = [line.strip().split(":")[0] for line in step if line.startswith("          ")]
+    assert held == ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"]
+    run = _value(step, STEP_KEY, "run") or ""
+    assert run.startswith("node app/node_modules/@tauri-apps/cli/tauri.js signer sign ")
+    assert not re.search(r"[;&|<>`]|\$\(", run), "the key is held for one program"
+    assert not any(re.search(r"cargo|tauri(\.js)? build|npm run|pip |uv ", line) for line in files)
+    assert any("npm --prefix app ci --ignore-scripts" in line for line in files)
 
 
 def test_the_mac_app_is_built_once_for_a_pull_request() -> None:

@@ -138,6 +138,7 @@ export const notices = {
   "notice.shell.update.badUrl": "VST_UPDATE_URL isn't a valid address.",
   "notice.shell.update.checkFirst": "Check for updates first.",
   "notice.shell.update.incomplete": "The update didn't finish. Try again later, or download the installer again from the project page.",
+  "notice.shell.update.moveToApplications": "macOS is running this copy of the app from a read-only place, so it can't be updated here. Quit the app, drag it into the Applications folder, open it from there, and check again.",
   "notice.shell.update.noSource": "This version has no update source set up, so it can't check for updates.",
   "notice.shell.update.notDownloaded": "The update hasn't finished downloading yet.",
   "notice.shell.update.notUpdateInfo": "The update source didn't return update information (the address may no longer work, or you may need to sign in first). Try again later, or download the installer again from the project page.",
