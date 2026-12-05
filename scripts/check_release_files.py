@@ -4,13 +4,14 @@
 
 Every file is listed in SHA256SUMS.txt with its hash. There is one installer for the version, with
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
-version, the installer and that signature, in the shape installer/build.ps1 writes, and the .sig
+version, the installer and that signature, in the shape installer/sign.ps1 writes, and the .sig
 verifies against the updater public key in app/src-tauri/tauri.conf.json the way the app's updater
-checks it; an unsigned build has neither file. --pubkey checks against the public key in that file
-instead, for a rehearsal with a throwaway key. --mac is for the folder of a whole release: it also
-holds the Mac disk image, one zip with the exact sources of the programs inside it, each archive as
-installer/mac-tools.json pins it, and the archive the Mac app updates itself from, which a signed
-build signs and names in latest.json as it does the installer (scripts/mac_release.py adds them).
+checks it, which includes naming the version it was signed for; an unsigned build has neither file.
+--pubkey checks against the public key in that file instead, for a rehearsal with a throwaway key.
+--mac is for the folder of a whole release: it also holds the Mac disk image, one zip with the exact
+sources of the programs inside it, each archive as installer/mac-tools.json pins it, and the
+archive the Mac app updates itself from, which a signed build signs and names in latest.json as it
+does the installer (scripts/mac_release.py adds the files, installer/sign.ps1 signs them).
 Prints the installer's name. Standard library only.
 """
 
@@ -175,7 +176,12 @@ def signature_problems(
         damaged = "the signature or file is damaged"
         return [f"{name} does not verify against key {key_id(key)}: {damaged}"]
     signed = next((f[8:] for f in comment.split("\t") if f.startswith("version:")), None)
-    if signed is not None and not _same_version(signed, version):
+    if signed is None:
+        return [
+            f"{name} names no version, which the app requires of an update:"
+            " every installed copy would refuse this update"
+        ]
+    if not _same_version(signed, version):
         return [
             f"{name} was signed for version {signed}, but latest.json announces {version}:"
             " every installed copy would refuse this update"
@@ -183,7 +189,7 @@ def signature_problems(
     return []
 
 
-# latest.json as installer/build.ps1 writes it. Nothing else passes, because the updater refuses
+# latest.json as installer/sign.ps1 writes it. Nothing else passes, because the updater refuses
 # more than the values it uses: a "name" key beside "version", a top-level "url" that is not an
 # address. It also looks up "windows-x86_64-nsis" before the platform the build writes.
 _LATEST_KEYS = ["notes", "platforms", "pub_date", "version"]

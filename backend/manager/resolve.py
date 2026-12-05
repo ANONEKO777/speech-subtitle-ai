@@ -17,7 +17,7 @@ from backend.core.languages import DEFAULT_CODE, UnknownLanguage
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Word
 from backend.core.notices import Template, noticed
-from backend.core.pipeline import LlmSession, Ports, ProgressCb, Settings
+from backend.core.pipeline import LLM_LOG, LlmSession, Ports, ProgressCb, Settings
 from backend.core.source_langs import UnknownSource, get_source
 from backend.core.summarize import summary_chat
 from backend.core.translate import BATCH_SIZE, GlossaryEntry, glossary_for
@@ -54,9 +54,10 @@ class Request:
     cpu: bool = False
     llm: str = QWEN3_8B
     llm_model: str | None = None
-    llm_key_env: str = DEFAULT_KEY_ENV
+    llm_key_env: str | None = None
+    """The environment variable the key is read from when `llm_key` is empty. Only the command line
+    names one: the service sends a source the key saved for it, or none."""
     llm_key: str = ""
-    """The key itself, when the caller holds it. The environment variable is the fallback."""
     llama_server: Path | None = None
     vad_model: Path | None = None
     ffmpeg_dir: Path | None = None
@@ -161,7 +162,9 @@ def _vad_model(request: Request, storage: Storage, registry: Registry) -> tuple[
 def _remote_config(request: Request) -> LlmConfig:
     if not request.llm_model:
         raise SettingsError("--llm-model is required when --llm is a URL")
-    key = request.llm_key or os.environ.get(request.llm_key_env, "")
+    key = request.llm_key
+    if not key and request.llm_key_env:
+        key = os.environ.get(request.llm_key_env, "")
     try:
         return LlmConfig(
             request.llm.rstrip("/"), request.llm_model, key, extra_body={"seed": LLM_SEED}
@@ -225,7 +228,7 @@ def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
 
         @contextmanager
         def open_local(cancel: threading.Event) -> Generator[LlmSession]:
-            log_path = folder / "llama-server.log"
+            log_path = folder / LLM_LOG
             with LlamaServer(
                 server,
                 gguf,

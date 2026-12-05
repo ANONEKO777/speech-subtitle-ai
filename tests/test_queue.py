@@ -194,7 +194,7 @@ def test_each_item_has_its_own_target_language_and_a_folder_is_scanned(
     )
     langs = {Path(i["video_path"]).stem: i["target_lang"] for i in body["added"]}
     assert langs == {"solo": "zh-CN", "one": "ja", "two": "ja"}
-    assert [p.name for p in scan_folder(folder, False)] == ["one.MP4", "two.mkv"]
+    assert [p.name for p in scan_folder(folder, False).media] == ["one.MP4", "two.mkv"]
 
 
 def test_each_item_carries_its_own_source_language(client: Client, tmp_path: Path) -> None:
@@ -694,7 +694,7 @@ def test_a_recursive_scan_does_not_follow_a_junction_or_symlink(tmp_path: Path) 
     (root / "sub" / "b.mkv").write_bytes(b"x")
     (outside / "hidden.mp4").write_bytes(b"x")
     make_link(root / "link", outside)
-    assert [p.name for p in scan_folder(root, True)] == ["a.mp4", "b.mkv"]
+    assert [p.name for p in scan_folder(root, True).media] == ["a.mp4", "b.mkv"]
 
 
 def test_a_folder_that_does_not_answer_is_skipped_quickly(
@@ -832,7 +832,7 @@ def test_every_media_extension_is_queued_and_scanned(client: Client, tmp_path: P
     body = add(client, *paths)
     assert len(body["added"]) == len(exts)
     assert body["skipped"] == []
-    assert {p.suffix for p in scan_folder(paths[0].parent, False)} == set(exts)
+    assert {p.suffix for p in scan_folder(paths[0].parent, False).media} == set(exts)
 
 
 def test_a_wav_item_runs_to_done(client: Client, tmp_path: Path) -> None:

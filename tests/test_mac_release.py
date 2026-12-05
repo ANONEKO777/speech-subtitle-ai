@@ -1,4 +1,5 @@
-"""scripts/mac_release.py and what scripts/check_release_files.py asks of a whole release folder."""
+"""A whole release folder: scripts/mac_release.py adds the Mac files, installer/sign.ps1 signs it,
+and scripts/check_release_files.py --mac says what it must hold."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from minisign_support import Signer, pubkey, sign
+from test_release_workflow import needs_signing_tools, run_script, signing_checkout
 
 from scripts import check_release_files
 from scripts.check_release_files import RECIPE, mac_names, pinned_sources, problems
@@ -63,7 +65,7 @@ def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
 
 
 def _add(built: dict[str, Path], version: str = VERSION) -> int:
-    folders = ["add", str(built["release"]), version, "--dmg", str(built["dmg"])]
+    folders = [str(built["release"]), version, "--dmg", str(built["dmg"])]
     return main([*folders, "--sources", str(built["sources"]), "--update", str(built["update"])])
 
 
@@ -137,32 +139,24 @@ def _signature(data: bytes) -> str:
     return sign(SIGNER, data, "timestamp:1\tfile:x\tversion:1.2.3").text()
 
 
-def _sign_windows(release: Path) -> None:
-    """What the installer job of a tag build leaves: the .sig and a latest.json for Windows."""
-    signature = _signature(b"installer")
-    (release / f"{INSTALLER}.sig").write_text(signature, encoding="utf-8")
-    latest = {
-        "version": VERSION,
-        "notes": "\u7b2c\u4e00\u884c\nsecond",
-        "pub_date": "2026-12-06T00:00:00Z",
-        "platforms": {"windows-x86_64": {"signature": signature, "url": BASE + INSTALLER}},
-    }
-    (release / "latest.json").write_text(json.dumps(latest), encoding="utf-8")
-    files = [p for p in release.iterdir() if p.name != "SHA256SUMS.txt"]
-    lines = "".join(f"{_sha(p.read_bytes())}  {p.name}\n" for p in files)
-    (release / "SHA256SUMS.txt").write_text(lines, encoding="utf-8")
-
-
-def _announce(built: dict[str, Path]) -> int:
-    return main(["announce", str(built["release"]), VERSION, "--base-url", BASE])
-
-
-def _signed_release(built: dict[str, Path]) -> Path:
-    release = built["release"]
-    _sign_windows(release)
+def _signed_release(built: dict[str, Path], tmp_path: Path) -> Path:
+    """The release folder after installer/sign.ps1, with a stand-in for the Tauri CLI."""
     assert _add(built) == 0
-    (release / f"{UPDATE}.sig").write_text(_signature(b"the app"), encoding="utf-8")
-    assert _announce(built) == 0
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    root, _, env, _ = signing_checkout(checkout)
+    release = built["release"]
+    env["FAKE_SIGNATURES"] = json.dumps(
+        {INSTALLER: _signature(b"installer"), UPDATE: _signature(b"the app")}
+    )
+    # As a secret pasted into GitHub may arrive.
+    env["TAURI_SIGNING_PRIVATE_KEY"] = "not-a-real-key\r\n"
+    env["TAURI_SIGNING_PRIVATE_KEY_PASSWORD"] = "not-a-real-password \n"
+    env["FAKE_ENV"] = str(tmp_path / "env.json")
+    args = ["-Release", str(release), "-UpdateBaseUrl", BASE, "-Notes", "\u7b2c\u4e00\u884c"]
+    for _ in range(2):  # signing again converges on the same files
+        result = run_script(root / "installer" / "sign.ps1", args, env)
+        assert result.returncode == 0, result.stdout + result.stderr
     return release
 
 
@@ -170,61 +164,59 @@ def _signed_check(release: Path) -> list[str]:
     return problems(release, VERSION, trusted_key=pubkey(SIGNER.public), mac=True)
 
 
-def test_a_signed_release_names_both_platforms(built: dict[str, Path]) -> None:
-    release = _signed_release(built)
+@needs_signing_tools
+def test_signing_a_whole_release_signs_and_names_both_updates(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    release = _signed_release(built, tmp_path)
     assert _signed_check(release) == []
+    assert sorted(p.name for p in release.iterdir()) == sorted(
+        [INSTALLER, f"{INSTALLER}.sig", DMG, SOURCES, UPDATE, f"{UPDATE}.sig"]
+        + ["latest.json", "SHA256SUMS.txt"]
+    )
     latest = json.loads((release / "latest.json").read_text(encoding="utf-8"))
     assert sorted(latest["platforms"]) == ["darwin-aarch64", "windows-x86_64"]
     assert latest["platforms"]["darwin-aarch64"]["url"] == BASE + UPDATE
-    assert latest["notes"] == "\u7b2c\u4e00\u884c\nsecond"
-    assert _announce(built) == 0
-    assert _signed_check(release) == []
+    assert latest["notes"] == "\u7b2c\u4e00\u884c"
+    held = json.loads((tmp_path / "env.json").read_text(encoding="utf-8"))
+    assert held == ["not-a-real-key", "not-a-real-password"]
 
 
-def test_a_release_whose_mac_update_was_not_announced_is_refused(built: dict[str, Path]) -> None:
-    release = built["release"]
-    _sign_windows(release)
+def test_a_signed_check_of_an_unsigned_release_is_refused(built: dict[str, Path]) -> None:
     assert _add(built) == 0
-    assert _signed_check(release) == [
+    assert _signed_check(built["release"]) == [
         f"a signed build needs {INSTALLER}.sig, {UPDATE}.sig and latest.json"
     ]
-    signature = release / f"{UPDATE}.sig"
-    signature.write_text(_signature(b"the app"), encoding="utf-8")
-    with (release / "SHA256SUMS.txt").open("a", encoding="utf-8") as sums:
-        sums.write(f"{_sha(signature.read_bytes())}  {signature.name}\n")
-    assert _signed_check(release) == [
-        "latest.json platforms holds the keys ['windows-x86_64'],"
-        " not ['darwin-aarch64', 'windows-x86_64']",
-        "latest.json platforms.darwin-aarch64 holds the keys [], not ['signature', 'url']",
-        f"latest.json points at None, not at {UPDATE}",
-        f"latest.json holds a signature other than {UPDATE}.sig",
-    ]
 
 
-def test_an_update_archive_changed_after_signing_is_refused(built: dict[str, Path]) -> None:
-    release = _signed_release(built)
+@needs_signing_tools
+def test_a_release_whose_latest_json_leaves_out_the_mac_is_refused(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    release = _signed_release(built, tmp_path)
+    latest = release / "latest.json"
+    data = json.loads(latest.read_text(encoding="utf-8"))
+    del data["platforms"]["darwin-aarch64"]
+    latest.write_text(json.dumps(data), encoding="utf-8")
+    assert f"latest.json points at None, not at {UPDATE}" in _signed_check(release)
+
+
+@needs_signing_tools
+def test_an_update_archive_changed_after_signing_is_refused(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    release = _signed_release(built, tmp_path)
     (release / UPDATE).write_bytes(b"another app")
     out = _signed_check(release)
     assert f"{UPDATE}: its SHA-256 is not the one in SHA256SUMS.txt" in out
     assert any(line.startswith(f"{UPDATE}.sig does not verify") for line in out)
 
 
-def test_a_latest_json_changed_since_its_build_is_not_taken_over(
-    built: dict[str, Path], capsys: pytest.CaptureFixture[str]
-) -> None:
-    release = built["release"]
-    _sign_windows(release)
-    assert _add(built) == 0
-    (release / f"{UPDATE}.sig").write_text(_signature(b"the app"), encoding="utf-8")
-    (release / "latest.json").write_text('{"platforms": {}}', encoding="utf-8")
-    assert _announce(built) == 1
-    assert "latest.json: its SHA-256 is not the one in SHA256SUMS.txt" in capsys.readouterr().err
-
-
+@needs_signing_tools
 def test_the_command_checks_a_rehearsal_against_the_key_it_is_given(
     built: dict[str, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    release = _signed_release(built)
+    release = _signed_release(built, tmp_path)
     key = tmp_path / "key.pub"
     key.write_text(pubkey(SIGNER.public) + "\n", encoding="utf-8")
     capsys.readouterr()

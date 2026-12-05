@@ -1,28 +1,26 @@
 """Adds the Mac files to the release folder installer/build.ps1 filled.
 
-    python -m scripts.mac_release add <release> <version> --dmg <folder> --sources <folder>
-                                      --update <folder>
-    python -m scripts.mac_release announce <release> <version> --base-url <https folder>
+    python -m scripts.mac_release <release> <version> --dmg <folder> --sources <folder>
+                                  --update <folder>
 
-`add` copies the disk image and the update archive under names GitHub keeps and makes the folder of
-sources one zip. `announce` runs after the update archive was signed: it puts the Mac entry into the
-latest.json the Windows build wrote. Each gives its files their lines in SHA256SUMS.txt. The other
-lines stay as their build wrote them, so the check that follows still holds those files to those
-hashes. Running either again replaces what it added. Neither sees a key. Standard library only.
+Copies the disk image and the update archive under names GitHub keeps, makes the folder of sources
+one zip, and gives the three their lines in SHA256SUMS.txt. The other lines stay as their build
+wrote them, so the check that follows still holds those files to those hashes. Running it again
+replaces what it added. It sees no key: installer/sign.ps1 signs the update archive with the
+installer and names both in latest.json. Standard library only.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import shutil
 import sys
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from scripts.check_release_files import MAC_PLATFORM, SUMS, mac_names
+from scripts.check_release_files import SUMS, mac_names
 
 
 class ReleaseError(Exception):
@@ -78,47 +76,17 @@ def add_mac_files(
     return added
 
 
-def announce_mac_update(release: Path, version: str, base_url: str) -> list[Path]:
-    listed = read_sums(release)
-    name = mac_names(version).update
-    signature, latest = release / f"{name}.sig", release / "latest.json"
-    if not signature.is_file():
-        raise ReleaseError(f"{signature.name} is missing: sign {name} first")
-    if not latest.is_file():
-        raise ReleaseError("latest.json is missing: the Windows build writes it")
-    # It is about to get a new hash, so it has to be the file that was listed.
-    if listed.get(latest.name) != hashlib.sha256(latest.read_bytes()).hexdigest():
-        raise ReleaseError(f"latest.json: its SHA-256 is not the one in {SUMS}")
-    data = json.loads(latest.read_text(encoding="utf-8"))
-    data["platforms"][MAC_PLATFORM] = {
-        "signature": signature.read_text(encoding="utf-8").strip(),
-        "url": f"{base_url.rstrip('/')}/{name}",
-    }
-    latest.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    added = [signature, latest]
-    write_sums(release, listed, added)
-    return added
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    commands = parser.add_subparsers(dest="command", required=True)
-    add = commands.add_parser("add")
-    announce = commands.add_parser("announce")
-    for command in (add, announce):
-        command.add_argument("release", type=Path)
-        command.add_argument("version")
-    add.add_argument("--dmg", type=Path, required=True, help="folder with the disk image")
-    add.add_argument("--sources", type=Path, required=True, help="folder of the exact sources")
-    add.add_argument("--update", type=Path, required=True, help="folder with the update archive")
-    announce.add_argument("--base-url", required=True, help="https folder that serves the release")
+    parser.add_argument("release", type=Path)
+    parser.add_argument("version")
+    parser.add_argument("--dmg", type=Path, required=True, help="folder with the disk image")
+    parser.add_argument("--sources", type=Path, required=True, help="folder of the exact sources")
+    parser.add_argument("--update", type=Path, required=True, help="folder with the update archive")
     args = parser.parse_args(argv)
     try:
-        if args.command == "add":
-            added = add_mac_files(args.release, args.version, args.dmg, args.sources, args.update)
-        else:
-            added = announce_mac_update(args.release, args.version, args.base_url)
-    except (ReleaseError, OSError, ValueError, KeyError) as error:
+        added = add_mac_files(args.release, args.version, args.dmg, args.sources, args.update)
+    except (ReleaseError, OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     for path in added:

@@ -11,6 +11,7 @@ export const llm = {
   "llm.currentCloud": " (cloud, content leaves this computer)",
   "llm.problem": "Problem with the settings file: {problem}",
   "llm.ollamaUrl": "Ollama URL",
+  "llm.ollamaElsewhere": "This Ollama address is another computer. The video's transcript and translation are sent to that computer.",
   "llm.modelName": "Model name",
   "llm.modelPlaceholder": "e.g. qwen3:8b",
   "llm.leavesTitle": "Your content leaves this computer",
@@ -34,6 +35,7 @@ export const llm = {
   "llm.err.ollamaModel": "Enter the Ollama model name, for example qwen3:8b",
   "llm.err.modelEmpty": "Enter the model name",
   "llm.err.keyMoved": "The URL has changed, and the saved key will not be sent to the new URL. Enter the API key again",
+  "llm.err.keyNoAddress": "There is no record of which URL the saved key was entered for, so it will not be sent. Enter the API key again",
   "llm.err.keyEmpty": "Enter the API key",
   "llm.err.consent": "Tick the consent box before saving a cloud source",
 } as const;

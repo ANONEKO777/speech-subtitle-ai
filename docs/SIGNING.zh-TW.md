@@ -272,13 +272,13 @@ SignPath 不能打開 NSIS 安裝檔簽裡面的檔案（它列的組合格式�
 
 下面的指令照 `build.ps1` 的做法在 `app` 資料夾執行。旗標對照過 `build.ps1` 和 `tauri-cli` 2.12.4 的原始碼，**指令本身沒有跑過**。
 
-1. 打包分段。`build.ps1` 目前一次做完，要拆成「建置」和「打安裝檔」。建置和打安裝檔這兩段不給更新金鑰。
+1. 打包分段。`build.ps1` 目前一次做完建置和打安裝檔，要拆成兩段。`build.ps1` 本身已經不拿更新金鑰（簽章在 `installer/sign.ps1`，`release.yml` 裡是另一個工作），拆開後也要維持這樣。
 2. 建置後端和 FFmpeg，再建置主程式和前端：`npx tauri build --no-bundle --config ../installer/tauri.bundle.conf.json`。`--config` 指的檔案把 `installer/build/backend` 和 `installer/build/ffmpeg` 加進安裝檔的內容，`build.ps1` 也帶著它。`vst-backend.exe` 要有 ProductName 和 ProductVersion（P72 正在做，還沒有併入 `main`）。
 3. **先處理 Tauri 的標記。** `tauri-cli` 2.12.4 的打包步驟會改寫主程式裡的安裝檔類型標記（`__TAURI_BUNDLE_TYPE_VAR_UNK` 改成 `..._NSS`），簽章之後再改會讓簽章失效。做法是簽章前自己完成同樣的替換，打包時加 `--no-binary-patching`。一定要在 CI 上驗證簽章仍有效，而且 App 內更新仍能運作。
 4. 用 `actions/upload-artifact` 上傳兩個程式檔，用 `signpath/github-action-submit-signing-request`（2026-12-05 的最新標籤是 `v3.2`，照本專案慣例固定到 commit）送出第一次簽章要求。
 5. 你在 SignPath 按核准。這個動作預設只等 600 秒（`wait-for-completion-timeout-in-seconds`），要調長。
-6. 把簽好的檔案放回原位，執行 `npx tauri bundle --bundles nsis --config ../installer/tauri.bundle.conf.json --no-binary-patching --no-sign`。`tauri.conf.json` 開著 `createUpdaterArtifacts`，不加 `--no-sign` 又沒有私鑰時，這個指令會失敗。`--no-sign` 會略過更新簽章，也略過 Tauri 自己的程式碼簽章（本專案沒有設定）。`build.ps1 -Unsigned` 用的是另一個做法：多帶一個把 `createUpdaterArtifacts` 設成 `false` 的設定檔。接著把安裝檔改成連字號的檔名，上傳，送出第二次簽章要求，再核准一次。
-7. **更新簽章一定要在最後做。** 對簽好章的安裝檔執行 `npx tauri signer sign --app-version <版本> <安裝檔路徑>`，用環境變數 `TAURI_SIGNING_PRIVATE_KEY` 和 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供金鑰和密碼。手動簽的時候要自己帶 `--app-version`（`tauri build` 會自動帶）。只有這一步拿得到金鑰。這也解決 `installer/README.md` 記的那個待辦（金鑰目前暴露在整個打包步驟）。接著照 `build.ps1` 帶 `-UpdateBaseUrl` 和 `-Notes` 時的格式產生 `latest.json`，再產生 `SHA256SUMS.txt`。
+6. 把簽好的檔案放回原位，執行 `npx tauri bundle --bundles nsis --config ../installer/tauri.bundle.conf.json --no-binary-patching --no-sign`。`tauri.conf.json` 開著 `createUpdaterArtifacts`，不加 `--no-sign` 又沒有私鑰時，這個指令會失敗。`--no-sign` 會略過更新簽章，也略過 Tauri 自己的程式碼簽章（本專案沒有設定）。`build.ps1` 用的是另一個做法：多帶一個把 `createUpdaterArtifacts` 設成 `false` 的設定檔。接著把安裝檔改成連字號的檔名，上傳，送出第二次簽章要求，再核准一次。
+7. **更新簽章一定要在最後做。** 對簽好章的安裝檔執行 `npx tauri signer sign --app-version <版本> <安裝檔路徑>`，用環境變數 `TAURI_SIGNING_PRIVATE_KEY` 和 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供金鑰和密碼。手動簽的時候要自己帶 `--app-version`（`tauri build` 會自動帶）。只有這一步拿得到金鑰。`installer/sign.ps1` 已經照這樣做：用 `-UpdateBaseUrl` 和 `-Notes` 產生 `latest.json`，再產生 `SHA256SUMS.txt`。
 8. `check_release_files.py` 加檢查：三個檔案的 Authenticode 簽章有效。缺任何一個就停，不建立草稿 Release。
 9. 工作權限加 `actions: read`。標籤建置時，測試工作也關掉快取。
 10. pull request 的建置維持未簽章、不碰任何秘密值。

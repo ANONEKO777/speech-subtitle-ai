@@ -24,6 +24,7 @@ from pathlib import Path
 
 from backend.core import cue_edits, cue_failures, notices, summarize, translate
 from backend.core.artifacts import parse_chunks, parse_words, render_chunks, render_words
+from backend.core.audio import partial_name
 from backend.core.ja_terms import SOURCE_FIXES
 from backend.core.languages import DEFAULT_CODE, ENGLISH, Language
 from backend.core.languages import get as get_language
@@ -60,6 +61,8 @@ from backend.llm.client import Message
 log = logging.getLogger(__name__)
 
 PROJECT_JSON = "project.json"
+LLM_LOG = "llama-server.log"
+"""Where a run on the local model writes the server's log."""
 MIXED_CUT = "pauses-300-guard-tail-1"
 UNSPACED_CUT = "numbers-whole-1"
 """How cues of an unspaced language (Japanese) are cut. A talk cut by an older rule is cut again."""
@@ -291,10 +294,19 @@ def _segment(ctx: _Ctx) -> None:
     write_text_file(ctx.path(ctx.settings.source.files.subs), render_subs(cues))
 
 
+def translate_draft(lang: Language) -> str:
+    """Where a translation that is to replace an older one is built, so the older one stays
+    until the new one is whole."""
+    return f"{Path(lang.files.subs).stem}.draft.json"
+
+
 def _translate(ctx: _Ctx) -> None:
+    final = ctx.path(ctx.settings.lang.files.subs)
+    draft = ctx.path(translate_draft(ctx.settings.lang))
+    building = draft if draft.is_file() else final
     translate.translate_file(
         ctx.path(ctx.settings.source.files.subs),
-        ctx.path(ctx.settings.lang.files.subs),
+        building,
         ctx.llm().translate,
         ctx.settings.glossary,
         batch_size=ctx.settings.batch_size,
@@ -304,6 +316,9 @@ def _translate(ctx: _Ctx) -> None:
         source_lang=ctx.settings.source,
         on_failure=ctx.failures.append,
     )
+    if building == draft:
+        write_text_file(final, read_text_file(draft))
+        draft.unlink()
     cue_failures.write(
         ctx.dir,
         ctx.settings.lang,
@@ -439,9 +454,14 @@ def _summary_files(settings: Settings) -> tuple[str, ...]:
     )
 
 
-def _summary_partials(settings: Settings) -> tuple[str, ...]:
-    files = settings.lang.files
-    return (files.summary, File.SUMMARY_EN.value, files.summary_parts)
+def _drop_old_english_summary(project: Project, folder: Path, settings: Settings) -> None:
+    """After a summary that includes no English one, remove the English summary an earlier run
+    left, unless another language's finished summary may be what wrote it."""
+    if ENGLISH in settings.summary_langs:
+        return
+    others = (states[Step.SUMMARIZE] for states in project.parked.values())
+    if not any(state.status is StepStatus.DONE for state in others):
+        (folder / File.SUMMARY_EN).unlink(missing_ok=True)
 
 
 STEPS: tuple[_StepSpec, ...] = (
@@ -498,6 +518,7 @@ STEPS: tuple[_StepSpec, ...] = (
             **_lang_key(s),
         },
         _translate,
+        partials=lambda s: (translate_draft(s.lang),),
     ),
     _StepSpec(
         Step.EXPORT,
@@ -523,7 +544,7 @@ STEPS: tuple[_StepSpec, ...] = (
             ).hexdigest(),
         },
         _summarize,
-        partials=_summary_partials,
+        partials=lambda s: (s.lang.files.summary_parts,),
     ),
 )
 
@@ -605,23 +626,16 @@ class _Store:
         write_text_file(self.path, render_project(self.project))
 
 
-def _kept_for_other_languages(name: str, state: StepState, source: SourceLanguage) -> bool:
-    """The source files do not depend on the target language, and a project holds one language
-    after another. The source srt is rewritten by every export, so it is never deleted. The
-    English summary is kept when this language has not run the step yet, because another language
-    made it."""
-    return name == source.files.srt or (name == File.SUMMARY_EN and state.key is None)
-
-
 def _plan(
     store: _Store, folder: Path, settings: Settings, video: str
 ) -> tuple[dict[Step, str], dict[Step, bool]]:
     """Work out every step's key and whether it is fresh, and fix `project.json` up front.
 
-    A step whose key changed has its files and partial files deleted and goes back to pending.
-    A step that was done but reads from a step that is not fresh goes back to pending too, keeping
-    its key, so no step claims to be done over inputs that are out of date. Doing this before the
-    first step runs means a run that stops early still leaves an honest `project.json`."""
+    A step whose key changed has the partial files a resume would trust deleted and goes back to
+    pending. Its finished files stay until the step writes new ones. A step that was done but reads
+    from a step that is not fresh goes back to pending too, keeping its key, so no step claims to
+    be done over inputs that are out of date. Doing this before the first step runs means a run
+    that stops early still leaves an honest `project.json`."""
     keys: dict[Step, str] = {}
     fresh: dict[Step, bool] = {}
     for spec in STEPS:
@@ -630,9 +644,11 @@ def _plan(
         state = store.project.steps[spec.step]
         outputs = spec.outputs(settings)
         if state.key != key:
-            for stale in (*outputs, *spec.partials(settings)):
-                if not _kept_for_other_languages(stale, state, settings.source):
-                    (folder / stale).unlink(missing_ok=True)
+            for stale in spec.partials(settings):
+                (folder / stale).unlink(missing_ok=True)
+            if spec.step is Step.TRANSLATE and (folder / settings.lang.files.subs).is_file():
+                # An empty draft: nothing of the older translation is resumed from.
+                write_text_file(folder / translate_draft(settings.lang), render_subs([]))
             if state.status is not StepStatus.PENDING or state.key is not None:
                 store.reset(spec.step)
         fresh[spec.step] = (
@@ -647,10 +663,17 @@ def _plan(
 
 
 def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
-    """A run deletes the files of a step whose key changed and writes over the others. Refuse,
-    before anything is touched, when one of them is the input, or when `folder` is no project yet
-    and holds one of them, which makes it the person's own."""
-    written = (n for spec in STEPS for n in (*spec.outputs(settings), *spec.partials(settings)))
+    """A run writes over the files of its steps and removes some. Refuse, before anything is
+    touched, when one of them is the input, or when `folder` is no project yet and holds one of
+    them, which makes it the person's own."""
+    steps = (n for spec in STEPS for n in (*spec.outputs(settings), *spec.partials(settings)))
+    others = (
+        cue_failures.failures_file(settings.lang),
+        File.SUMMARY_EN.value,
+        LLM_LOG,
+        partial_name(File.AUDIO),
+    )
+    written = (*steps, *others)
     held = [name for name in dict.fromkeys(written) if (folder / name).exists()]
     if video.exists() and any(os.path.samefile(video, folder / name) for name in held):
         said = notices.RUN_INPUT_IS_OUTPUT(input=str(video), folder=str(folder))
@@ -688,10 +711,11 @@ def run(
     write (`_refuse_to_destroy`).
 
     A step runs when it is not done under its current key, when a file it writes is missing, or
-    when a step it reads ran in this call. When the key changed, its old files, and the partial
-    files a resume would trust, are deleted before the new key is recorded. A step that stops
-    halfway keeps its key, so the next call resumes it. The LLM server starts only when a step
-    needs it, after ASR has ended, and stops before this function returns.
+    when a step it reads ran in this call. When the key changed, the partial files a resume would
+    trust are deleted before the new key is recorded, and each finished file stays until the step
+    has written its replacement. A step that stops halfway keeps its key, so the next call
+    resumes it. The LLM server starts only when a step needs it, after ASR has ended, and stops
+    before this function returns.
     """
     started = time.perf_counter()
     stop = cancel or threading.Event()
@@ -765,6 +789,8 @@ def run(
             seconds = time.perf_counter() - step_started
             degraded = bool(notes.pop("summary_degraded", 0))
             store.mark(spec.step, StepStatus.DONE, key, degraded=degraded)
+            if spec.step is Step.SUMMARIZE:
+                _drop_old_english_summary(store.project, folder, settings)
             summary_degraded = summary_degraded or degraded
             reports.append(StepReport(spec.step, True, seconds))
             report(spec.step, 1.0, "")

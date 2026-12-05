@@ -27,6 +27,7 @@ macro_rules! templates {
 templates! {
     BACKEND_SPAWN_FAILED: "shell.backend.spawnFailed", ["error"], "Couldn't start the backend: {error}";
     BACKEND_EXITED_EARLY: "shell.backend.exitedEarly", ["detail"], "The backend stopped before it was ready.\n{detail}";
+    BACKEND_MISSING: "shell.backend.missing", ["path"], "The app's backend program is missing: {path}. Download the installer again from the project page and install the app again.";
     BACKEND_STOPPED: "shell.backend.stopped", [], "The backend stopped, and restarting it several times didn't help. Close the app and open it again.";
     UPDATE_UNSUPPORTED: "shell.update.unsupported", [], "This platform doesn't have automatic updates yet. Download the new installer from the project page and replace the app you have.";
     UPDATE_MOVE_TO_APPLICATIONS: "shell.update.moveToApplications", [], "macOS is running this copy of the app from a read-only place, so it can't be updated here. Quit the app, drag it into the Applications folder, open it from there, and check again.";
@@ -41,6 +42,7 @@ templates! {
     UPDATE_CHECK_FIRST: "shell.update.checkFirst", [], "Check for updates first.";
     UPDATE_NOT_DOWNLOADED: "shell.update.notDownloaded", [], "The update hasn't finished downloading yet.";
     FILE_UNREADABLE: "shell.file.unreadable", ["path", "error"], "cannot read {path}: {error}";
+    FILE_NETWORK_NOT_PICKED: "shell.file.networkNotPicked", ["path"], "{path} is on a network. Pick it once with Choose file, and the app will open it.";
     FILE_NOT_MEDIA: "shell.file.notMedia", ["path"], "{path} is not a video or audio file";
     FILE_BAD_NAME: "shell.file.badName", ["name"], "{name} is not a file name";
     FILE_UNWRITABLE: "shell.file.unwritable", ["path", "error"], "cannot write {path}: {error}";

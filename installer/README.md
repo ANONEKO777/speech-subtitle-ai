@@ -1,10 +1,16 @@
 # Windows installer
 
-`powershell -File installer/build.ps1` builds the per-user NSIS installer (no admin rights). It needs Rust (`~/.cargo/bin`), Node, `uv`, and network access for the FFmpeg zip, NSIS and the WebView2 bootstrapper on the first run.
+`powershell -File installer/build.ps1` builds the per-user NSIS installer (no admin rights). It needs Rust (`~/.cargo/bin`), Node, `uv` (see Packed Python), and network access for the pinned Python, the FFmpeg zip, NSIS and the WebView2 bootstrapper on the first run.
 
 Steps: PyInstaller makes the backend folder (`sidecar.spec`, no PyTorch, no CUDA), the pinned LGPL FFmpeg is downloaded, hash-checked, checked for `--enable-gpl` and `--enable-nonfree`, and checked for libraries without a license entry, then `tauri build --bundles nsis` packs the shell, front end, backend, FFmpeg and licenses (`tauri.bundle.conf.json` adds the two build folders). The script fails above 150 MB and runs `tests/test_package_contents.py` against the installer.
 
-Output: `installer/build/release` holds the files to upload: the installer, its `.sig`, `latest.json` when `-UpdateBaseUrl` is given, and `SHA256SUMS.txt`. Tauri's own output stays in `app/src-tauri/target/release/bundle/nsis`, and `installer/build/size.txt` records the size.
+Output: `installer/build/release` holds the installer and `SHA256SUMS.txt`. `build.ps1` signs nothing: `installer/sign.ps1` then adds the installer's `.sig` and, when `-UpdateBaseUrl` is given, `latest.json`, and rewrites `SHA256SUMS.txt`. Tauri's own output stays in `app/src-tauri/target/release/bundle/nsis`, and `installer/build/size.txt` records the size.
+
+## Packed Python
+
+`installer/python.json` names the CPython the backend is packed from, the OpenSSL and SQLite it carries, and the `uv` version that knows that build. `build.ps1` asks `uv` for that managed Python, never one installed on the machine, and replaces the repository's `.venv` when it holds another. `installer/check_python.py` stops the build when the version, OpenSSL or SQLite differ, or when a Python, OpenSSL or SQLite DLL in the packed backend is not that Python's own file. A local build needs `uv` at that version or newer (`uv self update`). `build.ps1 -AnyPython` skips the pin for a local trial build; the release workflow never passes it.
+
+To move to a newer Python: set `uv` and `python` in `python.json` (and the same `uv` version in `.github/workflows/release.yml`, which `tests/test_release_workflow.py` compares), run the check as `build.ps1` does, and copy in the `openssl` and `sqlite` versions it reports.
 
 ## FFmpeg pin
 
@@ -20,11 +26,11 @@ To move to a newer build:
 
 ## Updater signing key
 
-The installer is signed for the Tauri updater with a password-protected key kept outside the repository: minisign key id `501D2BFE8D7BD4B3`, by default at `~/.tauri/video-subtitle-translator-v2.key`. Its public half (`.key.pub`) is the `pubkey` in `app/src-tauri/tauri.conf.json`. Pass another path with `-Key`, and the password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The release workflow reads both from the `release` environment, as the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The operator made the key and set up that environment on 2026-11-28 (`docs/RELEASE-KEY.zh-TW.md`). Never commit the key.
+The installer is signed for the Tauri updater with a password-protected key kept outside the repository: minisign key id `501D2BFE8D7BD4B3`, by default at `~/.tauri/video-subtitle-translator-v2.key`. Its public half (`.key.pub`) is the `pubkey` in `app/src-tauri/tauri.conf.json`. Only `installer/sign.ps1` gets it: pass another path with `-Key` (or the key's text in `TAURI_SIGNING_PRIVATE_KEY`), and the password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. `build.ps1` refuses to run while any `TAURI_SIGNING_PRIVATE_KEY*` variable is set, because everything it starts would see it. `sign.ps1` runs `tauri signer sign --app-version <version>` on the finished installer; the app and `check_release_files.py` refuse a signature that does not name the version. The release workflow reads both from the `release` environment, as the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The operator made the key and set up that environment on 2026-11-28 (`docs/RELEASE-KEY.zh-TW.md`). Never commit the key.
 
 The key used before, id `6B4A3984C4140F4D` at `~/.tauri/video-subtitle-translator.key` without a password, signed the 0.1.0 builds. Those installs trust only it, so they cannot update to a build signed with the new key and need one manual install of a newer build. The old key stays until no installed copy needs it.
 
-`-Unsigned` builds without any key and without the updater files. Such an installer installs normally but cannot be offered as an update.
+The installer `build.ps1` leaves installs normally but cannot be offered as an update until it is signed.
 
 ## Versions
 
@@ -34,21 +40,19 @@ The key used before, id `6B4A3984C4140F4D` at `~/.tauri/video-subtitle-translato
 
 `.github/workflows/release.yml` builds releases.
 
-- **A tag `vX.Y.Z`** (the version in `tauri.conf.json`) checks the versions, runs the CI tests, builds on `windows-latest` with the key from the `release` environment, builds the Mac app through `mac-bundle.yml` with no cache, then in the `files` job adds the Mac files to the release folder, signs the Mac update archive with the same key, adds `darwin-aarch64` to `latest.json` (`scripts/mac_release.py`), checks the folder with `scripts/check_release_files.py --mac`, and creates a **draft** release with the installer, the Mac disk image, the Mac update archive (`.app.tar.gz`), both `.sig` files, `latest.json`, one zip with the exact sources of FFmpeg, its libraries and whisper.cpp, and `SHA256SUMS.txt`. The `files` job builds nothing, and the one step that holds the key runs `tauri signer sign` alone. It uses the `release` environment too, so GitHub may ask for approval a second time when the Mac build has finished. The LGPL parts of the Mac app may not be published without that zip, so the check refuses a release folder that lacks it. The release text comes from `installer/release-notes.md`, with the annotated tag's message at the top; that message is also the `notes` in `latest.json`, which the app shows with the update. Nobody sees the draft, and no app finds it, until the operator presses Publish.
-- **A pull request** that touches the release files or the app builds the installer with `-Unsigned` (artifact `installer-<version>`) and the Mac app through `mac-bundle.yml`, puts both in one folder, rehearses the signing of both updates and `latest.json` with a key made in the run, checks the folder against that key (and that the key in `tauri.conf.json` refuses it), and keeps it as the artifact `rehearsal-<version>`. It reads no secret and creates no release. `mac-bundle.yml` also installs the update archive over a copy of the app with the app's own updater, signed with another key made in the run. `mac-bundle.yml` has no pull request trigger of its own, so the Mac app is built once.
+- **A tag `vX.Y.Z`** (the version in `tauri.conf.json`) checks the versions, runs the CI tests, and builds the Windows installer on `windows-latest` and the Mac app through `mac-bundle.yml` with no cache, in jobs that hold no secret. The `sign` job on a fresh runner, the only one in the `release` environment, installs the Tauri CLI from the lock file with no package script run, adds the Mac files to the release folder (`scripts/mac_release.py`), signs both updates with `sign.ps1` in the one step that reads the key, and checks the files with `scripts/check_release_files.py --mac`. A last job creates a **draft** release with the installer, the Mac disk image, the Mac update archive (`.app.tar.gz`), both `.sig` files, `latest.json` (`windows-x86_64` and `darwin-aarch64`), one zip with the exact sources of FFmpeg, its libraries and whisper.cpp, and `SHA256SUMS.txt`. The LGPL parts of the Mac app may not be published without that zip, so the check refuses a release folder that lacks it. The release text comes from `installer/release-notes.md`, with the annotated tag's message at the top; that message is also the `notes` in `latest.json`, which the app shows with the update. Nobody sees the draft, and no app finds it, until the operator presses Publish.
+- **A pull request** that touches the release files or the app builds the same way, keeps the unsigned installer for 3 days as the workflow artifact `unsigned-installer-<version>`, and rehearses the signing job: it makes a throwaway key in the run, signs both updates with `sign.ps1`, and checks that `check_release_files.py --mac --pubkey` accepts the result with that key and that the check against `tauri.conf.json` refuses both signatures. Nothing signed in a rehearsal is kept. It reads no secret and creates no release. `mac-bundle.yml` also installs the update archive over a copy of the app with the app's own updater, signed with another key made in the run. It has no pull request trigger of its own, so the Mac app is built once.
 
 To make a release:
 
 1. `python scripts/version.py --set X.Y.Z`, commit, merge to `main`.
 2. `git tag -a vX.Y.Z -m "<what changed, for the update prompt>"` on that commit, then `git push origin vX.Y.Z`.
-3. Approve the `release` environment when GitHub asks, which can happen twice: for the Windows build, and after the Mac build for signing the Mac update.
+3. Approve the `release` environment when GitHub asks, which is after both builds, before the signing job. Approve within 14 days: the signing job downloads the unsigned installer and the Mac files, which are kept that long, so a later approval finds them expired and the job fails. Then use **Re-run all jobs** on that run, which builds them again.
 4. Read the draft release, then press Publish.
 
 A tag that does not equal the version stops the workflow before the build. To build again for the same tag, delete its draft release first. The release builds use no dependency cache, so a cache written by a pull request cannot reach a signed build.
 
-Before the draft, `check_release_files.py` verifies the `.sig` against `plugins.updater.pubkey` in `tauri.conf.json`, as the app's updater does, so a release signed with any other key stops there with both key ids named. It takes a `latest.json` only in the shape `build.ps1` writes, with an `X.Y.Z` style version, an RFC 3339 `pub_date` and an https address, because the updater refuses more than the fields it uses.
-
-Follow-up, not done yet: the signing key and its password are in the environment of the whole `Build and sign` step, so `uv sync`, PyInstaller, `npm ci` and every crate's `build.rs` run beside them. A tighter shape builds unsigned in one step and signs the finished installer with `tauri signer sign` in a second step that alone holds the secrets.
+Before the draft, `check_release_files.py` verifies the `.sig` against `plugins.updater.pubkey` in `tauri.conf.json`, as the app's updater does, so a release signed with any other key stops there with both key ids named. It takes a `latest.json` only in the shape `sign.ps1` writes, with an `X.Y.Z` style version, an RFC 3339 `pub_date` and an https address, because the updater refuses more than the fields it uses.
 
 ## Updates
 
@@ -58,7 +62,7 @@ On Windows the app checks for updates at start, in the background, at most once 
 
 The released app reads `https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest/download/latest.json`, which GitHub serves from the newest published release that is not a pre-release. The release workflow checks that `endpoints` still names this repository. The address must work without signing in: an anonymous request has to get the JSON (or the installer) itself, not a login page. A page that is not JSON shows the person "更新來源回傳的不是更新資訊（網址可能已失效，或需要先登入）".
 
-To publish a build by hand instead, set the key as above and run `powershell -File installer/build.ps1 -UpdateBaseUrl https://<where the files will be>/ -Notes "<what changed>"`. Upload everything in `installer/build/release` to that folder, and make `endpoints` point at `<UpdateBaseUrl>/latest.json`. GitHub turns spaces in a release file's name into dots, so `build.ps1` names the installer there with hyphens instead and `latest.json` uses that name.
+To publish a build by hand instead, run `powershell -File installer/build.ps1`, then set the key's password as above and run `powershell -File installer/sign.ps1 -UpdateBaseUrl https://<where the files will be>/ -Notes "<what changed>"`, then `python scripts/check_release_files.py installer/build/release <version>`. Upload everything in `installer/build/release` to that folder, and make `endpoints` point at `<UpdateBaseUrl>/latest.json`. GitHub turns spaces in a release file's name into dots, so `build.ps1` names the installer in that folder with hyphens instead and `latest.json` uses that name.
 
 `VST_UPDATE_URL` replaces the configured address for one run (the e2e drivers use it). The public key still decides what installs.
 
