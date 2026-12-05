@@ -117,5 +117,5 @@ App 會用「更新簽章」確認下載到的更新檔真的是你發布的。�
 
 1. 告訴我們要發布的版本號。我們改版本號、寫更新說明，開 PR 給你看。
 2. 合併後，推送版本標籤（例如 `v0.2.0`）。
-3. GitHub 會通知你有一個等待核准的部署。到該次流程的頁面按「Review deployments」，勾選 `release`，按「Approve and deploy」。
+3. 測試和打包完成後，GitHub 會通知你有一個等待核准的部署。只有後面的簽章工作拿得到金鑰。到該次流程的頁面按「Review deployments」，勾選 `release`，按「Approve and deploy」。請在 14 天內核准：簽章工作要用的未簽章安裝檔和 Mac 檔案只保留 14 天，超過後才核准，工作會因為檔案過期而失敗；這時在該次流程按「Re-run all jobs」重新建置。
 4. 流程跑完後，到 Releases 頁面看那個**草稿**，確認檔案和說明，再按「Publish release」。按之前，使用者看不到，App 也收不到更新。

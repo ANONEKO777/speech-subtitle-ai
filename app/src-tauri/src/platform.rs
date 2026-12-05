@@ -93,10 +93,55 @@ impl Launch {
     }
 }
 
-/// Only the Windows installer has update artifacts and a `latest.json` entry. A Mac is updated by
-/// installing a newer build by hand, so the check says so instead of reporting a broken source.
+/// Whether `path` is spelled as something other than a place on a drive of this PC: a share
+/// (`\\server\share`, with either slash), or a device or NT name, which can reach one. Looking such
+/// a path up makes Windows sign in to the server it names.
+pub fn is_network(os: Os, path: &Path) -> bool {
+    if os != Os::Windows {
+        return false;
+    }
+    let text = path.to_string_lossy().replace('/', "\\");
+    match text.strip_prefix(r"\\?\") {
+        // `\\?\C:\...` is a long spelling of a drive path.
+        Some(rest) => rest.as_bytes().get(1) != Some(&b':'),
+        None => text.starts_with(r"\\") || text.starts_with(r"\??\"),
+    }
+}
+
+/// A release has update artifacts and a `latest.json` entry for Windows and for the Mac app. Anywhere
+/// else the check says so instead of reporting a broken source.
 pub fn updates_supported(os: Os) -> bool {
-    os == Os::Windows
+    os != Os::Other
+}
+
+/// Whether an update swaps the app's files under the running app, so the shell stops the backend
+/// first and starts the app again itself. The Windows installer ends and starts the app on its own.
+pub fn replaces_itself(os: Os) -> bool {
+    os == Os::MacOs
+}
+
+/// A copy of the Mac app that cannot be replaced where it runs: macOS runs a downloaded app that was
+/// never moved from a random read-only path (App Translocation), and a disk image is read-only too.
+pub fn must_move_to_applications(os: Os, exe: &Path, read_only: bool) -> bool {
+    os == Os::MacOs && (read_only || exe.components().any(|part| part.as_os_str() == "AppTranslocation"))
+}
+
+/// Whether `path` is on a file system mounted read-only. A folder this account may merely not write
+/// is not: the updater asks for an administrator there.
+#[cfg(unix)]
+pub fn on_read_only_volume(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    // SAFETY: a valid NUL-terminated string that outlives the call, which only reads it.
+    let refused = unsafe { libc::access(path.as_ptr(), libc::W_OK) } != 0;
+    refused && std::io::Error::last_os_error().raw_os_error() == Some(libc::EROFS)
+}
+
+#[cfg(not(unix))]
+pub fn on_read_only_volume(_path: &Path) -> bool {
+    false
 }
 
 /// The functions above for the system this binary runs on. Call sites use these, so `Os::CURRENT` is
@@ -127,6 +172,19 @@ pub mod here {
 
     pub fn updates_supported() -> bool {
         super::updates_supported(Os::CURRENT)
+    }
+
+    pub fn replaces_itself() -> bool {
+        super::replaces_itself(Os::CURRENT)
+    }
+
+    pub fn must_move_to_applications() -> bool {
+        std::env::current_exe()
+            .is_ok_and(|exe| super::must_move_to_applications(Os::CURRENT, &exe, on_read_only_volume(&exe)))
+    }
+
+    pub fn is_network(path: &Path) -> bool {
+        super::is_network(Os::CURRENT, path)
     }
 }
 
@@ -175,6 +233,17 @@ mod tests {
     }
 
     #[test]
+    fn a_share_or_a_device_name_is_told_from_a_drive_path() {
+        for network in [r"\\server\share\a.mp4", "//server/share/a.mp4", r"\/server\share", r"\\?\UNC\server\share", r"\\?\GLOBALROOT\Device\Mup\server\share", r"\??\UNC\server\share", r"\\.\pipe\x"] {
+            assert!(is_network(Os::Windows, Path::new(network)), "{network}");
+            assert!(!is_network(Os::Other, Path::new(network)), "{network}");
+        }
+        for drive in [r"C:\talks\a.mp4", "C:/talks/a.mp4", r"\\?\C:\talks\a.mp4", r"\talks\a.mp4", r"talks\a.mp4"] {
+            assert!(!is_network(Os::Windows, Path::new(drive)), "{drive}");
+        }
+    }
+
+    #[test]
     fn explorer_selects_a_file_and_opens_a_folder() {
         let file = reveal(Os::Windows, Path::new(r"C:\a\b.png"), true);
         assert_eq!(file, Launch { program: "explorer", args: vec![OsString::from(r"/select,C:\a\b.png")] });
@@ -198,9 +267,42 @@ mod tests {
     }
 
     #[test]
-    fn only_windows_checks_for_updates() {
+    fn windows_and_a_mac_check_for_updates() {
         assert!(updates_supported(Os::Windows));
-        assert!(!updates_supported(Os::MacOs));
+        assert!(updates_supported(Os::MacOs));
+        assert!(!updates_supported(Os::Other));
+    }
+
+    #[test]
+    fn only_a_mac_app_swaps_itself() {
+        assert!(replaces_itself(Os::MacOs));
+        assert!(!replaces_itself(Os::Windows));
+        assert!(!replaces_itself(Os::Other));
+    }
+
+    #[test]
+    fn a_translocated_or_read_only_mac_app_has_to_be_moved() {
+        let translocated = Path::new("/private/var/folders/a/T/AppTranslocation/1F2E/d/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator");
+        let installed = Path::new("/Applications/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator");
+        let on_the_image = Path::new("/Volumes/Video Subtitle Translator/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator");
+        assert!(must_move_to_applications(Os::MacOs, translocated, false));
+        assert!(must_move_to_applications(Os::MacOs, on_the_image, true));
+        assert!(!must_move_to_applications(Os::MacOs, installed, false));
+        assert!(!must_move_to_applications(Os::MacOs, on_the_image, false), "a volume that can be written");
+        assert!(!must_move_to_applications(Os::Windows, translocated, true));
+    }
+
+    #[test]
+    fn a_folder_that_can_be_written_is_not_a_read_only_volume() {
+        assert!(!on_read_only_volume(&std::env::temp_dir()));
+        assert!(!on_read_only_volume(Path::new("/no/such/folder")));
+    }
+
+    /// Since macOS 10.15 the system volume is mounted read-only.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_sealed_system_volume_is_a_read_only_volume() {
+        assert!(on_read_only_volume(Path::new("/System/Library")));
     }
 
     #[test]
@@ -227,7 +329,7 @@ mod tests {
         let (os, launcher, exe, python, updates) = if cfg!(windows) {
             (Os::Windows, "explorer", "vst-backend.exe", Path::new(".venv").join("Scripts").join("python.exe"), true)
         } else if cfg!(target_os = "macos") {
-            (Os::MacOs, "open", "vst-backend", Path::new(".venv").join("bin").join("python"), false)
+            (Os::MacOs, "open", "vst-backend", Path::new(".venv").join("bin").join("python"), true)
         } else {
             (Os::Other, "xdg-open", "vst-backend", Path::new(".venv").join("bin").join("python"), false)
         };
@@ -237,6 +339,8 @@ mod tests {
         assert_eq!(here::packaged_backend(), exe);
         assert_eq!(here::venv_python(), python);
         assert_eq!(here::updates_supported(), updates);
+        assert_eq!(here::replaces_itself(), cfg!(target_os = "macos"));
+        assert!(!here::must_move_to_applications(), "a test program is not translocated");
         let base = here::data_base();
         if cfg!(windows) {
             assert_eq!(base, PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()));

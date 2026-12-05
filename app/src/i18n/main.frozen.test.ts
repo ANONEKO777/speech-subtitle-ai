@@ -38,6 +38,28 @@ const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
 );
 
+const ADDED_BY_R3B: Readonly<Record<string, string>> = {
+  "notice.shell.update.moveToApplications": "R3b: a Mac app run from a read-only place says to move it to Applications",
+};
+
+/** Sentences the audit follow-ups added. */
+const ADDED_BY_F2: Readonly<Record<string, string>> = {
+  "notice.settings.keyNoAddress": "F2: a saved key with no recorded address is not said to have moved",
+  "llm.err.keyNoAddress": "F2: the same, in the settings form",
+  "notice.storage.partlyKept": "F2: the valid entries of a damaged storage.json are kept",
+  "notice.storage.folderLost": "F2: a models folder that cannot be kept is named",
+  "notice.service.dataUnusable": "F2: a data folder that cannot be locked ends the start with a reason",
+  "notice.queue.cannotSetAside": "F2: a damaged queue that cannot be moved ends the start with a reason",
+  "notice.player.stillNoPicture": "F2: a screenshot where no picture is says so",
+  "llm.ollamaElsewhere": "F2: an Ollama address of another computer is warned about",
+  "notice.shell.file.networkNotPicked": "F2: a typed network path is opened only after a dialog picked it",
+  "notice.shell.backend.missing": "F2: an installed app that lacks its backend says so and runs nothing else",
+  "notice.project.setAside": "F2: a damaged project.json is moved aside and the video imports again",
+  "notice.project.unreadable": "F2: a project.json from another version is refused, not touched",
+  "notice.batch.folderUnreadable": "F2: a folder that cannot be listed is named and the rest is queued",
+  "notice.batch.badName": "F2: a name that cannot be stored is skipped",
+};
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "notice.service.diskFull": "F5: a full disk is answered inside CORS and said",
@@ -60,8 +82,10 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   "zh-TW": {
     ...ADDED_BY_F1,
     ...ADDED,
+    ...ADDED_BY_F2,
+    ...ADDED_BY_R3B,
     ...ADDED_BY_F5,
-    "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
+    "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
@@ -71,6 +95,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   en: {
     ...ADDED_BY_F1,
     ...ADDED,
+    ...ADDED_BY_F2,
+    ...ADDED_BY_R3B,
     ...ADDED_BY_F5,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",

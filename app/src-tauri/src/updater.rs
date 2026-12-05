@@ -43,7 +43,11 @@ fn plain(error: &Error) -> &'static Template {
         | Error::Semver(_)
         | Error::TargetNotFound(_)
         | Error::TargetsNotFound(_) => &notice::UPDATE_NOT_INFO,
-        Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) => &notice::UPDATE_BAD_SIGNATURE,
+        Error::Minisign(_)
+        | Error::Base64(_)
+        | Error::SignatureUtf8(_)
+        | Error::MissingSignedVersion
+        | Error::SignedVersionMismatch { .. } => &notice::UPDATE_BAD_SIGNATURE,
         _ => &notice::UPDATE_INCOMPLETE,
     }
 }
@@ -59,12 +63,19 @@ fn endpoint_override() -> Result<Option<url::Url>, Said> {
     raw.to_string_lossy().parse().map(Some).map_err(|_| notice::UPDATE_BAD_URL.say())
 }
 
-/// Only the Windows installer has update artifacts, so any other system is told so before anything is fetched.
+/// Told before anything is fetched: a system with no update artifacts, and a copy of the Mac app that
+/// cannot be replaced where it runs.
 fn ensure_supported() -> Result<(), Said> {
-    if platform::here::updates_supported() {
-        Ok(())
-    } else {
+    can_update(platform::here::updates_supported(), platform::here::must_move_to_applications())
+}
+
+fn can_update(supported: bool, must_move: bool) -> Result<(), Said> {
+    if !supported {
         Err(notice::UPDATE_UNSUPPORTED.say())
+    } else if must_move {
+        Err(notice::UPDATE_MOVE_TO_APPLICATIONS.say())
+    } else {
+        Ok(())
     }
 }
 
@@ -153,23 +164,36 @@ async fn stalled(last_data: &Mutex<Instant>, limit: Duration) {
     }
 }
 
-/// Starts the downloaded installer, which closes this app. The backend runs until the installer is
-/// about to start (see `update_check`), and is started again when that start fails.
+/// Installs what was downloaded. On Windows that starts the installer, which closes this app: the
+/// backend runs until the installer is about to start (see `update_check`). On a Mac the app's files
+/// are swapped here, so the backend, which runs from inside them, stops first, and the app then starts
+/// again. Either way the backend is started again when the install fails.
 #[tauri::command]
 pub fn update_install<R: Runtime>(app: AppHandle<R>, pending: tauri::State<'_, Pending>) -> Result<(), Said> {
     let slot = pending.0.lock().map_err(Said::plain)?;
     let Some(Staged { update, bytes: Some(bytes) }) = slot.as_ref() else {
         return Err(notice::UPDATE_NOT_DOWNLOADED.say());
     };
+    let replaces_itself = platform::here::replaces_itself();
+    if replaces_itself {
+        app.state::<BackendState>().stop();
+    }
     update.install(bytes).map_err(|error| {
         sidecar::revive(&app);
         failed(error)
-    })
+    })?;
+    // The Windows installer ends this process inside `install`.
+    if replaces_itself {
+        app.request_restart();
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    use std::path::PathBuf;
 
     /// A test program that builds the mock app imports `TaskDialogIndirect`, which only version 6 of
     /// the common controls has. This asks the linker for the manifest line the app itself gets from
@@ -188,6 +212,8 @@ mod tests {
             (Error::Serialization(html), "shell.update.notUpdateInfo"),
             (Error::Network("Download request failed with status: 404".into()), "shell.update.unreachable"),
             (Error::SignatureUtf8("x".into()), "shell.update.badSignature"),
+            (Error::MissingSignedVersion, "shell.update.badSignature"),
+            (Error::SignedVersionMismatch { signed: "0.1.0".into(), announced: "0.2.0".into() }, "shell.update.badSignature"),
             (Error::UnsupportedArch, "shell.update.incomplete"),
         ] {
             let said = failed(error);
@@ -197,7 +223,7 @@ mod tests {
         }
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     #[test]
     fn the_update_check_command_refuses_before_it_reaches_the_network_on_a_system_without_updates() {
         let app = tauri::test::mock_builder()
@@ -212,10 +238,10 @@ mod tests {
     }
 
     #[test]
-    fn the_build_info_names_the_version_and_only_windows_is_supported() {
+    fn the_build_info_names_the_version_and_whether_this_system_has_updates() {
         let info = |os| serde_json::to_value(build_info(os, "0.2.0".into())).unwrap();
         assert_eq!(info(platform::Os::Windows), serde_json::json!({ "supported": true, "current": "0.2.0" }));
-        assert_eq!(info(platform::Os::MacOs), serde_json::json!({ "supported": false, "current": "0.2.0" }));
+        assert_eq!(info(platform::Os::MacOs), serde_json::json!({ "supported": true, "current": "0.2.0" }));
         assert_eq!(info(platform::Os::Other), serde_json::json!({ "supported": false, "current": "0.2.0" }));
     }
 
@@ -402,18 +428,77 @@ mod tests {
         }
     }
 
+    /// The updater's own install, as the app runs it, on the archive a release serves: it replaces a
+    /// copy of the app in a folder of the test's own, and nothing is started. The workflow that builds
+    /// the Mac app runs this with that archive, signed with a key made for the run, and then checks
+    /// the app it left (.github/workflows/mac-bundle.yml).
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "needs the built update archive and a throwaway signature (mac-bundle.yml)"]
+    fn the_updater_replaces_an_installed_app_with_the_release_archive() {
+        use std::io::{Read, Write};
+        let var = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
+        let archive = std::fs::read(var("VST_UPDATE_ARCHIVE")).unwrap();
+        let signature = std::fs::read_to_string(format!("{}.sig", var("VST_UPDATE_ARCHIVE"))).unwrap();
+        let pubkey = std::fs::read_to_string(var("VST_UPDATE_PUBKEY")).unwrap();
+        let version = var("VST_UPDATE_VERSION");
+        let installed = PathBuf::from(var("VST_UPDATE_INSTALL_DIR")).join("Video Subtitle Translator.app");
+        let exe = installed.join("Contents/MacOS/video-subtitle-translator");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, "the old app").unwrap();
+        std::fs::write(installed.join("Contents/only-in-the-old-app"), "old").unwrap();
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let latest = serde_json::json!({
+            "version": version,
+            "platforms": { "darwin-aarch64": { "signature": signature.trim(), "url": format!("{base}/update.app.tar.gz") } },
+        })
+        .to_string();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().map_while(Result::ok) {
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") && matches!(stream.read(&mut byte), Ok(1)) {
+                    request.push(byte[0]);
+                }
+                let body = if request.starts_with(b"GET /latest.json ") { latest.as_bytes() } else { &archive };
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+                let _ = stream.write_all(body);
+            }
+        });
+
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        context.package_info_mut().version = "0.0.1".parse().unwrap();
+        let config = serde_json::json!({ "pubkey": pubkey.trim(), "endpoints": [format!("{base}/latest.json")], "requireSignedVersion": true, "dangerousInsecureTransportProtocol": true });
+        context.config_mut().plugins.0.insert("updater".into(), config);
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
+        let updater = app.handle().updater_builder().executable_path(&exe).build().unwrap();
+        tauri::async_runtime::block_on(async {
+            let update = updater.check().await.unwrap().expect("the served version is newer");
+            let bytes = update.download(|_, _| {}, || {}).await.unwrap();
+            update.install(bytes).unwrap();
+        });
+
+        assert!(!installed.join("Contents/only-in-the-old-app").exists(), "the old app is still there");
+        assert!(installed.join("Contents/Info.plist").is_file());
+        assert!(std::fs::metadata(&exe).unwrap().len() > 1_000_000, "the program is still the old one");
+        let sealed = std::process::Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(&installed).output().unwrap();
+        assert!(sealed.status.success(), "{}", String::from_utf8_lossy(&sealed.stderr));
+    }
+
     #[test]
     fn a_page_that_is_not_json_says_it_may_need_a_sign_in() {
         assert!(failed(Error::ReleaseNotFound).message.contains("sign in first"));
     }
 
     #[test]
-    fn only_windows_may_check_and_the_rest_are_told_why() {
-        if cfg!(windows) {
-            assert_eq!(ensure_supported(), Ok(()));
-        } else {
-            assert_eq!(ensure_supported(), Err(notice::UPDATE_UNSUPPORTED.say()));
-        }
+    fn a_system_without_updates_and_an_app_that_must_move_are_each_told_why() {
+        assert_eq!(can_update(true, false), Ok(()));
+        assert_eq!(can_update(false, false), Err(notice::UPDATE_UNSUPPORTED.say()));
+        assert_eq!(can_update(true, true), Err(notice::UPDATE_MOVE_TO_APPLICATIONS.say()));
+        let here = if cfg!(any(windows, target_os = "macos")) { Ok(()) } else { Err(notice::UPDATE_UNSUPPORTED.say()) };
+        assert_eq!(ensure_supported(), here);
     }
 
     #[test]

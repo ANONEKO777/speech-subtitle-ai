@@ -24,6 +24,7 @@ from backend.core.projects import (
     ProjectStore,
     SubFormat,
     UnknownProject,
+    UnreadableProject,
 )
 from backend.core.subtitle_io import RenderLang
 from backend.core.summarize import Lang
@@ -129,7 +130,10 @@ def create_project(body: NewProject, request: Request, response: Response) -> di
             extension=video.suffix or video.name, accepted=accepted_extensions()
         )
         raise refused(422, said)
-    info, created = store_of(request).create(video)
+    try:
+        info, created = store_of(request).create(video)
+    except UnreadableProject as exc:
+        raise HTTPException(409, str(exc)) from exc
     response.status_code = 201 if created else 200
     return project_json(info, jobs_of(request))
 

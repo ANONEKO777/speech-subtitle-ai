@@ -29,9 +29,6 @@ Not available yet:
 - Saving a cloud API key. The settings page refuses with a plain sentence. Use the local model
   (the default) or Ollama.
 - Playing `.mkv`, `.avi` and similar files in the window. Not worked on.
-- Updates from inside the app. "Check for updates" on the settings page says that this platform
-  has no automatic update; install a newer build by hand (see "Updating" below). The app does not
-  check at start on a Mac, and the "Check for updates at startup" switch is off and says why.
 
 ## What is installed where
 
@@ -177,8 +174,9 @@ The window tells the backend where these folders are (`VST_BUNDLE_DIR`, `VST_FFM
 This makes `Video Subtitle Translator.app` and a `.dmg` disk image on your own Mac. Nothing here
 needs `sudo` or an Apple account.
 
-You only need this to change the app. A ready disk image comes from the **mac bundle** workflow of
-the repository (artifact `mac-app`).
+You only need this to change the app. A ready disk image is attached to each release that carries the
+Mac app, with a zip of the exact sources of the programs inside it. The **mac bundle** workflow of
+the repository also builds one on request (artifact `mac-app`).
 
 1. Do steps 1 to 3 of "Steps" above (command line tools, Homebrew, the code and `uv sync`). Then
    install what only the build needs:
@@ -244,7 +242,22 @@ the wording of the buttons may differ.
 
 ### Updating
 
-There is no update button on a Mac. Build again (step 2) and replace the app in `Applications`. Your
+The app checks for a new version as it does on Windows: at start, at most once a day, unless you
+turn that off on the settings page, and when you press "Check for updates". Nothing downloads or
+installs without a click. The update is the release's `.app.tar.gz`, accepted only with a signature
+that matches the key built into the app. The app stops its backend, puts the new files in its own
+place and starts again. When your account may not write the folder that holds the app, macOS asks
+for an administrator's name and password.
+
+The app has to be somewhere it can be replaced. Opened from the disk image, or from where a browser
+saved it without it being moved, macOS runs it from a read-only place, and the check says to drag
+the app into the Applications folder and open it from there.
+
+What is proven: on the runner, the updater the app uses replaces a copy of the app with the archive
+the build packed, signed with a key made for that run, and the replaced app's ad hoc signature
+verifies. Not proven, because it needs a Mac with a person at it: the restart after an update, what
+Gatekeeper says about the replaced app, the password prompt, and whether macOS asks again for
+permissions the old copy had. If an update fails, install the newer disk image by hand. Your
 projects, models and runtimes are in `~/Library/Application Support/video-subtitle-translator` and
 stay.
 
@@ -305,6 +318,9 @@ that:
   found, the Russian line and those in Latin letters with Arial alone, on macOS 15 and again on
   macOS 26;
 - the bundled FFmpeg decodes AV1, VP9 and HEVC;
+- the updater the app uses replaces a copy of the app with the packed update archive, signed with a
+  key made for the run, and the replaced app's signature verifies and its programs pass the checks
+  above that need no model;
 - the window opens on the first-run page (macOS reads the page's heading in a photograph of the
   screen), starts the backend inside the app, and leaves nothing running when its process is ended
   with a signal.

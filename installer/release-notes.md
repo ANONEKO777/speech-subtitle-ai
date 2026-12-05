@@ -17,6 +17,24 @@ Already installed? Open **Settings** in the app and check for updates. The updat
 
 Source code: https://github.com/ANONEKO777/speech-subtitle-ai (AGPL-3.0-or-later). Third-party licenses are in `THIRD_PARTY.md` in the install folder.
 
+## Install on a Mac (Apple silicon, macOS 14 or later)
+
+1. Download `${DMG}` below, open it, and drag the app to **Applications**.
+2. Open it. macOS says that it cannot verify the app. Select **Done**, open **System Settings**, then **Privacy & Security**, and select **Open Anyway**.
+
+The Mac app is signed ad hoc and not notarized by Apple. It is built and tried on GitHub's macOS runners. To check the download, run `shasum -a 256 <file name>` in Terminal and compare the result with `SHA256SUMS.txt`. `${SOURCES}` holds the exact sources of FFmpeg, its libraries and whisper.cpp as built into the app.
+
+Already installed? Check for updates on the **Settings** page of the app. If it says that macOS runs the app from a read-only place, drag it into **Applications** and open it from there.
+
+## 在 Mac 上安裝（Apple 晶片，macOS 14 以上）
+
+1. 下載下方的 `${DMG}`，打開後把 App 拖到「**應用程式**」。
+2. 打開 App。macOS 會說無法驗證：按「**完成**」，到「**系統設定**」的「**隱私權與安全性**」，按「**仍要打開**」。
+
+Mac 版只做了 ad hoc 簽章，沒有經過 Apple 公證，是在 GitHub 的 macOS 機器上建置與試跑的。要核對下載的檔案，在「終端機」執行 `shasum -a 256 <檔名>`，和 `SHA256SUMS.txt` 比對。`${SOURCES}` 是 App 內 FFmpeg、它的函式庫與 whisper.cpp 的確切原始碼。
+
+已經安裝過了？在 App 的「**設定**」頁檢查更新。如果它說 macOS 正在從唯讀的位置執行，請把 App 拖到「**應用程式**」，從那裡打開。
+
 ## 在 Windows 上安裝（繁體中文）
 
 1. 下載下方的 `${INSTALLER}`。

@@ -10,6 +10,7 @@ const backend = { port: 1, token: "t" };
 let batch: Batch = EMPTY_BATCH;
 let models: { kind: string; state: string }[] = [];
 let problems: unknown[] = [];
+let importRefused = false;
 let summaryNow: { text: string | null; degraded: boolean } | null = null;
 let jobView: JobView = { kind: "waiting" };
 let jobBodies: unknown[] = [];
@@ -89,6 +90,7 @@ beforeEach(() => {
   batch = EMPTY_BATCH;
   models = [];
   problems = [];
+  importRefused = false;
   summaryNow = null;
   jobView = { kind: "waiting" };
   jobBodies = [];
@@ -106,8 +108,10 @@ beforeEach(() => {
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
       const path = new URL(url).pathname;
+      const method = init?.method ?? "GET";
       if (/\/jobs$/.test(path) && init?.method === "POST") jobBodies.push(JSON.parse(String(init.body)));
-      return Promise.resolve(new Response(JSON.stringify(reply(path, init?.method ?? "GET")), { status: 200 }));
+      const status = importRefused && path === "/api/projects" && method === "POST" ? 409 : 200;
+      return Promise.resolve(new Response(JSON.stringify(status === 200 ? reply(path, method) : { detail: "refused" }), { status }));
     }),
   );
   Object.defineProperty(HTMLVideoElement.prototype, "requestVideoFrameCallback", { configurable: true, value: () => 1 });
@@ -170,6 +174,27 @@ describe("a file of the data folder that was set aside at the start", () => {
     fireEvent.click(screen.getByTestId("problem-dismiss"));
 
     await waitFor(() => expect(screen.queryByTestId("problem-banner")).toBeNull());
+  });
+
+  it("is said when an import finds such a file while the window is open", async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    problems = [reported];
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+
+    expect((await screen.findByTestId("problem-banner")).textContent).toContain(setAside.zh);
+  });
+
+  it("is said when the import that found it then fails", async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    problems = [reported];
+    importRefused = true;
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+
+    expect((await screen.findByTestId("problem-banner")).textContent).toContain(setAside.zh);
   });
 
   it("shows nothing when the start went well", async () => {

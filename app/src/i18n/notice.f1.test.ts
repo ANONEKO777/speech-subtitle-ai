@@ -1,11 +1,12 @@
 /**
- * The sentences of the pre-release fixes (`tests/notice_scenarios_f1.py`): the English the backend
- * sends, which an English window shows unchanged, and what the other windows show in its place.
+ * The sentences of the pre-release fixes (`tests/notice_scenarios_f1.py` and `_f2.py`): the English the
+ * backend sends, which an English window shows unchanged, and what the other windows show in its place.
  */
 import { describe, expect, it } from "vitest";
 import { parseNotices, word } from "./notice";
 import type { Said } from "./said";
-import fixture from "./notices.f1.fixture.json";
+import blockers from "./notices.f1.fixture.json";
+import followUps from "./notices.f2.fixture.json";
 
 interface Entry {
   readonly text: string;
@@ -13,6 +14,7 @@ interface Entry {
   readonly zh: string;
 }
 
+const fixture = { ...blockers, ...followUps };
 const SCENARIOS = Object.entries(fixture as unknown as Record<string, Entry>);
 const sent = (entry: Entry): Said => ({ text: entry.text, notices: parseNotices(entry.notices) });
 

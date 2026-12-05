@@ -1,6 +1,6 @@
 //! Which addresses `open_url` may open: https links on a host the license pages already use (the
-//! registry's license URLs), the project's own host, and the SPDX host the license page builds its
-//! part links from.
+//! registry's license URLs), the project's own host, the SPDX host the license page builds its part
+//! links from, Microsoft's runtime page and FFmpeg's legal page.
 
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -14,6 +14,8 @@ pub const PROJECT_URL: &str = "https://github.com/ANONEKO777/speech-subtitle-ai"
 const SPDX_HOST: &str = "spdx.org";
 /// The Microsoft page the wizard sends people to for the Visual C++ runtime.
 const MICROSOFT_HOST: &str = "learn.microsoft.com";
+/// The FFmpeg page the license notice of a build without its own FFmpeg links to.
+const FFMPEG_HOST: &str = "ffmpeg.org";
 const REGISTRY: &str = include_str!("../../../backend/manager/registry.json");
 
 #[derive(serde::Deserialize)]
@@ -41,7 +43,7 @@ fn allowed_hosts() -> BTreeSet<String> {
         .map(|a| a.license_url.as_str())
         .chain([PROJECT_URL])
         .filter_map(host_of)
-        .chain([SPDX_HOST, MICROSOFT_HOST].map(String::from))
+        .chain([SPDX_HOST, MICROSOFT_HOST, FFMPEG_HOST].map(String::from))
         .collect()
 }
 
@@ -96,6 +98,7 @@ mod tests {
             PROJECT_URL,
             "https://spdx.org/licenses/MIT.html",
             "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+            "https://ffmpeg.org/legal.html",
         ] {
             assert_eq!(check(ok).as_deref(), Ok(ok), "{ok}");
         }
@@ -182,11 +185,11 @@ mod tests {
     }
 
     #[test]
-    fn the_allow_list_is_the_three_registry_hosts_plus_project_spdx_and_microsoft() {
+    fn the_allow_list_is_the_registry_hosts_plus_project_spdx_microsoft_and_ffmpeg() {
         let hosts: Vec<String> = allowed_hosts().into_iter().collect();
         assert_eq!(
             hosts,
-            ["docs.nvidia.com", "github.com", "huggingface.co", "learn.microsoft.com", "spdx.org"]
+            ["docs.nvidia.com", "ffmpeg.org", "github.com", "huggingface.co", "learn.microsoft.com", "spdx.org"]
         );
     }
 }

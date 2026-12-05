@@ -14,6 +14,7 @@ export const llm = {
   "llm.currentCloud": "（クラウド、内容はこのコンピューターの外に出ます）",
   "llm.problem": "設定ファイルに問題があります：{problem}",
   "llm.ollamaUrl": "Ollama の URL",
+  "llm.ollamaElsewhere": "この Ollama の URL は別のコンピューターです。動画の文字起こしと翻訳の内容はそのコンピューターに送信されます。",
   "llm.modelName": "モデル名",
   "llm.modelPlaceholder": "例：qwen3:8b",
   "llm.leavesTitle": "内容がこのコンピューターの外に出ます",
@@ -37,6 +38,7 @@ export const llm = {
   "llm.err.ollamaModel": "Ollama のモデル名を入力してください（例：qwen3:8b）",
   "llm.err.modelEmpty": "モデル名を入力してください",
   "llm.err.keyMoved": "URL が変更されたため、保存済みのキーは新しい URL には送信されません。API キーをもう一度入力してください",
+  "llm.err.keyNoAddress": "保存済みのキーには、どの URL 用に入力したかの記録がないため、送信されません。API キーをもう一度入力してください",
   "llm.err.keyEmpty": "API キーを入力してください",
   "llm.err.consent": "クラウドサービスの設定を保存するには、先に同意にチェックを入れてください",
 } satisfies Record<keyof typeof en, string>;

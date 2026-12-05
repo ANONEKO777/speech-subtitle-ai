@@ -7,13 +7,13 @@ matches and the state falls back to "unchecked"."""
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
+from backend.core.jsontext import parse_json
 from backend.manager.settings import write_json_atomic
 
 log = logging.getLogger(__name__)
@@ -85,7 +85,7 @@ class Manifest:
 
     def _load(self) -> dict[str, Record]:
         try:
-            raw = cast("object", json.loads(self._path.read_text(encoding="utf-8")))
+            raw = parse_json(self._path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as exc:
