@@ -195,6 +195,26 @@ def test_find_tool_prefers_the_given_folder_over_the_environment_folder(
     assert find_tool("ffmpeg", given.parent) == given
 
 
+def test_find_tool_never_takes_a_program_from_the_current_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command line runs in a video's folder, which can hold anything."""
+    planted = _fake_tool(tmp_path / "videos")
+    (planted.parent / "ffmpeg.bat").write_bytes(b"@echo planted")
+    given = _fake_tool(tmp_path / "given")
+    on_path = _fake_tool(tmp_path / "on_path")
+    monkeypatch.chdir(planted.parent)
+    monkeypatch.delenv(TOOL_DIR_ENV, raising=False)
+    monkeypatch.setenv("PATH", os.pathsep.join([".", "", str(on_path.parent)]))
+
+    assert find_tool("ffmpeg", given.parent) == given
+    assert find_tool("ffmpeg") == on_path
+    assert find_tool("ffmpeg", tmp_path / "no such folder") == on_path
+    on_path.unlink()
+    with pytest.raises(AudioError, match="ffmpeg was not found"):
+        find_tool("ffmpeg")
+
+
 def test_find_tool_names_the_fix_when_ffmpeg_is_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

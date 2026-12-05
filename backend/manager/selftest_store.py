@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from collections.abc import Generator
@@ -11,6 +10,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from backend.core.jsontext import parse_json
 from backend.core.notices import Notice, from_json
 from backend.manager.profiles import Device, ProfileId
 from backend.manager.settings import write_json_atomic
@@ -118,7 +118,7 @@ class SelfTestStore:
 
     def load(self) -> SelfTestReport | None:
         try:
-            raw = cast("dict[str, Any]", json.loads(self._path.read_text(encoding="utf-8")))
+            raw = cast("dict[str, Any]", parse_json(self._path.read_text(encoding="utf-8")))
             return report_from_json(raw)
         except FileNotFoundError:
             return None

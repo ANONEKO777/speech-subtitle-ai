@@ -46,6 +46,24 @@ const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
 );
 
+/** Sentences the audit follow-ups added. */
+const ADDED_BY_F2: Readonly<Record<string, string>> = {
+  "notice.settings.keyNoAddress": "F2: a saved key with no recorded address is not said to have moved",
+  "llm.err.keyNoAddress": "F2: the same, in the settings form",
+  "notice.storage.partlyKept": "F2: the valid entries of a damaged storage.json are kept",
+  "notice.storage.folderLost": "F2: a models folder that cannot be kept is named",
+  "notice.service.dataUnusable": "F2: a data folder that cannot be locked ends the start with a reason",
+  "notice.queue.cannotSetAside": "F2: a damaged queue that cannot be moved ends the start with a reason",
+  "notice.player.stillNoPicture": "F2: a screenshot where no picture is says so",
+  "llm.ollamaElsewhere": "F2: an Ollama address of another computer is warned about",
+  "notice.shell.file.networkNotPicked": "F2: a typed network path is opened only after a dialog picked it",
+  "notice.shell.backend.missing": "F2: an installed app that lacks its backend says so and runs nothing else",
+  "notice.project.setAside": "F2: a damaged project.json is moved aside and the video imports again",
+  "notice.project.unreadable": "F2: a project.json from another version is refused, not touched",
+  "notice.batch.folderUnreadable": "F2: a folder that cannot be listed is named and the rest is queued",
+  "notice.batch.badName": "F2: a name that cannot be stored is skipped",
+};
+
 /** F4 replaced a refusal that most of its causes no longer reach with one that says what to do. */
 const CHANGED_BY_F4: Readonly<Record<string, string>> = {
   "notice.engine.nonAsciiPath": "F4: removed, a data folder in any script now works",
@@ -78,6 +96,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...ADDED_BY_F2,
     ...CHANGED_BY_F4,
     "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
@@ -98,6 +117,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...ADDED_BY_F2,
     ...CHANGED_BY_F4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",

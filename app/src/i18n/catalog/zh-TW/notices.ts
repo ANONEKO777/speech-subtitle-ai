@@ -134,6 +134,7 @@ export const notices = {
   "notice.server.notReady": "llama-server 超過 {seconds} 秒仍未就緒，詳情請看 {log}",
   "notice.server.programMissing": "找不到 llama-server：{path}",
   "notice.shell.backend.exitedEarly": "後端在就緒前就結束了。\n{detail}",
+  "notice.shell.backend.missing": "找不到 App 的後端程式：{path}。請到專案頁面重新下載安裝程式，再安裝一次。",
   "notice.shell.backend.spawnFailed": "無法啟動後端：{error}",
   "notice.shell.backend.stopped": "後端已停止，重新啟動多次仍失敗。請關閉並重新開啟應用程式。",
   "notice.shell.update.badSignature": "下載的更新檔簽章不符，已放棄，不會安裝。請到專案網頁重新下載安裝程式。",

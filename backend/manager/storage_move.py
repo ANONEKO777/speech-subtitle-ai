@@ -196,6 +196,9 @@ class MoveRunner:
             while block := read.read(CHUNK):
                 write.write(block)
                 self._set(bytes_done=self.status().bytes_done + len(block))
+            # The original is removed later, so the copy has to be on the disk by then.
+            write.flush()
+            os.fsync(write.fileno())
         os.replace(part, dest)
 
 

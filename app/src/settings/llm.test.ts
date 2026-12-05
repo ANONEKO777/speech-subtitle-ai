@@ -72,10 +72,14 @@ describe("LLM source validation", () => {
     expect(validateLlm({ ...back, cloudUrl: A }, after).canSave).toBe(true);
   });
 
-  it("asks for a key of an earlier version whose address nothing says", () => {
+  it("asks for a key of an earlier version whose address nothing says, without saying the address changed", () => {
     const old = saved({ cloudUrl: A, cloudModel: "m", apiKeySet: true });
+    const check = validateLlm({ ...draftFrom(old), source: "cloud", consent: true }, old);
 
-    expect(validateLlm({ ...draftFrom(old), source: "cloud", consent: true }, old).canSave).toBe(false);
+    expect(check.canSave).toBe(false);
+    expect(check.canTest).toBe(false);
+    expect(check.errors.apiKey).toContain("沒有記錄");
+    expect(check.errors.apiKey).not.toContain("網址已變更");
   });
 
   it("treats a trailing slash as the same address", () => {

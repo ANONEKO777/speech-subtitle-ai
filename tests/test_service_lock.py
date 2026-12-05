@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import stat
 import subprocess
 import sys
 from collections.abc import Callable
@@ -111,3 +112,30 @@ def test_a_claim_that_loses_the_item_hands_out_nothing(tmp_path: Path) -> None:
     assert (item.id, item.state, item.attempts) == (added.id, ItemState.RUNNING, 1)
     ours.close()
     theirs.close()
+
+
+def test_a_read_only_lock_file_still_locks_the_folder(tmp_path: Path) -> None:
+    lock = tmp_path / data_lock.LOCK_FILE
+    lock.write_bytes(b"")
+    lock.chmod(stat.S_IREAD)
+    try:
+        held = DataFolderLock.acquire(tmp_path)
+        try:
+            with pytest.raises(DataFolderInUse):
+                DataFolderLock.acquire(tmp_path)
+        finally:
+            held.release()
+        DataFolderLock.acquire(tmp_path).release()
+    finally:
+        lock.chmod(stat.S_IREAD | stat.S_IWRITE)
+
+
+def test_a_lock_file_that_cannot_be_opened_ends_the_service_with_a_reason(tmp_path: Path) -> None:
+    (tmp_path / data_lock.LOCK_FILE).mkdir()
+
+    ran = _service(tmp_path)
+
+    assert ran.returncode == 2
+    assert "Traceback" not in ran.stderr
+    [line] = [x for x in ran.stderr.splitlines() if x.startswith("VST_NOTICE ")]
+    assert json.loads(line.removeprefix("VST_NOTICE "))["code"] == "service.dataUnusable"

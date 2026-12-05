@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from backend.manager.storage import (
     StorageError,
     default_user_data,
     parse_config,
+    salvage,
 )
 
 REGISTRY = registry.load()
@@ -105,6 +107,23 @@ def test_a_mirror_with_a_user_name_is_refused_without_repeating_it(mirrors: obje
 
     assert "user name or password" in str(refused.value)
     assert "SECRET" not in str(refused.value)
+
+
+def test_repairing_a_settings_file_drops_a_mirror_with_a_user_name_and_keeps_the_folder(
+    tmp_path: Path,
+) -> None:
+    content = json.dumps(
+        {
+            "models_dir": str(tmp_path / "m"),
+            "mirrors": {"https://SECRET@a/": "https://b/", "https://c/": "https://SECRET@d/"},
+        }
+    ).encode()
+
+    found = salvage(content)
+
+    assert found.config.models_dir == tmp_path / "m"
+    assert dict(found.config.mirrors) == {}
+    assert "SECRET" not in " ".join(found.dropped)
 
 
 def test_an_at_sign_after_the_host_is_not_a_user_name() -> None:
