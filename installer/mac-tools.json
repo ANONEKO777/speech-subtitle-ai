@@ -1,5 +1,5 @@
 {
-  "macos_minimum": "13.0",
+  "macos_minimum": "13.3",
   "build_tools": { "meson": "1.12.1", "ninja": "1.13.2" },
   "whisper_runtime": "whispercpp-b5454-macos-metal",
   "components": [

@@ -1,6 +1,6 @@
 # 在你的 Mac 上驗收（whisper-cli 與 FFmpeg 內附版）
 
-需要：Apple 晶片（M1 以後）、macOS 13 以上。不需要安裝 Homebrew、FFmpeg 或 whisper。
+需要：Apple 晶片（M1 以後）、macOS 13.3 以上。不需要安裝 Homebrew、FFmpeg 或 whisper。
 下面的步驟還沒有在你的 Mac 上跑過；GitHub 的 macOS 機器跑過的範圍見 `docs/MACOS.md`。
 
 ## 1. 取得安裝檔

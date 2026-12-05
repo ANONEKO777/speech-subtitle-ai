@@ -13,7 +13,8 @@ installs nothing else. Homebrew, CMake and the rest are needed only to run from 
 
 - A Mac with Apple silicon (M1 or later). An Intel Mac and Linux are not supported: the program
   stops at start with one sentence that says so.
-- macOS 13 or later is assumed for the prebuilt llama.cpp and CrispASR archives (not checked).
+- macOS 13.3 or later: `whisper-cli` calls a function of Apple's Accelerate library that macOS has
+  from 13.3. That the prebuilt llama.cpp and CrispASR archives run there is assumed (not checked).
 - The default profile for a Mac with 32 GB or more of memory is `metal-32gb`: the speech model
   and the translation model run **one after the other**, never together. A second profile,
   `metal-32gb-parallel`, runs both at once. Nothing selects it for you; choose it on the profile
@@ -68,11 +69,12 @@ compiled. The notices are in `installer/THIRD_PARTY-macos.md`, which the app car
 `THIRD_PARTY.md`. The exact sources are kept as the `mac-corresponding-source` artifact of the
 build, and a release that carries the Mac app has to offer them too.
 
-`whisper-cli` is built with `GGML_BLAS=OFF`: ggml's BLAS part calls a function that macOS has only
-from 13.3, without asking which macOS it runs on. `scripts/mac/check_bundle.py` fails when a
-bundled program imports such a symbol weakly and the name is not on its short list of imports
-whose use is guarded by a version test. No GitHub runner has macOS 13, so nothing has run the
-programs there.
+`whisper-cli` is built with ggml's BLAS part, which calls `cblas_sgemm` of macOS 13.3 without asking
+which macOS it runs on, so the app does not accept an older one. Building without that part would
+keep 13.0, but on a `macos-15` runner the same speech then took about 40% longer on the processor.
+`scripts/mac/check_bundle.py` fails when a bundled program imports a symbol weakly (a macOS without
+it leaves it empty) and the name is not on its short list of imports whose use is guarded by a
+version test. No GitHub runner has macOS 13, so nothing has run the programs there.
 
 Burned subtitles use fonts that ship with macOS: Heiti TC for Traditional Chinese, Heiti SC for
 Simplified Chinese, Hiragino Sans for Japanese, Apple SD Gothic Neo for Korean, and Arial for
