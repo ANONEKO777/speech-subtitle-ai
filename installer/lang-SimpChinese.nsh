@@ -14,7 +14,7 @@ LangString failedToKillApp ${LANG_SIMPCHINESE} "无法关闭 ${PRODUCTNAME}。�
 LangString installingWebview2 ${LANG_SIMPCHINESE} "正在安装 WebView2..."
 LangString newerVersionInstalled ${LANG_SIMPCHINESE} "已安装较新版本的 ${PRODUCTNAME}，不建议安装旧版本。如果确实要安装这个旧版本，最好先卸载当前版本。请选择要执行的操作，然后点击“下一步”。"
 LangString older ${LANG_SIMPCHINESE} "较旧"
-LangString olderOrUnknownVersionInstalled ${LANG_SIMPCHINESE} "这台电脑已安装 ${PRODUCTNAME} 的 $R4 版本。建议先卸载当前版本再安装。请选择要执行的操作，然后点击“下一步”。"
+LangString olderOrUnknownVersionInstalled ${LANG_SIMPCHINESE} "这台电脑已安装 ${PRODUCTNAME} 的$R4版本。建议先卸载当前版本再安装。请选择要执行的操作，然后点击“下一步”。"
 LangString silentDowngrades ${LANG_SIMPCHINESE} "此安装程序无法在静默模式下安装较旧的版本，请改用图形界面安装。$\n"
 LangString unableToUninstall ${LANG_SIMPCHINESE} "无法卸载。"
 LangString uninstallApp ${LANG_SIMPCHINESE} "卸载 ${PRODUCTNAME}"

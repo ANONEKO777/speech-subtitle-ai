@@ -9,7 +9,7 @@ export const llm = {
   "llm.builtinHint": "全程在本机运行，不联网。",
   "llm.ollamaHint": "连接到你自己的 Ollama，通常也在本机。",
   "llm.cloud": "云端服务",
-  "llm.cloudHint": "OpenAI 兼容的网址与密钥。内容会离开这台电脑。",
+  "llm.cloudHint": "填写兼容 OpenAI 的网址和密钥。内容会离开这台电脑。",
   "llm.current": "当前使用：{source}",
   "llm.currentCloud": "（云端，内容会离开这台电脑）",
   "llm.problem": "设置文件有问题：{problem}",
@@ -38,5 +38,5 @@ export const llm = {
   "llm.err.modelEmpty": "请输入模型名称",
   "llm.err.keyMoved": "网址已变更，已保存的密钥不会发送到新网址，请重新输入 API 密钥",
   "llm.err.keyEmpty": "请输入 API 密钥",
-  "llm.err.consent": "要先勾选同意，才能保存云端来源",
+  "llm.err.consent": "请先勾选同意，才能保存云端来源",
 } satisfies Record<keyof typeof en, string>;

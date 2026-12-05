@@ -19,7 +19,7 @@ export const llm = {
   "llm.leavesTitle": "内容がこのコンピューターの外に出ます",
   "llm.serviceUrl": "サービスの URL",
   "llm.apiKey": "API キー（書き込み専用で、保存後は再表示されません）",
-  "llm.keySaved": "キーは保存済みです。変更する場合は入力してください",
+  "llm.keySaved": "キーは保存済みです。変更する場合は新しいキーを入力してください",
   "llm.keyPaste": "API キーを貼り付け",
   "llm.consent": "動画の内容が上記のクラウドサービスに送信されることを理解し、この設定の保存に同意します。",
   "llm.testing": "テスト中…",
@@ -38,5 +38,5 @@ export const llm = {
   "llm.err.modelEmpty": "モデル名を入力してください",
   "llm.err.keyMoved": "URL が変更されたため、保存済みのキーは新しい URL には送信されません。API キーをもう一度入力してください",
   "llm.err.keyEmpty": "API キーを入力してください",
-  "llm.err.consent": "クラウドのソースを保存するには、先に同意にチェックを入れてください",
+  "llm.err.consent": "クラウドサービスの設定を保存するには、先に同意にチェックを入れてください",
 } satisfies Record<keyof typeof en, string>;
