@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from macho_support import mach_o
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "mac"))
@@ -122,6 +123,43 @@ def test_a_job_with_the_default_settings_that_does_not_reach_the_end_fails_the_p
     assert proof.report.failed == failed
 
 
+class RuntimesApi:
+    """The backend as the proof sees it, where each runtime it is asked to install lands in the
+    data folder with a program that asks for macOS `minos`, unless the download fails."""
+
+    def __init__(self, data: Path, minos: str, state: str = "done") -> None:
+        self.data, self.minos, self.state = data, minos, state
+
+    def call(self, method: str, path: str, body: Any = None) -> Any:
+        folder = self.data / "runtimes" / path.split("/")[2]
+        if self.state == "done":
+            folder.mkdir(parents=True)
+            (folder / "program").write_bytes(mach_o(self.minos))
+        return {"id": "d1"}
+
+    def wait(self, path: str, finished: object, timeout: float, key: str = "state") -> Any:
+        return {"state": self.state}
+
+
+@pytest.mark.parametrize(
+    ("minos", "state", "failed"),
+    [
+        pytest.param("14.0", "done", 0, id="runs on the floor"),
+        pytest.param("15.0", "done", 2, id="needs a newer macOS"),
+        pytest.param("14.0", "failed", 2, id="does not download"),
+    ],
+)
+def test_a_downloaded_runtime_that_needs_a_newer_macos_fails_the_proof(
+    tmp_path: Path, minos: str, state: str, failed: int
+) -> None:
+    proof = proof_in(tmp_path)
+    api: Any = RuntimesApi(tmp_path / "work" / "data", minos, state)
+
+    proof.report.step("downloaded runtimes", lambda: proof.downloaded_runtimes(api))
+
+    assert proof.report.failed == failed
+
+
 class BurnApi:
     def call(self, method: str, path: str, body: Any = None) -> Any:
         return {"id": "b1", "path": "plain.png", "png_base64": ""}
@@ -202,8 +240,13 @@ ARIAL_UNICODE = (
 
 @pytest.mark.parametrize(
     ("lines", "failed"),
-    [([ARIAL], 0), ([ARIAL, ARIAL_BOLD], 0), ([ARIAL, HEITI], 1), ([ARIAL, ARIAL_UNICODE], 1),
-     ([], 2)],
+    [
+        ([ARIAL], 0),
+        ([ARIAL, ARIAL_BOLD], 0),
+        ([ARIAL, HEITI], 1),
+        ([ARIAL, ARIAL_UNICODE], 1),
+        ([], 2),
+    ],
 )
 def test_a_subtitle_that_needed_a_second_font_fails_the_arial_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[str], failed: int
@@ -218,8 +261,6 @@ def test_a_subtitle_that_needed_a_second_font_fails_the_arial_check(
     monkeypatch.setattr(prove_bundle, "run", run)
     report = prove_bundle.Report(tmp_path / "out")
 
-    prove_bundle.libass_draws(
-        report, "ffmpeg", [], "script", tmp_path / "f", "vi", only_arial=True
-    )
+    prove_bundle.libass_draws(report, "ffmpeg", [], "script", tmp_path / "f", "vi", only_arial=True)
 
     assert report.failed == failed

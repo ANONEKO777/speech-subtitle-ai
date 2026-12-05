@@ -12,7 +12,8 @@ starts the backend inside it with the environment the window gives it and an emp
 reads the Models page and licence answers, downloads the speech model through the app, runs a whole
 job (the bundled whisper-cli transcribes; a stand-in on this machine plays the translator, so no
 translation quality is judged), burns Traditional Chinese and Japanese subtitles with the bundled
-FFmpeg, decodes AV1, VP9 and HEVC, runs whisper-cli on its own with Metal and on the processor,
+FFmpeg, decodes AV1, VP9 and HEVC, downloads llama.cpp and CrispASR through the app and reads the
+oldest macOS their files ask for, runs whisper-cli on its own with Metal and on the processor,
 opens the window, reads the first-run page from a photograph of the screen, and ends the window.
 `--out` receives report.txt and the pictures. Exit status 1 when a required check failed.
 """
@@ -40,6 +41,9 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, cast
+
+from build_media_tools import load_pins
+from check_bundle import check_minimums
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEECH = (
@@ -90,14 +94,21 @@ FONT_SAMPLES = {
     "it": ("en", "A font test.", "it", "Perché è così? Città, più, però, lunedì. ÀÈÌÒÙ"),
     "id": ("en", "A font test.", "id", "Ini adalah uji coba takarir bahasa Indonesia."),
     "en": ("en", "A font test.", "en", "A plain English line: “quotes” – done…"),
+    # Arial has no wide space of Japanese text, so these go to Heiti TC.
+    "en-wide-space": ("en", "A font test.", "en", "A wide\u3000space."),
+    "vi-wide-space": ("en", "A font test.", "vi", "Tiếng Việt:\u3000Đây ắằẳẵặ ớờởỡợ"),
+    "ru-wide-space": ("en", "A font test.", "ru", "Это\u3000проверка."),
     # Arial has no kanji, so the app keeps this English line in Heiti TC, which has them.
     "en-kanji": ("ja", "東京に着きました。", "en", "We reached 東京 at noon."),
 }
 # The samples whose every line is in Arial and in letters Arial has.
 ARIAL_ALONE = ("ru", "vi", "vi-2", "es", "fr", "de", "pt", "it", "id", "en")
+ARIAL_FACES = frozenset({"ArialMT", "Arial-BoldMT", "Arial-ItalicMT", "Arial-BoldItalicMT"})
+"""The PostScript names of Arial. `ArialUnicodeMS` is another font."""
 PLAIN = ["-f", "lavfi", "-i", "color=c=0x24344e:s=1280x720:r=30:d=1"]
 MODELS = ("whisper-large-v3-turbo", "silero-vad-onnx-v6.2.3")
 WHISPER = "whispercpp-b5454-macos-metal"
+DOWNLOADED_RUNTIMES = ("llama.cpp-b12068-macos-metal", "crispasr-v0.8.49-macos-metal")
 _MARKER = re.compile(r"\[\[(\d+)\]\]")
 
 
@@ -330,10 +341,10 @@ def libass_draws(
     folder: Path,
     label: str,
     picture: Path | None = None,
-    only: str | None = None,
+    only_arial: bool = False,
 ) -> None:
     """Draws one frame of `video` with the subtitle file `script` and checks from libass's own log
-    that it found a glyph for every character, and, with `only`, that no font but that family was
+    that it found a glyph for every character, and, with `only_arial`, that no font but Arial was
     needed for one."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "sub.ass").write_text(script, encoding="utf-8")
@@ -360,10 +371,10 @@ def libass_draws(
         if "Helvetica" in line.partition("->")[2] and "(Helvetica" not in line
     ]  # fmt: skip
     report.check(f"libass opened every font the {label} subtitle names", not replaced, replaced[:3])
-    if only:
-        others = [line for line in chosen if not line.rsplit(", ", 1)[-1].startswith(only)]
+    if only_arial:
+        others = [line for line in chosen if line.rsplit(", ", 1)[-1] not in ARIAL_FACES]
         report.check(
-            f"{only} alone draws the {label} subtitle", bool(chosen) and not others, others[:3]
+            f"Arial alone draws the {label} subtitle", bool(chosen) and not others, others[:3]
         )
 
 
@@ -389,8 +400,9 @@ def prove_fonts(report: Report, ffmpeg: str, work: Path) -> None:
             source_font=fonts[0], target_font=fonts[1],
         )  # fmt: skip
         picture = report.out / f"font.{name}.png"
-        only = "Arial" if name in ARIAL_ALONE else None
-        libass_draws(report, ffmpeg, PLAIN, script, work / name, f"font-{name}", picture, only)
+        libass_draws(
+            report, ffmpeg, PLAIN, script, work / name, f"font-{name}", picture, name in ARIAL_ALONE
+        )
 
 
 class Proof:
@@ -659,6 +671,23 @@ class Proof:
                 f"{len(jpeg)} byte picture",
             )
 
+    def downloaded_runtimes(self, api: Api) -> None:
+        """llama.cpp and CrispASR are built by others and come after install, so the check of the
+        app does not see them. The app must not declare an older macOS than they need."""
+        floor = load_pins().macos_minimum
+        for runtime in DOWNLOADED_RUNTIMES:
+            job = api.call("POST", f"/runtimes/{runtime}/install")
+            done = api.wait(f"/downloads/{job['id']}", ("done", "failed", "cancelled"), 600)
+            if not self.report.check(
+                f"downloaded {runtime} through the app", done["state"] == "done", done
+            ):
+                continue
+            folder = self.work / "data" / "runtimes" / runtime
+            problems = check_minimums([folder], floor, self.report.say)
+            self.report.check(
+                f"every file of {runtime} runs on macOS {floor}", not problems, problems[:5]
+            )
+
     def processes(self) -> list[tuple[int, int, str]]:
         found: list[tuple[int, int, str]] = []
         for line in must(["ps", "-Ao", "pid=,ppid=,command="]).splitlines():
@@ -748,6 +777,7 @@ def prove(dmg: Path, inputs: Path, work: Path, out: Path) -> int:
             report.step("transcribe and translate", lambda: proof.transcribe_and_translate(api))
             report.step("burned subtitles", lambda: proof.burn(api))
             report.step("other codecs", lambda: proof.other_codecs(api))
+            report.step("downloaded runtimes", lambda: proof.downloaded_runtimes(api))
     except Exception:
         report.check("the backend inside the app starts", False)
         report.say(traceback.format_exc() + log.read_text(errors="replace")[-4000:])
