@@ -67,6 +67,8 @@ function BlockView({ block, onSeek }: { readonly block: Block; readonly onSeek: 
 interface Props {
   /** The summary text, null while that language has none. */
   readonly markdown: string | null;
+  /** There is none because making it failed. */
+  readonly failed?: boolean;
   /** The language the summary is written in. */
   readonly lang: string;
   readonly onSeek: (seconds: number) => void;
@@ -76,12 +78,12 @@ interface Props {
   readonly blocked: string | null;
 }
 
-export function SummaryView({ markdown, lang, onSeek, onMake, blocked }: Props) {
+export function SummaryView({ markdown, failed, lang, onSeek, onMake, blocked }: Props) {
   const { t } = useT();
   if (markdown === null) {
     return (
       <div className="summary-empty" data-testid="summary-empty">
-        <p>{t("summary.empty")}</p>
+        <p>{t(failed ? "summary.failed" : "summary.empty")}</p>
         <button type="button" className="primary" data-testid="summary-make" disabled={blocked !== null} onClick={onMake}>
           {t("summary.make")}
         </button>
