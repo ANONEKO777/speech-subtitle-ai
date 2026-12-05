@@ -255,18 +255,18 @@ def test_a_mark_left_alone_where_a_filler_was_taken_out_moves_back_to_its_word()
     def cleaned(reply: str) -> str:
         return ZH.toward(EN).clean(EN.clean(reply, ""))
 
-    assert cleaned("it will be very very uh.") == "it will be very very."
-    assert cleaned("they are all some hmm?") == "they are all some?"
+    assert cleaned("The shop opens at nine uh.") == "The shop opens at nine."
+    assert cleaned("Do you take cards hmm?") == "Do you take cards?"
     assert cleaned("We use .NET and C++ , mostly") == "We use .NET and C++, mostly"
     assert cleaned("Nothing to change here.") == "Nothing to change here."
 
 
 def test_a_hesitation_sound_is_taken_out_of_a_japanese_cue_that_says_more() -> None:
     clean = ZH.toward(JA).clean
-    assert clean("うん、これはこの図が") == "これはこの図が"
-    assert clean("デザイナーとええと、多くのアーティスト、") == "デザイナーと多くのアーティスト、"
-    assert clean("非常に非常にええと。") == "非常に非常に。"
-    assert clean("それは、あの、建物です。ええ、そうです。") == "それは、建物です。そうです。"
+    assert clean("うん、明日は雨です。") == "明日は雨です。"
+    assert clean("駅前の店とええと、公園の近く、") == "駅前の店と公園の近く、"
+    assert clean("予約が必要ええと。") == "予約が必要。"
+    assert clean("それは、あの、図書館です。ええ、そうです。") == "それは、図書館です。そうです。"
     for said in (
         "ええと、",
         "うん。",
