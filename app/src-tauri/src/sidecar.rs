@@ -695,6 +695,17 @@ mod tests {
     }
 
     #[test]
+    fn a_backend_started_again_after_a_stop_has_all_its_restarts() {
+        let state = with_restarts(MAX_RESTARTS);
+        state.stop();
+        assert!(state.reopen());
+
+        let (again, _) = follow(&state, READY, "");
+
+        assert!(again);
+    }
+
+    #[test]
     fn a_reopened_backend_hears_nothing_more_from_the_threads_of_the_stopped_one() {
         let state = Arc::new(BackendState::holding_a_process());
         state.set(Status::Ready(Backend { port: 1, token: "t".into() }));
