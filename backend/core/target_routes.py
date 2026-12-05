@@ -84,5 +84,8 @@ class TargetRoute:
     against_source: Callable[[str, str], str | None] | None = None
     """What is wrong with a translation that only its source text shows, given both. For a pair of
     languages that share characters, where the translation alone cannot tell."""
+    kept_note: Callable[[str], str | None] | None = None
+    """What is wrong with a note of the summary that is kept although every reply broke `problem`.
+    None keeps no such note, and the part it was taken from is a gap."""
     screen: Screen | None = None
     """None leaves each cue as one block of text, wrapped as the file format does."""

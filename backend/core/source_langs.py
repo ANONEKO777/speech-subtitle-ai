@@ -130,6 +130,9 @@ class SourceLanguage:
     translation into it."""
     against_source: Callable[[str, str], str | None] | None = None
     """What is wrong with a translation that only its source text shows, given both."""
+    kept_note: Callable[[str], str | None] | None = None
+    """What is wrong with a note of the summary that is kept although every reply broke `problem`.
+    None keeps no such note."""
     script: Conversion | None = None
     """The characters the recognised text is rewritten in before it is cut into cues, unless the
     job keeps the recogniser's own. None leaves it as it was recognised."""
@@ -202,6 +205,7 @@ class SourceLanguage:
             summary_marks=MappingProxyType(route.notes.marks),
             on_failure=route.on_failure,
             against_source=route.against_source,
+            kept_note=route.kept_note,
             screen=route.screen,
         )
 

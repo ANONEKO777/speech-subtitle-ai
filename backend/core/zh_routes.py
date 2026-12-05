@@ -175,6 +175,19 @@ def _english_problem(text: str) -> str | None:
     return None
 
 
+_LATIN_LETTER = re.compile("[A-Za-z]")
+_LATIN_PER_HAN = 2
+_KANA_PER_FOREIGN = 3
+
+
+def _english_kept_note(text: str) -> str | None:
+    """Whether a note that no reply got past `_english_problem` is still English: one that quotes
+    a title in its characters has far more Latin letters than those."""
+    if len(_LATIN_LETTER.findall(text)) < _LATIN_PER_HAN * len(_HAN.findall(text)):
+        return "is mostly Chinese"
+    return None
+
+
 def _in_charset(charset: str, char: str) -> bool:
     try:
         char.encode(charset)
@@ -202,6 +215,15 @@ def _japanese_problem(text: str) -> str | None:
         return f"uses Chinese characters Japanese does not write {''.join(foreign)}; write Japanese"
     if len(han) >= _MIN_KANJI_WITHOUT_KANA and not _KANA.search(text):
         return "has no kana, so it is Chinese; write Japanese"
+    return None
+
+
+def _japanese_kept_note(text: str) -> str | None:
+    """Whether a note that no reply got past `_japanese_problem` is still Japanese: one that
+    quotes a title or a name in its Chinese characters has far more kana than those."""
+    foreign = sum(not _in_japanese_set(char) for char in _HAN.findall(text))
+    if len(_KANA.findall(text)) < _KANA_PER_FOREIGN * max(1, foreign):
+        return "is mostly Chinese"
     return None
 
 
@@ -295,6 +317,7 @@ ROUTES = MappingProxyType(
             terms=_EN_NAMES,
             notes=_EN_NOTES,
             on_failure=OnFailure.LEAVE_EMPTY,
+            kept_note=_english_kept_note,
         ),
         "ja": TargetRoute(
             rules=_JA_RULES,
@@ -309,6 +332,7 @@ ROUTES = MappingProxyType(
             on_failure=OnFailure.LEAVE_EMPTY,
             experimental=True,
             against_source=_copied_chinese,
+            kept_note=_japanese_kept_note,
         ),
     }
 )
