@@ -7,4 +7,8 @@ export const robustness = {
   "notice.run.gpuUnchecked": "無法檢查顯示卡（nvidia-smi 沒有回應），所以這部影片改用 CPU 處理，速度會慢很多。如果想再試一次顯示卡，請取消這部影片後重新開始。",
   "notice.switch.gpuUnchecked": "無法檢查顯示卡，因此不知道這台電腦是否有「{profile}」需要的 {need} MiB 顯示記憶體。如果 GPU 跑不動，自檢會改用 CPU。",
   "hw.gpuUnchecked": "無法檢查顯示卡",
+  "summary.make": "製作重點摘要",
+  "app.summaryBlocked": "這部影片正在處理中，等它完成後才能製作重點摘要",
+  "app.summaryFailed": "無法製作重點摘要：{reason}",
+  "progress.summaryOnly": "只會製作重點摘要，字幕和翻譯不會重做。",
 } satisfies Record<keyof typeof en, string>;

@@ -25,8 +25,15 @@ export const stepLabel = (step: Step, target: string, t: Translate = tZhTW): str
   }
 };
 
-/** The steps a run that only adds a language redoes. The speech steps are kept from the first run. */
-export const ADD_TARGET_STEPS: readonly Step[] = ["translate", "export", "summarize"];
+/** A whole run, one that translates a finished video into another language, or one that only makes the summary. */
+export type RunKind = "full" | "target" | "summary";
+
+/** The steps each kind of run does. The rest are kept from an earlier run. */
+export const RUN_STEPS: Readonly<Record<RunKind, readonly Step[]>> = {
+  full: STEPS,
+  target: ["translate", "export", "summarize"],
+  summary: ["summarize"],
+};
 
 /** What the backend says about how it runs the job, such as why it is on the CPU. */
 interface Warned {

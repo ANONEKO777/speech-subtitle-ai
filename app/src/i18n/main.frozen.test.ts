@@ -32,6 +32,10 @@ const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "notice.run.gpuUnchecked": "F5: a job on the CPU for that reason says so",
   "notice.switch.gpuUnchecked": "F5: a switch to a GPU profile does not claim there is no card",
   "hw.gpuUnchecked": "F5: the hardware card says the check failed",
+  "summary.make": "F5: a summary that never finished can be made from the player",
+  "app.summaryBlocked": "F5: why the summary cannot be made now",
+  "app.summaryFailed": "F5: the summary could not be started",
+  "progress.summaryOnly": "F5: what a summary-only run does",
 };
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
@@ -84,6 +88,10 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
   ".target-choice-list": {
     body: "overflow-y: auto;",
     reason: "J9: thirteen languages ran off a 960 by 600 window; a list that fits draws as before",
+  },
+  ".summary-empty p": {
+    body: "margin: var(--space-3) 0;",
+    reason: "F5: space around the button that makes a missing summary",
   },
   ".add-target-list": {
     body: "overflow-y: auto;",

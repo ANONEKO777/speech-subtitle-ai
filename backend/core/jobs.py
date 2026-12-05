@@ -186,8 +186,12 @@ def warned(warnings: tuple[Notice, ...]) -> dict[str, object]:
 
 
 class Job:
-    def __init__(self, project_id: str, warnings: tuple[Notice, ...] = ()) -> None:
+    def __init__(
+        self, project_id: str, warnings: tuple[Notice, ...] = (), only: Step | None = None
+    ) -> None:
         self.warnings = warnings
+        self.only = only
+        """The one step this job runs, or None for a whole run."""
         self.id = uuid.uuid4().hex
         self.project_id = project_id
         self.created_at_ms = _now_ms()
@@ -237,7 +241,9 @@ class Job:
         with self._lock:
             if self._status is not JobStatus.RUNNING:
                 return
-            share = BEFORE[progress.step] + STEP_WEIGHTS[progress.step] * progress.fraction
+            share = progress.fraction
+            if self.only is None:
+                share = BEFORE[progress.step] + STEP_WEIGHTS[progress.step] * progress.fraction
             self._overall = max(self._overall, round(share, 4))
             self._step = progress.step
             self.log.append(
@@ -321,13 +327,19 @@ class JobBook:
             yield busy.id if busy else None
 
     def submit(
-        self, project_id: str, video: Path, folder: Path, settings: Settings, ports: Ports
+        self,
+        project_id: str,
+        video: Path,
+        folder: Path,
+        settings: Settings,
+        ports: Ports,
+        only: Step | None = None,
     ) -> Job:
         with self._lock:
             busy = self._active(project_id)
             if busy is not None:
                 raise ProjectBusy(busy.id)
-            job = Job(project_id, ports.warnings)
+            job = Job(project_id, ports.warnings, only)
             self._jobs[job.id] = job
         self._pool.submit(_work, job, video, folder, settings, ports)
         for listener in self._submit_listeners:
@@ -353,7 +365,15 @@ def _work(job: Job, video: Path, folder: Path, settings: Settings, ports: Ports)
     if not job.start():
         return
     try:
-        report = run(video, folder, settings, ports, progress=job.on_progress, cancel=job.cancel)
+        report = run(
+            video,
+            folder,
+            settings,
+            ports,
+            progress=job.on_progress,
+            cancel=job.cancel,
+            only=job.only,
+        )
     except Cancelled:
         job.finish(JobStatus.CANCELLED, EventKind.CANCELLED, {})
     except PipelineError as exc:

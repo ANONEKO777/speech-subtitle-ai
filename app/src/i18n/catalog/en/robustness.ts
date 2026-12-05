@@ -6,4 +6,8 @@ export const robustness = {
   "notice.run.gpuUnchecked": "The graphics card could not be checked (nvidia-smi did not answer), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again.",
   "notice.switch.gpuUnchecked": "The graphics card could not be checked, so it is not known whether this machine has the {need} MiB of VRAM that “{profile}” needs. The self-test will fall back to the CPU if the GPU cannot run it.",
   "hw.gpuUnchecked": "The graphics card could not be checked",
+  "summary.make": "Make the summary",
+  "app.summaryBlocked": "This video is being processed. You can make the summary once it finishes.",
+  "app.summaryFailed": "Couldn't make the summary: {reason}",
+  "progress.summaryOnly": "Only the summary is made. The subtitles and the translation are not redone.",
 } as const;

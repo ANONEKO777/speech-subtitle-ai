@@ -5,20 +5,7 @@ import { planImport } from "./api/importPlan";
 import { DEFAULT_SOURCE, type SourceLang, sourceLabel, usableSource } from "./api/sourceLang";
 import { isExperimentalTarget, targetFor, targetLanguage, targetsOf } from "./api/targets";
 import { type BackendStatus, allowVideo, watchBackend } from "./api/backend";
-import {
-  type Backend,
-  type CueFailures,
-  type LanguageInfo,
-  type LanguageSet,
-  cancelJob,
-  createProject,
-  fetchCues,
-  fetchEditedIds,
-  fetchLanguageSet,
-  fetchLanguages,
-  fetchProject,
-  startJob,
-} from "./api/client";
+import { type Backend, type CueFailures, type LanguageInfo, type LanguageSet, cancelJob, createProject, fetchCues, fetchEditedIds, fetchLanguageSet, fetchLanguages, fetchProject, startJob, startSummary } from "./api/client";
 import { AddDialog, rowsFor } from "./batch/AddDialog";
 import { type AddEntry, cancelPower } from "./batch/api";
 import { BatchPanel } from "./batch/BatchPanel";
@@ -41,9 +28,11 @@ import { useDrops } from "./import/useDrops";
 import { Library } from "./player/Library";
 import { Toast } from "./player/Overlays";
 import { Player } from "./player/Player";
+import type { Tab } from "./player/SidePanel";
 import { useToast } from "./player/useToast";
 import { QUEUE_KEY, dequeue, enqueue, neighbour, parseQueue, playing, pruned } from "./player/queue";
 import { ProgressBar } from "./progress/ProgressBar";
+import type { RunKind } from "./progress/job";
 import type { EditsReport } from "./progress/job";
 import { useJob } from "./progress/useJob";
 import { fetchModelStates } from "./manage/api";
@@ -83,8 +72,7 @@ type Screen =
       readonly jobId: string;
       /** The language the run translates into, or null for the one the project already had. */
       readonly target: string | null;
-      /** The project already has its speech steps, so the run only translates again. */
-      readonly addsTarget: boolean;
+      readonly run: RunKind;
     }
   | {
       readonly kind: "playing";
@@ -99,6 +87,7 @@ type Screen =
       readonly loaded: Loaded;
       readonly playback: Playback;
       readonly notice: string | null;
+      readonly openTab: Tab;
     };
 
 const editsNotice = ({ kept, unmatched }: EditsReport, { t, plural }: Pick<ReturnType<typeof useT>, "t" | "plural">): string | null => {
@@ -145,7 +134,7 @@ function Importing({
             <span className="path">{screen.videoPath}</span>
           </div>
         </div>
-        <ProgressBar view={view} target={targetLabel} addsTarget={screen.addsTarget} />
+        <ProgressBar view={view} target={targetLabel} run={screen.run} />
         <button type="button" className="ghost" onClick={() => void cancelJob(backend, screen.jobId)}>
           <X className="icon" aria-hidden />
           {t("common.cancel")}
@@ -227,7 +216,7 @@ export function App() {
   }, []);
 
   const show = useCallback(
-    async (b: Backend, videoPath: string, projectId: string, notice: string | null = null, prefer: string | null = null) => {
+    async (b: Backend, videoPath: string, projectId: string, notice: string | null = null, prefer: string | null = null, openTab: Tab = "cues") => {
       const [project, known, playback] = await Promise.all([
         fetchProject(b, projectId),
         fetchLanguages(b),
@@ -246,6 +235,7 @@ export function App() {
         loaded: await load(b, projectId, lang),
         playback,
         notice,
+        openTab,
       });
       setQueue((q) => playing(q, projectId));
     },
@@ -280,7 +270,7 @@ export function App() {
           return;
         }
         const jobId = project.activeJob ?? (await startJob(backend, project.id, plan.source, plan.target, t));
-        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, target: plan.target, addsTarget: plan.addsTarget });
+        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, target: plan.target, run: plan.addsTarget ? "target" : "full" });
       } catch (e) {
         setScreen(failedImport(e));
       }
@@ -293,13 +283,23 @@ export function App() {
       if (!backend || screen.kind !== "playing") return;
       try {
         const jobId = await startJob(backend, screen.projectId, screen.sourceLang, code, t);
-        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, target: code, addsTarget: true });
+        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, target: code, run: "target" });
       } catch (e) {
         setScreen({ ...screen, notice: t("app.addTargetFailed", { reason: word(said(e), locale) }) });
       }
     },
     [backend, screen, t, locale],
   );
+
+  const makeSummary = useCallback(async () => {
+    if (!backend || screen.kind !== "playing") return;
+    try {
+      const jobId = await startSummary(backend, screen.projectId, screen.lang, t);
+      setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, target: screen.lang, run: "summary" });
+    } catch (e) {
+      setScreen({ ...screen, notice: t("app.summaryFailed", { reason: word(said(e), locale) }) });
+    }
+  }, [backend, screen, t, locale]);
 
   const chooseSource = useCallback((code: SourceLang) => {
     pickedByHand.current = true;
@@ -372,10 +372,8 @@ export function App() {
 
   const experimentalPick = screen.kind !== "playing" && isExperimentalTarget(languageSet, sourceLang, target);
   const playingScreen = screen.kind === "playing" ? screen : null;
-  const addBlocked =
-    playingScreen && batch.items.some((i) => i.projectId === playingScreen.projectId && i.state === "running")
-      ? t("app.addTargetBlocked")
-      : null;
+  const batchRunsThis = playingScreen !== null && batch.items.some((i) => i.projectId === playingScreen.projectId && i.state === "running");
+  const addBlocked = batchRunsThis ? t("app.addTargetBlocked") : null;
   const experimental = new Set(
     playingScreen?.languages.filter((l) => isExperimentalTarget(languageSet, playingScreen.sourceLang, l.code)).map((l) => l.code),
   );
@@ -421,7 +419,7 @@ export function App() {
   const finishImport = useCallback(
     (edits: EditsReport) => {
       if (backend && importing) {
-        show(backend, importing.videoPath, importing.projectId, editsNotice(edits, texts), importing.target).catch((e: unknown) =>
+        show(backend, importing.videoPath, importing.projectId, editsNotice(edits, texts), importing.target, importing.run === "summary" ? "summary" : "cues").catch((e: unknown) =>
           setScreen(failedImport(e)),
         );
       }
@@ -595,6 +593,9 @@ export function App() {
             addable={addable}
             onAddTarget={(code) => void addTarget(code)}
             addBlocked={addBlocked}
+            openTab={screen.openTab}
+            onMakeSummary={() => void makeSummary()}
+            summaryBlocked={batchRunsThis ? t("app.summaryBlocked") : null}
             failures={screen.failedCues[screen.lang]}
             loaded={screen.loaded}
             notice={screen.notice}

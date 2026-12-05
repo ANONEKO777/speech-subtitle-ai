@@ -3,12 +3,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BATCH, type Batch, type BatchItem } from "./batch/model";
 import { tZhTW } from "./i18n";
+import type { JobView } from "./progress/job";
 import storageProblem from "./i18n/notices.f1.fixture.json";
 
 const backend = { port: 1, token: "t" };
 let batch: Batch = EMPTY_BATCH;
 let models: { kind: string; state: string }[] = [];
 let problems: unknown[] = [];
+let summaryNow: { text: string | null; degraded: boolean } | null = null;
+let jobView: JobView = { kind: "waiting" };
+let jobBodies: unknown[] = [];
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("./api/backend", () => ({
@@ -27,7 +31,8 @@ vi.mock("./api/backend", () => ({
 vi.mock("./batch/useBatch", () => ({ useBatch: () => batch }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
 vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchModelStates: () => Promise.resolve(models) }));
-vi.mock("./summary/useSummary", () => ({ useSummary: () => null }));
+vi.mock("./summary/useSummary", () => ({ useSummary: () => summaryNow }));
+vi.mock("./progress/useJob", () => ({ useJob: () => jobView }));
 import { App } from "./App";
 
 const target = (code: string, name: string, native: string, experimental = false) => ({ code, name, native_name: native, experimental });
@@ -61,6 +66,7 @@ const project = (id: string) => ({
 const cue = { id: 1, start_ms: 0, end_ms: 1000, src: "こんにちは。", lang: "ja", zh: "你好。", en: "こんにちは。" };
 
 const reply = (path: string, method: string): unknown => {
+  if (/\/jobs$/.test(path) && method === "POST") return { id: "j1" };
   if (path === "/api/problems/dismiss") return { problems: (problems = []) };
   if (path === "/api/problems") return { problems };
   if (path.startsWith("/api/languages")) return languages;
@@ -79,11 +85,16 @@ beforeEach(() => {
   batch = EMPTY_BATCH;
   models = [];
   problems = [];
+  summaryNow = null;
+  jobView = { kind: "waiting" };
+  jobBodies = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string, init?: RequestInit) =>
-      Promise.resolve(new Response(JSON.stringify(reply(new URL(url).pathname + new URL(url).search.replace(/\?.*/, ""), init?.method ?? "GET")), { status: 200 })),
-    ),
+    vi.fn((url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (/\/jobs$/.test(path) && init?.method === "POST") jobBodies.push(JSON.parse(String(init.body)));
+      return Promise.resolve(new Response(JSON.stringify(reply(path, init?.method ?? "GET")), { status: 200 }));
+    }),
   );
   Object.defineProperty(HTMLVideoElement.prototype, "requestVideoFrameCallback", { configurable: true, value: () => 1 });
   Object.defineProperty(HTMLVideoElement.prototype, "cancelVideoFrameCallback", { configurable: true, value: () => undefined });
@@ -190,6 +201,39 @@ describe("adding a subtitle language to the open project", () => {
   it("is not blocked by a job of this video that has not started", async () => {
     batch = { ...EMPTY_BATCH, loaded: true, items: [item({ state: "queued", step: null })] };
     expect(((await openProject()) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("a video whose summary never finished", () => {
+  async function openSummary() {
+    summaryNow = { text: null, degraded: false };
+    await openProject();
+    fireEvent.click(screen.getByTestId("tab-summary"));
+    return screen.getByTestId("summary-make") as HTMLButtonElement;
+  }
+
+  it("makes only the summary from the player, and says so while it runs", async () => {
+    fireEvent.click(await openSummary());
+
+    expect((await screen.findByTestId("rerun-note")).textContent).toBe(tZhTW("progress.summaryOnly"));
+    expect(jobBodies).toEqual([{ summary_only: true, target_lang: "zh-TW" }]);
+  });
+
+  it("comes back to the summary when it is made", async () => {
+    const make = await openSummary();
+    jobView = { kind: "done", edits: { kept: 0, unmatched: 0 } };
+
+    fireEvent.click(make);
+
+    await waitFor(() => expect(jobBodies).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId("tab-summary").getAttribute("aria-selected")).toBe("true"));
+  });
+
+  it("cannot be asked for while the queue works on the video, and says why", async () => {
+    batch = { ...EMPTY_BATCH, loaded: true, items: [item({})] };
+
+    expect((await openSummary()).disabled).toBe(true);
+    expect(screen.getByTestId("summary-blocked").textContent).toBe(tZhTW("app.summaryBlocked"));
   });
 });
 

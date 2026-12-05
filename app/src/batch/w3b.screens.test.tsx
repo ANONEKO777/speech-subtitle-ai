@@ -344,10 +344,10 @@ const SCREENS: Record<string, Screen> = {
     shot("no summary", screen.getByTestId("export-result"));
   },
   "the summary and its empty state": async (shot, locale) => {
-    const full = render(wrap(locale, <SummaryView markdown={SUMMARY} lang="zh-TW" onSeek={() => undefined} />));
+    const full = render(wrap(locale, <SummaryView markdown={SUMMARY} lang="zh-TW" onSeek={() => undefined} onMake={() => undefined} blocked={null} />));
     shot("summary", full.container);
     full.unmount();
-    const empty = render(wrap(locale, <SummaryView markdown={null} lang="zh-TW" onSeek={() => undefined} />));
+    const empty = render(wrap(locale, <SummaryView markdown={null} lang="zh-TW" onSeek={() => undefined} onMake={() => undefined} blocked={null} />));
     shot("empty", empty.container);
   },
 };
@@ -539,7 +539,7 @@ describe("switching the window language", () => {
         <Switcher>
           <BatchPanel backend={backend} batch={loadedBatch({ items: ITEMS.slice(2, 3) })} languages={LANGUAGES} onOpen={() => undefined} onAdd={() => undefined} onError={() => undefined} />
           <Editing id={2} />
-          <SummaryView markdown={null} lang="zh-TW" onSeek={() => undefined} />
+          <SummaryView markdown={null} lang="zh-TW" onSeek={() => undefined} onMake={() => undefined} blocked={null} />
         </Switcher>
       </I18nProvider>,
     );
@@ -550,6 +550,6 @@ describe("switching the window language", () => {
     fireEvent.click(screen.getByTestId("to-en"));
     expect(screen.getByTestId("qstate-running").textContent).toBe("Processing");
     expect(screen.getByTestId("edit-error").textContent).toBe("The text can't be empty");
-    expect(screen.getByTestId("summary-empty").textContent).toBe("No summary for this language yet.");
+    expect(screen.getByTestId("summary-empty").textContent).toBe("No summary for this language yet.Make the summary");
   });
 });

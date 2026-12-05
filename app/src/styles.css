@@ -1080,6 +1080,10 @@ button.chapter-time:hover:not(:disabled) {
   text-align: center;
 }
 
+.summary-empty p {
+  margin: var(--space-3) 0;
+}
+
 /* cue list */
 .cues {
   flex: 1;

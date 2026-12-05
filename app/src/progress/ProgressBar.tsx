@@ -1,17 +1,16 @@
 import { TriangleAlert } from "lucide-react";
 import { useT } from "../i18n/I18nProvider";
 import { word } from "../i18n/notice";
-import { ADD_TARGET_STEPS, type JobView, STEPS, stepLabel } from "./job";
+import { type JobView, RUN_STEPS, type RunKind, STEPS, stepLabel } from "./job";
 
 interface Props {
   readonly view: JobView;
   /** The name of the language the run translates into. */
   readonly target: string;
-  /** The project already has its speech steps, so this run only translates again into `target`. */
-  readonly addsTarget?: boolean;
+  readonly run?: RunKind;
 }
 
-export function ProgressBar({ view, target, addsTarget = false }: Props) {
+export function ProgressBar({ view, target, run = "full" }: Props) {
   const { t, locale } = useT();
   const running = view.kind === "running" ? view : null;
   const percent = Math.round((view.kind === "done" ? 1 : (running?.overall ?? 0)) * 100);
@@ -41,9 +40,9 @@ export function ProgressBar({ view, target, addsTarget = false }: Props) {
             <span>{word(warning, locale)}</span>
           </p>
         ))}
-      {addsTarget && (
+      {run !== "full" && (
         <p className="progress-note" data-testid="rerun-note">
-          {t("progress.rerun", { target })}
+          {run === "target" ? t("progress.rerun", { target }) : t("progress.summaryOnly")}
         </p>
       )}
       <ol className="steps">
@@ -51,7 +50,7 @@ export function ProgressBar({ view, target, addsTarget = false }: Props) {
           <li
             key={step}
             data-state={view.kind === "done" || i + 1 < stepIndex ? "done" : i + 1 === stepIndex ? "current" : "todo"}
-            data-kept={addsTarget && !ADD_TARGET_STEPS.includes(step)}
+            data-kept={!RUN_STEPS[run].includes(step)}
           >
             {stepLabel(step, target, t)}
           </li>

@@ -8,4 +8,8 @@ export const robustness = {
   "notice.run.gpuUnchecked": "无法检查显卡（nvidia-smi 没有响应），所以这个视频改用 CPU 处理，速度会慢很多。如果想再试一次显卡，请取消这个视频后重新开始。",
   "notice.switch.gpuUnchecked": "无法检查显卡，因此不知道这台电脑是否有“{profile}”需要的 {need} MiB 显存。如果 GPU 跑不动，自检会改用 CPU。",
   "hw.gpuUnchecked": "无法检查显卡",
+  "summary.make": "生成重点摘要",
+  "app.summaryBlocked": "这个视频正在处理中，等它完成后才能生成重点摘要",
+  "app.summaryFailed": "无法生成重点摘要：{reason}",
+  "progress.summaryOnly": "只会生成重点摘要，字幕和翻译不会重做。",
 } satisfies Record<keyof typeof en, string>;
