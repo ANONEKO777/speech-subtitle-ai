@@ -251,6 +251,32 @@ def test_chinese_marks_in_an_english_reply_become_english_marks() -> None:
     assert ZH.toward(JA).clean("まず，次に、") == "まず、次に、"
 
 
+def test_a_mark_left_alone_where_a_filler_was_taken_out_moves_back_to_its_word() -> None:
+    def cleaned(reply: str) -> str:
+        return ZH.toward(EN).clean(EN.clean(reply, ""))
+
+    assert cleaned("The shop opens at nine uh.") == "The shop opens at nine."
+    assert cleaned("Do you take cards hmm?") == "Do you take cards?"
+    assert cleaned("We use .NET and C++ , mostly") == "We use .NET and C++, mostly"
+    assert cleaned("Nothing to change here.") == "Nothing to change here."
+
+
+def test_a_hesitation_sound_is_taken_out_of_a_japanese_cue_that_says_more() -> None:
+    clean = ZH.toward(JA).clean
+    assert clean("うん、明日は雨です。") == "明日は雨です。"
+    assert clean("駅前の店とええと、公園の近く、") == "駅前の店と公園の近く、"
+    assert clean("予約が必要ええと。") == "予約が必要。"
+    assert clean("それは、あの、図書館です。ええ、そうです。") == "それは、図書館です。そうです。"
+    for said in (
+        "ええと、",
+        "うん。",
+        "はい、そうん、です",
+        "あの建物はふうん、と鳴る",
+        "いいえ、違います",
+    ):
+        assert clean(said) == said
+
+
 def summary_note_problem(target: str, text: str) -> str | None:
     return ZH.toward(get(target)).problem(text)
 

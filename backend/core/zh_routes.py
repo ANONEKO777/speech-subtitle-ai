@@ -84,6 +84,10 @@ _JA_RULES = "\n".join(
         "トランプ, 微軟 is Microsoft, 虛幻引擎 is Unreal Engine). The speech recognition garbles "
         "names, so take the name the context gives, not a literal copy of the garbled sound.",
         _LATIN_WORD,
+        "- An English sentence or clause the speaker says is translated into Japanese. Only "
+        "single words, names and terms stay in Latin letters.",
+        "- Never turn a spoken 嗯 or 呃 into a Japanese filler such as うん, ええ, ええと, えー, "
+        "うーん or あの inside a cue that has other words. Leave it out.",
         _SAME_TERM,
         _ONLY_WHAT_SAID.format(link="この問題を解決するために or そのため"),
         "- Keep every number exactly, including decimals and percentages.",
@@ -218,19 +222,29 @@ _ENGLISH_PUNCTUATION = str.maketrans(
     }
 )
 _SPACES = re.compile(r"  +")
-_SPACE_BEFORE_MARK = re.compile(r" +(?=[,.?!:;)])")
+_SPACE_BEFORE_MARK = re.compile(r" +(?=[,.?!:;)](?:\s|$))")
 
 
 def _english_clean(text: str) -> str:
-    """Chinese marks a model carried over become English ones."""
-    if text == (plain := text.translate(_ENGLISH_PUNCTUATION)):
-        return text
-    return _SPACE_BEFORE_MARK.sub("", _SPACES.sub(" ", plain)).strip()
+    """Chinese marks a model carried over become English ones. A mark left standing alone, where
+    the target's own clean-up took a filler out from before it, goes back to its word."""
+    if text != (plain := text.translate(_ENGLISH_PUNCTUATION)):
+        plain = _SPACES.sub(" ", plain).strip()
+    return _SPACE_BEFORE_MARK.sub("", plain)
+
+
+_JA_HESITATION = re.compile(
+    r"(?:ええと|えーと|えっと|うーん)(?:、|(?=。|\Z))|(?:(?<![^。？！、])(?:うん|あの|ええ+|えー+))、"
+)
+_NOTHING_SAID = re.compile(r"[、。？！…\s]*")
 
 
 def _japanese_clean(text: str) -> str:
-    """The full-width comma is Chinese; Japanese writes 、."""
-    return text.replace("，", "、")
+    """The full-width comma is Chinese; Japanese writes 、. A hesitation sound the model wrote for
+    a spoken 嗯 or 呃 is taken out, unless the cue holds nothing else."""
+    text = text.replace("，", "、")
+    said = _JA_HESITATION.sub("", text)
+    return text if _NOTHING_SAID.fullmatch(said) else said
 
 
 _NOTES_FILE = "summarize_map_zh_to.md"
