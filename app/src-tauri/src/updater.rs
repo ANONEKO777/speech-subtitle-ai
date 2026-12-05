@@ -226,16 +226,23 @@ mod tests {
     const TEST_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUklqTkVWV1ozaUJqQjZoKzRKK1JHL3RnTkl5VFpQZUgvOWN6L2hMWjVWQngrSm82Uzk3YVBzQS81bm9XbFg5bTRZS3J2c3d4V3M0RmIyZURXckUzWXpZSW81bElaRXdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxCWZpbGU6eAl2ZXJzaW9uOjkuOS4wCkdrQlg0Sm1ITUl6UnhCZmQ4ZWhkWGpBRFZERlgyN1lrQXdORXNFQzFQNlkyOUNEZkUxSkhTbEc4VUF2ekMvVDZVTzFVdDZ1aFlOejhValdnZXRNVUFBPT0K";
     #[cfg(windows)]
     const NOT_A_PROGRAM: &[u8] = b"signed, but not a program";
-
-    /// An update server with one release, 9.9.0, on this machine. Returns the address of its `latest.json`.
+    /// The first bytes of an MSI and nothing else of one, signed with the same key. The updater takes
+    /// it for an MSI, so it gets as far as asking Windows to start `msiexec`.
     #[cfg(windows)]
-    fn serve_a_release() -> String {
+    const NOT_AN_INSTALLER: &[u8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 signed, but not an installer";
+    #[cfg(windows)]
+    const NOT_AN_INSTALLER_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUklqTkVWV1ozaU5IbWJqWWoxck5vb2FTQVlNdHZ1SWJLcWYwVWM3c0Z3OHI5UlZxY1FLNER5NGhzdHpOZ1hSUEtHcytWREZzNWtxZlFnL2tnSnpCcVh3V1VEWWtIQXdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxCWZpbGU6eAl2ZXJzaW9uOjkuOS4wCm5qQkV1NUx6SGl5Mmhac1J4UkNkTXBBSEhwY3VrMDJLb21LZjBkc3JNS3QvSksvcnVEbG50WWRXRmh3Q0FrNHB6ZjJIVTEzNldpSHJuUWhhRVcwOEFRPT0K";
+
+    /// An update server with one release, 9.9.0, on this machine, whose installer is `installer` with
+    /// `signature`. Returns the address of its `latest.json`.
+    #[cfg(windows)]
+    fn serve_a_release(installer: &'static [u8], signature: &str) -> String {
         use std::io::{Read, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let latest = serde_json::json!({
             "version": "9.9.0",
-            "platforms": { "windows-x86_64": { "signature": TEST_SIGNATURE, "url": format!("{base}/setup.exe") } },
+            "platforms": { "windows-x86_64": { "signature": signature, "url": format!("{base}/setup.exe") } },
         })
         .to_string();
         std::thread::spawn(move || {
@@ -245,7 +252,7 @@ mod tests {
                 while !request.ends_with(b"\r\n\r\n") && matches!(stream.read(&mut byte), Ok(1)) {
                     request.push(byte[0]);
                 }
-                let body = if request.starts_with(b"GET /latest.json ") { latest.as_bytes() } else { NOT_A_PROGRAM };
+                let body = if request.starts_with(b"GET /latest.json ") { latest.as_bytes() } else { installer };
                 let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
                 let _ = stream.write_all(body);
             }
@@ -256,10 +263,10 @@ mod tests {
     /// A mock app that manages `backend` and has downloaded 9.9.0 from `serve_a_release`. A backend
     /// it starts is this test program, which ends at once on arguments it does not know.
     #[cfg(windows)]
-    fn downloaded_with(backend: BackendState) -> tauri::App<tauri::test::MockRuntime> {
+    fn downloaded_with(backend: BackendState, installer: &'static [u8], signature: &str) -> tauri::App<tauri::test::MockRuntime> {
         std::env::set_var("VST_BACKEND_PYTHON", std::env::current_exe().unwrap());
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
-        let config = serde_json::json!({ "pubkey": TEST_PUBKEY, "endpoints": [serve_a_release()], "dangerousInsecureTransportProtocol": true });
+        let config = serde_json::json!({ "pubkey": TEST_PUBKEY, "endpoints": [serve_a_release(installer, signature)], "dangerousInsecureTransportProtocol": true });
         context.config_mut().plugins.0.insert("updater".into(), config);
         let app = tauri::test::mock_builder()
             .plugin(tauri_plugin_updater::Builder::new().build())
@@ -279,7 +286,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn an_install_that_fails_before_the_installer_is_about_to_start_leaves_the_backend_running() {
-        let app = downloaded_with(BackendState::holding_a_process());
+        let app = downloaded_with(BackendState::holding_a_process(), NOT_A_PROGRAM, TEST_SIGNATURE);
         let handle = app.handle();
         let held = handle.state::<BackendState>().held_process();
 
@@ -299,7 +306,7 @@ mod tests {
     fn an_install_that_fails_after_the_backend_was_stopped_starts_a_backend_again() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use tauri::Listener;
-        let app = downloaded_with(BackendState::default());
+        let app = downloaded_with(BackendState::default(), NOT_A_PROGRAM, TEST_SIGNATURE);
         let handle = app.handle();
         let failures = std::sync::Arc::new(AtomicUsize::new(0));
         let heard = std::sync::Arc::clone(&failures);
@@ -317,6 +324,73 @@ mod tests {
         assert_eq!(refused.notices[0].code, "shell.update.incomplete");
         assert!(after.0 >= 1, "the next backend was started before the stopped one's thread had ended");
         assert!(after.1, "no backend was started again");
+    }
+
+    /// The updater runs its step before the start only for bytes it takes for an installer, so this
+    /// test serves an MSI's first bytes. Nothing can start: the test runs alone in a program of its
+    /// own, which Windows lets start no other, and where `msiexec` is looked for there is none.
+    #[cfg(windows)]
+    #[test]
+    fn the_backend_is_stopped_before_windows_is_asked_to_start_the_installer() {
+        const ALONE: &str = "VST_TEST_ALONE";
+        if std::env::var_os(ALONE).is_some() {
+            return refuse_the_start_of_an_installer();
+        }
+        let temp = std::env::temp_dir().join(format!("vst-installer-start-{}", std::process::id()));
+        std::fs::create_dir_all(&temp).unwrap();
+        let run = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("the_backend_is_stopped_before_windows_is_asked_to_start_the_installer")
+            .env(ALONE, "1")
+            .env("TMP", &temp)
+            .env("TEMP", &temp)
+            .output()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&temp);
+        let said = String::from_utf8_lossy(&run.stdout);
+        assert!(run.status.success() && said.contains("1 passed"), "{said}{}", String::from_utf8_lossy(&run.stderr));
+    }
+
+    #[cfg(windows)]
+    fn refuse_the_start_of_an_installer() {
+        let app = downloaded_with(BackendState::holding_a_process(), NOT_AN_INSTALLER, NOT_AN_INSTALLER_SIGNATURE);
+        let handle = app.handle();
+        let backend = handle.state::<BackendState>();
+        let held = backend.held_process();
+        start_no_other_program();
+        assert!(std::process::Command::new("cmd").args(["/c", "exit"]).status().is_err(), "a program still starts");
+        let nowhere = std::env::temp_dir().join("no-windows-here");
+        assert!(!nowhere.exists());
+        std::env::set_var("SYSTEMROOT", &nowhere);
+
+        let refused = update_install(handle.clone(), handle.state::<Pending>()).unwrap_err();
+
+        let after = backend.held_process();
+        backend.stop();
+        assert_eq!(refused.notices[0].code, "shell.update.incomplete");
+        assert!(held.is_some());
+        assert_ne!(after, held, "Windows was asked to start the installer while the backend still ran");
+    }
+
+    /// Puts this process in a job that holds one process, for as long as the process lives.
+    #[cfg(windows)]
+    fn start_no_other_program() {
+        use windows_sys::Win32::System::JobObjects::{
+            AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicLimitInformation, SetInformationJobObject,
+            JOBOBJECT_BASIC_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+        };
+        use windows_sys::Win32::System::Threading::GetCurrentProcess;
+        // SAFETY: plain Win32 calls with a zeroed, correctly sized info struct. The job handle stays
+        // open until the process ends.
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            assert!(!job.is_null());
+            let mut limit: JOBOBJECT_BASIC_LIMIT_INFORMATION = std::mem::zeroed();
+            limit.LimitFlags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+            limit.ActiveProcessLimit = 1;
+            let size = std::mem::size_of_val(&limit) as u32;
+            assert!(SetInformationJobObject(job, JobObjectBasicLimitInformation, (&raw const limit).cast(), size) != 0);
+            assert!(AssignProcessToJobObject(job, GetCurrentProcess()) != 0);
+        }
     }
 
     #[test]
