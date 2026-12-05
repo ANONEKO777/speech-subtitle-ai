@@ -15,7 +15,7 @@ import re
 import stat
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,6 +32,20 @@ APP_FILES = (
     "licenses/LICENSE-whisper.cpp.txt",
 )
 APP_FORBIDDEN = ("cudart", "cublas", "nvrtc", ".gguf", "ggml-large", "ffmpeg.exe")
+# The weak imports each program may have. On a macOS that lacks such a symbol dyld leaves it empty,
+# so a program that uses it without asking the version first crashes there, whatever minimum it
+# declares. Add a name only after reading that the code asks first.
+WEAK_IMPORTS: Mapping[str, frozenset[str]] = {
+    "whisper-cli": frozenset(
+        {
+            # ggml-metal-device.m makes it only inside `@available(macOS 15.0, ...)`.
+            "_OBJC_CLASS_$_MTLResidencySetDescriptor",
+            # The compiler's own code behind `@available` imports these two.
+            "__availability_version_check",
+            "_dispatch_once_f",
+        }
+    ),
+}
 
 
 def foreign_libraries(otool_l: str) -> list[str]:
@@ -44,6 +58,13 @@ def minimum_macos(load_commands: str) -> str | None:
     """The oldest macOS the program says it runs on, from `otool -l`."""
     found = re.search(r"cmd LC_BUILD_VERSION.*?\n\s*minos (\d+\.\d+)", load_commands, re.DOTALL)
     return found.group(1) if found else None
+
+
+def weak_imports(symbols: str) -> list[str] | None:
+    """The names a program imports weakly, from `nm -m -u`. None when that lists no import at all,
+    which no program on a Mac does."""
+    found = re.findall(r"\(undefined[^)]*\) (weak )?external (\S+)", symbols)
+    return sorted(name for weak, name in found if weak) if found else None
 
 
 def forbidden_flags(build_configuration: str) -> list[str]:
@@ -80,6 +101,15 @@ def check_program(path: Path, pins: Pins) -> list[str]:
         minimum = minimum_macos(output_of("otool", "-l", path))
         if minimum is None or newer_than(minimum, pins.macos_minimum):
             problems.append(f"{path.name} needs macOS {minimum}, the app says {pins.macos_minimum}")
+        weak = weak_imports(output_of("nm", "-m", "-u", path))
+        if weak is None:
+            problems.append(f"cannot read the imports of {path.name}")
+        elif unasked := sorted(set(weak) - WEAK_IMPORTS.get(path.name, frozenset())):
+            problems.append(
+                f"{path.name} imports {unasked} weakly: a macOS without them leaves them empty. "
+                "Build it without that use, or read that the code asks the version first and add "
+                "the name to WEAK_IMPORTS"
+            )
         output_of("codesign", "--verify", "--strict", path)
         archs = output_of("lipo", "-archs", path).split()
         if archs != ["arm64"]:

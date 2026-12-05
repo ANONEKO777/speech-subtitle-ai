@@ -334,7 +334,8 @@ def build_ffmpeg(job: Job) -> None:
 
 def whisper_cmake_flags(pins: Pins) -> list[str]:
     """Metal with the shaders inside the program, nothing tied to the CPU of the machine that
-    builds (`GGML_NATIVE=OFF`), and no Homebrew library."""
+    builds (`GGML_NATIVE=OFF`), and no Homebrew library. `GGML_BLAS=OFF`: ggml's BLAS part calls
+    `cblas_sgemm` of macOS 13.3 without asking, so it would crash on an older macOS 13."""
     return [
         "-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_OSX_DEPLOYMENT_TARGET={pins.macos_minimum}",
@@ -343,6 +344,7 @@ def whisper_cmake_flags(pins: Pins) -> list[str]:
         "-DBUILD_SHARED_LIBS=OFF",
         "-DGGML_METAL=ON",
         "-DGGML_METAL_EMBED_LIBRARY=ON",
+        "-DGGML_BLAS=OFF",
         "-DGGML_NATIVE=OFF",
         "-DGGML_OPENMP=OFF",
         "-DWHISPER_BUILD_TESTS=OFF",
