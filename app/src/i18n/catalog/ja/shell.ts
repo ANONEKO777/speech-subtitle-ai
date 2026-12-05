@@ -4,6 +4,8 @@ import type { shell as en } from "../en/shell";
 export const shell = {
   "common.cancel": "キャンセル",
   "common.close": "閉じる",
+  "problems.label": "データフォルダーの問題",
+  "problems.dismiss": "確認しました",
   "common.listSeparator": "、",
   "common.clauseSeparator": "／",
   "app.title": "字幕翻訳",

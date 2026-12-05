@@ -20,6 +20,7 @@ from backend.llm import client
 from backend.llm.ask import ask, json_chat, parse_json_reply
 from backend.llm.client import LlmConfig, LlmError
 from backend.manager import llm_check
+from backend.manager.secrets import read_llm_key
 from backend.manager.settings import LlmSource
 
 KEY = "sk-INV+ented/Key==9988776655443322"
@@ -212,7 +213,8 @@ def test_settings_save_a_pasted_key_without_the_spaces_around_it(rig: Rig) -> No
     )
 
     assert reply.status_code == 200
-    assert rig.secrets.get("llm_api_key") == "sk-INVENTED-pasted"
+    saved = read_llm_key(rig.secrets, rig.ctx.settings.current.llm)
+    assert saved is not None and saved.key == "sk-INVENTED-pasted"
 
 
 def test_the_connection_test_shows_no_spelling_of_the_key(monkeypatch: pytest.MonkeyPatch) -> None:

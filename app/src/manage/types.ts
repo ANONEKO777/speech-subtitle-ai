@@ -150,6 +150,8 @@ export interface LlmSaved {
   readonly cloudModel: string;
   readonly cloudConsent: boolean;
   readonly apiKeySet: boolean;
+  /** The cloud address the saved key was entered for, the only one it is sent to. */
+  readonly apiKeyAddress: string;
 }
 
 export interface StorageView {
