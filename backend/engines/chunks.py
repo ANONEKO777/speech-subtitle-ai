@@ -92,10 +92,16 @@ def place(chunk: Chunk, segments: Sequence[Segment]) -> list[Word]:
     ]
 
 
-def _ending_by(word: Word, limit_ms: int) -> Word:
-    if word.end_ms <= limit_ms:
+def _within_audio(word: Word, left: Chunk, right: Chunk) -> Word:
+    """`word` of `left` with a late end cut back. In audio that `right` also heard, a late end
+    says nothing about how long the word lasted, so a word that began in the first half of that
+    audio claims no more than that half."""
+    audio_end = max(left.end_ms, right.start_ms)
+    if word.end_ms <= audio_end:
         return word
-    return replace(word, start_ms=min(word.start_ms, limit_ms), end_ms=limit_ms)
+    middle = (left.end_ms + right.start_ms) // 2
+    limit = middle if word.start_ms < middle < left.end_ms else audio_end
+    return replace(word, start_ms=min(word.start_ms, limit), end_ms=limit)
 
 
 def trim_overlaps(chunks: Sequence[Chunk], per_chunk: Sequence[list[Word]]) -> list[list[Word]]:
@@ -109,8 +115,7 @@ def trim_overlaps(chunks: Sequence[Chunk], per_chunk: Sequence[list[Word]]) -> l
     kept = [list(words) for words in per_chunk]
     for index in range(len(chunks) - 1):
         left, right = chunks[index], chunks[index + 1]
-        limit_ms = max(left.end_ms, right.start_ms)
-        kept[index] = [_ending_by(w, limit_ms) for w in kept[index]]
+        kept[index] = [_within_audio(w, left, right) for w in kept[index]]
         if left.end_ms <= right.start_ms:
             continue
         twice_mid = left.end_ms + right.start_ms
