@@ -152,7 +152,9 @@ def run(variant: str, targets: list[str], sets: list[str], limit: int | None) ->
     exe, gguf = llama_server_files()
     log = WORK / "tmp" / f"llama-{variant}.log"
     with LlamaServer(exe, gguf, log_path=log, ctx=8192) as server:
-        config = LlmConfig(server.base_url, "local", extra_body={**NO_THINK, "seed": LLM_SEED})
+        config = LlmConfig(
+            server.base_url, "local", server.api_key, extra_body={**NO_THINK, "seed": LLM_SEED}
+        )
         chat = json_chat(config)
         for set_name in sets:
             rows = [u for u in units if u["set"] == set_name][:limit]

@@ -235,7 +235,10 @@ def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
                 cancel=cancel,
             ) as running:
                 config = LlmConfig(
-                    running.base_url, "local", extra_body={**NO_THINK, "seed": LLM_SEED}
+                    running.base_url,
+                    "local",
+                    running.api_key,
+                    extra_body={**NO_THINK, "seed": LLM_SEED},
                 )
                 yield LlmSession(json_chat(config), summary_chat(config))
 
