@@ -4,6 +4,7 @@ off, thumbnails, stills, and the export of a video with the subtitle burned in."
 from __future__ import annotations
 
 import base64
+import sys
 import time
 from collections.abc import Sequence
 from dataclasses import replace
@@ -130,7 +131,36 @@ def _out_dir(request: Request, given: str | None, leaf: str) -> Path:
     return real
 
 
-def _free(folder: Path, stem: str, suffix: str) -> Path:
+_NAME_LIMIT = 255
+_WINDOWS_PATH_LIMIT = 259
+"""What a whole path may be on a Windows with long paths off, as it is installed."""
+_NUMBER_ROOM = len("-999")
+_SHORTEST_STEM = 16
+
+
+def _as_counted(text: str) -> int:
+    """The length of `text` as the file system counts it: UTF-16 units on Windows, else bytes."""
+    if sys.platform == "win32":
+        return len(text.encode("utf-16-le")) // 2
+    return len(text.encode("utf-8"))
+
+
+def _fitting(folder: Path, stem: str, ending: str) -> str:
+    """`stem`, cut at its end until `<stem><ending>` can be a file in `folder`, with room for the
+    number that a second file of that name gets."""
+    taken = _as_counted(ending) + _NUMBER_ROOM
+    room = _NAME_LIMIT - taken
+    if sys.platform == "win32":
+        in_path = _WINDOWS_PATH_LIMIT - _as_counted(f"{folder}\\") - taken
+        room = min(room, max(in_path, _SHORTEST_STEM))
+    while _as_counted(stem) > room:
+        stem = stem[:-1]
+    return stem
+
+
+def _free(folder: Path, video_stem: str, tail: str, suffix: str) -> Path:
+    """A name in `folder` that no file has: the video's, then `tail`, then `suffix`."""
+    stem = _fitting(folder, video_stem, tail + suffix) + tail
     path = folder / f"{stem}{suffix}"
     n = 2
     while path.exists():
@@ -237,7 +267,7 @@ def take_still(pid: str, body: StillBody, request: Request) -> dict[str, Any]:
     folder = _out_dir(request, body.dir, "screenshots")
     t = body.time_s
     stamp = f"{int(t // 3600):02d}-{int(t // 60 % 60):02d}-{t % 60:06.3f}"
-    out = _free(folder, f"{video.stem}_{stamp}{'_sub' if burn else ''}", ".png")
+    out = _free(folder, video.stem, f"_{stamp}{'_sub' if burn else ''}", ".png")
     try:
         render.still(_video(video), t, out, burn=burn)
     except AudioError as exc:
@@ -278,7 +308,7 @@ def start_burn(pid: str, body: BurnBody, request: Request) -> dict[str, Any]:
         raise refused(422, notices.PLAYER_PAST_END())
     folder = _out_dir(request, body.dir, "exports")
     clip = f".{int(body.start_s)}s-{int(duration)}s" if body.duration_s else ""
-    out = _free(folder, f"{video.stem}{clip}.{code}.burned", ".mp4")
+    out = _free(folder, video.stem, f"{clip}.{code}.burned", ".mp4")
     try:
         job = _burns(request).start(
             source,
