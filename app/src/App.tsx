@@ -5,7 +5,21 @@ import { planImport } from "./api/importPlan";
 import { DEFAULT_SOURCE, type SourceLang, sourceLabel, usableSource } from "./api/sourceLang";
 import { isExperimentalTarget, targetFor, targetLanguage, targetsOf } from "./api/targets";
 import { type BackendStatus, allowVideo, watchBackend } from "./api/backend";
-import { type Backend, type CueFailures, type LanguageInfo, type LanguageSet, cancelJob, createProject, fetchCues, fetchEditedIds, fetchLanguageSet, fetchLanguages, fetchProject, startJob, startSummary } from "./api/client";
+import {
+  type Backend,
+  type CueFailures,
+  type LanguageInfo,
+  type LanguageSet,
+  cancelJob,
+  createProject,
+  fetchCues,
+  fetchEditedIds,
+  fetchLanguageSet,
+  fetchLanguages,
+  fetchProject,
+  startJob,
+  startSummary,
+} from "./api/client";
 import { AddDialog, rowsFor } from "./batch/AddDialog";
 import { type AddEntry, cancelPower } from "./batch/api";
 import { BatchPanel } from "./batch/BatchPanel";
@@ -49,7 +63,10 @@ import { LinkedText } from "./manage/LinkedText";
 import { KEY, parseSettings } from "./settings/settings";
 import { readStored, writeStored } from "./storage";
 
-/** Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection. */
+/**
+ * Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection,
+ * under whose message the home stays: the video is gone on with from its lists.
+ */
 interface ImportError {
   readonly processing: boolean;
   readonly reason: Said | null;
@@ -559,7 +576,6 @@ export function App() {
             </span>
           </p>
         )}
-        {/* After a lost connection the lists stay in reach under the message: the video is gone on with from there. */}
         {screen.kind === "idle" && (!screen.error || screen.error.reason === null) && backend && firstRun === "done" && (
           <div className="home">
             <div className="empty" data-testid="ready">
