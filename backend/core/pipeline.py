@@ -24,6 +24,7 @@ from pathlib import Path
 
 from backend.core import cue_edits, cue_failures, notices, summarize, translate
 from backend.core.artifacts import parse_chunks, parse_words, render_chunks, render_words
+from backend.core.audio import partial_name
 from backend.core.ja_terms import SOURCE_FIXES
 from backend.core.languages import DEFAULT_CODE, ENGLISH, Language
 from backend.core.languages import get as get_language
@@ -59,6 +60,8 @@ from backend.llm.client import Message
 log = logging.getLogger(__name__)
 
 PROJECT_JSON = "project.json"
+LLM_LOG = "llama-server.log"
+"""Where a run on the local model writes the server's log."""
 MIXED_CUT = "pauses-300-guard-tail-1"
 UNSPACED_CUT = "numbers-whole-1"
 """How cues of an unspaced language (Japanese) are cut. A talk cut by an older rule is cut again."""
@@ -640,7 +643,9 @@ def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
     """A run deletes the files of a step whose key changed and writes over the others. Refuse,
     before anything is touched, when one of them is the input, or when `folder` is no project yet
     and holds one of them, which makes it the person's own."""
-    written = (n for spec in STEPS for n in (*spec.outputs(settings), *spec.partials(settings)))
+    steps = (n for spec in STEPS for n in (*spec.outputs(settings), *spec.partials(settings)))
+    others = (cue_failures.failures_file(settings.lang), LLM_LOG, partial_name(File.AUDIO))
+    written = (*steps, *others)
     held = [name for name in dict.fromkeys(written) if (folder / name).exists()]
     if video.exists() and any(os.path.samefile(video, folder / name) for name in held):
         said = notices.RUN_INPUT_IS_OUTPUT(input=str(video), folder=str(folder))

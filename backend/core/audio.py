@@ -219,6 +219,11 @@ def _flush_to_disk(path: Path) -> None:
         os.fsync(handle.fileno())
 
 
+def partial_name(wav_name: str) -> str:
+    """The file `extract` builds `wav_name` in, which it writes over and removes."""
+    return f".{wav_name}.partial"
+
+
 def extract(
     video: Path,
     wav: Path,
@@ -246,7 +251,7 @@ def extract(
     ffprobe = find_tool("ffprobe", tool_dir)
     _require_audio_stream(video, ffprobe, cancel)
     wav.parent.mkdir(parents=True, exist_ok=True)
-    partial = wav.with_name(f".{wav.name}.partial")
+    partial = wav.with_name(partial_name(wav.name))
     started = time.perf_counter()
     try:
         proc = _run(

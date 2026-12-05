@@ -17,7 +17,7 @@ from backend.core.languages import DEFAULT_CODE, UnknownLanguage
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Word
 from backend.core.notices import Template, noticed
-from backend.core.pipeline import LlmSession, Ports, ProgressCb, Settings
+from backend.core.pipeline import LLM_LOG, LlmSession, Ports, ProgressCb, Settings
 from backend.core.source_langs import UnknownSource, get_source
 from backend.core.summarize import summary_chat
 from backend.core.translate import BATCH_SIZE, GlossaryEntry, glossary_for
@@ -225,7 +225,7 @@ def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
 
         @contextmanager
         def open_local(cancel: threading.Event) -> Generator[LlmSession]:
-            log_path = folder / "llama-server.log"
+            log_path = folder / LLM_LOG
             with LlamaServer(
                 server,
                 gguf,
