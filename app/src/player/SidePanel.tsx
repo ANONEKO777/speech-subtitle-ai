@@ -25,6 +25,8 @@ interface Props {
   readonly active: number;
   readonly mode: SubtitleMode;
   readonly marks: boolean;
+  /** The video language of the project. */
+  readonly spokenIn?: string;
   readonly languages: readonly LanguageInfo[];
   readonly lang: string;
   readonly onLang: (code: string) => void;
@@ -122,7 +124,7 @@ export function SidePanel(p: Props) {
       {p.tab === "cues" && p.failed.size > 0 && (
         <div className="failed-note" role="status" data-testid="failed-note" data-count={p.failed.size}>
           <TriangleAlert className="icon" aria-hidden />
-          <span data-testid="failed-summary">{failureSummary(p.failed, target, { t, plural })}</span>
+          <span data-testid="failed-summary">{failureSummary(p.failed, target, { t, plural }, p.spokenIn)}</span>
           <button type="button" className="ghost" data-testid="failed-filter" aria-pressed={onlyFailed} onClick={() => setOnlyFailed((v) => !v)}>
             {onlyFailed ? t("player.failedShowAll") : t("player.failedOnly")}
           </button>

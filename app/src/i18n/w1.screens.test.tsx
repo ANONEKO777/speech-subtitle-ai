@@ -370,7 +370,7 @@ const SCREENS: Record<string, Screen> = {
     };
     for (const [name, c] of Object.entries(cases)) {
       const { container, unmount } = render(
-        wrap(locale, <SourceBar playing={c.playing ?? false} busy={false} sourceLang={c.picked} unavailable={unavailable} onSourceLang={() => undefined} found={c.found} experimentalPick={c.experimentalPick ?? false} />),
+        wrap(locale, <SourceBar playing={c.playing ?? false} busy={false} sourceLang={c.picked} unavailable={unavailable} onSourceLang={() => undefined} keepScript={false} onKeepScript={() => undefined} found={c.found} experimentalPick={c.experimentalPick ?? false} />),
       );
       shot(name, container);
       unmount();

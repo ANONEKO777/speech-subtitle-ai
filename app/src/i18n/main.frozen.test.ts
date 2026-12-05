@@ -47,6 +47,12 @@ const ADDED_BY_Z2: Readonly<Record<string, string>> = {
   "notice.job.sourceLocked": "Z2: a job may not change the video language of a translated project",
   "notice.job.scriptLocked": "Z2: the same for the Chinese character setting",
   "source.label.zh": "Z2: the name of Chinese as a video language",
+  "source.tag.zh": "Z2: the tag of a Chinese video",
+  "source.note.zh": "Z2: what a person is told after picking Chinese",
+  "source.keepScript": "Z2: the switch that keeps the recognised characters",
+  "source.keepScriptTitle": "Z2: what the switch does",
+  "player.failedNoteZh.one": "Z2: why a cue of a Chinese video fails",
+  "player.failedNoteZh.other": "Z2: the same for several",
 };
 
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */

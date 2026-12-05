@@ -2,7 +2,7 @@ import { Captions, Film, Home, Layers, ListPlus, LoaderCircle, Settings, Triangl
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDetection, preselect } from "./api/detect";
 import { planImport } from "./api/importPlan";
-import { DEFAULT_SOURCE, type ProjectSource, type SourceLang, sourceLabel, usableSource } from "./api/sourceLang";
+import { DEFAULT_SOURCE, type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
 import { isExperimentalTarget, targetFor, targetLanguage, targetsOf } from "./api/targets";
 import { type BackendStatus, allowVideo, watchBackend } from "./api/backend";
 import {
@@ -174,7 +174,8 @@ export function App() {
   const preselectedFor = useRef("");
   const [languageSet, setLanguageSet] = useState<LanguageSet>({ defaultCode: "zh-TW", languages: [], unavailable: {}, targets: {} });
   const target = targetFor(languageSet, sourceLang, wantedTarget);
-  const picked: ProjectSource = { lang: sourceLang, keepScript: false };
+  const [keepScript, setKeepScript] = useState(false);
+  const picked = pickedSource(sourceLang, keepScript);
   const [adding, setAdding] = useState<readonly AddEntry[] | null>(null);
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
@@ -526,6 +527,8 @@ export function App() {
           sourceLang={sourceLang}
           unavailable={languageSet.unavailable}
           onSourceLang={chooseSource}
+          keepScript={keepScript}
+          onKeepScript={setKeepScript}
           found={found}
           experimentalPick={experimentalPick}
         />
@@ -618,6 +621,7 @@ export function App() {
           backend={backend}
           languages={languageSet}
           initial={adding}
+          initialKeepScript={keepScript}
           onClose={() => setAdding(null)}
           onAdded={(n) => n > 0 && showToast({ text: plural("queue.added", n), action: { label: t("queue.view"), run: showQueue } })}
         />

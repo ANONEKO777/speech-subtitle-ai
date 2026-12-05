@@ -1,7 +1,7 @@
 /** A project keeps its own video language: the window never reads a code as English because it does not offer it, and never sends another one to a translated project. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ProjectView, fetchProject, startJob } from "./client";
-import { parseDetection } from "./detect";
+import { detectLanguage, parseDetection } from "./detect";
 import { planImport } from "./importPlan";
 import { parseSourceCode } from "./sourceLang";
 import { parseDefaultTargets, parseSourceTargets, targetFor } from "./targets";
@@ -82,5 +82,14 @@ describe("a guess in a language the window does not offer", () => {
   it("is no guess, not English", () => {
     const guess = parseDetection({ detected: "xx", suggested: "xx", confidence: 1, sure: true });
     expect([guess?.detected, guess?.suggested]).toEqual([null, null]);
+  });
+});
+
+describe("the request for a guess", () => {
+  it("says that this window offers Chinese", async () => {
+    const fetchImpl = answer({ detected: "zh", suggested: "zh", confidence: 1, sure: true });
+    const guess = await detectLanguage(backend, "D:/a.mp4", new AbortController().signal);
+    expect(sentBody(fetchImpl)).toBe('{"video_path":"D:/a.mp4","offer_chinese":true}');
+    expect(guess?.suggested).toBe("zh");
   });
 });

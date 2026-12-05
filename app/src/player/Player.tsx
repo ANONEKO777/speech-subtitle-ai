@@ -2,7 +2,8 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openFolder, pickFolder } from "../api/backend";
 import type { Backend, CueFailures, LanguageInfo } from "../api/client";
-import { MIXED, type ProjectSource } from "../api/sourceLang";
+import { MIXED, type ProjectSource, sourceHtmlLang } from "../api/sourceLang";
+import { SpokenLang } from "./spokenLang";
 import type { Target } from "../api/targets";
 import { type Look, type Playback, takeStill } from "../api/library";
 import { type Loaded, useCueEditing } from "../editor/useCueEditing";
@@ -321,6 +322,7 @@ export function Player(props: Props) {
   if (cue && settings.mode !== "zh") lines.push({ side: "src", lang: cue.lang, text: cue.src });
   if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.screens?.[screen]?.zh ?? cue.zh });
   if (settings.zhFirst) lines.reverse();
+  const spoken = useCallback((code: string) => sourceHtmlLang(code, source.keepScript), [source.keepScript]);
 
   const subtitleStyle = {
     "--sub-size": `${settings.fontSize}px`,
@@ -329,6 +331,7 @@ export function Player(props: Props) {
   } as CSSProperties;
 
   return (
+    <SpokenLang.Provider value={spoken}>
     <div className="player">
       <div
         className="stage"
@@ -403,7 +406,7 @@ export function Player(props: Props) {
         )}
         <div className="subtitle" data-testid="subtitle" style={subtitleStyle}>
           {lines.map((line) => (
-            <p key={line.side} data-lang={line.side} data-cue-lang={line.side === "src" ? line.lang : undefined} lang={line.lang}>
+            <p key={line.side} data-lang={line.side} data-cue-lang={line.side === "src" ? line.lang : undefined} lang={spoken(line.lang)}>
               {line.text}
             </p>
           ))}
@@ -418,6 +421,7 @@ export function Player(props: Props) {
         active={active}
         mode={settings.mode}
         marks={source.lang === MIXED}
+        spokenIn={source.lang}
         languages={languages}
         lang={lang}
         onLang={onLang}
@@ -442,5 +446,6 @@ export function Player(props: Props) {
         batchBadge={props.batchBadge}
       />
     </div>
+    </SpokenLang.Provider>
   );
 }

@@ -1,10 +1,11 @@
 import { type PlainKey, type Translate, tZhTW } from "../i18n";
 
-/** The language spoken in a video. Matches the backend's source table (`backend/core/source_langs.py`). `ja+en` is a talk that changes between Japanese and English. */
-export type SourceLang = "en" | "ja" | "ja+en";
+/** The language spoken in a video that the window offers. Matches the backend's source table (`backend/core/source_langs.py`). `ja+en` is a talk that changes between Japanese and English, `zh` is Mandarin. */
+export type SourceLang = "en" | "ja" | "ja+en" | "zh";
 
 export const DEFAULT_SOURCE: SourceLang = "en";
 export const MIXED: SourceLang = "ja+en";
+export const CHINESE: SourceLang = "zh";
 
 /** How a project's speech was taken, as the backend stores it. `lang` may be a code this window cannot offer: it is shown as is and sent back unchanged. */
 export interface ProjectSource {
@@ -15,13 +16,20 @@ export interface ProjectSource {
 
 export const ENGLISH_SOURCE: ProjectSource = { lang: DEFAULT_SOURCE, keepScript: false };
 
+/** The speech a person picked. The character switch means something for Chinese only. */
+export const pickedSource = (lang: SourceLang, keepScript: boolean): ProjectSource => ({ lang, keepScript: keepScript && lang === CHINESE });
+
+/** The `lang` attribute of text in a speaker's own words. Chinese converted to Traditional characters says so, so a window in any language draws it with a Traditional font. */
+export const sourceHtmlLang = (lang: string, keepScript: boolean): string => (lang === CHINESE && !keepScript ? "zh-Hant" : lang);
+
 export const SOURCE_LANGS: ReadonlyArray<{ readonly code: SourceLang; readonly label: PlainKey; readonly tag: PlainKey }> = [
   { code: "en", label: "source.label.en", tag: "source.tag.en" },
   { code: "ja", label: "source.label.ja", tag: "source.tag.ja" },
   { code: "ja+en", label: "source.label.mixed", tag: "source.tag.mixed" },
+  { code: "zh", label: "source.label.zh", tag: "source.tag.zh" },
 ];
 
-const NOTE_KEYS: Readonly<Partial<Record<SourceLang, PlainKey>>> = { ja: "source.note.ja", "ja+en": "source.note.mixed" };
+const NOTE_KEYS: Readonly<Partial<Record<SourceLang, PlainKey>>> = { ja: "source.note.ja", "ja+en": "source.note.mixed", zh: "source.note.zh" };
 
 /** What a person is told after picking a language whose subtitles come out in a few languages only. */
 export const sourceNote = (code: SourceLang, t: Translate): string | undefined => {
@@ -39,7 +47,6 @@ export const parseSourceLang = (value: unknown): SourceLang => offered(value) ??
 export const parseSourceCode = (value: unknown): string => (typeof value === "string" && value !== "" ? value : DEFAULT_SOURCE);
 
 export const sourceLabel = (code: string, t: Translate = tZhTW): string => {
-  if (code === "zh") return t("source.label.zh");
   const found = SOURCE_LANGS.find((l) => l.code === code);
   return found ? t(found.label) : code;
 };

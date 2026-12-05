@@ -102,6 +102,8 @@ export const player = {
   "player.cue.none": "(no translation)",
   "player.failedNote.one": "{n} subtitle failed to translate: {parts}. The model's answers failed the checks several times, for example by mixing in Japanese or having the wrong length.",
   "player.failedNote.other": "{n} subtitles failed to translate: {parts}. The model's answers failed the checks several times, for example by mixing in Japanese or having the wrong length.",
+  "player.failedNoteZh.one": "{n} subtitle failed to translate: {parts}. The model's answers failed the checks several times, for example by leaving Chinese in or having the wrong length.",
+  "player.failedNoteZh.other": "{n} subtitles failed to translate: {parts}. The model's answers failed the checks several times, for example by leaving Chinese in or having the wrong length.",
   "player.failedEmpty": "{n} left empty (no {target} translation)",
   "player.failedEnglish": "{n} shown in English instead",
   "player.failedEmptyTitle": "This subtitle has no {target} translation (the model's answers failed the checks several times). A bilingual file shows only the original for it. Double-click to fill it in yourself.",
