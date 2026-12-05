@@ -32,6 +32,8 @@ export const hardware = {
   "hw.missingTitle.other": "あと {n} 件が不足しています（合計 {size}）：",
   "hw.missingBuildTitle": "不足している項目は、この Mac でビルドする必要があります：",
   "hw.missingItem": "{id}（{kind}、{what}）",
+  "setup.title": "セットアップが終わっていません",
+  "setup.hint": "次の項目をインストールするまで、動画のインポートに失敗することがあります。",
   "hw.download": "不足している項目をダウンロード",
   "hw.complete": "このプロファイルに必要な項目はすべてインストール済みです。",
   "hw.overall": "全体の進捗 {percent}%",

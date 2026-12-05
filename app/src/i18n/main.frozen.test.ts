@@ -19,6 +19,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
     "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
+    "setup.title": "F3: new, the home screen's card for a setup that did not finish",
+    "setup.hint": "F3: new, as above",
   },
   en: {
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
@@ -32,6 +34,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.switch.lowVram": "P68: the profile's name is in quotes",
     "notice.switch.noGpu": "P68: the profile's name is in quotes",
     "notice.switch.unknownMemory": "P68: the profile's name is in quotes",
+    "setup.title": "F3: new, the home screen's card for a setup that did not finish",
+    "setup.hint": "F3: new, as above",
   },
 };
 

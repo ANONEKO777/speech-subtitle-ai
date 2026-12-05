@@ -6,7 +6,6 @@ import { tZhTW } from "./i18n";
 
 const backend = { port: 1, token: "t" };
 let batch: Batch = EMPTY_BATCH;
-let models: { kind: string; state: string }[] = [];
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("./api/backend", () => ({
@@ -24,7 +23,7 @@ vi.mock("./api/backend", () => ({
 }));
 vi.mock("./batch/useBatch", () => ({ useBatch: () => batch }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
-vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchModelStates: () => Promise.resolve(models) }));
+vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing: [], downloadBytes: 0 }) }));
 vi.mock("./summary/useSummary", () => ({ useSummary: () => null }));
 import { App } from "./App";
 
@@ -73,7 +72,6 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   batch = EMPTY_BATCH;
-  models = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) =>
@@ -161,10 +159,6 @@ describe("adding a subtitle language to the open project", () => {
 
 describe("a window whose storage throws", () => {
   it("still opens, plays a project and changes the volume", async () => {
-    models = [
-      { kind: "asr", state: "installed" },
-      { kind: "llm", state: "installed" },
-    ];
     const blocked = () => {
       throw new DOMException("The operation is insecure.", "SecurityError");
     };

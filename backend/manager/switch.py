@@ -11,8 +11,9 @@ from backend.manager.context import ManagerContext
 from backend.manager.download import JobStatus
 from backend.manager.inventory import active_assets, asset
 from backend.manager.maintain import plan_of
-from backend.manager.profiles import Profile, ProfileId, fits, selection_for
+from backend.manager.profiles import Profile, ProfileId, Selection, fits, selection_for
 from backend.manager.registry import Runtime
+from backend.manager.settings import LlmSource
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,9 +32,16 @@ class Requirements:
 
 
 def requirements(ctx: ManagerContext, profile_id: ProfileId) -> Requirements:
-    selection = selection_for(profile_id, ctx.detect_hardware(), ctx.registry)
+    return needs_of(ctx, selection_for(profile_id, ctx.detect_hardware(), ctx.registry))
+
+
+def needs_of(ctx: ManagerContext, selection: Selection) -> Requirements:
+    """What `selection` still lacks to run a job with the saved settings. The one answer to "is
+    this machine ready": the wizard, the home screen, the profile cards and the download of the
+    missing items all read it."""
+    local_llm = ctx.settings.current.llm.source is LlmSource.BUILTIN
     missing: list[MissingAsset] = []
-    for asset_id in sorted(active_assets(selection, ctx.registry)):
+    for asset_id in sorted(active_assets(selection, ctx.registry, local_llm=local_llm)):
         found = asset(ctx.registry, asset_id)
         assert found is not None
         if not ctx.inventory.is_installed(asset_id):

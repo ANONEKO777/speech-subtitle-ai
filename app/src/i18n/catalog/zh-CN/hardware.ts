@@ -32,6 +32,8 @@ export const hardware = {
   "hw.missingTitle.other": "还缺 {n} 项，共 {size}：",
   "hw.missingBuildTitle": "缺少的组件需要在这台 Mac 上自行构建：",
   "hw.missingItem": "{id}（{kind}，{what}）",
+  "setup.title": "尚未完成设置",
+  "setup.hint": "以下组件安装好之前，导入视频可能会失败。",
   "hw.download": "下载缺少的组件",
   "hw.complete": "这个配置方案需要的组件都已安装。",
   "hw.overall": "总进度 {percent}%",

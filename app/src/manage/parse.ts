@@ -18,6 +18,7 @@ import type {
   ProfileView,
   SelfTest,
   SettingsView,
+  Setup,
   StageResult,
   UpdateItem,
   UpdateReport,
@@ -116,6 +117,11 @@ const missing = (raw: unknown): MissingAsset => {
   const o = rec(raw);
   return { id: str(o, "id"), type: str(o, "type"), sizeBytes: num(o, "size_bytes"), localBuild: bool(o, "local_build") };
 };
+
+export function parseSetup(raw: unknown): Setup {
+  const o = rec(raw);
+  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
+}
 
 function parseOption(raw: unknown): ProfileOption {
   const o = rec(raw);

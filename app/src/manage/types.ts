@@ -89,6 +89,13 @@ export interface MissingAsset {
   readonly localBuild: boolean;
 }
 
+/** What the active profile still lacks to run a job with the saved settings. Nothing missing means set up. */
+export interface Setup {
+  readonly profile: ProfileId;
+  readonly missing: readonly MissingAsset[];
+  readonly downloadBytes: number;
+}
+
 export interface ProfileOption {
   readonly id: ProfileId;
   readonly label: string;

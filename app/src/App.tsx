@@ -46,7 +46,9 @@ import { QUEUE_KEY, dequeue, enqueue, neighbour, parseQueue, playing, pruned } f
 import { ProgressBar } from "./progress/ProgressBar";
 import type { EditsReport } from "./progress/job";
 import { useJob } from "./progress/useJob";
-import { fetchModelStates } from "./manage/api";
+import { fetchSetup } from "./manage/api";
+import { SetupCard } from "./manage/SetupCard";
+import type { Setup } from "./manage/types";
 import { SettingsPage } from "./settings/SettingsPage";
 import { UpdateBanner } from "./settings/UpdateBanner";
 import { START_DELAY_MS, useUpdates } from "./settings/useUpdates";
@@ -175,6 +177,8 @@ export function App() {
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
   const [firstRun, setFirstRun] = useState<"checking" | "wizard" | "done">("checking");
+  /** What the active profile still lacks, or null while that is not known. */
+  const [setup, setSetup] = useState<Setup | null>(null);
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -190,13 +194,20 @@ export function App() {
   useEffect(() => {
     if (!backend) return;
     let alive = true;
-    fetchModelStates(backend).then(
-      (models) => alive && setFirstRun(needsWizard(models, readStored(SKIPPED_KEY) === "1") ? "wizard" : "done"),
+    fetchSetup(backend).then(
+      (found) => {
+        if (!alive) return;
+        setSetup(found);
+        setFirstRun(needsWizard(found, readStored(SKIPPED_KEY) === "1") ? "wizard" : "done");
+      },
       () => alive && setFirstRun("done"),
     );
     return () => {
       alive = false;
     };
+  }, [backend]);
+  const refreshSetup = useCallback(() => {
+    if (backend) fetchSetup(backend).then(setSetup, () => setSetup(null));
   }, [backend]);
   const leaveWizard = useCallback((how: "finished" | "skipped") => {
     if (how === "skipped") writeStored(SKIPPED_KEY, "1");
@@ -311,6 +322,12 @@ export function App() {
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
+  /* settings can delete, download or switch the profile, and the wizard downloads: ask again on the way back home */
+  useEffect(() => {
+    if (screenKind === "idle" && firstRun === "done") refreshSetup();
+  }, [screenKind, firstRun, refreshSetup]);
+  const incomplete = setup !== null && setup.missing.length > 0 ? setup : null;
+  const setupCard = backend && incomplete && <SetupCard backend={backend} setup={incomplete} onChanged={refreshSetup} />;
   useEffect(() => {
     if (!backend || screenKind === "importing") return;
     let alive = true;
@@ -549,11 +566,14 @@ export function App() {
               </span>
               <h1>{t("app.importHeading")}</h1>
               <p>{t("app.importHint")}</p>
-              <span className="status-pill">
-                <span className="dot" />
-                {t("app.ready")}
-              </span>
+              {!incomplete && (
+                <span className="status-pill">
+                  <span className="dot" />
+                  {t("app.ready")}
+                </span>
+              )}
             </div>
+            {setupCard}
             <div className="home-batch">{batchView}</div>
             {library.length > 0 && <div className="home-library">{libraryView}</div>}
           </div>
@@ -566,6 +586,7 @@ export function App() {
             </span>
           </p>
         )}
+        {screen.kind === "idle" && screen.error && firstRun === "done" && setupCard}
         {backend && importing && (
           <Importing
             backend={backend}

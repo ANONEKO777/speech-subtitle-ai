@@ -29,6 +29,8 @@ export const hardware = {
   "hw.missingTitle.other": "{n} items still missing, {size} in total:",
   "hw.missingBuildTitle": "The missing items have to be built on this Mac:",
   "hw.missingItem": "{id} ({kind}, {what})",
+  "setup.title": "Setup is not finished",
+  "setup.hint": "Importing a video can fail until these are installed.",
   "hw.download": "Download the missing items",
   "hw.complete": "Everything this profile needs is installed.",
   "hw.overall": "Overall progress {percent}%",
