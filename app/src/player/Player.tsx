@@ -318,9 +318,9 @@ export function Player(props: Props) {
 
   const { idle, wake } = useIdle(stage, IDLE_MS);
 
-  const lines: Array<{ side: "src" | "zh"; lang: string; text: string }> = [];
+  const lines: Array<{ side: "src" | "zh"; lang: string; text: string; screens?: true }> = [];
   if (cue && settings.mode !== "zh") lines.push({ side: "src", lang: cue.lang, text: cue.src });
-  if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.screens?.[screen]?.zh ?? cue.zh });
+  if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.screens?.[screen]?.zh ?? cue.zh, screens: cue.screens && true });
   if (settings.zhFirst) lines.reverse();
   const spoken = useCallback((code: string) => sourceHtmlLang(code, source.keepScript), [source.keepScript]);
 
@@ -406,7 +406,7 @@ export function Player(props: Props) {
         )}
         <div className="subtitle" data-testid="subtitle" style={subtitleStyle}>
           {lines.map((line) => (
-            <p key={line.side} data-lang={line.side} data-cue-lang={line.side === "src" ? line.lang : undefined} lang={spoken(line.lang)}>
+            <p key={line.side} data-lang={line.side} data-cue-lang={line.side === "src" ? line.lang : undefined} data-screens={line.screens} lang={spoken(line.lang)}>
               {line.text}
             </p>
           ))}

@@ -23,6 +23,7 @@ from backend.core.cue_edits import CueProblem
 from backend.core.damaged import ProblemLog, set_aside
 from backend.core.jsontext import parse_json
 from backend.core.languages import ENGLISH, LANGUAGES, get
+from backend.core.line_breaks import to_screens
 from backend.core.model import Cue, FormatError, Project, Step, StepStatus
 from backend.core.notices import noticed
 from backend.core.pipeline import PROJECT_JSON, File, save_edited_cues
@@ -38,7 +39,6 @@ from backend.core.subtitle_io import (
     render_project,
     render_srt,
     render_vtt,
-    to_screens,
     write_text_file,
 )
 from backend.core.summarize import ENGLISH_SUMMARY_FILE, Lang
