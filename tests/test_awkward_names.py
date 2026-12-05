@@ -77,7 +77,7 @@ def test_screenshots_and_a_burned_clip_are_saved_for_an_awkward_video_name(
     tmp_path: Path, clip: Path, stem: str
 ) -> None:
     video = put(clip, tmp_path / "v" / f"{stem}.mp4")
-    data = tmp_path / "data"
+    data = tmp_path / "data %03d"  # the folder the pictures go to can read as a pattern too
     with open_client(create_app(AppConfig(data, GUARD, Rig().resolve))) as client:
         pid = client.post("/api/projects", json={"video_path": str(video)}).json()["id"]
         job = client.post(f"/api/projects/{pid}/jobs", json={}).json()

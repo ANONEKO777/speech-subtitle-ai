@@ -13,7 +13,8 @@ import pytest
 from test_api import GUARD, open_client
 from test_queue import QueueRig, add, options_for, video
 
-from backend.core.queue_store import QueueStore
+from backend.core.damaged import ProblemLog
+from backend.core.queue_store import QueueStore, open_queue
 from backend.main import AppConfig, create_app
 from backend.manager.secrets import LLM_KEY, DpapiSecretStore
 from backend.manager.storage import Storage, StorageConfig
@@ -80,20 +81,30 @@ def test_a_damaged_queue_is_moved_aside_and_the_app_starts_with_an_empty_one(
     assert str(aside) in told["message"]
 
 
-def test_the_log_files_of_a_damaged_queue_go_aside_with_it(tmp_path: Path) -> None:
-    """A write-ahead log left beside a new database would be replayed into it."""
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "queue.db").write_bytes(b"garbage!" * 512)
-    (data / "queue.db-wal").write_bytes(b"old log")
-    (data / "queue.db-shm").write_bytes(b"old index")
+def test_log_files_still_there_after_the_refusal_go_aside_with_the_queue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A write-ahead log left beside a new database would be replayed into it. SQLite usually
+    removes the log itself when it closes a file it refuses, so the refusal is faked here."""
+    queue = tmp_path / "queue.db"
+    for suffix, content in (("", b"damaged"), ("-wal", b"old log"), ("-shm", b"old index")):
+        queue.with_name(queue.name + suffix).write_bytes(content)
+    opens = QueueStore.__init__
 
-    with start(data) as client:
-        assert client.get("/api/queue").json()["items"] == []
+    def refuses_once(self: QueueStore, path: Path) -> None:
+        monkeypatch.setattr(QueueStore, "__init__", opens)
+        raise sqlite3.DatabaseError("database disk image is malformed")
 
-    [aside] = [p for p in data.glob("queue.db.damaged-*") if not p.name.endswith(("-wal", "-shm"))]
-    assert not any(p.read_bytes() == b"old log" for p in data.glob("queue.db-*") if p.is_file())
-    assert aside.read_bytes() == b"garbage!" * 512
+    monkeypatch.setattr(QueueStore, "__init__", refuses_once)
+
+    open_queue(queue, ProblemLog(tmp_path)).close()
+
+    [aside] = [
+        p for p in tmp_path.glob("queue.db.damaged-*") if p.name[-4:] not in ("-wal", "-shm")
+    ]
+    assert aside.read_bytes() == b"damaged"
+    assert aside.with_name(aside.name + "-wal").read_bytes() == b"old log"
+    assert aside.with_name(aside.name + "-shm").read_bytes() == b"old index"
 
 
 def test_a_queue_that_another_program_holds_is_not_taken_for_damaged(tmp_path: Path) -> None:

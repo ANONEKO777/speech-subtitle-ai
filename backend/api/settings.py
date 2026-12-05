@@ -127,9 +127,9 @@ def put_settings(body: SettingsBody, ctx: Context) -> dict[str, Any]:
         saved = _saved_key(ctx, current.llm)
         if llm.source is LlmSource.CLOUD and not (key or (key is None and saved)):
             raise noticed(SettingsError, notices.SETTINGS_KEY_REQUIRED())
-        if body.llm and llm.source is LlmSource.CLOUD and key is None:
-            if saved and saved.address != llm.cloud_url:
-                raise noticed(SettingsError, notices.SETTINGS_KEY_FOR_NEW_ADDRESS())
+        moved = saved is not None and saved.address != llm.cloud_url
+        if body.llm and llm.source is LlmSource.CLOUD and key is None and moved:
+            raise noticed(SettingsError, notices.SETTINGS_KEY_FOR_NEW_ADDRESS())
         if key:
             save_llm_key(ctx.secrets, key, llm.cloud_url)
         elif key == "":

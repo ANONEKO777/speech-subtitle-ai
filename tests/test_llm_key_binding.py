@@ -85,6 +85,18 @@ def test_the_key_still_works_for_its_own_address_after_another_source_was_saved(
     assert job_llm(rig, monkeypatch) == (mine, "gpt-x", KEY)
 
 
+def test_the_connection_test_sends_no_saved_key_while_the_consent_is_withdrawn(
+    rig: Rig, fake_server: FakeServer
+) -> None:
+    mine = f"{fake_server.url}/v1"
+    put(rig, "cloud", mine, KEY)
+    withdrawn = {"source": "builtin", "cloud_url": mine, "cloud_model": "gpt-x"}
+    assert rig.client.put("/api/settings", json={"llm": withdrawn}).status_code == 200
+
+    assert probe(rig, mine)["ok"] is False
+    assert fake_server.auth in ([], [None])
+
+
 def test_the_settings_say_which_address_the_key_is_for_and_never_the_key(rig: Rig) -> None:
     put(rig, "cloud", "https://mine.invalid/v1", OTHER_KEY)
     put(rig, "builtin", "https://elsewhere.invalid/v1")
