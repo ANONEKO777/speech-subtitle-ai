@@ -78,8 +78,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
 
-  # Everything that runs other people's code (packages, build scripts, tests) is in this job, and
-  # it holds no secret.
+  # Package scripts, every build.rs and the tests run in this job, and it holds no secret.
   installer:
     needs: [version, tests]
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}

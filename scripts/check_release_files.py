@@ -4,7 +4,7 @@
 
 Every file is listed in SHA256SUMS.txt with its hash. There is one installer for the version, with
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
-version, the installer and that signature, in the shape installer/build.ps1 writes, and the .sig
+version, the installer and that signature, in the shape installer/sign.ps1 writes, and the .sig
 verifies against the updater public key in app/src-tauri/tauri.conf.json the way the app's updater
 checks it, which includes naming the version it was signed for; an unsigned build has neither file.
 --pubkey checks against the public key in that file instead, for a rehearsal with a throwaway key.
@@ -180,7 +180,7 @@ def signature_problems(
     return []
 
 
-# latest.json as installer/build.ps1 writes it. Nothing else passes, because the updater refuses
+# latest.json as installer/sign.ps1 writes it. Nothing else passes, because the updater refuses
 # more than the values it uses: a "name" key beside "version", a top-level "url" that is not an
 # address. It also looks up "windows-x86_64-nsis" before the platform the build writes.
 _LATEST_KEYS = ["notes", "platforms", "pub_date", "version"]

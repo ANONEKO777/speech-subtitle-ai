@@ -52,7 +52,7 @@ To make a release:
 
 A tag that does not equal the version stops the workflow before the build. To build again for the same tag, delete its draft release first. The release builds use no dependency cache, so a cache written by a pull request cannot reach a signed build.
 
-Before the draft, `check_release_files.py` verifies the `.sig` against `plugins.updater.pubkey` in `tauri.conf.json`, as the app's updater does, so a release signed with any other key stops there with both key ids named. It takes a `latest.json` only in the shape `build.ps1` writes, with an `X.Y.Z` style version, an RFC 3339 `pub_date` and an https address, because the updater refuses more than the fields it uses.
+Before the draft, `check_release_files.py` verifies the `.sig` against `plugins.updater.pubkey` in `tauri.conf.json`, as the app's updater does, so a release signed with any other key stops there with both key ids named. It takes a `latest.json` only in the shape `sign.ps1` writes, with an `X.Y.Z` style version, an RFC 3339 `pub_date` and an https address, because the updater refuses more than the fields it uses.
 
 ## Updates
 
