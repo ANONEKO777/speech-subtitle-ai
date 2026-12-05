@@ -21,6 +21,7 @@ REQUIRED = (
     "registry.json",
     "THIRD_PARTY.md",
     "FFmpeg-external-libraries.txt",
+    "LICENSES-backend-libraries.txt",
 )
 
 
@@ -69,6 +70,7 @@ def test_the_check_names_cuda_torch_and_model_files():
 def test_the_check_names_a_missing_piece():
     assert missing_from(["backend/vst-backend.exe", "ffmpeg/ffmpeg.exe"]) == [
         "ffprobe.exe", "registry.json", "THIRD_PARTY.md", "FFmpeg-external-libraries.txt",
+        "LICENSES-backend-libraries.txt",
     ]  # fmt: skip
 
 

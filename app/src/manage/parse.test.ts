@@ -52,6 +52,11 @@ describe("parseAsset", () => {
     expect(parseAsset(row({})).localBuild).toBe(false);
   });
 
+  it("reads whether the program came inside the app, and not without the flag", () => {
+    expect(parseAsset(row({ bundled: true })).bundled).toBe(true);
+    expect(parseAsset(row({})).bundled).toBe(false);
+  });
+
   it("reads whether the program was found outside the runtimes folder, and not without the flag", () => {
     expect(parseAsset(row({ found_outside_runtimes: true })).foundOutsideRuntimes).toBe(true);
     expect(parseAsset(row({ found_outside_runtimes: false })).foundOutsideRuntimes).toBe(false);
