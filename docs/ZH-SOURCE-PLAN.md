@@ -66,7 +66,7 @@ The backend takes Chinese as a source. The window offers no Chinese choice yet: 
 - `default_target(source)` replaces the `zh-TW` constants: `en` for `zh`, `zh-TW` for the others.
 - The recognised text is rewritten in Traditional characters (`opencc-purepy`, `s2tw`, keeping 台) before it is cut into cues. `segments.json` keeps the recogniser's own characters. `--keep-script` (`keep_script` in a job) switches the rewrite off. A project does not remember it, so every job has to say it.
 - With no engine named, `zh` runs on Qwen3-ASR on the 24 GB profile when its files are installed, and on whisper.cpp large-v3-turbo elsewhere. The Mac 32 GB profile does not prefer Qwen3, because nobody has measured it.
-- English and Japanese jobs, mixed ones included, keep their prompts, step keys and cue output: compared between `main` and the branch over 18 language pairs and 54 saved recognitions.
+- English and Japanese jobs, mixed ones included, keep their prompts, step keys and cue output: compared between `main` and the branch over 18 language pairs and 70 saved recognitions.
 
 ### Real runs (one Windows machine, 24 GB card, Idle priority, Qwen3-8B q4_k_m)
 
