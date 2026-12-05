@@ -698,6 +698,28 @@ def test_a_late_word_in_shared_audio_does_not_swallow_the_word_across_the_cut() 
     assert texts(words) == ["alpha", "beta", "gamma"]
 
 
+def test_a_late_word_the_next_chunk_heard_just_past_the_middle_appears_once() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("beta", 2650, 4200)],
+            [w("beta", 210, 340), w("gamma", 500, 800)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "beta", "gamma"]
+
+
+def test_a_word_said_twice_across_a_hard_cut_keeps_both_when_the_first_is_timed_late() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("no", 2620, 4200)],
+            [w("no", 30, 150), w("no", 220, 400)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "no", "no"]
+
+
 def test_a_word_both_overlapping_chunks_heard_still_appears_once() -> None:
     engine = StubEngine(
         [
