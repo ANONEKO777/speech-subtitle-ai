@@ -4,16 +4,13 @@ import json
 import logging
 import queue
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from abc import ABC, abstractmethod
 from collections import deque
-from collections.abc import Callable, Generator, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -21,6 +18,7 @@ from backend.core import notices, process_guard, vc_runtime
 from backend.core.audio import wav_duration_ms
 from backend.core.model import Segment, Word
 from backend.core.notices import Notice, noticed
+from backend.engines.paths import launch, unopenable
 from backend.manager.profiles import Device
 
 ProgressCb = Callable[[float], None]
@@ -33,7 +31,6 @@ log = logging.getLogger(__name__)
 _STDERR_TAIL_LINES = 12
 _MAX_COMMAND_CHARS = 24_000
 _MAX_ANNOTATION_WORDS = 4
-_FALLBACK_TEMP = "vst-tmp"
 
 
 class EngineError(Exception):
@@ -114,24 +111,6 @@ class MonotonicProgress:
             self._callback(value)
 
 
-@contextmanager
-def ascii_temp_dir() -> Generator[Path]:
-    """A fresh work directory whose path is pure ASCII, because CrispASR cannot open others.
-
-    A Windows user name with Chinese characters puts the default temp folder out of reach,
-    so the drive root is used then.
-    """
-    base = Path(tempfile.gettempdir())
-    if not str(base).isascii():
-        base = Path(base.anchor) / _FALLBACK_TEMP
-        base.mkdir(exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="vst-asr-", dir=base))
-    try:
-        yield work
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-
-
 def read_json(path: Path) -> dict[str, Any]:
     try:
         raw: object = json.loads(path.read_bytes().decode("utf-8"))
@@ -180,7 +159,6 @@ def segment_of(words: Sequence[Word], start_ms: int, end_ms: int) -> Segment:
 class SubprocessEngine(ABC):
     id: str
     supports_word_timestamps = True
-    ascii_paths_only = False
 
     def __init__(
         self,
@@ -197,6 +175,10 @@ class SubprocessEngine(ABC):
 
     def required_files(self) -> dict[str, Path]:
         return {"binary": self.binary, "model": self.model}
+
+    def model_files(self) -> tuple[Path, ...]:
+        """The files named on the program's command line."""
+        return tuple(path for label, path in self.required_files().items() if label != "binary")
 
     @abstractmethod
     def command(
@@ -216,8 +198,8 @@ class SubprocessEngine(ABC):
         for label, path in self.required_files().items():
             if not path.is_file():
                 return notices.ENGINE_FILE_MISSING[label](engine=self.id, path=str(path))
-            if self.ascii_paths_only and not str(path).isascii():
-                return notices.ENGINE_NON_ASCII_PATH(engine=self.id, path=str(path))
+        if blocked := unopenable(self.model_files()):
+            return notices.ENGINE_UNOPENABLE_PATH(engine=self.id, path=str(blocked))
         return None
 
     def is_available(self) -> bool:
@@ -245,33 +227,22 @@ class SubprocessEngine(ABC):
         durations = [wav_duration_ms(wav) / 1000 for wav in wav_paths]
         progress = MonotonicProgress(durations, progress_cb)
         results: list[list[Segment]] = []
-        with ascii_temp_dir() as work:
-            inputs = self._stage(wav_paths, work)
+        with launch(self.model_files(), wav_paths) as ready:
+            inputs, work = ready.inputs, ready.work
             for start, stop in self.command_batches(inputs, work):
                 outputs = [work / f"o{i:05d}" for i in range(start, stop)]
-                command = self.command(inputs[start:stop], outputs, language)
+                command = ready.command(
+                    self.command(inputs[start:stop], outputs, language), outputs
+                )
                 timeout = self.timeout_s
                 if timeout is None:
                     timeout = DEFAULT_TIMEOUT_BASE_S + DEFAULT_TIMEOUT_PER_AUDIO_S * sum(
                         durations[start:stop]
                     )
-                self._run(command, progress, cancel, timeout)
+                self._run(command, ready.folder, progress, cancel, timeout)
                 results += [self.parse(self.output_path(base), language) for base in outputs]
         progress.finish()
         return results
-
-    def _stage(self, wav_paths: Sequence[Path], work: Path) -> list[Path]:
-        if not self.ascii_paths_only:
-            return list(wav_paths)
-        staged: list[Path] = []
-        for index, wav in enumerate(wav_paths):
-            if str(wav).isascii():
-                staged.append(wav)
-                continue
-            target = work / f"i{index:05d}.wav"
-            shutil.copyfile(wav, target)
-            staged.append(target)
-        return staged
 
     @staticmethod
     def command_batches(inputs: Sequence[Path], work: Path) -> Iterator[tuple[int, int]]:
@@ -289,6 +260,7 @@ class SubprocessEngine(ABC):
     def _run(
         self,
         command: list[str],
+        folder: Path | None,
         progress: MonotonicProgress,
         cancel: threading.Event | None,
         timeout_s: float,
@@ -298,6 +270,7 @@ class SubprocessEngine(ABC):
         try:
             proc = subprocess.Popen(
                 command,
+                cwd=folder,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,

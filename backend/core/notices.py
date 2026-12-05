@@ -555,9 +555,10 @@ ENGINE_FILE_MISSING: Mapping[str, Template] = MappingProxyType(
     }
 )  # fmt: skip
 """By the name of the file in `SubprocessEngine.required_files`."""
-ENGINE_NON_ASCII_PATH = _template(
-    "engine.nonAsciiPath",
-    "{engine} cannot open a path with non-ASCII characters: {path}",
+ENGINE_UNOPENABLE_PATH = _template(
+    "engine.unopenablePath",
+    "{engine} cannot open this file; rename it and its folders using only English letters, "
+    "digits and spaces: {path}",
     engine="text",
     path="text",
 )

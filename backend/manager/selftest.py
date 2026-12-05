@@ -12,7 +12,6 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import tempfile
 import time
 import wave
 from collections.abc import Callable, Sequence
@@ -22,6 +21,7 @@ from backend.core import notices as sentences
 from backend.core import vc_runtime
 from backend.core.notices import Notice, noticed, notices_of, unique
 from backend.core.process_guard import adopt
+from backend.engines.paths import launch
 from backend.manager.profiles import Device, Profile, Stage, runtime_set
 from backend.manager.registry import Registry
 from backend.manager.runtimes import runtime_executable
@@ -42,12 +42,13 @@ Probe = Callable[[str, Path, Path, Device, float], str | Notice]
 window can word is a `Notice`."""
 
 
-def _run(command: list[str], timeout_s: float) -> str:
+def _run(command: list[str], timeout_s: float, cwd: Path | None = None) -> str:
     vc_runtime.require(ProbeFailed)
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
         proc = subprocess.Popen(
             command,
+            cwd=cwd,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -81,8 +82,8 @@ def real_probe(stage: str, program: Path, model: Path, device: Device, timeout_s
     if device is Device.CUDA and os.environ.get(FAULT_ENV):
         raise noticed(ProbeFailed, sentences.SIMULATED_CUDA_FAILURE(variable=FAULT_ENV))
     if stage == _ASR:
-        with tempfile.TemporaryDirectory(prefix="vst-selftest-") as folder:
-            wav = Path(folder) / "silence.wav"
+        with launch([model], []) as ready:
+            wav = ready.work / "silence.wav"
             with wave.open(str(wav), "wb") as sink:
                 sink.setnchannels(1)
                 sink.setsampwidth(2)
@@ -91,7 +92,7 @@ def real_probe(stage: str, program: Path, model: Path, device: Device, timeout_s
             command = [str(program), "-m", str(model), "-l", "en", "-nt", "-f", str(wav)]
             if device is Device.CPU:
                 command += ["-ng", "-ac", "128"]
-            text = _run(command, timeout_s)
+            text = _run(ready.command(command, [wav]), timeout_s, ready.folder)
         if device is Device.CUDA and "CUDA0" not in text:
             raise noticed(ProbeFailed, sentences.WHISPER_USED_THE_CPU())
         return sentences.HEARD_SILENCE()

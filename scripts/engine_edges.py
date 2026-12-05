@@ -25,8 +25,8 @@ from numpy.typing import NDArray
 from backend.core.audio import SAMPLE_RATE, wav_duration_ms
 from backend.core.model import Word
 from backend.core.vad import Chunk, VadParams, frame_probs, plan_chunks
-from backend.engines.base import ascii_temp_dir
 from backend.engines.chunks import repair_boundaries, write_chunks
+from backend.engines.paths import ascii_temp_dir
 from backend.engines.table import create_engine
 from backend.manager.profiles import Device
 

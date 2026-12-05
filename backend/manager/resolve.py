@@ -25,6 +25,7 @@ from backend.core.vad import Chunk
 from backend.engines.chunks import transcribe_chunks
 from backend.engines.crispasr import ENGINE_ID as CRISPASR_ID
 from backend.engines.mixed import transcribe_mixed
+from backend.engines.paths import unopenable
 from backend.engines.table import create_engine, engine_paths, spec_for
 from backend.engines.whispercpp import ENGINE_ID as WHISPERCPP_ID
 from backend.llm.ask import json_chat
@@ -119,6 +120,9 @@ def _asr(request: Request, storage: Storage, registry: Registry) -> tuple[str, s
         aligner = _need_file(
             aligner or Path("aligner"), notices.ASR_ALIGNER_NOT_FOUND, engine=engine_id
         )
+    if blocked := unopenable([model, aligner] if aligner else [model]):
+        refused = notices.ENGINE_UNOPENABLE_PATH(engine=engine_id, path=str(blocked))
+        raise noticed(SettingsError, refused)
     model_entry = registry.models[spec.model_id]
     parts = [
         _file_id(request.asr_model) if request.asr_model else _registry_id(model_entry),

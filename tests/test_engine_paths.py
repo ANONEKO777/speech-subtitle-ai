@@ -40,6 +40,10 @@ class Started:
     cwd: str | None
 
 
+def no_runtime_check(_error: type[Exception]) -> None:
+    pass
+
+
 @pytest.fixture
 def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Started]]:
     """Runs the stand-in wherever a speech program would be started, and keeps what it was given."""
@@ -55,7 +59,7 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Started]]:
             super().__init__(command, *args, **kwargs)
 
     monkeypatch.setattr(subprocess, "Popen", Popen)
-    monkeypatch.setattr(vc_runtime, "require", lambda _error: None)
+    monkeypatch.setattr(vc_runtime, "require", no_runtime_check)
     yield seen
 
 
