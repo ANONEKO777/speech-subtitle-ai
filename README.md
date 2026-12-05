@@ -75,7 +75,7 @@ Queue many videos and let them run, overnight if you like. Add several files at 
 
 ### Settings and first-run setup
 
-The first time you start the app with no speech or translation model installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
+When you start the app and a model or a program that your profile needs is not installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
 
 The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
 
@@ -156,7 +156,7 @@ npm --prefix app ci                       # frontend dependencies
 cd app; npx tauri build --no-bundle; cd ..   # builds app/src-tauri/target/release/video-subtitle-translator.exe
 ```
 
-The speech and language models and their runtimes are not part of the repository. Start `app/src-tauri/target/release/video-subtitle-translator.exe`. When no model is installed, the setup wizard offers to download the ones your hardware needs from their public hosts. That takes a network connection and, for the default profile, about 12 GB of disk. You can skip it and download later from the settings page.
+The speech and language models and their runtimes are not part of the repository. Start `app/src-tauri/target/release/video-subtitle-translator.exe`. While a model or a program that your profile needs is not installed, the setup wizard offers to download what your hardware needs from the public hosts. That takes a network connection and, for the default profile, about 12 GB of disk. You can skip it. The home screen then lists what is missing and fetches it with one button, and so does the hardware page in the settings.
 
 Files land in `%LOCALAPPDATA%\video-subtitle-translator` (set `VST_USER_DATA` to use another folder). The window starts the Python backend from `.venv` and stops it when you close the window.
 
