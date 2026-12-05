@@ -27,6 +27,12 @@
       "name": "text"
     }
   },
+  "shell.file.networkNotPicked": {
+    "english": "{path} is on a network. Pick it once with Choose file, and the app will open it.",
+    "params": {
+      "path": "text"
+    }
+  },
   "shell.file.notMedia": {
     "english": "{path} is not a video or audio file",
     "params": {

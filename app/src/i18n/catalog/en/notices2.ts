@@ -91,6 +91,7 @@ export const notices2 = {
   "notice.settings.urlParts": "{field} must not hold a user name, password, query or fragment",
   "notice.shell.file.badName": "{name} is not a file name",
   "notice.shell.file.notMedia": "{path} is not a video or audio file",
+  "notice.shell.file.networkNotPicked": "{path} is on a network. Pick it once with Choose file, and the app will open it.",
   "notice.shell.file.unreadable": "cannot read {path}: {error}",
   "notice.shell.file.unwritable": "cannot write {path}: {error}",
   "notice.shell.folder.missing": "{path} does not exist",

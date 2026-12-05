@@ -93,6 +93,7 @@ export const notices2 = {
   "notice.settings.urlParts": "{field} にユーザー名、パスワード、クエリ、フラグメントを含めることはできません",
   "notice.shell.file.badName": "{name} はファイル名として使えません",
   "notice.shell.file.notMedia": "{path} は動画や音声のファイルではありません",
+  "notice.shell.file.networkNotPicked": "{path} はネットワーク上にあります。「ファイルを選択」で一度選ぶと、アプリで開けるようになります。",
   "notice.shell.file.unreadable": "{path} を読み込めません：{error}",
   "notice.shell.file.unwritable": "{path} に書き込めません：{error}",
   "notice.shell.folder.missing": "{path} は存在しません",

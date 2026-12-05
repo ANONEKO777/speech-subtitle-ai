@@ -15,7 +15,7 @@ use sidecar::{Backend, BackendState};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
@@ -48,7 +48,7 @@ fn allow(app: &AppHandle, path: &Path) -> Result<(), Said> {
 /// runs here, not in the page, so a page script cannot forge a pick. The page gives only the
 /// filter's name, in the language of the window.
 #[tauri::command]
-async fn pick_video(app: AppHandle, picked: tauri::State<'_, Picked>, filter_name: String) -> Result<Option<String>, Said> {
+async fn pick_video(app: AppHandle, picked: tauri::State<'_, Picked>, folders: tauri::State<'_, Folders>, filter_name: String) -> Result<Option<String>, Said> {
     let Some(file) = app
         .dialog()
         .file()
@@ -59,6 +59,7 @@ async fn pick_video(app: AppHandle, picked: tauri::State<'_, Picked>, filter_nam
     };
     let path = file.into_path().map_err(Said::plain)?;
     allow(&app, &path)?;
+    folders.chose(&path).map_err(Said::plain)?;
     picked.0.lock().unwrap().insert(path.clone());
     Ok(Some(path.to_string_lossy().into_owned()))
 }
@@ -66,7 +67,7 @@ async fn pick_video(app: AppHandle, picked: tauri::State<'_, Picked>, filter_nam
 /// Opens the native file dialog for several files and returns their paths. The backend reads
 /// them itself when they are queued, so nothing is added to the asset scope here.
 #[tauri::command]
-async fn pick_videos(app: AppHandle, filter_name: String) -> Result<Vec<String>, Said> {
+async fn pick_videos(app: AppHandle, folders: tauri::State<'_, Folders>, filter_name: String) -> Result<Vec<String>, Said> {
     let files = app
         .dialog()
         .file()
@@ -75,7 +76,11 @@ async fn pick_videos(app: AppHandle, filter_name: String) -> Result<Vec<String>,
         .unwrap_or_default();
     files
         .into_iter()
-        .map(|f| f.into_path().map(|p| p.to_string_lossy().into_owned()).map_err(Said::plain))
+        .map(|f| {
+            let path = f.into_path().map_err(Said::plain)?;
+            folders.chose(&path).map_err(Said::plain)?;
+            Ok(path.to_string_lossy().into_owned())
+        })
         .collect()
 }
 
@@ -83,22 +88,31 @@ async fn pick_videos(app: AppHandle, filter_name: String) -> Result<Vec<String>,
 /// user picked, or an existing regular file whose real path (symlinks followed) has a media
 /// extension, so a page script cannot widen the scope to documents, keys or other data.
 #[tauri::command]
-fn allow_video(app: AppHandle, picked: tauri::State<'_, Picked>, path: String) -> Result<(), Said> {
+fn allow_video(app: AppHandle, picked: tauri::State<'_, Picked>, folders: tauri::State<'_, Folders>, path: String) -> Result<(), Said> {
     let path = PathBuf::from(path);
     if !picked.0.lock().unwrap().contains(&path) {
-        let shown = path.display().to_string();
-        let real = path
-            .canonicalize()
-            .map_err(|e| notice::FILE_UNREADABLE.with(&[("path", &shown), ("error", &e.to_string())]))?;
-        let media = real
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| MEDIA.iter().any(|m| m.eq_ignore_ascii_case(e)));
-        if !real.is_file() || !media {
-            return Err(notice::FILE_NOT_MEDIA.with(&[("path", &shown)]));
-        }
+        check_media(&folders, &path)?;
     }
     allow(&app, &path)
+}
+
+/// Whether a path the page gave is a video or audio file that may be served.
+fn check_media(folders: &Folders, path: &Path) -> Result<(), Said> {
+    let shown = path.display().to_string();
+    if !folders.may_resolve(path) {
+        return Err(notice::FILE_NETWORK_NOT_PICKED.with(&[("path", &shown)]));
+    }
+    let real = path
+        .canonicalize()
+        .map_err(|e| notice::FILE_UNREADABLE.with(&[("path", &shown), ("error", &e.to_string())]))?;
+    let media = real
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| MEDIA.iter().any(|m| m.eq_ignore_ascii_case(e)));
+    if !real.is_file() || !media {
+        return Err(notice::FILE_NOT_MEDIA.with(&[("path", &shown)]));
+    }
+    Ok(())
 }
 
 /// A file name with no folders in it, so the dialog's suggestion and the test folder below stay in
@@ -194,6 +208,17 @@ fn open_url(url: String) -> Result<(), Said> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn a_typed_network_video_nobody_chose_is_refused_without_being_looked_up() {
+        let data = std::env::temp_dir().join(format!("vst-typed-{}", std::process::id()));
+
+        let refused = check_media(&Folders::new(data), Path::new(r"\\vst-nowhere.invalid\share\a.mp4")).unwrap_err();
+
+        // Looking it up would have failed too, as unreadable.
+        assert_eq!(refused.notices[0].code, "shell.file.networkNotPicked");
+    }
+
     #[test]
     fn an_empty_file_name_is_refused_with_a_code_and_folders_are_dropped() {
         let refused = plain_name("").unwrap_err();
@@ -242,10 +267,17 @@ pub fn run() {
             sidecar::start(app.handle().clone());
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { .. } = event {
-                window.state::<BackendState>().stop();
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { .. } => window.state::<BackendState>().stop(),
+            // A drop is the person's own choice, as a dialog is.
+            WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
+                for path in paths {
+                    if let Err(error) = window.state::<Folders>().chose(path) {
+                        eprintln!("could not remember a dropped network path: {error}");
+                    }
+                }
             }
+            _ => {}
         })
         .build(context)
         .expect("failed to build the app");

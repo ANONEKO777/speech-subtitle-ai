@@ -92,6 +92,7 @@ const SHELL_ZH: Readonly<Record<string, string>> = {
   "shell.backend.missing": "找不到 App 的後端程式：C:\videos\talk.mp4。請到專案頁面重新下載安裝程式，再安裝一次。",
   "shell.file.unreadable": "無法讀取 C:\videos\talk.mp4：The system cannot find the file specified. (os error 2)",
   "shell.file.notMedia": "C:\videos\talk.mp4 不是影片或音訊檔",
+  "shell.file.networkNotPicked": "C:\videos\talk.mp4 位於網路位置。請用「選擇檔案」選一次，App 就會開啟它。",
   "shell.file.badName": '"a/b" 不是有效的檔案名稱',
   "shell.file.unwritable": "無法寫入 C:\videos\talk.mp4：The system cannot find the file specified. (os error 2)",
   "shell.folder.notOurs": "C:\videos\talk.mp4 不在這個 App 會寫入的資料夾裡，所以不會開啟",

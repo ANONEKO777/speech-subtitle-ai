@@ -10,6 +10,8 @@ use std::sync::Mutex;
 use crate::platform;
 
 pub const LIST_FILE: &str = "output-folders.txt";
+/// The network files and folders the person picked in a dialog or dropped on the window.
+const NETWORK_FILE: &str = "network-picks.txt";
 const APP_DIR: &str = "video-subtitle-translator";
 
 pub fn user_data() -> PathBuf {
@@ -35,8 +37,27 @@ fn real(path: &Path) -> Option<PathBuf> {
     path.canonicalize().ok()
 }
 
-fn is_network(path: &Path) -> bool {
-    path.to_string_lossy().starts_with(r"\?\UNC\")
+/// A path as text that two spellings of one address share.
+fn spelled(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('/', "\\").to_lowercase();
+    let text = match text.strip_prefix(r"\\?\unc\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => text.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(text),
+    };
+    text.trim_end_matches('\\').to_owned()
+}
+
+/// Whether `asked` is one of `chosen`, or lies below one, judged by the spelling alone.
+fn within(asked: &Path, chosen: &[PathBuf]) -> bool {
+    let asked = spelled(asked);
+    !asked.split('\\').any(|part| part == "..")
+        && chosen.iter().map(|c| spelled(c)).any(|c| {
+            !c.is_empty() && asked.strip_prefix(&c).is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
+        })
+}
+
+fn lines(list: &Path) -> Vec<PathBuf> {
+    fs::read_to_string(list).unwrap_or_default().lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect()
 }
 
 #[derive(Default)]
@@ -59,15 +80,42 @@ impl Folders {
         if real(folder).is_none() {
             return Ok(());
         }
+        self.remember(&self.list(), folder)
+    }
+
+    /// Remembers a file or folder the person pointed at, when it is on a network: `may_resolve`
+    /// asks about no other network address. Anything on this PC needs no record.
+    pub fn chose(&self, path: &Path) -> Result<(), String> {
+        if !platform::here::is_network(path) {
+            return Ok(());
+        }
+        self.remember(&self.user_data.join(NETWORK_FILE), path)
+    }
+
+    fn remember(&self, list: &Path, path: &Path) -> Result<(), String> {
         fs::create_dir_all(&self.user_data).map_err(|e| e.to_string())?;
-        let mut lines = fs::read_to_string(self.list()).unwrap_or_default();
-        let line = folder.to_string_lossy().into_owned();
+        let mut lines = fs::read_to_string(list).unwrap_or_default();
+        let line = path.to_string_lossy().into_owned();
         if lines.lines().any(|l| l == line) {
             return Ok(());
         }
         lines.push_str(&line);
         lines.push('\n');
-        fs::write(self.list(), lines).map_err(|e| e.to_string())
+        fs::write(list, lines).map_err(|e| e.to_string())
+    }
+
+    /// Whether the file system may be asked about `path`, which a page script gave. A network
+    /// address is asked about only when it is, or lies below, a place the person chose, a folder of
+    /// the app's own, or a file this process wrote.
+    pub fn may_resolve(&self, path: &Path) -> bool {
+        if !platform::here::is_network(path) {
+            return true;
+        }
+        let mut chosen = self.named_roots();
+        chosen.extend(lines(&self.user_data.join(NETWORK_FILE)));
+        chosen.extend(self.written.lock().unwrap().iter().cloned());
+        // A dialog may give a mapped drive where the backend names the share behind it.
+        within(path, &chosen) || within(path, &self.roots())
     }
 
     /// Remembers a file this process wrote.
@@ -77,28 +125,29 @@ impl Folders {
         }
     }
 
-    fn roots(&self) -> Vec<PathBuf> {
-        let mut roots: Vec<PathBuf> = fs::read_to_string(self.list())
-            .unwrap_or_default()
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(PathBuf::from)
-            .collect();
+    /// The folders the app may show, as they were named.
+    fn named_roots(&self) -> Vec<PathBuf> {
+        let mut roots = lines(&self.list());
         roots.push(self.user_data.join("screenshots"));
         roots.push(self.user_data.join("exports"));
         roots.extend(export_override());
-        roots.iter().filter_map(|r| real(r)).filter(|r| !is_network(r)).collect()
+        roots
+    }
+
+    fn roots(&self) -> Vec<PathBuf> {
+        self.named_roots().iter().filter_map(|r| real(r)).collect()
     }
 
     /// The resolved path when `path` is a file this process wrote, or lies in a folder the app may
     /// show. Callers act on the returned path, so a link swapped in afterwards changes nothing.
     pub fn allowed(&self, path: &Path) -> Option<PathBuf> {
+        if !self.may_resolve(path) {
+            return None;
+        }
         let path = real(path)?;
-        let ok = !is_network(&path)
-            && (self.written.lock().unwrap().contains(&path) || self.roots().iter().any(|r| path.starts_with(r)));
+        let ok = self.written.lock().unwrap().contains(&path) || self.roots().iter().any(|r| path.starts_with(r));
         ok.then_some(path)
     }
-
 }
 
 #[cfg(test)]
@@ -134,6 +183,34 @@ mod tests {
         assert!(folders.allowed(&data.join("screenshots").join("missing.png")).is_none());
         folders.wrote(&other.join("c.png"));
         assert!(folders.allowed(&other.join("c.png")).is_some());
+    }
+
+    #[test]
+    fn an_address_lies_within_a_chosen_place_by_its_spelling() {
+        let chosen = [PathBuf::from(r"\\Server\Share\talks"), PathBuf::from(r"\\?\UNC\nas\media")];
+        for inside in [r"\\server\share\talks", "//SERVER/share/talks/a.mp4", r"\\?\UNC\server\share\talks\a\b.mp4", r"\\nas\media\a.mp4"] {
+            assert!(within(Path::new(inside), &chosen), "{inside}");
+        }
+        for outside in [r"\\server\share", r"\\server\share\talks2\a.mp4", r"\\server\share\talks\..\other.mp4", r"\\other\share\talks\a.mp4", r"\??\UNC\server\share\talks"] {
+            assert!(!within(Path::new(outside), &chosen), "{outside}");
+        }
+        assert!(!within(Path::new(r"\\server\share"), &[PathBuf::new()]));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_network_address_is_asked_about_only_after_the_person_chose_it() {
+        let data = scratch("network");
+        let folders = Folders::new(data.clone());
+        let video = Path::new(r"\\vst-nowhere.invalid\share\talks\a.mp4");
+
+        assert!(!folders.may_resolve(video));
+        folders.chose(Path::new(r"\\vst-nowhere.invalid\share\talks")).unwrap();
+
+        assert!(folders.may_resolve(video));
+        assert!(Folders::new(data.clone()).may_resolve(video), "the choice survives a restart");
+        assert!(!data.join(LIST_FILE).exists(), "the backend is given no folder to write into");
+        assert!(folders.may_resolve(&data.join("anything")), "a path on this PC needs no choice");
     }
 
     #[test]

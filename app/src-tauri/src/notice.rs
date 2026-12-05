@@ -41,6 +41,7 @@ templates! {
     UPDATE_CHECK_FIRST: "shell.update.checkFirst", [], "Check for updates first.";
     UPDATE_NOT_DOWNLOADED: "shell.update.notDownloaded", [], "The update hasn't finished downloading yet.";
     FILE_UNREADABLE: "shell.file.unreadable", ["path", "error"], "cannot read {path}: {error}";
+    FILE_NETWORK_NOT_PICKED: "shell.file.networkNotPicked", ["path"], "{path} is on a network. Pick it once with Choose file, and the app will open it.";
     FILE_NOT_MEDIA: "shell.file.notMedia", ["path"], "{path} is not a video or audio file";
     FILE_BAD_NAME: "shell.file.badName", ["name"], "{name} is not a file name";
     FILE_UNWRITABLE: "shell.file.unwritable", ["path", "error"], "cannot write {path}: {error}";

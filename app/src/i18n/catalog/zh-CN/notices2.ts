@@ -93,6 +93,7 @@ export const notices2 = {
   "notice.settings.urlParts": "{field}不能包含用户名、密码、查询字符串或 # 后面的片段",
   "notice.shell.file.badName": "{name} 不是有效的文件名",
   "notice.shell.file.notMedia": "{path} 不是视频或音频文件",
+  "notice.shell.file.networkNotPicked": "{path} 位于网络位置。请用“选择文件”选择一次，软件就会打开它。",
   "notice.shell.file.unreadable": "无法读取 {path}：{error}",
   "notice.shell.file.unwritable": "无法写入 {path}：{error}",
   "notice.shell.folder.missing": "{path} 不存在",

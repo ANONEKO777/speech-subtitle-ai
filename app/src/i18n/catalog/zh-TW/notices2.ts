@@ -92,6 +92,7 @@ export const notices2 = {
   "notice.settings.urlParts": "{field}不能包含使用者名稱、密碼、查詢字串或 # 後面的片段",
   "notice.shell.file.badName": "{name} 不是有效的檔案名稱",
   "notice.shell.file.notMedia": "{path} 不是影片或音訊檔",
+  "notice.shell.file.networkNotPicked": "{path} 位於網路位置。請用「選擇檔案」選一次，App 就會開啟它。",
   "notice.shell.file.unreadable": "無法讀取 {path}：{error}",
   "notice.shell.file.unwritable": "無法寫入 {path}：{error}",
   "notice.shell.folder.missing": "{path} 不存在",
