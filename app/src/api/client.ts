@@ -1,5 +1,5 @@
 import { type Translate, tZhTW } from "../i18n";
-import type { Cue } from "../player/cues";
+import type { Cue, ScreenText } from "../player/cues";
 import { DEFAULT_SOURCE, type SourceLang, type Unavailable, parseSourceLang, parseUnavailable } from "./sourceLang";
 import { type SourceTargets, parseSourceTargets } from "./targets";
 import { type Notice, parseNotices } from "../i18n/said";
@@ -230,7 +230,19 @@ function parseCues(body: unknown): Cue[] {
       throw new ApiError(500, "unexpected cue");
     }
     const lang = named ? String(c["lang"]) : DEFAULT_SOURCE;
-    return { id: c["id"], startMs: c["start_ms"], endMs: c["end_ms"], src: text, lang, zh: c["zh"] };
+    const cue = { id: c["id"], startMs: c["start_ms"], endMs: c["end_ms"], src: text, lang, zh: c["zh"] };
+    return c["screens"] === undefined ? cue : { ...cue, screens: parseScreens(c["screens"]) };
+  });
+}
+
+function parseScreens(list: unknown): ScreenText[] {
+  if (!Array.isArray(list)) throw new ApiError(500, "unexpected cue");
+  return list.map((item): ScreenText => {
+    const s = asRecord(item);
+    if (typeof s?.["start_ms"] !== "number" || typeof s["end_ms"] !== "number" || typeof s["zh"] !== "string") {
+      throw new ApiError(500, "unexpected cue");
+    }
+    return { startMs: s["start_ms"], endMs: s["end_ms"], zh: s["zh"] };
   });
 }
 

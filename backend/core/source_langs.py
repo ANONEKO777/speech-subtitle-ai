@@ -22,7 +22,7 @@ from backend.core.kana import romanize_katakana
 from backend.core.languages import DEFAULT_CODE, LANGUAGES, Density, Language
 from backend.core.model import DEFAULT_SOURCE
 from backend.core.segmenter import CueRules
-from backend.core.target_routes import OnFailure, TargetRoute
+from backend.core.target_routes import OnFailure, Screen, TargetRoute
 from backend.core.zh_script import TRADITIONAL, Conversion
 from backend.core.zh_tw import (
     japanese_only_chars,
@@ -133,6 +133,8 @@ class SourceLanguage:
     script: Conversion | None = None
     """The characters the recognised text is rewritten in before it is cut into cues, unless the
     job keeps the recogniser's own. None leaves it as it was recognised."""
+    screen: Screen | None = None
+    """How the translated subtitles go on screen, for a route that cuts them into screens."""
 
     @property
     def mixed(self) -> bool:
@@ -195,6 +197,7 @@ class SourceLanguage:
             summary_marks=MappingProxyType(route.notes.marks),
             on_failure=route.on_failure,
             against_source=route.against_source,
+            screen=route.screen,
         )
 
     def example(self, target: Language) -> str:
