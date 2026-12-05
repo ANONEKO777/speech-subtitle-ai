@@ -141,6 +141,23 @@ def test_every_overlay_that_ships_the_backend_is_known_to_the_build_script(overl
     assert any(marker in source and target == "backend/" for source, target in resources.items())
 
 
+def test_the_window_policy_closes_what_default_src_does_not_cover() -> None:
+    """`base-uri` and `form-action` do not fall back to `default-src`, so an injected `<base>` or
+    form could still point the page elsewhere."""
+    conf = json.loads((APP / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+    policy = dict(
+        directive.strip().split(" ", 1)
+        for directive in conf["app"]["security"]["csp"].split(";")
+        if directive.strip()
+    )
+
+    assert {name: policy.get(name) for name in ("base-uri", "form-action", "object-src")} == {
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "object-src": "'none'",
+    }
+
+
 # --- the build script ---
 
 
