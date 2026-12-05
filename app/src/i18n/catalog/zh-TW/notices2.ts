@@ -14,6 +14,8 @@ export const notices2 = {
   "notice.batch.nothingGiven": "請至少加入一個檔案或資料夾",
   "notice.batch.removeFinishedOnly": "只能移除已結束的項目，請先取消它",
   "notice.cues.jobUsing": "工作 {job} 正在使用這個專案",
+  "notice.job.scriptLocked": "這部影片的中文字幕是用另一種字形設定做的，改設定會蓋掉它們，所以沒有開始。",
+  "notice.job.sourceLocked": "這部影片已經有以{held}做出的字幕，改用{wanted}處理會蓋掉它們，所以沒有開始。請把影片語言選為{held}。",
   "notice.cues.noSubtitles": "還沒有字幕：斷句步驟還沒完成",
   "notice.cues.noTranslation": "還沒有{lang}字幕：翻譯步驟還沒完成",
   "notice.cues.nothingToCorrect": "還沒有可以修改的字幕：翻譯步驟還沒完成",

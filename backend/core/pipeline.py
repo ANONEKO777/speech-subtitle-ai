@@ -99,6 +99,12 @@ class NoSpeechError(Exception):
     """The ASR engine returned no words."""
 
 
+def keeps_script(source_lang: str, keep_script: bool) -> bool:
+    """Whether keeping the recognised characters means anything for this source. Only a source
+    that otherwise rewrites them has the choice."""
+    return keep_script and get_source(source_lang).script is not None
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     """Everything that decides what the outputs are. Identities are strings that change when the
@@ -123,6 +129,7 @@ class Settings:
 
     def __post_init__(self) -> None:
         source = get_source(self.source_lang)
+        object.__setattr__(self, "keep_script", keeps_script(self.source_lang, self.keep_script))
         if not self.target_lang:
             object.__setattr__(self, "target_lang", source.home)
         if not source.supports(self.lang):
@@ -620,10 +627,10 @@ class _Store:
             self.project = self.project.activate(lang)
             write_text_file(self.path, render_project(self.project))
 
-    def use_source(self, code: str) -> None:
-        """Make `code` the language of the talk this run works on."""
-        if code != self.project.source_lang:
-            self.project = replace(self.project, source_lang=code)
+    def use_source(self, code: str, keep_script: bool) -> None:
+        """Make `code`, with or without the recognised characters, the speech this run works on."""
+        if (code, keep_script) != (self.project.source_lang, self.project.keep_script):
+            self.project = replace(self.project, source_lang=code, keep_script=keep_script)
             write_text_file(self.path, render_project(self.project))
 
     def reset(self, step: Step) -> None:
@@ -707,6 +714,34 @@ def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
     raise PipelineError(Step.AUDIO, said.message) from noticed(ValueError, said)
 
 
+def _holds_translation(project: Project, folder: Path) -> bool:
+    """Whether any language of the project was ever translated to the end. A later run of the same
+    language that stopped halfway leaves its step unfinished and the older translation in place,
+    and only a finished translation is exported as `.ass`."""
+    return any(
+        states[Step.TRANSLATE].status is StepStatus.DONE
+        or (folder / get_language(lang).files.ass).is_file()
+        for lang, states in project.languages().items()
+    )
+
+
+def source_refusal(
+    project: Project, folder: Path, source_lang: str, keep_script: bool
+) -> notices.Notice | None:
+    """Why a job in `source_lang` may not run on `project`: the project has a finished
+    translation made from other speech, and the job would write over it. None when it may."""
+    keep = keeps_script(source_lang, keep_script)
+    if (source_lang, keep) == (project.source_lang, project.keep_script):
+        return None
+    if not _holds_translation(project, folder):
+        return None
+    if source_lang == project.source_lang:
+        return notices.JOB_SCRIPT_LOCKED()
+    return notices.JOB_SOURCE_LOCKED(
+        held=get_source(project.source_lang), wanted=get_source(source_lang)
+    )
+
+
 def save_edited_cues(folder: Path, cues: Sequence[Cue], lang: Language) -> None:
     """Store cues a person corrected in `lang`: its translated cue file, every export built from
     it, and the export step's time in `project.json`, where `lang` becomes the active language.
@@ -731,7 +766,8 @@ def run(
     """Bring `folder` up to date for `video`. Running again with nothing changed does no work.
 
     Raises `PipelineError` before touching anything when a file the run writes is not its own to
-    write (`_refuse_to_destroy`).
+    write (`_refuse_to_destroy`), or when the run's speech differs from what a finished translation
+    was made from (`source_refusal`).
 
     A step runs when it is not done under its current key, when a file it writes is missing, or
     when a step it reads ran in this call. When the key changed, the partial files a resume would
@@ -744,6 +780,8 @@ def run(
     stop = cancel or threading.Event()
     _refuse_to_destroy(video, folder, settings)
     store = _Store(folder, video)
+    if said := source_refusal(store.project, folder, settings.source_lang, settings.keep_script):
+        raise PipelineError(Step.AUDIO, said.message) from noticed(ValueError, said)
     fingerprint = _video_fingerprint(video)
 
     def report(step: Step, fraction: float, message: str) -> None:
@@ -754,7 +792,7 @@ def run(
     summary_degraded = False
     notes: dict[str, int] = {}
     failures: list[translate.Failure] = []
-    store.use_source(settings.source_lang)
+    store.use_source(settings.source_lang, settings.keep_script)
     store.activate(settings.target_lang)
     keys, fresh = _plan(store, folder, settings, fingerprint)
     with ExitStack() as stack:

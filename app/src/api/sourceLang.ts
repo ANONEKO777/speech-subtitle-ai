@@ -24,6 +24,7 @@ export const parseSourceLang = (value: unknown): SourceLang =>
   SOURCE_LANGS.find((l) => l.code === value)?.code ?? DEFAULT_SOURCE;
 
 export const sourceLabel = (code: string, t: Translate = tZhTW): string => {
+  if (code === "zh") return t("source.label.zh");
   const found = SOURCE_LANGS.find((l) => l.code === code);
   return found ? t(found.label) : code;
 };

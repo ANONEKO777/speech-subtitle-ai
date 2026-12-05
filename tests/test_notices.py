@@ -71,7 +71,10 @@ def test_every_code_has_a_scenario_so_the_window_proves_its_chinese() -> None:
         notice["code"]
         for path in (
             FIXTURE,
-            *(FIXTURE.with_name(f"notices.{w}.fixture.json") for w in ("w4b", "w4b2", "f1", "f2")),
+            *(
+                FIXTURE.with_name(f"notices.{w}.fixture.json")
+                for w in ("w4b", "w4b2", "f1", "f2", "z2")
+            ),
         )
         for entry in json.loads(path.read_text(encoding="utf-8")).values()
         for notice in entry["notices"]

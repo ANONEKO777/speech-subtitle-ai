@@ -15,6 +15,8 @@ export const notices2 = {
   "notice.batch.nothingGiven": "ファイルかフォルダーを 1 つ以上追加してください",
   "notice.batch.removeFinishedOnly": "削除できるのは終わった項目だけです。先にキャンセルしてください",
   "notice.cues.jobUsing": "ジョブ {job} がこのプロジェクトを使用中です",
+  "notice.job.scriptLocked": "この動画の中国語字幕は別の字体の設定で作られています。設定を変えると上書きされるため、開始しませんでした。",
+  "notice.job.sourceLocked": "この動画には{held}として作った字幕がすでにあります。{wanted}として処理すると上書きされるため、開始しませんでした。動画の言語に{held}を選んでください。",
   "notice.cues.noSubtitles": "字幕はまだありません：文の分割の手順が終わっていません",
   "notice.cues.noTranslation": "{lang}の字幕はまだありません：翻訳の手順が終わっていません",
   "notice.cues.nothingToCorrect": "修正できる字幕はまだありません：翻訳の手順が終わっていません",

@@ -22,10 +22,11 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Any, Literal, Protocol, TypeVar, cast
 
-ParamKind = Literal["text", "list", "language", "clauses", "word"]
+ParamKind = Literal["text", "list", "language", "source", "clauses", "word"]
 """`text` is shown as it is. A `list` is joined with the separator of the language that shows it,
 and `clauses`, a list of short sentences, with the stronger one (`; ` in English). A `language`
-travels as its code, and the window names it. A `word` is one of a fixed set of English words, such
+travels as its code, and the window names it, and so does a `source`, the language a video is
+spoken in. A `word` is one of a fixed set of English words, such
 as a batch item's state, that the window words from its catalog (`noticeWord.<word>`)."""
 
 ParamValue = str | list[str]
@@ -59,7 +60,7 @@ class Template:
         shown: dict[str, str] = {}
         for name, kind in self.params.items():
             value = given[name]
-            if kind == "language":
+            if kind in ("language", "source"):
                 language = cast("NamedLanguage", value)
                 sent[name], shown[name] = language.code, language.name
             elif kind in ("list", "clauses"):
@@ -1134,6 +1135,18 @@ CUES_NOTHING_TO_CORRECT = _template(
 )
 CUES_WRONG_IDS = _template("cues.wrongIds", "the cues must have exactly the ids the project has")
 CUES_JOB_USING = _template("cues.jobUsing", "job {job} is using this project", job="text")
+JOB_SOURCE_LOCKED = _template(
+    "job.sourceLocked",
+    "This project's subtitles were made with video language {held}. A job with video language "
+    "{wanted} would replace them, so it wasn't started. Choose {held} as the video language.",
+    held="source",
+    wanted="source",
+)
+JOB_SCRIPT_LOCKED = _template(
+    "job.scriptLocked",
+    "This video's Chinese subtitles were made with the other setting for Chinese characters. "
+    "Changing it would replace them, so the job wasn't started.",
+)
 PROJECT_NOT_A_FILE = _template(
     "project.notAFile",
     "video_path must be the absolute path of an existing file: {path}",

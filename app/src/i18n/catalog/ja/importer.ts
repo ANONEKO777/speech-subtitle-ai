@@ -18,6 +18,7 @@ export const importer = {
   "source.label.en": "英語",
   "source.label.ja": "日本語",
   "source.label.mixed": "日本語と英語の混在",
+  "source.label.zh": "中国語",
   "source.tag.en": "英語の動画",
   "source.tag.ja": "日本語の動画",
   "source.tag.mixed": "日英混在",

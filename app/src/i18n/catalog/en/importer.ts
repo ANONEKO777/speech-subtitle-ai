@@ -15,6 +15,7 @@ export const importer = {
   "source.label.en": "English",
   "source.label.ja": "Japanese",
   "source.label.mixed": "Japanese and English mixed",
+  "source.label.zh": "Chinese",
   "source.tag.en": "English video",
   "source.tag.ja": "Japanese video",
   "source.tag.mixed": "Japanese + English",
