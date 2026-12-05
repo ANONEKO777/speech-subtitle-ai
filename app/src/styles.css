@@ -1291,6 +1291,10 @@ button.chapter-time:hover:not(:disabled) {
   font-size: var(--text-sm);
 }
 
+.editor p.editor-error {
+  overflow-wrap: anywhere;
+}
+
 .editor-hint {
   color: var(--text-faint);
   font-size: var(--text-xs);
