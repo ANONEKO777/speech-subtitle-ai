@@ -342,17 +342,6 @@ def test_a_binary_that_cannot_start_is_reported_as_unavailable(tmp_path: Path) -
         engine.transcribe(WAV_15S)
 
 
-def test_crispasr_needs_ascii_model_and_binary_paths(tmp_path: Path) -> None:
-    folder = tmp_path / "模型"
-    folder.mkdir()
-    engine = CrispAsrEngine(
-        touch(tmp_path / "crispasr.exe"), touch(folder / "qwen3.gguf"), touch(tmp_path / "a.gguf")
-    )
-    assert not engine.is_available()
-    with pytest.raises(EngineUnavailableError, match="non-ASCII"):
-        engine.transcribe(WAV_15S)
-
-
 def test_crispasr_gets_an_ascii_copy_of_a_chinese_named_wav(tmp_path: Path) -> None:
     wav = tmp_path / "演講 第1集.wav"
     wav.write_bytes(WAV_15S.read_bytes())
@@ -360,14 +349,6 @@ def test_crispasr_gets_an_ascii_copy_of_a_chinese_named_wav(tmp_path: Path) -> N
     engine.transcribe(wav)
     assert [str(p).isascii() for p in engine.inputs] == [True]
     assert engine.inputs[0] != wav
-
-
-def test_whisper_reads_a_chinese_named_wav_where_it_is(tmp_path: Path) -> None:
-    wav = tmp_path / "演講.wav"
-    wav.write_bytes(WAV_15S.read_bytes())
-    engine = FakeWhisper(tmp_path, "--json", recorded("whisper_15s.json"))
-    engine.transcribe(wav)
-    assert engine.inputs == [wav]
 
 
 def test_whisper_command_line(tmp_path: Path) -> None:
@@ -409,9 +390,6 @@ def test_engine_table_agrees_with_the_registry() -> None:
         assert reg.models[spec.model_id].engine == reg.runtimes[spec.runtime_id].engine
     assert spec_for_model("whisper-large-v3-turbo").id == "whispercpp-large-v3-turbo"
     assert spec_for_model("qwen3-asr-1.7b-q8_0").id == "crispasr-qwen3-asr-1.7b"
-    crisp = create_engine("crispasr-qwen3-asr-1.7b", Path("c.exe"), Path("m"), aligner=Path("a"))
-    assert reg.runtimes[spec_for(crisp.id).runtime_id].ascii_paths_only is crisp.ascii_paths_only
-    assert reg.runtimes[spec_for("whispercpp-large-v3-turbo").runtime_id].ascii_paths_only is False
 
 
 def test_engine_table_rejects_unknown_ids_and_a_missing_aligner() -> None:

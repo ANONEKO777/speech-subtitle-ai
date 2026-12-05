@@ -21,8 +21,9 @@ from pathlib import Path
 from backend.core.model import Segment, Word
 from backend.core.segmenter import merge_words
 from backend.core.vad import Chunk
-from backend.engines.base import ASREngine, ProgressCb, ascii_temp_dir, segment_of
+from backend.engines.base import ASREngine, ProgressCb, segment_of
 from backend.engines.chunks import place, write_chunks
+from backend.engines.paths import ascii_temp_dir
 
 JAPANESE = "ja"
 ENGLISH = "en"
