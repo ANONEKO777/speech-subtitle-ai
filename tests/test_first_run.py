@@ -8,13 +8,16 @@ from typing import Any
 
 import pytest
 from download_support import serve
-from manage_support import Rig
+from manage_support import Rig, cuda_broken
 
+from backend.manager.active import runs_on_cpu
 from backend.manager.profiles import (
+    LLAMA_CPU_RUNTIME,
     LLAMA_RUNTIME,
     QWEN3_8B,
     QWEN3_ASR,
     VAD_MODEL,
+    WHISPER_CPU_RUNTIME,
     WHISPER_RUNTIME,
     WHISPER_TURBO,
 )
@@ -87,24 +90,37 @@ def test_the_jobs_add_up_to_what_the_profile_lists_as_missing(
     assert setup(rig)["missing"] == []
 
 
-@pytest.mark.parametrize(
-    "llm",
-    [
-        {"source": "ollama", "ollama_model": "qwen3:8b"},
-        {
-            "source": "cloud",
-            "cloud_url": "https://llm.test/v1",
-            "cloud_model": "m",
-            "cloud_consent": True,
-            "api_key": "k-123456789",
-        },
-    ],
-    ids=["ollama", "cloud"],
-)
+OLLAMA = {"source": "ollama", "ollama_model": "qwen3:8b"}
+CLOUD = {
+    "source": "cloud",
+    "cloud_url": "https://llm.test/v1",
+    "cloud_model": "m",
+    "cloud_consent": True,
+    "api_key": "k-123456789",
+}
+OUTSIDE = pytest.mark.parametrize("llm", [OLLAMA, CLOUD], ids=["ollama", "cloud"])
+
+
+def translate_with(rig: Rig, llm: dict[str, Any]) -> None:
+    assert rig.client.put("/api/settings", json={"llm": llm}).status_code == 200
+
+
+def self_test(rig: Rig) -> dict[str, Any]:
+    reply = rig.client.post("/api/runtimes/selftest")
+    assert reply.status_code == 200
+    return reply.json()
+
+
+def install_runtime(rig: Rig, runtime_id: str) -> None:
+    assert rig.client.post(f"/api/runtimes/{runtime_id}/install").status_code == 200
+    rig.wait_jobs()
+
+
+@OUTSIDE
 def test_a_translation_source_outside_the_app_needs_no_local_llm(
     rig: Rig, llm: dict[str, Any]
 ) -> None:
-    assert rig.client.put("/api/settings", json={"llm": llm}).status_code == 200
+    translate_with(rig, llm)
 
     needs = missing_ids(setup(rig))
     download_all(rig)
@@ -114,3 +130,61 @@ def test_a_translation_source_outside_the_app_needs_no_local_llm(
     assert {WHISPER_TURBO, WHISPER_RUNTIME} <= needs
     assert setup(rig)["missing"] == []
     assert not (rig.data / "models" / QWEN3_8B).exists()
+
+
+@OUTSIDE
+def test_with_translation_outside_the_app_the_self_test_passes_after_one_download(
+    rig: Rig, llm: dict[str, Any]
+) -> None:
+    translate_with(rig, llm)
+    download_all(rig)
+    rig.wait_jobs()
+
+    report = self_test(rig)
+
+    assert report["ok"], report["message"]
+    assert report["device"] == "cuda"
+    assert [s["stage"] for s in report["stages"]] == ["asr"]
+
+
+@OUTSIDE
+def test_with_translation_outside_the_app_a_broken_gpu_falls_back_to_the_cpu(
+    rig: Rig, llm: dict[str, Any]
+) -> None:
+    translate_with(rig, llm)
+    download_all(rig)
+    rig.wait_jobs()
+    rig.probe = cuda_broken
+
+    asked = self_test(rig)
+    install_runtime(rig, WHISPER_CPU_RUNTIME)
+    report = self_test(rig)
+
+    assert not asked["ok"]
+    assert WHISPER_CPU_RUNTIME in asked["message"]
+    assert LLAMA_CPU_RUNTIME not in asked["message"]
+    assert report["ok"], report["message"]
+    assert report["device"] == "cpu"
+    assert report["fallback"] is not None
+    assert runs_on_cpu(rig.data, rig.ctx.detect_hardware, rig.registry)
+    assert setup(rig)["missing"] == []
+
+
+def test_back_to_the_built_in_translation_after_a_cpu_fallback_lists_the_cpu_program(
+    rig: Rig,
+) -> None:
+    translate_with(rig, CLOUD)
+    download_all(rig)
+    rig.wait_jobs()
+    install_runtime(rig, WHISPER_CPU_RUNTIME)
+    rig.probe = cuda_broken
+    assert self_test(rig)["fallback"] is not None
+
+    translate_with(rig, {"source": "builtin"})
+    needs = missing_ids(setup(rig))
+    download_all(rig)
+    rig.wait_jobs()
+
+    assert LLAMA_CPU_RUNTIME in needs
+    assert setup(rig)["missing"] == []
+    assert self_test(rig)["device"] == "cpu"
