@@ -1,5 +1,6 @@
 """Guards in the release pipeline that only review protected before: release.yml's draft and secret
-gating, and build.ps1's refusal of an FFmpeg zip whose hash is not the pinned one."""
+gating, the pinned actions of every workflow, and build.ps1's refusal of an FFmpeg zip whose hash is
+not the pinned one."""
 
 from __future__ import annotations
 
@@ -180,12 +181,16 @@ def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
         assert _value(job, JOB_KEY, "if") == SIGNING_IF, name
 
 
-def test_every_action_is_pinned_to_a_commit() -> None:
-    used = [action for line in _lines() for action in re.findall(r"\buses\s*:\s*([^\s,}]+)", line)]
-    assert used
-    for action in used:
-        pinned = re.fullmatch(r"[\w.-]+(/[\w.-]+)+@[0-9a-f]{40}", action)
-        assert pinned or action.startswith("./"), action
+def test_every_action_of_every_workflow_is_pinned_to_a_commit() -> None:
+    workflows = sorted(WORKFLOW.parent.glob("*.y*ml"))
+    assert {"ci.yml", "release.yml"} <= {path.name for path in workflows}
+    for path in workflows:
+        lines = _lines(path.read_text(encoding="utf-8"))
+        used = [a for line in lines for a in re.findall(r"\buses\s*:\s*([^\s,}]+)", line)]
+        assert used, path.name
+        for action in used:
+            pinned = re.fullmatch(r"[\w.-]+(/[\w.-]+)+@[0-9a-f]{40}", action)
+            assert pinned or action.startswith("./"), f"{path.name}: {action}"
 
 
 def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:
