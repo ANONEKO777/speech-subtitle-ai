@@ -72,6 +72,8 @@ const ADDED_BY_F5: Readonly<Record<string, string>> = {
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
+    "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
     ...ADDED,
@@ -90,6 +92,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
+    "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
+    "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
     ...ADDED,

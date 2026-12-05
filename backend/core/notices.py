@@ -129,6 +129,21 @@ NO_JAPANESE_FONT_MACOS = _template(
     "Yu Gothic) with Font Book, then try again. " + _SUBTITLE_FILES_FINE,
     fonts="list",
 )
+NO_CHINESE_FONT = _template(
+    "fonts.noChineseWindows",
+    "This computer has no font that can show Chinese subtitles (tried {fonts}), so burned-in "
+    "Chinese would turn into empty boxes. Install a Chinese font (such as Microsoft JhengHei or "
+    'Microsoft YaHei) in "Settings > Personalization > Fonts", or add the Chinese supplemental '
+    'fonts in "Settings > System > Optional features", then try again. ' + _SUBTITLE_FILES_FINE,
+    fonts="list",
+)
+NO_CHINESE_FONT_MACOS = _template(
+    "fonts.noChineseMac",
+    "This Mac has no font that can show Chinese subtitles (tried {fonts}), so burned-in "
+    "Chinese would turn into empty boxes. Install a Chinese font (such as Heiti TC or "
+    "Heiti SC) with Font Book, then try again. " + _SUBTITLE_FILES_FINE,
+    fonts="list",
+)
 MISSING_GLYPHS = _template(
     "fonts.missingGlyphs",
     "The font {font} has no glyphs for these characters: {chars}. The burned-in subtitles would "

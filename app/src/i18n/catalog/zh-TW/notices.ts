@@ -50,6 +50,8 @@ export const notices = {
   "notice.engine.unopenablePath": "{engine} 無法開啟這個檔案；請把檔案和它所在的資料夾改成只用英文字母、數字和空格的名稱：{path}",
   "notice.fonts.missingGlyphs": "字型 {font} 缺少這些字的字形：{chars}，燒錄出來的字幕會變成空白方塊。請安裝含有這些字的字型後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
   "notice.fonts.missingTargetGlyphs": "字型 {font} 缺少{language}字幕要用的字形：{chars}，燒錄出來的字幕會變成空白方塊。請安裝含有{language}的字型後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
+  "notice.fonts.noChineseMac": "這台 Mac 沒有可以顯示中文字幕的字型（試過 {fonts}），燒錄出來的中文會變成空白方塊。請用「字體簿」安裝中文字型（例如 Heiti TC 或 Heiti SC）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
+  "notice.fonts.noChineseWindows": "這台電腦沒有可以顯示中文字幕的字型（試過 {fonts}），燒錄出來的中文會變成空白方塊。請到「設定 > 個人化 > 字型」安裝中文字型（例如 Microsoft JhengHei 或 Microsoft YaHei），或到「設定 > 系統 > 選用功能」新增中文的補充字型後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
   "notice.fonts.noJapaneseMac": "這台 Mac 沒有可以顯示日文字幕的字型（試過 {fonts}），燒錄出來的日文會變成空白方塊。請用「字體簿」安裝日文字型（例如 Hiragino Sans 或 Yu Gothic）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
   "notice.fonts.noJapaneseWindows": "這台電腦沒有可以顯示日文字幕的字型（試過 {fonts}），燒錄出來的日文會變成空白方塊。請到「設定 > 個人化 > 字型」安裝日文字型（例如 Yu Gothic 或 Meiryo），或到「設定 > 系統 > 選用功能」新增「日文」的補充字型後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",
   "notice.fonts.noTargetFont": "這台電腦沒有可以顯示{language}字幕的字型（試過 {fonts}），燒錄出來的字幕會變成空白方塊。請安裝含有{language}的字型後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。",

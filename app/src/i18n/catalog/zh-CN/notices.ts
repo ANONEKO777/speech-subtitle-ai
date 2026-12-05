@@ -51,6 +51,8 @@ export const notices = {
   "notice.engine.unopenablePath": "{engine} 无法打开这个文件；请把文件和它所在的文件夹改成只用英文字母、数字和空格的名称：{path}",
   "notice.fonts.missingGlyphs": "字体 {font} 缺少以下字符的字形：{chars}。烧录出来的字幕会显示为空白方块。请安装包含这些字符的字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.missingTargetGlyphs": "字体 {font} 缺少{language}字幕所需的字形：{chars}。烧录出来的字幕会显示为空白方块。请安装支持{language}的字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
+  "notice.fonts.noChineseMac": "这台 Mac 没有可以显示中文字幕的字体（已尝试 {fonts}），烧录出来的中文会显示为空白方块。请用“字体册”安装中文字体（例如 Heiti TC 或 Heiti SC）后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
+  "notice.fonts.noChineseWindows": "这台电脑没有可以显示中文字幕的字体（已尝试 {fonts}），烧录出来的中文会显示为空白方块。请在“设置 > 个性化 > 字体”中安装中文字体（例如 Microsoft JhengHei 或 Microsoft YaHei），或在“设置 > 系统 > 可选功能”中添加中文补充字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.noJapaneseMac": "这台 Mac 没有可以显示日语字幕的字体（已尝试 {fonts}），烧录出来的日语会变成空白方块。请用“字体册”安装日语字体（例如 Hiragino Sans 或 Yu Gothic）后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.noJapaneseWindows": "这台电脑没有可以显示日语字幕的字体（已尝试 {fonts}），烧录出来的日语会变成空白方块。请在“设置 > 个性化 > 字体”中安装日语字体（例如 Yu Gothic 或 Meiryo），或在“设置 > 系统 > 可选功能”中添加日语补充字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",
   "notice.fonts.noTargetFont": "这台电脑没有可以显示{language}字幕的字体（已尝试 {fonts}），烧录出来的字幕会显示为空白方块。请安装支持{language}的字体后再试。字幕文件（SRT、ASS）不受影响，仍可导出。",

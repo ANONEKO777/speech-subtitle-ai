@@ -15,6 +15,9 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True, slots=True)
 class JaTerm:
+    """A term of a source language and how a translation writes it. The names of the two fields
+    are those of the first table: `ja` is what is said and `zh` what is written, in any pair."""
+
     ja: str
     zh: str
     avoid: tuple[str, ...] = ()

@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from test_api import GUARD, Client, Rig, open_client
 from test_source_availability import BIG_GPU, NO_GPU, install_engine
 
@@ -38,8 +39,8 @@ def video(tmp_path: Path, name: str = "talk.mp4") -> Path:
     return path
 
 
-def ask(client: Client, path: Path) -> Any:
-    return client.post("/api/languages/detect", json={"video_path": str(path)})
+def ask(client: Client, path: Path, **more: Any) -> Any:
+    return client.post("/api/languages/detect", json={"video_path": str(path), **more})
 
 
 def test_a_japanese_talk_is_suggested_as_japanese(tmp_path: Path) -> None:
@@ -155,3 +156,40 @@ def test_the_real_detector_needs_the_voice_activity_model_to_tell_speech_from_mu
         reply = ask(client, video(tmp_path))
     assert reply.status_code == 503
     assert "voice activity" in reply.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("tags", "plain"),
+    [
+        (["zh"] * 24, None),
+        (["zh"] * 19 + ["en"] * 5, "en"),
+        (["zh"] * 19 + ["ja"] * 5, "ja"),
+    ],
+)
+def test_chinese_is_named_only_to_a_caller_that_offers_it(
+    tmp_path: Path, tags: list[str], plain: str | None
+) -> None:
+    client, _ = open_app(tmp_path / "data", BIG_GPU, lambda _: heard(*tags))
+    with client:
+        path = video(tmp_path)
+        unasked = ask(client, path).json()
+        refused = ask(client, path, offer_chinese=False).json()
+        offered = ask(client, path, offer_chinese=True).json()
+    assert unasked == refused
+    assert unasked["detected"] == unasked["suggested"] == plain
+    assert "zh" not in unasked["shares"]
+    assert offered["detected"] == offered["suggested"] == "zh"
+    assert offered["mixed_unavailable"] is None
+    assert offered["confidence"] == round(tags.count("zh") / 24, 3)
+    assert offered["shares"]["zh"] == offered["confidence"]
+    assert offered["samples"] == unasked["samples"]
+
+
+@pytest.mark.parametrize("tags", [["en"] * 24, ["ja"] * 24, ["ja"] * 12 + ["en"] * 12])
+def test_offering_chinese_leaves_a_japanese_or_english_reply_as_it_was(
+    tmp_path: Path, tags: list[str]
+) -> None:
+    client, _ = open_app(tmp_path / "data", BIG_GPU, lambda _: heard(*tags))
+    with client:
+        path = video(tmp_path)
+        assert ask(client, path, offer_chinese=True).json() == ask(client, path).json()
