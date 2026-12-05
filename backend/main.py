@@ -56,6 +56,7 @@ from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
 from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
+from backend.engines.base import clear_abandoned_work
 from backend.manager.active import runs_on_cpu
 from backend.manager.context import ManagerContext, build_context
 from backend.manager.detect import Detector, real_detector
@@ -138,6 +139,7 @@ def create_app(config: AppConfig) -> FastAPI:
     before it touches anything there when another service holds the folder, and
     `DataFolderUnusable` or `StorageError` when the folder cannot be used."""
     held = DataFolderLock.acquire(config.user_data)
+    clear_abandoned_work()
     problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)

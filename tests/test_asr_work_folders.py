@@ -1,0 +1,107 @@
+"""The folders the speech engines work in, which hold the audio of the person's videos."""
+
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+from backend.engines import base
+from backend.engines.base import ascii_temp_dir, clear_abandoned_work
+
+
+@pytest.fixture
+def temp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    folder = tmp_path / "temp"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(folder))
+    return folder
+
+
+def open_to_this_account_alone(folder: Path) -> bool:
+    if sys.platform != "win32":
+        return stat.S_IMODE(folder.stat().st_mode) == 0o700
+    listed = subprocess.run(  # noqa: S603
+        ["icacls", str(folder)],  # noqa: S607
+        capture_output=True,
+        check=True,
+    ).stdout
+    # No entry is inherited from the folder above, which at the root of a drive admits everyone.
+    return b"(I)" not in listed
+
+
+def test_a_work_folder_is_open_to_this_account_alone(temp: Path) -> None:
+    with ascii_temp_dir() as work:
+        assert work.parent == temp
+        assert open_to_this_account_alone(work)
+    assert not work.exists()
+
+
+def test_a_temp_folder_the_engines_cannot_open_puts_the_work_at_the_drive_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "王小明" / "Temp"))
+
+    # Directly there: a folder all accounts share would belong to whoever made it first, who could
+    # then move another account's work away.
+    assert base.work_base() == Path(tmp_path.anchor)
+
+
+def killed_while_working(temp: Path) -> Path:
+    """A work folder with audio in it, left by a process that ended without tidying up."""
+    script = (
+        "import os, sys, tempfile\n"
+        "tempfile.tempdir = sys.argv[1]\n"
+        "from backend.engines.base import ascii_temp_dir\n"
+        "with ascii_temp_dir() as work:\n"
+        "    (work / 'audio.wav').write_bytes(b'speech')\n"
+        "    print(work, flush=True)\n"
+        "    os._exit(0)\n"
+    )
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", script, str(temp)],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    left = Path(done.stdout.strip())
+    assert (left / "audio.wav").is_file()
+    return left
+
+
+def test_the_next_start_removes_what_a_killed_run_left_and_nothing_in_use(temp: Path) -> None:
+    left = killed_while_working(temp)
+    other = temp / "someone-elses"
+    other.mkdir()
+
+    with ascii_temp_dir() as working:
+        (working / "audio.wav").write_bytes(b"speech")
+
+        clear_abandoned_work()
+
+        assert not left.exists()
+        assert (working / "audio.wav").is_file()
+    assert other.is_dir()
+
+
+@pytest.mark.parametrize(("age_s", "kept"), [(60, True), (2 * 86400, False)])
+def test_a_work_folder_with_no_mark_goes_only_when_it_is_old(
+    temp: Path, age_s: int, kept: bool
+) -> None:
+    """As an earlier version left them, which marked nothing."""
+    unmarked = temp / "vst-asr-abc123"
+    unmarked.mkdir()
+    (unmarked / "c00000.wav").write_bytes(b"speech")
+    then = time.time() - age_s
+    os.utime(unmarked, (then, then))
+
+    clear_abandoned_work()
+
+    assert unmarked.exists() is kept

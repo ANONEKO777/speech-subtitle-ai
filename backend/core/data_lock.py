@@ -38,7 +38,9 @@ def _open_lock(path: Path) -> BinaryIO:
         return path.open("rb")
 
 
-def _try_lock(fd: int) -> bool:
+def try_lock(fd: int) -> bool:
+    """Lock the first byte of an open file until it is closed. False when another process, or
+    another open of the file, holds it."""
     try:
         if sys.platform == "win32":
             import msvcrt
@@ -69,7 +71,7 @@ class DataFolderLock:
             said = SERVICE_DATA_UNUSABLE(folder=str(user_data), error=str(exc))
             raise noticed(DataFolderUnusable, said) from exc
         deadline = time.monotonic() + WAIT_S
-        while not _try_lock(handle.fileno()):
+        while not try_lock(handle.fileno()):
             if time.monotonic() >= deadline:
                 handle.close()
                 raise noticed(DataFolderInUse, SERVICE_DATA_IN_USE(folder=str(user_data)))

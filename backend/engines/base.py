@@ -5,6 +5,7 @@ import logging
 import queue
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ from typing import Any, Protocol, cast
 
 from backend.core import notices, process_guard, vc_runtime
 from backend.core.audio import wav_duration_ms
+from backend.core.data_lock import try_lock
 from backend.core.model import Segment, Word
 from backend.core.notices import Notice, noticed
 from backend.manager.profiles import Device
@@ -33,7 +35,9 @@ log = logging.getLogger(__name__)
 _STDERR_TAIL_LINES = 12
 _MAX_COMMAND_CHARS = 24_000
 _MAX_ANNOTATION_WORDS = 4
-_FALLBACK_TEMP = "vst-tmp"
+_WORK_PREFIX = "vst-asr-"
+_IN_USE = "in-use.lock"
+_UNMARKED_AGE_S = 86400.0
 
 
 class EngineError(Exception):
@@ -114,22 +118,55 @@ class MonotonicProgress:
             self._callback(value)
 
 
+def work_base() -> Path:
+    """Where the work folders go: the temp folder, or the root of its drive when CrispASR could not
+    open a path under it, which a Windows user name with Chinese characters brings about."""
+    temp = Path(tempfile.gettempdir())
+    return temp if str(temp).isascii() else Path(temp.anchor)
+
+
 @contextmanager
 def ascii_temp_dir() -> Generator[Path]:
-    """A fresh work directory whose path is pure ASCII, because CrispASR cannot open others.
-
-    A Windows user name with Chinese characters puts the default temp folder out of reach,
-    so the drive root is used then.
-    """
-    base = Path(tempfile.gettempdir())
-    if not str(base).isascii():
-        base = Path(base.anchor) / _FALLBACK_TEMP
-        base.mkdir(exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="vst-asr-", dir=base))
+    """A fresh work folder with an ASCII path. `mkdtemp` makes it open to this account alone, at the
+    root of a drive too. It is marked as in use until this ends."""
+    work = Path(tempfile.mkdtemp(prefix=_WORK_PREFIX, dir=work_base()))
     try:
-        yield work
+        with (work / _IN_USE).open("wb") as mark:
+            try_lock(mark.fileno())
+            yield work
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _abandoned(folder: Path) -> bool:
+    """Whether no running process works in `folder`. A folder of another account cannot be opened
+    and counts as in use."""
+    try:
+        found = folder.lstat()
+        # A link or a junction is not a folder this made.
+        if getattr(found, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            return False
+        if not stat.S_ISDIR(found.st_mode):
+            return False
+        with (folder / _IN_USE).open("r+b") as mark:
+            return try_lock(mark.fileno())
+    except FileNotFoundError:
+        # Made by an earlier version, or this very moment: only age tells them apart.
+        return time.time() - folder.stat().st_mtime > _UNMARKED_AGE_S
+    except OSError:
+        return False
+
+
+def clear_abandoned_work() -> None:
+    """Remove the work folders of runs that ended without tidying up: they hold the audio of
+    videos. Earlier versions put theirs in `vst-tmp` at the root of the drive."""
+    base = work_base()
+    places = [base, base / "vst-tmp"] if base == Path(base.anchor) else [base]
+    for place in places:
+        for folder in place.glob(f"{_WORK_PREFIX}*"):
+            if _abandoned(folder):
+                log.info("removing %s, left by a run that did not finish", folder)
+                shutil.rmtree(folder, ignore_errors=True)
 
 
 def read_json(path: Path) -> dict[str, Any]:
