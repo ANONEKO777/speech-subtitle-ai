@@ -39,6 +39,7 @@ const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "player.lib.unfinished": "F5: videos a run started on and never translated are listed",
   "player.lib.stoppedStep": "F5: where such a video stopped",
   "player.lib.resume": "F5: goes on with it",
+  "errors.backendLost": "F5: the app restarts the service by itself, so the message no longer asks for an app restart",
 };
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {

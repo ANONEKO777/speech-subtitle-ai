@@ -551,7 +551,16 @@ export function App() {
           </div>
         )}
         {backend && screen.kind === "settings" && <SettingsPage backend={backend} updates={updates} />}
-        {screen.kind === "idle" && !screen.error && backend && firstRun === "done" && (
+        {screen.kind === "idle" && screen.error && (
+          <p className="error" role="alert" data-testid="error">
+            <TriangleAlert className="icon" aria-hidden />
+            <span>
+              <LinkedText text={importErrorText(screen.error, t, locale)} />
+            </span>
+          </p>
+        )}
+        {/* After a lost connection the lists stay in reach under the message: the video is gone on with from there. */}
+        {screen.kind === "idle" && (!screen.error || screen.error.reason === null) && backend && firstRun === "done" && (
           <div className="home">
             <div className="empty" data-testid="ready">
               <span className="empty-mark">
@@ -567,14 +576,6 @@ export function App() {
             <div className="home-batch">{batchView}</div>
             {library.length + projects.unfinished.length > 0 && <div className="home-library">{libraryView}</div>}
           </div>
-        )}
-        {screen.kind === "idle" && screen.error && (
-          <p className="error" role="alert" data-testid="error">
-            <TriangleAlert className="icon" aria-hidden />
-            <span>
-              <LinkedText text={importErrorText(screen.error, t, locale)} />
-            </span>
-          </p>
         )}
         {backend && importing && (
           <Importing

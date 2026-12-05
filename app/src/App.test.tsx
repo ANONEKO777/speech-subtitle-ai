@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BATCH, type Batch, type BatchItem } from "./batch/model";
 import { tZhTW } from "./i18n";
@@ -15,10 +15,12 @@ let jobView: JobView = { kind: "waiting" };
 let jobBodies: unknown[] = [];
 let unfinished: unknown[] = [];
 let translated = true;
+let report: (status: unknown) => void = () => undefined;
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("./api/backend", () => ({
   watchBackend: (onStatus: (s: unknown) => void) => {
+    report = onStatus;
     onStatus({ kind: "ready", backend });
     return Promise.resolve(() => undefined);
   },
@@ -273,6 +275,36 @@ describe("a video whose processing never reached a translation", () => {
     const resume = (await screen.findByTestId("unfinished-resume-p1")) as HTMLButtonElement;
     expect(resume.disabled).toBe(true);
     expect(resume.textContent).toContain(tZhTW("player.lib.missing"));
+  });
+});
+
+describe("a background service that died during a run", () => {
+  async function lose() {
+    translated = false;
+    jobView = { kind: "failed", error: { text: "connection lost", notices: [] }, disconnected: true };
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+    return screen.findByTestId("error");
+  }
+
+  it("is said without asking the person to restart the app", async () => {
+    const text = (await lose()).textContent;
+
+    expect(text).toContain("不需要重新開啟程式");
+    expect(text).not.toContain("請重新啟動程式");
+  });
+
+  it("leaves the lists in reach, read again from the service that was started anew", async () => {
+    await lose();
+    unfinished = [{ id: "p1", video_path: "C:/invented/p1.mp4", title: "p1", exists: true, source_lang: "en", target_lang: "zh-TW", step: "asr" }];
+
+    act(() => report({ kind: "ready", backend: { port: 2, token: "t2" } }));
+
+    expect(await screen.findByTestId("unfinished-resume-p1")).toBeTruthy();
+    expect(screen.getByTestId("error")).toBeTruthy();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain("http://127.0.0.1:2/api/projects");
   });
 });
 
