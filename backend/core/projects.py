@@ -34,6 +34,7 @@ from backend.core.subtitle_io import (
     render_project,
     render_srt,
     render_vtt,
+    to_screens,
     write_text_file,
 )
 from backend.core.summarize import ENGLISH_SUMMARY_FILE, Lang
@@ -152,7 +153,10 @@ class ProjectStore:
         if fmt == "ass" and lang != "bilingual":
             raise ValueError("ass is only available as bilingual")
         cues = self.cues(pid, code)
+        screen = get_source(info.project.source_lang).toward(get(code)).screen
         if fmt != "json":
+            if lang != "en":
+                cues = to_screens(cues, get(code).wrap, screen)
             cues = shift_cues(cues, read_playback(info.folder).offset_ms)
         match fmt:
             case "srt":
@@ -160,9 +164,9 @@ class ProjectStore:
             case "vtt":
                 return render_vtt(cues, lang)
             case "ass":
-                return render_ass(cues, get(code).wrap)
+                return render_ass(cues, get(code).wrap, screen)
             case "json":
-                return render_api_subs(cues)
+                return render_api_subs(cues, get(code).wrap, None if lang == "en" else screen)
 
     def summary(self, pid: str, lang: Lang | None = None) -> bytes:
         info = self.info(pid)

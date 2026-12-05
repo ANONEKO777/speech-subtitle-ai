@@ -70,6 +70,14 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
     body: "text-overflow: ellipsis;",
     reason: "P68: an experimental Chinese target in an English window needs up to 217 px in the 190 px side panel picker; a name that fits draws as before",
   },
+  ".target-choice-list": {
+    body: "overflow-y: auto;",
+    reason: "J9: thirteen languages ran off a 960 by 600 window; a list that fits draws as before",
+  },
+  ".add-target-list": {
+    body: "overflow-y: auto;",
+    reason: "J9: as above, for the menu of languages a project can still take",
+  },
   ".field input": {
     body: "text-overflow: ellipsis;",
     reason: "P68: at 960 px the player's path box cut the placeholder in Traditional Chinese, English and Japanese; a text that fits draws as before",

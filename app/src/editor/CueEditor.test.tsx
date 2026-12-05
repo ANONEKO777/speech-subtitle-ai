@@ -102,3 +102,39 @@ describe("a failed save shows its reason on the cue after the person has typed",
     expect(reachedPlayer).not.toHaveBeenCalled();
   });
 });
+
+/** A cue of a language whose translations the backend cuts into screens, with the screens listed. */
+const paged: Loaded = {
+  cues: [{ ...cues[0]!, screens: [{ startMs: 1000, endMs: 2000, zh: "old screen" }] }],
+  editedIds: [],
+};
+
+function Paged() {
+  const editing = useCueEditing(backend, "p", "fr", paged);
+  const cue = editing.state.cues[0]!;
+  return (
+    <>
+      <p data-testid="screens">{cue.screens?.map((s) => s.zh).join("|")}</p>
+      <button onClick={() => void editing.commit(cue.id, { zh: "a new text", startMs: cue.startMs, endMs: cue.endMs })}>save</button>
+      <button onClick={() => void editing.undo()}>undo</button>
+    </>
+  );
+}
+
+describe("an edit of a translation shown in screens", () => {
+  it("reads the screens of the new text back, and an undo brings the old ones", async () => {
+    const saved = {
+      ...{ id: 1, start_ms: 1000, end_ms: 2000, src: "こんにちは。", lang: "ja", zh: "a new text" },
+      screens: [
+        { start_ms: 1000, end_ms: 1500, zh: "a new" },
+        { start_ms: 1500, end_ms: 2000, zh: "text" },
+      ],
+    };
+    vi.stubGlobal("fetch", vi.fn((url: string) => reply(200, String(url).includes("format=json") ? { cues: [saved] } : {})));
+    render(<Paged />);
+    fireEvent.click(screen.getByText("save"));
+    await waitFor(() => expect(screen.getByTestId("screens").textContent).toBe("a new|text"));
+    fireEvent.click(screen.getByText("undo"));
+    await waitFor(() => expect(screen.getByTestId("screens").textContent).toBe("old screen"));
+  });
+});

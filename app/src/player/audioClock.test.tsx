@@ -46,7 +46,7 @@ afterEach(() => vi.useRealTimers());
 describe("the subtitle of a file with no picture", () => {
   it("follows the playing time with no video frames", () => {
     const m = fakeMedia(0);
-    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES));
+    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES).cue);
     expect(result.current).toBe(0);
     m.raw.currentTime = 2.5;
     refresh();
@@ -61,7 +61,7 @@ describe("the subtitle of a file with no picture", () => {
 
   it("stands still while paused", () => {
     const m = fakeMedia(0);
-    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES));
+    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES).cue);
     m.raw.paused = true;
     m.raw.currentTime = 2.5;
     refresh();
@@ -71,7 +71,7 @@ describe("the subtitle of a file with no picture", () => {
   it("waits for the metadata before it reads the clock", () => {
     const m = fakeMedia(0);
     m.raw.readyState = 0;
-    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES));
+    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES).cue);
     m.raw.currentTime = 2.5;
     refresh();
     expect(result.current).toBe(0);
@@ -79,15 +79,31 @@ describe("the subtitle of a file with no picture", () => {
 
   it("applies the subtitle offset", () => {
     const m = fakeMedia(0);
-    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES, 1000));
+    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES, 1000).cue);
     m.raw.currentTime = 2.5;
     refresh();
     expect(result.current).toBe(0);
   });
 
+  it("names the screen of the cue on show", () => {
+    const screens = [
+      { startMs: 0, endMs: 1000, zh: "one" },
+      { startMs: 1000, endMs: 2000, zh: "two" },
+    ];
+    const paged = [{ ...cue(1, 0, 2000), screens }, cue(2, 2000, 4000)];
+    const m = fakeMedia(640);
+    const video = { current: m.el };
+    const { result } = renderHook(() => useActiveCue(video, paged));
+    expect(result.current).toEqual({ cue: 0, screen: 0 });
+    act(() => m.frame(1.2));
+    expect(result.current).toEqual({ cue: 0, screen: 1 });
+    act(() => m.frame(2.2));
+    expect(result.current).toEqual({ cue: 1, screen: -1 });
+  });
+
   it("leaves a video to its frames", () => {
     const m = fakeMedia(640);
-    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES));
+    const { result } = renderHook(() => useActiveCue({ current: m.el }, CUES).cue);
     m.raw.currentTime = 2.5;
     refresh();
     expect(result.current).toBe(0);
