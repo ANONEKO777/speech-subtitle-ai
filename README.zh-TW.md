@@ -210,9 +210,9 @@ uv run python -m backend.cli talk.mp4 --source-lang ja+en
 - **程式檢查新版時。** 在 Windows 上，程式啟動時會檢查更新（每天最多一次）；你可以在設定頁「檢查更新」一節關閉「啟動時檢查更新」。檢查時會向 GitHub 要本專案最新版本的 `latest.json` 檔案；GitHub 會轉到它自己的下載伺服器，所以程式會再對那裡送一個請求。這兩個請求都不會送出影片、檔名、設定或程式版本。GitHub 會看到你的 IP 位址、時間，以及更新元件的名稱與版本（`tauri-plugin-updater`，放在 User-Agent 裡）。有新版時只會通知你，你按下安裝時才會從 GitHub 下載安裝檔。按那一節的「檢查更新」按鈕送出的也是同樣的請求。模型頁的「檢查更新」按鈕是和程式內附的清單比對，不會連線；只有當你在 `settings.json` 裡寫了 `registry_url` 時，它才會去抓那個網址。
 - **執行 Windows 安裝程式時**，如果電腦缺少 Microsoft 的 WebView2 執行階段，安裝程式會向 Microsoft 下載。
 
-**ONNX Runtime 的遙測。** 語音偵測使用 Microsoft 的 ONNX Runtime，它的官方版本預設開啟遙測。程式載入它時，會關掉 ONNX Runtime 允許應用程式關掉的部分。在 Windows 上，仍有幾個啟動事件會在能夠關閉之前寫入 Windows 事件追蹤。我們量測 1.31.1 版時，這些事件包含處理器名稱與核心數、記憶體容量、顯示卡名稱與驅動程式版本，ONNX Runtime 的版本與處理器後端，以及幾個技術旗標，不含影片的任何內容。Windows 可能會收集這些事件，並依你的 Windows 診斷資料設定傳給 Microsoft。
+**ONNX Runtime 的遙測。** 語音偵測使用 Microsoft 的 ONNX Runtime，它的官方版本預設開啟遙測。程式載入它時，會關掉 ONNX Runtime 允許應用程式關掉的部分。在 Windows 上，仍有幾個啟動事件會在能夠關閉之前寫入 Windows 事件追蹤。我們量測 1.31.1 版時，這些事件包含處理器名稱與邏輯處理器數、記憶體容量、顯示卡名稱與驅動程式版本，ONNX Runtime 的版本與處理器後端，以及幾個技術旗標，不含影片的任何內容。Windows 可能會收集這些事件，並依你的 Windows 診斷資料設定傳給 Microsoft。
 
-視窗本身由 Microsoft 的 WebView2 執行階段繪製。它有自己的更新與診斷設定，本程式無法控制，我們也沒有量測它送出什麼。
+**WebView2。** 視窗本身由 Microsoft 的 WebView2 執行階段繪製，程式開著的時候它會自行連到 Microsoft。我們讓視窗閒置做測試時，它向 `config.edge.skype.com` 抓取設定、向 `edge.microsoft.com` 查詢元件更新，並從 `msedge.b.tlu.dl.delivery.mp.microsoft.com` 下載一個檔案。本程式無法控制這些連線，我們也沒有檢查它們傳送的內容。WebView2 的診斷資料依你的 Windows 設定而定，詳見 [Microsoft 的說明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy)。
 
 ## 支援的目標語言
 
