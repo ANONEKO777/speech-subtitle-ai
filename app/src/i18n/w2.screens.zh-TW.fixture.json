@@ -90,7 +90,7 @@
     "attrs": []
    },
    "cancelled": {
-    "text": "第一次使用準備好翻譯需要的模型已取消。已下載的部分會保留，按「繼續下載」會從中斷處續傳。總進度 42%（839 MB / 1.95 GB） · 4.77 MB/s繼續下載返回略過whisper-large-v3-turbo下載中（已續傳）25%381 MB / 1.49 GB4.77 MB/s從 95.4 MB 續傳重試 2 次whispercpp-b5454-win-cuda檢查 SHA256100%458 MB / 458 MB—whispercpp-b5454-win-cpu等待中0%0 B / 8.58 MB—",
+    "text": "第一次使用準備好翻譯需要的模型已取消。已下載的部分會保留，按「繼續下載」會從中斷處續傳。總進度 42%（839 MB / 1.95 GB）繼續下載返回略過whisper-large-v3-turbo已取消25%381 MB / 1.49 GB從 95.4 MB 續傳whispercpp-b5454-win-cuda已取消100%458 MB / 458 MBwhispercpp-b5454-win-cpu已取消0%0 B / 8.58 MB",
     "attrs": []
    },
    "failed": {
