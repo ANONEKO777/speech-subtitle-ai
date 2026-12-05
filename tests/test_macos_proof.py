@@ -193,7 +193,18 @@ HEITI = (
 )
 
 
-@pytest.mark.parametrize(("lines", "failed"), [([ARIAL], 0), ([ARIAL, HEITI], 1), ([], 2)])
+ARIAL_BOLD = ARIAL.replace("ArialMT", "Arial-BoldMT")
+ARIAL_UNICODE = (
+    "fontselect: (Arial, 400, 0) -> /System/Library/Fonts/Supplemental/Arial Unicode.ttf, -1, "
+    "ArialUnicodeMS"
+)
+
+
+@pytest.mark.parametrize(
+    ("lines", "failed"),
+    [([ARIAL], 0), ([ARIAL, ARIAL_BOLD], 0), ([ARIAL, HEITI], 1), ([ARIAL, ARIAL_UNICODE], 1),
+     ([], 2)],
+)
 def test_a_subtitle_that_needed_a_second_font_fails_the_arial_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[str], failed: int
 ) -> None:
@@ -207,6 +218,8 @@ def test_a_subtitle_that_needed_a_second_font_fails_the_arial_check(
     monkeypatch.setattr(prove_bundle, "run", run)
     report = prove_bundle.Report(tmp_path / "out")
 
-    prove_bundle.libass_draws(report, "ffmpeg", [], "script", tmp_path / "f", "vi", only="Arial")
+    prove_bundle.libass_draws(
+        report, "ffmpeg", [], "script", tmp_path / "f", "vi", only_arial=True
+    )
 
     assert report.failed == failed

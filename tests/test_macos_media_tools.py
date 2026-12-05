@@ -5,6 +5,7 @@ with them. Nothing is compiled here: that happens on a macOS runner."""
 from __future__ import annotations
 
 import json
+import struct
 import sys
 from os import linesep
 from pathlib import Path
@@ -81,11 +82,14 @@ def test_the_programs_are_built_for_the_oldest_mac_the_app_accepts() -> None:
     assert any(minimum in f for f in tools.ffmpeg_configure_flags(PINS, Path("p")))
 
 
-def test_whisper_keeps_ggmls_blas_part_and_the_app_asks_for_the_macos_that_has_its_call() -> None:
-    """ggml's BLAS part calls `cblas_sgemm` of macOS 13.3 without asking. Without that part, the
-    same speech took about 40% longer on the processor of a runner."""
+def test_the_app_asks_for_macos_14_which_the_packed_backend_needs() -> None:
+    """The NumPy modules and ONNX Runtime that the backend packs say `minos 14.0`."""
+    assert PINS.macos_minimum == "14.0"
+
+
+def test_whisper_keeps_ggmls_blas_part() -> None:
+    """It calls `cblas_sgemm` of macOS 13.3, which every macOS the app accepts has."""
     assert "-DGGML_BLAS=OFF" not in tools.whisper_cmake_flags(PINS)
-    assert not check_bundle.newer_than("13.3", PINS.macos_minimum)
 
 
 def test_whisper_is_not_tied_to_the_processor_of_the_machine_that_builds_it() -> None:
@@ -215,15 +219,115 @@ def test_a_library_a_mac_does_not_come_with_is_named() -> None:
     ]
 
 
-def test_the_minimum_macos_is_read_from_the_load_commands() -> None:
-    commands = "\n".join(
-        ("Load command 8", "      cmd LC_BUILD_VERSION", "  cmdsize 32", " platform 1",
-         "    minos 13.0", "      sdk 15.5")
-    )  # fmt: skip
+ARM64, X86_64 = 0x0100000C, 0x01000007
 
-    assert check_bundle.minimum_macos(commands) == "13.0"
-    assert check_bundle.minimum_macos("nothing") is None
-    assert check_bundle.newer_than("14.0", "13.0") and not check_bundle.newer_than("13.0", "13.0")
+
+def packed(version: str) -> int:
+    major, minor, patch = (*map(int, version.split(".")), 0)[:3]
+    return major << 16 | minor << 8 | patch
+
+
+def mach_o(minos: str | None, *, cpu: int = ARM64, old_command: bool = False) -> bytes:
+    """A Mach-O file of load commands only: the one that says the oldest macOS, in the form of a
+    new or an old linker, and one that says something else."""
+    uuid = struct.pack("<II16x", 0x1B, 24)
+    commands = [uuid]
+    if minos is not None:
+        commands.append(
+            struct.pack("<IIII", 0x24, 16, packed(minos), packed("15.5"))
+            if old_command
+            else struct.pack("<IIIIII", 0x32, 24, 1, packed(minos), packed("15.5"), 0)
+        )
+    body = b"".join(commands)
+    header = struct.pack("<IIIIIIII", 0xFEEDFACF, cpu, 0, 6, len(commands), len(body), 0, 0)
+    return header + body
+
+
+def universal(*slices: tuple[int, bytes]) -> bytes:
+    table, body, offset = b"", b"", 4096
+    for cpu, data in slices:
+        table += struct.pack(">IIIII", cpu, 0, offset, len(data), 12)
+        body += data.ljust(4096, b"\0")
+        offset += 4096
+    return (struct.pack(">II", 0xCAFEBABE, len(slices)) + table).ljust(4096, b"\0") + body
+
+
+@pytest.mark.parametrize(
+    ("data", "oldest"),
+    [
+        pytest.param(mach_o("14.0"), "14.0", id="new linker"),
+        pytest.param(mach_o("11.0", old_command=True), "11.0", id="old linker"),
+        pytest.param(mach_o("14.0.1"), "14.0.1", id="with a patch number"),
+        pytest.param(
+            universal((X86_64, mach_o("10.9", cpu=X86_64)), (ARM64, mach_o("15.0"))),
+            "15.0",
+            id="the Apple-silicon part of a universal file",
+        ),
+        pytest.param(universal((X86_64, mach_o("10.9", cpu=X86_64))), None, id="Intel only"),
+        pytest.param(mach_o("10.9", cpu=X86_64), None, id="thin Intel"),
+        pytest.param(mach_o(None), None, id="does not say"),
+        pytest.param(mach_o("14.0")[:40], None, id="cut short"),
+    ],
+)
+def test_the_oldest_macos_is_read_from_a_mach_o_file(data: bytes, oldest: str | None) -> None:
+    assert check_bundle.minimum_macos(data) == oldest
+
+
+def packed_app(tmp_path: Path, **files: bytes) -> Path:
+    internal = tmp_path / "App.app" / "Contents" / "Resources" / "backend" / "_internal"
+    internal.mkdir(parents=True)
+    (internal / "base_library.zip").write_bytes(b"PK\x03\x04 no program")
+    for name, data in files.items():
+        (internal / f"{name}.so").write_bytes(data)
+    return tmp_path / "App.app"
+
+
+def test_files_that_ask_for_the_floor_or_less_pass(tmp_path: Path) -> None:
+    app = packed_app(tmp_path, python=mach_o("11.0"), numpy=mach_o("14.0"))
+
+    assert check_bundle.check_minimums([app], "14.0") == []
+
+
+@pytest.mark.parametrize(
+    "data", [mach_o("14.0"), universal((ARM64, mach_o("14.0")))], ids=["thin", "universal"]
+)
+def test_a_library_that_needs_a_newer_macos_than_the_app_declares_is_reported(
+    tmp_path: Path, data: bytes
+) -> None:
+    """The app declared 13.3 while the NumPy it packed said 14.0 (CI run 47502992682)."""
+    app = packed_app(tmp_path, python=mach_o("11.0"), numpy=data)
+
+    [problem] = check_bundle.check_minimums([app], "13.3")
+
+    assert "numpy.so" in problem and "14.0" in problem and "13.3" in problem
+
+
+@pytest.mark.parametrize("data", [mach_o(None), mach_o("10.9", cpu=X86_64)])
+def test_a_library_whose_oldest_macos_cannot_be_read_is_reported(
+    tmp_path: Path, data: bytes
+) -> None:
+    app = packed_app(tmp_path, odd=data)
+
+    [problem] = check_bundle.check_minimums([app], "14.0")
+
+    assert "odd.so" in problem
+
+
+def test_a_folder_with_no_program_at_all_is_not_a_pass(tmp_path: Path) -> None:
+    [problem] = check_bundle.check_minimums([packed_app(tmp_path)], "14.0")
+
+    assert "no Mach-O" in problem
+
+
+def test_the_check_of_the_app_looks_at_every_library_in_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = packed_app(tmp_path, numpy=mach_o("26.0"))
+    monkeypatch.setattr(check_bundle, "output_of", lambda *_command: "")
+
+    problems = check_bundle.check_app(app, PINS)
+
+    assert [p for p in problems if "numpy.so" in p and "26.0" in p]
 
 
 @pytest.mark.parametrize("flag", ["--enable-gpl", "--enable-nonfree", "--enable-libx264"])
@@ -232,8 +336,8 @@ def test_a_gpl_or_nonfree_configuration_is_reported(flag: str) -> None:
 
 
 # The imports of the whisper-cli that was built with ggml's BLAS part (CI run 47493491420), as
-# `nm -m -u` writes them. It calls a function of macOS 13.3 without asking which macOS it runs on,
-# so it would crash on 13.0 to 13.2.
+# `nm -m -u` writes them. Built for 13.0, it called a function of macOS 13.3 without asking which
+# macOS it ran on.
 GUARDED = tuple(
     f"                 (undefined) {line}"
     for line in (
@@ -254,8 +358,6 @@ def mac_tools_answer(monkeypatch: pytest.MonkeyPatch, imports: str) -> None:
     said = {
         "otool -L": """program:
         /usr/lib/libSystem.B.dylib (compatibility version 1.0.0)""",
-        "otool -l": """      cmd LC_BUILD_VERSION
-    minos 13.0""",
         "nm -m": imports,
         "lipo -archs": "arm64",
         "codesign --verify": "",
