@@ -1,3 +1,4 @@
+import { isActive } from "../manage/downloads";
 import type { DownloadJob, ProfileId, ProfileView, SelfTest } from "../manage/types";
 import type { Said } from "../i18n/said";
 import type { Work } from "../settings/work";
@@ -17,6 +18,8 @@ export type WizardState =
       readonly jobIds: readonly string[];
       readonly jobs: readonly DownloadJob[];
       readonly error: WizardError | null;
+      /** The person pressed cancel, so every unfinished job here was asked to stop. */
+      readonly stopAsked: boolean;
     }
   | { readonly step: "selftest"; readonly view: ProfileView; readonly selected: ProfileId }
   | {
@@ -59,8 +62,20 @@ export const passed = (test: SelfTest | null): boolean => test?.ok === true;
 
 type Downloading = Extract<WizardState, { step: "download" }>;
 
+const mineOf = (state: Downloading, polled: readonly DownloadJob[]): readonly DownloadJob[] => polled.filter((j) => state.jobIds.includes(j.id));
+
+/** A job as a cancelled download shows it. The backend can take seconds to let go of the one it is reading and lists it as downloading until then. */
+const halted = (job: DownloadJob): DownloadJob => (isActive(job) ? { ...job, state: "cancelled", speedBps: 0, note: null } : job);
+
+/** A stopped download takes no further step, and its rows still follow what the backend lists. */
+function whileStopped(state: Downloading, polled: readonly DownloadJob[]): Downloading {
+  const mine = mineOf(state, polled);
+  if (mine.length === 0) return state;
+  return { ...state, jobs: state.stopAsked ? mine.map(halted) : mine };
+}
+
 function afterPoll(state: Downloading, polled: readonly DownloadJob[]): WizardState {
-  const mine = polled.filter((j) => state.jobIds.includes(j.id));
+  const mine = mineOf(state, polled);
   const failed = mine.find((j) => j.state === "failed");
   if (failed) {
     return { ...state, jobs: mine, phase: "failed", error: { assetId: failed.assetId, message: failed.failure?.message ?? null } };
@@ -83,11 +98,12 @@ function whileDownloading(state: Downloading, event: WizardEvent): WizardState {
     case "startFailed":
       return { ...state, phase: "failed", error: event.error };
     case "polled":
-      return state.phase === "running" ? afterPoll(state, event.jobs) : state;
+      if (state.phase === "running") return afterPoll(state, event.jobs);
+      return stopped ? whileStopped(state, event.jobs) : state;
     case "cancelDownload":
-      return state.phase === "running" ? { ...state, phase: "cancelled", error: null } : state;
+      return state.phase === "running" ? { ...state, phase: "cancelled", stopAsked: true, jobs: state.jobs.map(halted), error: null } : state;
     case "retry":
-      return stopped ? { ...state, phase: "starting", jobIds: [], jobs: [], error: null } : state;
+      return stopped ? { ...state, phase: "starting", jobIds: [], jobs: [], error: null, stopAsked: false } : state;
     case "back":
       return stopped ? { step: "choose", view: state.view, selected: state.selected } : state;
     default:
@@ -107,7 +123,7 @@ export function reduceWizard(state: WizardState, event: WizardEvent): WizardStat
       if (event.type === "select") return { ...state, selected: event.profile };
       if (event.type === "loaded") return { ...state, view: event.view };
       if (event.type === "start") {
-        return { step: "download", view: state.view, selected: state.selected, phase: "starting", jobIds: [], jobs: [], error: null };
+        return { step: "download", view: state.view, selected: state.selected, phase: "starting", jobIds: [], jobs: [], error: null, stopAsked: false };
       }
       return state;
     case "download":
