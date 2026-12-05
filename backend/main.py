@@ -40,7 +40,7 @@ from backend.api.deps import locked_path_response, noticed_http_error
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
 from backend.core.damaged import ProblemLog
-from backend.core.data_lock import DataFolderInUse, DataFolderLock
+from backend.core.data_lock import DataFolderLock, DataFolderUnusable
 from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
 from backend.core.notices import (
     KEY_FOR_OTHER_ADDRESS,
@@ -63,7 +63,7 @@ from backend.manager.platforms import check_platform
 from backend.manager.profiles import QWEN3_8B
 from backend.manager.secrets import SecretError, default_secret_store, read_llm_key
 from backend.manager.settings import LlmSource, load_settings
-from backend.manager.storage import default_user_data, set_aside_unreadable_config
+from backend.manager.storage import StorageError, default_user_data, set_aside_unreadable_config
 
 GRACEFUL_SHUTDOWN_S = 5
 
@@ -135,7 +135,8 @@ def default_resolver(user_data: Path) -> Resolver:
 
 def create_app(config: AppConfig) -> FastAPI:
     """The service on `config.user_data`, which it holds until it stops. Raises `DataFolderInUse`
-    before it touches anything there when another service holds the folder."""
+    before it touches anything there when another service holds the folder, and
+    `DataFolderUnusable` or `StorageError` when the folder cannot be used."""
     held = DataFolderLock.acquire(config.user_data)
     problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
@@ -278,7 +279,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stop_children_on_signals()
     try:
         serve(args.user_data or default_user_data(), args.projects, args.origin)
-    except DataFolderInUse as exc:
+    except (DataFolderUnusable, StorageError) as exc:
         return _refuse(exc)
     return 0
 

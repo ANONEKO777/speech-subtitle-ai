@@ -28,6 +28,10 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
 const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.settings.keyNoAddress": "F2: a saved key with no recorded address is not said to have moved",
   "llm.err.keyNoAddress": "F2: the same, in the settings form",
+  "notice.storage.partlyKept": "F2: the valid entries of a damaged storage.json are kept",
+  "notice.storage.folderLost": "F2: a models folder that cannot be kept is named",
+  "notice.service.dataUnusable": "F2: a data folder that cannot be locked ends the start with a reason",
+  "notice.queue.cannotSetAside": "F2: a damaged queue that cannot be moved ends the start with a reason",
 };
 
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */

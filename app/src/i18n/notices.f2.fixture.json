@@ -9,5 +9,64 @@
       }
     ],
     "zh": "已儲存的 API 金鑰沒有記錄是為哪個網址輸入的，因此不會送出，請重新輸入 API 金鑰"
+  },
+  "storage.partlyKept": {
+    "text": "some entries in <tmp>/partly/storage.json could not be used and were left out: theme. The original was moved to <tmp>/partly/storage.json.damaged-TIME, and a new file keeps the other settings.",
+    "notices": [
+      {
+        "code": "storage.partlyKept",
+        "params": {
+          "file": "<tmp>/partly/storage.json",
+          "moved": "<tmp>/partly/storage.json.damaged-TIME",
+          "dropped": [
+            "theme"
+          ]
+        },
+        "message": "some entries in <tmp>/partly/storage.json could not be used and were left out: theme. The original was moved to <tmp>/partly/storage.json.damaged-TIME, and a new file keeps the other settings."
+      }
+    ],
+    "zh": "<tmp>/partly/storage.json 中有些項目無法使用，已略過：theme。原檔案已移到 <tmp>/partly/storage.json.damaged-TIME，新檔案保留了其他設定。"
+  },
+  "storage.folderLost": {
+    "text": "<tmp>/relative/storage.json named the models folder my models, which could not be kept, so the default models folder is used. If your models are in that folder, choose it again in Settings.",
+    "notices": [
+      {
+        "code": "storage.folderLost",
+        "params": {
+          "file": "<tmp>/relative/storage.json",
+          "folder": "my models"
+        },
+        "message": "<tmp>/relative/storage.json named the models folder my models, which could not be kept, so the default models folder is used. If your models are in that folder, choose it again in Settings."
+      }
+    ],
+    "zh": "<tmp>/relative/storage.json 指定的模型資料夾 my models 無法沿用，現在使用預設的模型資料夾。如果模型就在該資料夾中，請到「設定」重新選擇。"
+  },
+  "service.dataUnusable": {
+    "text": "the data folder <tmp>/data cannot be used: [Errno 13] Permission denied",
+    "notices": [
+      {
+        "code": "service.dataUnusable",
+        "params": {
+          "folder": "<tmp>/data",
+          "error": "[Errno 13] Permission denied"
+        },
+        "message": "the data folder <tmp>/data cannot be used: [Errno 13] Permission denied"
+      }
+    ],
+    "zh": "無法使用資料夾 <tmp>/data：[Errno 13] Permission denied"
+  },
+  "queue.cannotSetAside": {
+    "text": "the processing queue <tmp>/held/queue.db is damaged and could not be moved aside: [Errno 13] Permission denied. Close any program that holds the file, then open the app again.",
+    "notices": [
+      {
+        "code": "queue.cannotSetAside",
+        "params": {
+          "file": "<tmp>/held/queue.db",
+          "error": "[Errno 13] Permission denied"
+        },
+        "message": "the processing queue <tmp>/held/queue.db is damaged and could not be moved aside: [Errno 13] Permission denied. Close any program that holds the file, then open the app again."
+      }
+    ],
+    "zh": "處理佇列 <tmp>/held/queue.db 已損壞，而且無法移到別處：[Errno 13] Permission denied。請關閉佔用該檔案的程式，再重新開啟 App"
   }
 }

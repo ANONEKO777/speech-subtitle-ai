@@ -690,6 +690,34 @@ STORAGE_SET_ASIDE = _template(
     moved="text",
     error="text",
 )
+STORAGE_PARTLY_KEPT = _template(
+    "storage.partlyKept",
+    "some entries in {file} could not be used and were left out: {dropped}. The original was "
+    "moved to {moved}, and a new file keeps the other settings.",
+    file="text",
+    moved="text",
+    dropped="list",
+)
+STORAGE_FOLDER_LOST = _template(
+    "storage.folderLost",
+    "{file} named the models folder {folder}, which could not be kept, so the default models "
+    "folder is used. If your models are in that folder, choose it again in Settings.",
+    file="text",
+    folder="text",
+)
+SERVICE_DATA_UNUSABLE = _template(
+    "service.dataUnusable",
+    "the data folder {folder} cannot be used: {error}",
+    folder="text",
+    error="text",
+)
+QUEUE_CANNOT_SET_ASIDE = _template(
+    "queue.cannotSetAside",
+    "the processing queue {file} is damaged and could not be moved aside: {error}. Close any "
+    "program that holds the file, then open the app again.",
+    file="text",
+    error="text",
+)
 QUEUE_SET_ASIDE = _template(
     "queue.setAside",
     "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue "

@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import BinaryIO
 
-from backend.core.notices import SERVICE_DATA_IN_USE, noticed
+from backend.core.notices import SERVICE_DATA_IN_USE, SERVICE_DATA_UNUSABLE, noticed
 
 LOCK_FILE = "service.lock"
 WAIT_S = 3.0
@@ -22,8 +22,20 @@ WAIT_S = 3.0
 _POLL_S = 0.1
 
 
-class DataFolderInUse(RuntimeError):
+class DataFolderUnusable(RuntimeError):
+    """The data folder cannot be used as it is."""
+
+
+class DataFolderInUse(DataFolderUnusable):
     """Another service holds the data folder."""
+
+
+def _open_lock(path: Path) -> BinaryIO:
+    try:
+        return os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT, 0o666), "r+b")
+    except PermissionError:
+        # A read-only lock file locks as well as any other.
+        return path.open("rb")
 
 
 def _try_lock(fd: int) -> bool:
@@ -48,9 +60,14 @@ class DataFolderLock:
 
     @classmethod
     def acquire(cls, user_data: Path) -> DataFolderLock:
-        """Hold `user_data` for this service, or raise `DataFolderInUse`."""
-        user_data.mkdir(parents=True, exist_ok=True)
-        handle = os.fdopen(os.open(user_data / LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o666), "r+b")
+        """Hold `user_data` for this service. Raises `DataFolderInUse` when another service
+        holds it, and `DataFolderUnusable` when it cannot be locked at all."""
+        try:
+            user_data.mkdir(parents=True, exist_ok=True)
+            handle = _open_lock(user_data / LOCK_FILE)
+        except OSError as exc:
+            said = SERVICE_DATA_UNUSABLE(folder=str(user_data), error=str(exc))
+            raise noticed(DataFolderUnusable, said) from exc
         deadline = time.monotonic() + WAIT_S
         while not _try_lock(handle.fileno()):
             if time.monotonic() >= deadline:
