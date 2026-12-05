@@ -61,6 +61,14 @@ def assert_refused(reply: Any, target: Path) -> None:
     assert reply.json()["detail"]["message"].startswith(f"{target} is locked")
 
 
+def assert_read_only(reply: Any, target: Path) -> None:
+    assert reply.status_code == 409, reply.text
+    assert [(n["code"], n["params"]) for n in reply.json()["notices"]] == [
+        ("download.readOnly", {"path": str(target)})
+    ]
+    assert reply.json()["detail"]["message"].startswith(f"{target} is read-only")
+
+
 @pytest.mark.parametrize("refuse", REFUSALS)
 @pytest.mark.parametrize(
     ("route", "body"),
@@ -136,9 +144,68 @@ def test_a_real_read_only_or_held_settings_file_is_named(rig: Rig) -> None:
     assert rig.client.put("/api/settings", json={"ui_language": "en"}).status_code == 200
     target.chmod(stat.S_IREAD)
     try:
-        assert_refused(rig.client.put("/api/settings", json={"ui_language": "ja"}), target)
+        assert_read_only(rig.client.put("/api/settings", json={"ui_language": "ja"}), target)
     finally:
         target.chmod(stat.S_IREAD | stat.S_IWRITE)
     with target.open("rb"):
         assert_refused(rig.client.put("/api/settings", json={"ui_language": "ja"}), target)
     assert rig.client.get("/api/settings").json()["ui_language"] == "en"
+
+
+@pytest.mark.parametrize(
+    ("winerror", "codes"),
+    [
+        (5, ["download.readOnly", "download.readOnly"]),
+        pytest.param(
+            32,
+            ["download.lockedMoving", "download.locked"],
+            marks=pytest.mark.skipif(sys.platform != "win32", reason="a Windows sharing violation"),
+        ),
+    ],
+)
+def test_a_refused_read_only_file_is_called_read_only_unless_a_program_holds_it(
+    tmp_path: Path, winerror: int, codes: list[str]
+) -> None:
+    source, target = tmp_path / "new", tmp_path / "old"
+    source.write_bytes(b"new")
+    target.write_bytes(b"old")
+    target.chmod(stat.S_IREAD)
+    if os.access(target, os.W_OK):
+        pytest.skip("this account can write read-only files")
+    moving = PermissionError(13, "refused", str(source), winerror, str(target))
+    removing = PermissionError(13, "refused", str(target), winerror)
+    try:
+        said = [os_error_said(error)[1][0].code for error in (moving, removing)]
+    finally:
+        target.chmod(stat.S_IREAD | stat.S_IWRITE)
+
+    assert said == codes
+
+
+def test_a_locked_folder_is_not_called_read_only(tmp_path: Path) -> None:
+    folder = tmp_path / "held"
+    folder.mkdir()
+    folder.chmod(stat.S_IREAD)
+    try:
+        said = os_error_said(PermissionError(13, "refused", str(folder)))[1][0]
+    finally:
+        folder.chmod(stat.S_IRWXU)
+
+    assert said.code == "download.locked"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="POSIX deletes a read-only file")
+def test_deleting_a_read_only_model_says_read_only(rig: Rig) -> None:
+    rig.install("models", MODEL)
+    target = rig.ctx.storage.model_file(rig.ctx.registry.models[MODEL])
+    target.chmod(stat.S_IREAD)
+    try:
+        reply = rig.client.delete(f"/api/models/{MODEL}?force=true&reason=cleaning+up+the+test")
+    finally:
+        target.chmod(stat.S_IREAD | stat.S_IWRITE)
+
+    said = {n["code"]: n["params"] for n in reply.json()["notices"]}
+    assert reply.status_code == 409, reply.text
+    assert list(said) == ["manage.cannotDelete", "download.readOnly"]
+    assert said["download.readOnly"] == {"path": str(target)}
+    assert target.is_file()

@@ -461,6 +461,8 @@ def _attempt(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy
 
 _LOCKED_WINERRORS = frozenset({5, 32, 33})
 _LOCKED_ERRNOS = frozenset({errno.EACCES, errno.EPERM, errno.EBUSY})
+# Windows gives these only for a file another program holds, whatever its attributes.
+_HELD_WINERRORS = frozenset({32, 33})
 
 
 def is_locked(exc: BaseException) -> bool:
@@ -475,6 +477,10 @@ def is_locked(exc: BaseException) -> bool:
 def _locked(exc: OSError) -> Notice:
     log.warning("locked path: %r", exc)
     path, other = exc.filename, exc.filename2
+    refused = other or path
+    if refused and getattr(exc, "winerror", None) not in _HELD_WINERRORS:
+        if os.path.isfile(refused) and not os.access(refused, os.W_OK):
+            return notices.READ_ONLY(path=str(refused))
     if path and other:
         return notices.LOCKED_WHILE_MOVING(path=str(path), target=str(other))
     if path or other:
@@ -483,8 +489,8 @@ def _locked(exc: OSError) -> Notice:
 
 
 def os_error_said(exc: Exception) -> tuple[str, tuple[Notice, ...]]:
-    """What to show a user for a failed file operation, and the notices inside it. A locked path
-    is named, with what to do about it. The original error goes to the log."""
+    """What to show a user for a failed file operation, and the notices inside it. A locked or
+    read-only path is named, with what to do about it. The original error goes to the log."""
     if isinstance(exc, OSError) and is_locked(exc):
         said = _locked(exc)
         return said.message, (said,)

@@ -19,8 +19,10 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
     "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
+    "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
+    "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",

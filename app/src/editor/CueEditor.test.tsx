@@ -75,6 +75,7 @@ describe("a failed save shows its reason on the cue after the person has typed",
   it.each([
     ["download.lockedMoving", { path: "C:\\p\\a.tmp", target: "C:\\p\\subs.zh-TW.json" }, "C:\\p\\a.tmp（要移到 C:\\p\\subs.zh-TW.json）正被其他程式鎖定。"],
     ["download.lockedUnknown", {}, "執行檔或模型的某個檔案或資料夾正被其他程式鎖定。"],
+    ["download.readOnly", { path: "C:\\p\\subs.zh-TW.json" }, "C:\\p\\subs.zh-TW.json 是唯讀檔案。"],
   ])("409 %s blames no job either", async (code, params, said) => {
     await typeAndSave(() => reply(409, { detail: { message: "locked" }, notices: [{ code, params, message: "locked" }] }));
     expect((await screen.findByTestId("edit-error")).textContent?.startsWith(said)).toBe(true);
