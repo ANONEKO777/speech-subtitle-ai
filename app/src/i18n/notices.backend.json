@@ -352,13 +352,6 @@
       "path": "text"
     }
   },
-  "engine.nonAsciiPath": {
-    "english": "{engine} cannot open a path with non-ASCII characters: {path}",
-    "params": {
-      "engine": "text",
-      "path": "text"
-    }
-  },
   "engine.outputMissing": {
     "english": "engine output {file} was not written: {error}",
     "params": {
@@ -398,6 +391,13 @@
     "params": {
       "engine": "text",
       "seconds": "text"
+    }
+  },
+  "engine.unopenablePath": {
+    "english": "{engine} cannot open this file; rename it and its folders using only English letters, digits and spaces: {path}",
+    "params": {
+      "engine": "text",
+      "path": "text"
     }
   },
   "fonts.missingGlyphs": {

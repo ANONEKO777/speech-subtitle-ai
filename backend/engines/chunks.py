@@ -18,9 +18,9 @@ from backend.engines.base import (
     EngineCancelled,
     EngineError,
     ProgressCb,
-    ascii_temp_dir,
     segment_of,
 )
+from backend.engines.paths import ascii_temp_dir
 
 SENTENCE_PAUSE_GAP_MS = 150
 _SENTENCE_END = ".?!…"

@@ -569,7 +569,7 @@ def _engine_failures(found: dict[str, Entry]) -> None:
         "programMissing": whispercpp.WhisperCppEngine(gone, here),
         "modelMissing": whispercpp.WhisperCppEngine(Path("whisper"), gone),
         "alignerMissing": crispasr.CrispAsrEngine(Path("crisp"), here, gone),
-        "nonAsciiPath": crispasr.CrispAsrEngine(
+        "unopenablePath": crispasr.CrispAsrEngine(
             Path("crisp"), Path("mod\u00e8le.bin"), Path("aligner.bin")
         ),
     }

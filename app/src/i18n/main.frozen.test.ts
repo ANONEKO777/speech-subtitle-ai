@@ -46,6 +46,12 @@ const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
 );
 
+/** F4 replaced a refusal that most of its causes no longer reach with one that says what to do. */
+const CHANGED_BY_F4: Readonly<Record<string, string>> = {
+  "notice.engine.nonAsciiPath": "F4: removed, a data folder in any script now works",
+  "notice.engine.unopenablePath": "F4: a file of the person's own whose name cannot be given to an engine",
+};
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "notice.service.diskFull": "F5: a full disk is answered inside CORS and said",
@@ -70,6 +76,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...CHANGED_BY_F4,
     "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
@@ -87,6 +94,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F5,
+    ...CHANGED_BY_F4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
