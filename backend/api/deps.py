@@ -77,8 +77,8 @@ async def noticed_http_error(request: Request, exc: Exception) -> Response:
 
 
 def locked_path_response(_: Request, exc: Exception) -> JSONResponse:
-    """The one mapping for a file another program holds: a readable 409 naming the path. Any
-    route that touches files gets it. Other OS errors stay a server error."""
+    """The one mapping for a file that is read-only or that another program holds: a readable 409
+    naming the path. Any route that touches files gets it. Other OS errors stay a server error."""
     if not (isinstance(exc, OSError) and is_locked(exc)):
         raise exc
     text, found = os_error_said(exc)
