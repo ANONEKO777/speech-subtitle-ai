@@ -27,6 +27,7 @@ from backend.core.artifacts import parse_chunks, parse_words, render_chunks, ren
 from backend.core.ja_terms import SOURCE_FIXES
 from backend.core.languages import DEFAULT_CODE, ENGLISH, Language
 from backend.core.languages import get as get_language
+from backend.core.line_breaks import SCREEN_RULES, to_screens
 from backend.core.model import (
     DEFAULT_SOURCE,
     Cue,
@@ -41,7 +42,6 @@ from backend.core.notices import noticed
 from backend.core.segmenter import CueRules, to_cues, to_mixed_cues
 from backend.core.source_langs import SourceLanguage, get_source
 from backend.core.subtitle_io import (
-    SCREEN_RULES,
     parse_project,
     parse_subs,
     read_text_file,
@@ -50,7 +50,6 @@ from backend.core.subtitle_io import (
     render_srt,
     render_subs,
     render_vtt,
-    to_screens,
     write_text_file,
 )
 from backend.core.translate import BATCH_SIZE, DEFAULT_GLOSSARY, GlossaryEntry

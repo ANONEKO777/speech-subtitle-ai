@@ -92,6 +92,14 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
     body: "text-overflow: ellipsis;",
     reason: "P68: an experimental Chinese target in an English window needs up to 217 px in the 190 px side panel picker; a name that fits draws as before",
   },
+  ".modal select.lang-select": {
+    body: "max-width: 240px; text-overflow: ellipsis;",
+    reason: "F8: a source that cannot be chosen says why in its option, which made each source select of the add dialog up to 643 px and the file names 0 px in English and Japanese; no choosable name is cut",
+  },
+  ".subtitle p[data-screens]": {
+    body: "font-size: min(1em, calc((100cqw - 2 * var(--space-5)) / 25));",
+    reason: "F8: in a 960 by 600 window a long Russian screen wrapped and the box scrolled over the source line; only the cues that have screens carry the attribute",
+  },
   ".target-choice-list": {
     body: "overflow-y: auto;",
     reason: "J9: thirteen languages ran off a 960 by 600 window; a list that fits draws as before",

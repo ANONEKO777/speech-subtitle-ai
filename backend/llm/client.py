@@ -32,14 +32,21 @@ class Message(TypedDict):
 
 
 class LlmError(Exception):
-    """The LLM endpoint could not give an answer. `retryable` says if asking again can help."""
+    """The LLM endpoint could not give an answer. `retryable` says if asking again can help.
+    `status` is the HTTP status the server refused with, when it did."""
 
     def __init__(
-        self, message: str, *, retryable: bool = False, retry_after_s: float | None = None
+        self,
+        message: str,
+        *,
+        retryable: bool = False,
+        retry_after_s: float | None = None,
+        status: int | None = None,
     ) -> None:
         super().__init__(message)
         self.retryable = retryable
         self.retry_after_s = retry_after_s
+        self.status = status
 
 
 def sendable(key: str) -> bool:
@@ -232,6 +239,7 @@ def _fail(
     *,
     retryable: bool = False,
     retry_after_s: float | None = None,
+    http_status: int | None = None,
     **params: str,
 ) -> LlmError:
     """The error that says `sentence`. The window gets the parameters beside the text, so the key
@@ -239,7 +247,9 @@ def _fail(
     said = sentence(**{name: _redact(config, value) for name, value in params.items()})
 
     def error(message: str) -> LlmError:
-        return LlmError(message, retryable=retryable, retry_after_s=retry_after_s)
+        return LlmError(
+            message, retryable=retryable, retry_after_s=retry_after_s, status=http_status
+        )
 
     return noticed(error, said)
 
@@ -258,6 +268,7 @@ def _http_error(exc: urllib.error.HTTPError, config: LlmConfig) -> LlmError:
         notices.LLM_HTTP,
         retryable=exc.code in _RETRYABLE_STATUS,
         retry_after_s=_retry_after(exc.headers),
+        http_status=exc.code,
         url=config.chat_url,
         status=f"{exc.code} {exc.reason}",
         detail=detail,

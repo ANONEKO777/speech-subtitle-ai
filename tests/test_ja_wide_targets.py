@@ -10,9 +10,10 @@ from __future__ import annotations
 import json
 import random
 import re
+import time
 import unicodedata
 from collections.abc import Callable, Sequence
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
 
@@ -24,10 +25,11 @@ from test_pipeline import Fakes
 from test_queue import QueueRig
 from test_summarize import good_map, good_reduce
 
-from backend.core import fonts, pipeline, render, translate
+from backend.core import fonts, line_breaks, pipeline, render, translate
 from backend.core.ja_routes import ROUTES
 from backend.core.languages import LANGUAGES, Wrap
 from backend.core.languages import get as get_language
+from backend.core.line_breaks import ASS_ZH_LINE_COLUMNS, MIN_SCREEN_MS, to_screens, wrap_line
 from backend.core.model import Cue, Segment
 from backend.core.notices import notices_of
 from backend.core.pipeline import Settings, run, save_edited_cues
@@ -36,19 +38,17 @@ from backend.core.render import BurnBook, BurnJob, SubtitleLook, _ass_file
 from backend.core.segmenter import merge_words
 from backend.core.source_langs import ENGLISH_SOURCE, JAPANESE_SOURCE, MIXED_SOURCE
 from backend.core.subtitle_io import (
-    ASS_ZH_LINE_COLUMNS,
-    MIN_SCREEN_MS,
     parse_srt,
     parse_subs,
     parse_vtt,
     read_text_file,
+    render_api_subs,
     render_ass,
     render_burn_ass,
     render_srt,
-    to_screens,
-    wrap_line,
 )
 from backend.core.target_routes import OnFailure, Screen
+from backend.core.thai_words import word_ends
 from backend.core.translate import Batch, Failure, Unit, build_request, parse_reply
 from backend.llm.ask import ReplyError
 from backend.llm.client import Message
@@ -264,6 +264,15 @@ class TestChecks:
 
 
 FR = Screen(42)
+
+
+def no_dictionary(_text: str) -> None:
+    """`word_ends` on a computer with no Thai dictionary."""
+
+
+THAI_RUN = (
+    "วันนี้อากาศดีมากเราจึงออกไปเดินเล่นในสวนสาธารณะใกล้บ้านแล้วแวะซื้อผลไม้จากร้านเล็กๆริมถนนก่อนกลับมาทำอาหารเย็น"
+)
 LONG = (
     "Le mois dernier, nous avons refait toute la chaîne de livraison de notre jeu. "
     "Les artistes envoient leurs fichiers, le serveur les vérifie, puis il prévient l'équipe "
@@ -326,6 +335,53 @@ class TestScreens:
         (cue,) = shown(LONG, ms=1500)
         assert len(cue.zh.split("\n")) > 2 and (cue.start_ms, cue.end_ms) == (1000, 2500)
 
+    @pytest.mark.parametrize("ms", [2200, 3900])
+    def test_a_cue_too_short_for_two_lines_a_screen_is_still_cut(self, ms: int) -> None:
+        text = " ".join([LONG, "Personne ne doit rester tard le soir pour attendre la fin."])
+        (whole,) = shown(text, ms=1500)
+        lines = len(whole.zh.split("\n"))
+        screens = shown(text, ms=ms)
+        assert len(screens) == ms // MIN_SCREEN_MS
+        most = -(-lines // len(screens))
+        assert most > 2
+        for cue in screens:
+            assert len(cue.zh.split("\n")) <= most, cue.zh
+            assert all(width(line) <= 42 for line in cue.zh.split("\n"))
+            assert cue.end_ms - cue.start_ms >= MIN_SCREEN_MS
+        assert " ".join(c.zh for c in screens).split() == text.split()
+
+    @pytest.mark.parametrize("letters", [37, 110])
+    @pytest.mark.parametrize("ms", [1500, 12000])
+    def test_a_word_wider_than_a_line_takes_a_line_and_the_rest_is_cut(
+        self, letters: int, ms: int
+    ) -> None:
+        word = "https://example.org/" + "a" * letters
+        text = f"Ouvrez {word} puis {LONG}"
+        screens = shown(text, ms=ms)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert word in lines
+        assert all(width(line) <= 42 for line in lines if line != word)
+        assert " ".join(lines).split() == text.split()
+        if ms == 12000:
+            assert all(len(cue.zh.split("\n")) <= 2 for cue in screens)
+        else:
+            assert len(screens) == 1
+
+    @pytest.mark.parametrize("wrap", [Wrap.SPACES, Wrap.THAI])
+    def test_the_window_gets_the_screens_of_the_files_when_time_is_short(self, wrap: Wrap) -> None:
+        text = " ".join([LONG, "Ouvrez https://example.org/" + "a" * 60 + " maintenant."])
+        cue = Cue(1, 1000, 3200, "原文", text, "ja")
+        (entry,) = json.loads(render_api_subs([cue], wrap, FR))["cues"]
+        files = to_screens([cue], wrap, FR)
+        assert len(files) == 2
+        assert [(s["start_ms"], s["end_ms"]) for s in entry["screens"]] == [
+            (c.start_ms, c.end_ms) for c in files
+        ]
+        for screen, filed in zip(entry["screens"], files, strict=True):
+            assert "".join(screen["zh"].split()) == "".join(filed.zh.split())
+        ass = render_ass(files, wrap, FR)
+        assert ass.count("Dialogue:") == 2 and "\\N{\\q0}" not in ass
+
     def test_no_screen_is_up_for_less_than_the_shortest_time(self) -> None:
         for ms in (2000, 3000, 3300, 7000):
             for cue in shown(LONG, ms=ms):
@@ -339,9 +395,39 @@ class TestScreens:
         )
         assert [(c.id, c.zh) for c in cues] == [(1, ""), (2, "Oui.")]
 
-    def test_a_translation_already_in_lines_is_broken_again_to_the_width(self) -> None:
-        (cue,) = shown("Oui,\nbien sûr.")
-        assert cue.zh == "Oui, bien sûr."
+    def test_two_lines_a_person_broke_stay_as_they_broke_them(self) -> None:
+        (cue,) = shown("- Les fichiers sont prêts ?\n- Pas encore.")
+        assert cue.zh == "- Les fichiers sont prêts ?\n- Pas encore."
+
+    def test_more_lines_than_a_screen_holds_are_shown_two_at_a_time(self) -> None:
+        screens = shown("Le premier\nLe deuxième\nLe troisième\nLe quatrième", ms=4000)
+        assert [c.zh for c in screens] == ["Le premier\nLe deuxième", "Le troisième\nLe quatrième"]
+
+    def test_a_long_line_a_person_broke_is_wrapped_and_its_end_stays_a_line_end(self) -> None:
+        text = f"{LONG}\nMerci.\nÀ demain."
+        screens = shown(text)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert lines[-2:] == ["Merci.", "À demain."]
+        assert " ".join(lines[:-2]) == LONG
+        assert all(len(c.zh.split("\n")) <= 2 and c.end_ms - c.start_ms >= 1000 for c in screens)
+        assert all(width(line) <= 42 for line in lines)
+
+    def test_a_cue_with_no_time_for_screens_keeps_the_lines_a_person_made(self) -> None:
+        (cue,) = shown("Un\nDeux\nTrois", ms=1500)
+        assert cue.zh == "Un\nDeux\nTrois"
+
+    def test_two_full_lines_a_person_made_are_one_screen(self) -> None:
+        text = "a" * 20 + " " + "b" * 21 + "\n" + "c" * 20 + " " + "d" * 21
+        (cue,) = shown(text)
+        assert cue.zh == text
+
+    @pytest.mark.parametrize("wrap", [Wrap.SPACES, Wrap.THAI])
+    def test_the_window_gets_the_lines_a_person_made(self, wrap: Wrap) -> None:
+        cue = Cue(1, 0, 6000, "原文", "Un (1)\nDeux\\\nTrois", "ja")
+        (entry,) = json.loads(render_api_subs([cue], wrap, FR))["cues"]
+        screens = [s["zh"] for s in entry["screens"]]
+        assert screens == [c.zh for c in to_screens([cue], wrap, FR)] and len(screens) == 2
+        assert "\n".join(screens).split("\n") == ["Un (1)", "Deux\\", "Trois"]
 
     def test_a_word_wider_than_a_line_is_kept_whole(self) -> None:
         word = "x" * 120
@@ -353,6 +439,59 @@ class TestScreens:
         assert len(screens) >= 2
         for cue in screens[:-1]:
             assert cue.zh.endswith(("หมด", "งาน")), cue.zh
+
+    @pytest.mark.parametrize("ms", [3500, 7000, 20000])
+    def test_no_thai_line_or_screen_splits_a_word(self, ms: int) -> None:
+        screens = shown(THAI_RUN, ms=ms, wrap=Wrap.THAI)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert "".join(lines) == THAI_RUN
+        ends = word_ends(THAI_RUN)
+        if ends is None:
+            pytest.skip("this computer has no Thai dictionary")
+        assert set(accumulate(map(len, lines))) <= ends
+
+    @pytest.mark.parametrize("dictionary", [True, False])
+    @pytest.mark.parametrize("ms", [1500, 4000, 12000])
+    def test_no_thai_line_or_screen_starts_with_a_mark_of_the_word_before(
+        self, monkeypatch: pytest.MonkeyPatch, dictionary: bool, ms: int
+    ) -> None:
+        if not dictionary:
+            monkeypatch.setattr(line_breaks, "word_ends", no_dictionary)
+        for lead in range(1, 30):
+            text = "ก" * lead + " " + " ".join(["ดอกไม้ต่าง ๆ ในสวนและบ้านอื่นๆ ผัก ฯลฯ"] * 3)
+            screens = shown(text, ms=ms, wrap=Wrap.THAI)
+            for line in (line for cue in screens for line in cue.zh.split("\n")):
+                assert not line.startswith(("ๆ", "ฯ")), (lead, line)
+            assert "".join(c.zh for c in screens).replace("\n", "").replace(" ", "") == (
+                text.replace(" ", "")
+            )
+
+    def test_the_window_gets_no_space_to_wrap_at_before_a_thai_repeat_mark(self) -> None:
+        text = "ดอกไม้ต่าง ๆ รอบบ้าน และผัก ฯลฯ ในสวน"
+        (entry,) = json.loads(
+            render_api_subs([Cue(1, 0, 4000, "原文", text, "ja")], Wrap.THAI, FR)
+        )["cues"]
+        assert entry["zh"] == text
+        assert [s["zh"] for s in entry["screens"]] == ["ดอกไม้ต่าง ๆ รอบบ้าน และผัก ฯลฯ ในสวน"]
+
+    def test_a_thai_number_is_not_split_at_its_comma(self) -> None:
+        for lead in range(20, 45):
+            text = "ก" * lead + "2,000รายการ"
+            lines = "\n".join(c.zh for c in shown(text, wrap=Wrap.THAI)).split("\n")
+            assert any("2,000" in line for line in lines), lines
+
+    def test_a_thai_stretch_no_dictionary_word_ends_in_still_fits_its_lines(self) -> None:
+        screens = shown("ก" * 150, wrap=Wrap.THAI)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert "".join(lines) == "ก" * 150 and all(width(line) <= 42 for line in lines)
+
+    def test_the_wrapping_english_talks_use_in_thai_has_not_changed(self) -> None:
+        # `wrap_line` also splits words here: it is what an English talk's Thai files always had
+        assert wrap_line(THAI_RUN, Wrap.THAI, 40) == [
+            "วันนี้อากาศดีมากเราจึงออกไปเดินเล่นใน",
+            "สวนสาธารณะใกล้บ้านแล้วแวะซื้อผลไม้จา",
+            "กร้านเล็กๆริมถนนก่อนกลับมาทำอาหารเย็น",
+        ]
 
     @pytest.mark.parametrize("wrap", [Wrap.SPACES, Wrap.THAI])
     def test_any_text_is_kept_whole_and_cut_into_screens_that_fit(self, wrap: Wrap) -> None:
@@ -373,10 +512,11 @@ class TestScreens:
             assert all(
                 a.end_ms == b.start_ms and b.start_ms > a.start_ms for a, b in pairwise(screens)
             )
-            if len(screens) > 1 or len(screens[0].zh.split("\n")) <= 2:
-                for cue in screens:
-                    lines = cue.zh.split("\n")
-                    assert len(lines) <= 2 and all(width(line) <= 42 for line in lines)
+            lines = [cue.zh.split("\n") for cue in screens]
+            assert all(width(line) <= 42 for screen in lines for line in screen)
+            if any(len(screen) > 2 for screen in lines):
+                # only a cue whose time cannot hold enough screens of two lines
+                assert len(screens) == max(1, ms // MIN_SCREEN_MS)
 
 
 class TestAss:
@@ -697,3 +837,13 @@ class TestProject:
         written = read_text_file(folder / "bilingual.en-th.ass")
         for text in (written, served):
             assert "Style: Zh,Leelawadee UI," in text and "Style: En,Arial," in text
+
+
+def test_a_very_long_cue_is_cut_without_delay() -> None:
+    """The window asks for the screens of every cue whenever it reads a project's subtitles. The
+    first search took more than 8 s for this one."""
+    cue = Cue(1, 0, 60_000, "原文", "ดอกไม้" * 200, "ja")
+    began = time.perf_counter()
+    screens = to_screens([cue], Wrap.THAI, Screen(42))
+    assert time.perf_counter() - began < 3.0
+    assert "".join(c.zh for c in screens).replace("\n", "") == cue.zh

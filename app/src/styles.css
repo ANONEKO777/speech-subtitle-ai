@@ -814,6 +814,11 @@ header:has(.queue-chip) {
   font-weight: var(--weight-regular);
 }
 
+/* A cue with screens comes in lines of up to 42 columns, which measure up to 25 em in real translations of the nine languages (Thai the widest, Russian under 23). A narrow window makes the font smaller before such a line wraps and the box scrolls. */
+.subtitle p[data-screens] {
+  font-size: min(1em, calc((100cqw - 2 * var(--space-5)) / 25));
+}
+
 /* side panel: tabs, then the cue list or the summary */
 .side {
   min-width: 0;
@@ -2600,6 +2605,12 @@ header:has(.settings) .field input {
 .modal .lang-select {
   width: auto;
   min-width: 96px;
+}
+
+/* A select is as wide as its longest option, and a source that cannot be chosen says why in its option: without a limit the file names get no width. */
+.modal select.lang-select {
+  max-width: 240px;
+  text-overflow: ellipsis;
 }
 
 .add-empty {
