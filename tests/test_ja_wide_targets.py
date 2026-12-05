@@ -25,10 +25,11 @@ from test_pipeline import Fakes
 from test_queue import QueueRig
 from test_summarize import good_map, good_reduce
 
-from backend.core import fonts, pipeline, render, subtitle_io, translate
+from backend.core import fonts, line_breaks, pipeline, render, translate
 from backend.core.ja_routes import ROUTES
 from backend.core.languages import LANGUAGES, Wrap
 from backend.core.languages import get as get_language
+from backend.core.line_breaks import ASS_ZH_LINE_COLUMNS, MIN_SCREEN_MS, to_screens, wrap_line
 from backend.core.model import Cue, Segment
 from backend.core.notices import notices_of
 from backend.core.pipeline import Settings, run, save_edited_cues
@@ -37,8 +38,6 @@ from backend.core.render import BurnBook, BurnJob, SubtitleLook, _ass_file
 from backend.core.segmenter import merge_words
 from backend.core.source_langs import ENGLISH_SOURCE, JAPANESE_SOURCE, MIXED_SOURCE
 from backend.core.subtitle_io import (
-    ASS_ZH_LINE_COLUMNS,
-    MIN_SCREEN_MS,
     parse_srt,
     parse_subs,
     parse_vtt,
@@ -47,8 +46,6 @@ from backend.core.subtitle_io import (
     render_ass,
     render_burn_ass,
     render_srt,
-    to_screens,
-    wrap_line,
 )
 from backend.core.target_routes import OnFailure, Screen
 from backend.core.thai_words import word_ends
@@ -459,7 +456,7 @@ class TestScreens:
         self, monkeypatch: pytest.MonkeyPatch, dictionary: bool, ms: int
     ) -> None:
         if not dictionary:
-            monkeypatch.setattr(subtitle_io, "word_ends", no_dictionary)
+            monkeypatch.setattr(line_breaks, "word_ends", no_dictionary)
         for lead in range(1, 30):
             text = "ก" * lead + " " + " ".join(["ดอกไม้ต่าง ๆ ในสวนและบ้านอื่นๆ ผัก ฯลฯ"] * 3)
             screens = shown(text, ms=ms, wrap=Wrap.THAI)
