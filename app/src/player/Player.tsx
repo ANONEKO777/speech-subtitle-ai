@@ -2,7 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openFolder, pickFolder } from "../api/backend";
 import type { Backend, CueFailures, LanguageInfo } from "../api/client";
-import { MIXED, type SourceLang } from "../api/sourceLang";
+import { MIXED, type ProjectSource } from "../api/sourceLang";
 import type { Target } from "../api/targets";
 import { type Look, type Playback, takeStill } from "../api/library";
 import { type Loaded, useCueEditing } from "../editor/useCueEditing";
@@ -31,7 +31,7 @@ interface Props {
   readonly projectId: string;
   readonly videoPath: string;
   /** The language spoken in the video. */
-  readonly sourceLang: SourceLang;
+  readonly source: ProjectSource;
   readonly settings: Settings;
   readonly onSettings: (patch: Partial<Settings>) => void;
   readonly languages: readonly LanguageInfo[];
@@ -82,7 +82,7 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
 
 export function Player(props: Props) {
   const { t: translate, locale } = useT();
-  const { backend, projectId, videoPath, sourceLang, settings, onSettings, languages, lang, onLang, loaded, notice, playback } = props;
+  const { backend, projectId, videoPath, source, settings, onSettings, languages, lang, onLang, loaded, notice, playback } = props;
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [unplayable, setUnplayable] = useState(false);
@@ -417,7 +417,7 @@ export function Player(props: Props) {
         editing={editing}
         active={active}
         mode={settings.mode}
-        marks={sourceLang === MIXED}
+        marks={source.lang === MIXED}
         languages={languages}
         lang={lang}
         onLang={onLang}
@@ -428,7 +428,7 @@ export function Player(props: Props) {
         failed={failed}
         summary={summary?.text}
         summaryDegraded={summary?.degraded ?? false}
-        exports={exportItems(videoPath, lang, label, sourceLang)}
+        exports={exportItems(videoPath, lang, label, source.lang)}
         actions={[
           { id: "burn-full", label: translate("player.burn.full"), run: () => startBurn(false), disabled: burn.view?.state === "running" },
           { id: "burn-clip", label: translate("player.burn.clip", { seconds: CLIP_S }), run: () => startBurn(true), disabled: burn.view?.state === "running" },

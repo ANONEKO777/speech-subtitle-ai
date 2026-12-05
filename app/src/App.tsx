@@ -2,7 +2,7 @@ import { Captions, Film, Home, Layers, ListPlus, LoaderCircle, Settings, Triangl
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDetection, preselect } from "./api/detect";
 import { planImport } from "./api/importPlan";
-import { DEFAULT_SOURCE, type SourceLang, sourceLabel, usableSource } from "./api/sourceLang";
+import { DEFAULT_SOURCE, type ProjectSource, type SourceLang, sourceLabel, usableSource } from "./api/sourceLang";
 import { isExperimentalTarget, targetFor, targetLanguage, targetsOf } from "./api/targets";
 import { type BackendStatus, allowVideo, watchBackend } from "./api/backend";
 import {
@@ -81,6 +81,8 @@ type Screen =
       readonly videoPath: string;
       readonly projectId: string;
       readonly jobId: string;
+      /** How the run takes the speech. */
+      readonly source: ProjectSource;
       /** The language the run translates into, or null for the one the project already had. */
       readonly target: string | null;
       /** The project already has its speech steps, so the run only translates again. */
@@ -90,7 +92,7 @@ type Screen =
       readonly kind: "playing";
       readonly videoPath: string;
       readonly projectId: string;
-      readonly sourceLang: SourceLang;
+      readonly source: ProjectSource;
       /** The languages the project has a finished translation for. */
       readonly languages: readonly LanguageInfo[];
       readonly lang: string;
@@ -172,6 +174,7 @@ export function App() {
   const preselectedFor = useRef("");
   const [languageSet, setLanguageSet] = useState<LanguageSet>({ defaultCode: "zh-TW", languages: [], unavailable: {}, targets: {} });
   const target = targetFor(languageSet, sourceLang, wantedTarget);
+  const picked: ProjectSource = { lang: sourceLang, keepScript: false };
   const [adding, setAdding] = useState<readonly AddEntry[] | null>(null);
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
@@ -239,7 +242,7 @@ export function App() {
         kind: "playing",
         videoPath,
         projectId,
-        sourceLang: project.sourceLang,
+        source: project.source,
         languages,
         lang,
         failedCues: project.failedCues,
@@ -266,7 +269,7 @@ export function App() {
   );
 
   const startImport = useCallback(
-    async (videoPath: string, prefer: string | null = null, chosen: SourceLang | null = null, wanted: string | null = null) => {
+    async (videoPath: string, prefer: string | null = null, chosen: ProjectSource | null = null, wanted: string | null = null) => {
       if (!backend) return;
       pickedByHand.current = false;
       try {
@@ -274,13 +277,13 @@ export function App() {
         const project = await createProject(backend, videoPath);
         const plan = planImport(project, chosen, wanted, languageSet);
         if (plan.kind === "play") {
-          const differs = chosen !== null && chosen !== project.sourceLang;
-          const notice = differs ? t("app.playedDirectly", { source: sourceLabel(project.sourceLang, t) }) : null;
+          const differs = chosen !== null && chosen.lang !== project.source.lang;
+          const notice = differs ? t("app.playedDirectly", { source: sourceLabel(project.source.lang, t) }) : null;
           await show(backend, videoPath, project.id, notice, prefer ?? plan.prefer);
           return;
         }
         const jobId = project.activeJob ?? (await startJob(backend, project.id, plan.source, plan.target, t));
-        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, target: plan.target, addsTarget: plan.addsTarget });
+        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, source: plan.source, target: plan.target, addsTarget: plan.addsTarget });
       } catch (e) {
         setScreen(failedImport(e));
       }
@@ -292,8 +295,8 @@ export function App() {
     async (code: string) => {
       if (!backend || screen.kind !== "playing") return;
       try {
-        const jobId = await startJob(backend, screen.projectId, screen.sourceLang, code, t);
-        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, target: code, addsTarget: true });
+        const jobId = await startJob(backend, screen.projectId, screen.source, code, t);
+        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, source: screen.source, target: code, addsTarget: true });
       } catch (e) {
         setScreen({ ...screen, notice: t("app.addTargetFailed", { reason: word(said(e), locale) }) });
       }
@@ -340,7 +343,7 @@ export function App() {
     backend !== null,
     (paths) => {
       const [first] = paths;
-      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, sourceLang, target);
+      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, picked, target);
       else if (paths.length > 0) setAdding(rowsFor(paths, [target], sourceLang));
     },
     setDropping,
@@ -377,10 +380,10 @@ export function App() {
       ? t("app.addTargetBlocked")
       : null;
   const experimental = new Set(
-    playingScreen?.languages.filter((l) => isExperimentalTarget(languageSet, playingScreen.sourceLang, l.code)).map((l) => l.code),
+    playingScreen?.languages.filter((l) => isExperimentalTarget(languageSet, playingScreen.source.lang, l.code)).map((l) => l.code),
   );
   const addable = playingScreen
-    ? targetsOf(languageSet, playingScreen.sourceLang).filter((t) => !playingScreen.languages.some((l) => l.code === t.code))
+    ? targetsOf(languageSet, playingScreen.source.lang).filter((t) => !playingScreen.languages.some((l) => l.code === t.code))
     : [];
   const total = overall(batch.items);
   const badge = batch.items.length > 0 ? `${total.finished}/${total.total}` : null;
@@ -510,7 +513,7 @@ export function App() {
             target={target}
             onTarget={setWantedTarget}
             withPicker={screen.kind !== "playing"}
-            onImport={(p) => void startImport(p, null, sourceLang, target)}
+            onImport={(p) => void startImport(p, null, picked, target)}
             onPath={setTypedPath}
           />
           {screen.kind === "playing" && (
@@ -576,7 +579,7 @@ export function App() {
           <Importing
             backend={backend}
             screen={importing}
-            targetLabel={languageName(locale, targetLanguage(languageSet, sourceLang, importing.target ?? languageSet.defaultCode))}
+            targetLabel={languageName(locale, targetLanguage(languageSet, importing.source.lang, importing.target ?? languageSet.defaultCode))}
             onDone={finishImport}
             onStop={stopImport}
           />
@@ -586,7 +589,7 @@ export function App() {
             backend={backend}
             projectId={screen.projectId}
             videoPath={screen.videoPath}
-            sourceLang={screen.sourceLang}
+            source={screen.source}
             settings={settings}
             languages={screen.languages}
             lang={screen.lang}

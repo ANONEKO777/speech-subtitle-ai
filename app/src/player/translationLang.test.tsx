@@ -77,7 +77,7 @@ function player(shown: readonly Cue[] = cues) {
     backend: { port: 1, token: "t" },
     projectId: "p",
     videoPath: "C:/invented/talk.mp4",
-    sourceLang: "ja",
+    source: { lang: "ja", keepScript: false },
     settings: DEFAULTS,
     onSettings: () => undefined,
     languages: [{ code: "zh-CN", name: "Chinese (Simplified)", nativeName: "简体中文", quality: "stable" }],

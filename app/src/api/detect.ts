@@ -1,6 +1,6 @@
 import { type Translate, tZhTW } from "../i18n";
 import { type Backend, asRecord, base } from "./client";
-import { MIXED, type SourceLang, type Unavailable, parseSourceLang, sourceLabel } from "./sourceLang";
+import { MIXED, type SourceLang, type Unavailable, offered, sourceLabel } from "./sourceLang";
 
 /** What the backend guessed about the language of a video from a few short pieces of its audio. */
 export interface Detection {
@@ -32,10 +32,9 @@ export function parseDetection(body: unknown): Detection | null {
   const o = asRecord(body);
   if (o === null || typeof o["confidence"] !== "number") return null;
   const shares = asRecord(o["shares"]);
-  const code = (value: unknown): SourceLang | null => (value === null || value === undefined ? null : parseSourceLang(value));
   return {
-    detected: code(o["detected"]),
-    suggested: code(o["suggested"]),
+    detected: offered(o["detected"]),
+    suggested: offered(o["suggested"]),
     mixedUnavailable: typeof o["mixed_unavailable"] === "string" ? o["mixed_unavailable"] : null,
     confidence: o["confidence"],
     sure: o["sure"] === true,

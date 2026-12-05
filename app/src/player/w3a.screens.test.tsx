@@ -107,7 +107,7 @@ const playerProps = (over: Partial<PlayerProps> = {}): PlayerProps => ({
   backend,
   projectId: "p1",
   videoPath: "C:/invented/a-very-long-video-name-that-goes-on-and-on-for-a-while-talk.mkv",
-  sourceLang: "ja",
+  source: { lang: "ja", keepScript: false },
   settings: DEFAULTS,
   onSettings: () => undefined,
   languages,

@@ -6,6 +6,15 @@ export type SourceLang = "en" | "ja" | "ja+en";
 export const DEFAULT_SOURCE: SourceLang = "en";
 export const MIXED: SourceLang = "ja+en";
 
+/** How a project's speech was taken, as the backend stores it. `lang` may be a code this window cannot offer: it is shown as is and sent back unchanged. */
+export interface ProjectSource {
+  readonly lang: string;
+  /** Chinese only: the characters stay as speech recognition wrote them, not converted to Traditional. */
+  readonly keepScript: boolean;
+}
+
+export const ENGLISH_SOURCE: ProjectSource = { lang: DEFAULT_SOURCE, keepScript: false };
+
 export const SOURCE_LANGS: ReadonlyArray<{ readonly code: SourceLang; readonly label: PlainKey; readonly tag: PlainKey }> = [
   { code: "en", label: "source.label.en", tag: "source.tag.en" },
   { code: "ja", label: "source.label.ja", tag: "source.tag.ja" },
@@ -20,8 +29,14 @@ export const sourceNote = (code: SourceLang, t: Translate): string | undefined =
   return key === undefined ? undefined : t(key);
 };
 
-export const parseSourceLang = (value: unknown): SourceLang =>
-  SOURCE_LANGS.find((l) => l.code === value)?.code ?? DEFAULT_SOURCE;
+/** The picker's language for a code, or null for one this window cannot offer. */
+export const offered = (code: unknown): SourceLang | null => SOURCE_LANGS.find((l) => l.code === code)?.code ?? null;
+
+/** The value of a `<select>` of video languages. Never use it on a code a project holds: `parseSourceCode` keeps that. */
+export const parseSourceLang = (value: unknown): SourceLang => offered(value) ?? DEFAULT_SOURCE;
+
+/** The code a project or a batch item names. An absent one is English, the only source older projects had. */
+export const parseSourceCode = (value: unknown): string => (typeof value === "string" && value !== "" ? value : DEFAULT_SOURCE);
 
 export const sourceLabel = (code: string, t: Translate = tZhTW): string => {
   if (code === "zh") return t("source.label.zh");

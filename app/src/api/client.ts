@@ -1,7 +1,7 @@
 import { type Translate, tZhTW } from "../i18n";
 import type { Cue, ScreenText } from "../player/cues";
-import { DEFAULT_SOURCE, type SourceLang, type Unavailable, parseSourceLang, parseUnavailable } from "./sourceLang";
-import { type SourceTargets, parseSourceTargets } from "./targets";
+import { DEFAULT_SOURCE, ENGLISH_SOURCE, type ProjectSource, type Unavailable, parseSourceCode, parseUnavailable } from "./sourceLang";
+import { type DefaultTargets, type SourceTargets, parseDefaultTargets, parseSourceTargets } from "./targets";
 import { type Notice, parseNotices } from "../i18n/said";
 
 export interface Backend {
@@ -17,8 +17,8 @@ export interface ProjectView {
   readonly activeLang: string;
   /** Codes of the languages whose translation is finished, the active one first. */
   readonly translatedLangs: readonly string[];
-  /** The language spoken in the video. */
-  readonly sourceLang: SourceLang;
+  /** How the speech of the video was taken. */
+  readonly source: ProjectSource;
   /** The cues of each language's translation that the translator could not do, for the languages that have any. */
   readonly failedCues: Readonly<Record<string, CueFailures>>;
 }
@@ -113,7 +113,7 @@ function projectView(body: unknown): ProjectView {
     activeJob: typeof job === "string" ? job : null,
     activeLang: active,
     translatedLangs,
-    sourceLang: parseSourceLang(o["source_lang"]),
+    source: { lang: parseSourceCode(o["source_lang"]), keepScript: o["keep_script"] === true },
     failedCues: parseFailedCues(o["failed_cues"]),
   };
 }
@@ -150,6 +150,8 @@ export interface LanguageSet {
   readonly unavailable: Unavailable;
   /** What each video language can be translated into, as the backend lists it. */
   readonly targets: SourceTargets;
+  /** The subtitle language the backend gives each video language when none is wanted. */
+  readonly defaultTargets?: DefaultTargets;
 }
 
 export async function fetchLanguageSet(b: Backend, t: Translate = tZhTW): Promise<LanguageSet> {
@@ -167,6 +169,7 @@ export async function fetchLanguageSet(b: Backend, t: Translate = tZhTW): Promis
     languages,
     unavailable: parseUnavailable(body?.["sources"], t),
     targets: parseSourceTargets(body?.["sources"]),
+    defaultTargets: parseDefaultTargets(body?.["sources"]),
   };
 }
 
@@ -186,14 +189,18 @@ export async function createProject(b: Backend, videoPath: string): Promise<Proj
 export async function startJob(
   b: Backend,
   projectId: string,
-  sourceLang: SourceLang = DEFAULT_SOURCE,
+  source: ProjectSource = ENGLISH_SOURCE,
   targetLang: string | null = null,
   t: Translate = tZhTW,
 ): Promise<string> {
-  const request = { source_lang: sourceLang, ...(targetLang === null ? {} : { target_lang: targetLang }) };
+  const request = {
+    source_lang: source.lang,
+    ...(source.keepScript ? { keep_script: true } : {}),
+    ...(targetLang === null ? {} : { target_lang: targetLang }),
+  };
   const body = asRecord(
     await call(b, `/api/projects/${projectId}/jobs`, { method: "POST", body: JSON.stringify(request) }).catch((e: unknown) => {
-      if (e instanceof ApiError && e.status === 409) throw new ApiError(409, t("errors.jobRunning"));
+      if (e instanceof ApiError && e.status === 409 && e.notices.length === 0) throw new ApiError(409, t("errors.jobRunning"));
       throw e;
     }),
   );
