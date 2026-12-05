@@ -342,9 +342,10 @@ export function App() {
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
-  /* settings can delete, download or switch the profile, and the wizard downloads: ask again on the way back home */
+  /* settings can delete, download or switch the profile, and the wizard downloads: ask again on the way back home,
+     and when a run starts straight from the settings, because its screen says whether the processor does the work */
   useEffect(() => {
-    if (screenKind === "idle" && firstRun === "done") refreshSetup();
+    if ((screenKind === "idle" || screenKind === "importing") && firstRun === "done") refreshSetup();
   }, [screenKind, firstRun, refreshSetup]);
   const incomplete = setup !== null && setup.missing.length > 0 ? setup : null;
   const complete = setup !== null && setup.missing.length === 0;
