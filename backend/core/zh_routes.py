@@ -175,14 +175,25 @@ def _english_problem(text: str) -> str | None:
     return None
 
 
-def _in_japanese_set(char: str) -> bool:
-    if char in _JOYO_BEYOND_SHIFT_JIS:
-        return True
+def _in_charset(charset: str, char: str) -> bool:
     try:
-        char.encode("cp932")
+        char.encode(charset)
     except UnicodeEncodeError:
         return False
     return True
+
+
+def _in_japanese_set(char: str) -> bool:
+    return char in _JOYO_BEYOND_SHIFT_JIS or _in_charset("cp932", char)
+
+
+def _only_japan_writes(char: str) -> bool:
+    """A form of a character that Japan writes and neither Taiwan nor China does (売, 発)."""
+    return (
+        _in_charset("cp932", char)
+        and not _in_charset("cp950", char)
+        and not _in_charset("gb2312", char)
+    )
 
 
 def _japanese_problem(text: str) -> str | None:
@@ -196,11 +207,13 @@ def _japanese_problem(text: str) -> str | None:
 
 def _copied_chinese(translation: str, source: str) -> str | None:
     """A reply of kanji alone to a sentence that has words to translate is the Chinese again, or
-    a word list no subtitle should be."""
+    a word list no subtitle should be, unless it writes a character as only Japan does: a title
+    such as 販売形態、特徴 is Japanese."""
     if (
         _needs_script(source)
         and len(_HAN.findall(translation)) >= _MIN_HAN_TO_REQUIRE
         and not _KANA.search(translation)
+        and not any(map(_only_japan_writes, _HAN.findall(translation)))
     ):
         return "has no kana, so it is still Chinese; write a Japanese sentence"
     return None
