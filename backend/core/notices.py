@@ -918,6 +918,12 @@ MOVE_NESTED = _template("move.nested", "source and target must not contain each 
 MOVE_NO_MODELS = _template(
     "move.noModels", "no installed models were found in {folder}", folder="text"
 )
+MOVE_SAME_DIRECTORY = _template(
+    "move.sameDirectory",
+    "{target} is the same folder as {source} under another name, so nothing was moved",
+    target="text",
+    source="text",
+)
 MOVE_CLASH = _template(
     "move.clash",
     "{target} already holds {models} with other content; nothing was moved",

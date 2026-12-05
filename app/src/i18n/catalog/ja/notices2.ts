@@ -107,6 +107,7 @@ export const notices2 = {
   "notice.switch.noGpu": "このコンピューターには NVIDIA の GPU がありません。「{profile}」には {need} MiB の VRAM が必要です。セルフテストは CPU に切り替えます。",
   "notice.switch.unknownMemory": "このコンピューターのメモリ容量がわかりません。「{profile}」には {need} MiB 必要です。GPU で動かせない場合、セルフテストは CPU に切り替えます。",
   "notice.service.dataInUse": "別のアプリウィンドウかそのバックグラウンドサービスがフォルダー {folder} を使用中です。それを閉じてから、アプリを開き直してください",
+  "notice.move.sameDirectory": "{target} と {source} は別の書き方をした同じフォルダーです。何も移動していません",
   "noticeWord.apple-cpu": "Apple シリコン（プロセッサーのみ）",
   "noticeWord.cancelled": "キャンセル済み",
   "noticeWord.cloud_url": "クラウドサービスの URL",

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -175,3 +177,90 @@ def test_the_saved_key_goes_only_to_the_saved_endpoint(
         assert carried["ok"] is True and other.auth == ["Bearer good-key"]
     finally:
         other.close()
+
+
+def _folder_link(link: Path, target: Path) -> None:
+    """A second name for `target`: a junction on Windows, which needs no right, else a symlink."""
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=False)
+        if done.returncode != 0:
+            pytest.skip("cannot make a junction")
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def _long_prefix(old: Path, tmp_path: Path) -> Path:
+    if sys.platform != "win32":
+        pytest.skip("a Windows spelling")
+    return Path("\\\\?\\" + str(old))
+
+
+def _admin_share(old: Path, tmp_path: Path) -> Path:
+    if sys.platform != "win32":
+        pytest.skip("a Windows spelling")
+    alias = Path(f"\\\\localhost\\{old.drive[0]}$" + str(old)[2:])
+    if not os.path.isdir(alias):
+        pytest.skip("this account cannot open its own administrative share")
+    return alias
+
+
+def _models_linked_back(old: Path, tmp_path: Path) -> Path:
+    target = tmp_path / "looks-new"
+    _folder_link(target / VAD_MODEL, old / VAD_MODEL)
+    return target
+
+
+@pytest.mark.parametrize("another_name", [_long_prefix, _admin_share, _models_linked_back])
+def test_a_move_to_another_name_of_the_same_folder_is_refused_and_deletes_nothing(
+    rig: Rig, tmp_path: Path, another_name: Callable[[Path, Path], Path]
+) -> None:
+    rig.install("models", SILERO_GGML)
+    rig.install("models", VAD_MODEL)
+    old = rig.ctx.storage.models_root
+    before = {p: p.read_bytes() for p in old.rglob("*") if p.is_file()}
+    target = another_name(old, tmp_path)
+
+    reply = rig.client.post("/api/storage/move", json={"target": str(target)})
+    _wait_move(rig)
+
+    assert reply.status_code == 409, reply.text
+    assert reply.json()["notices"][0]["code"] == "move.sameDirectory"
+    assert {p: p.read_bytes() for p in old.rglob("*") if p.is_file()} == before
+    assert rig.ctx.storage.models_root == old
+
+
+def test_a_move_refuses_a_target_file_that_is_only_a_link_to_the_source(
+    rig: Rig, tmp_path: Path
+) -> None:
+    rig.install("models", SILERO_GGML)
+    source = rig.ctx.storage.model_file(rig.registry.models[SILERO_GGML])
+    target = tmp_path / "target"
+    dest = _hold(rig, target, SILERO_GGML)
+    try:
+        dest.symlink_to(source)
+    except OSError:
+        pytest.skip("this account cannot make a symbolic link")
+
+    reply = rig.client.post("/api/storage/move", json={"target": str(target)})
+    _wait_move(rig)
+
+    assert reply.status_code == 409 and source.is_file()
+
+
+def test_a_move_resumes_after_a_crash_left_hard_links_in_the_target(
+    rig: Rig, tmp_path: Path
+) -> None:
+    rig.install("models", SILERO_GGML)
+    source = rig.ctx.storage.model_file(rig.registry.models[SILERO_GGML])
+    target = tmp_path / "target"
+    dest = _hold(rig, target, SILERO_GGML)
+    os.link(source, dest)
+    good = source.read_bytes()
+
+    started = rig.client.post("/api/storage/move", json={"target": str(target)})
+    _wait_move(rig)
+
+    assert started.status_code == 202, started.text
+    assert rig.client.get("/api/storage/move").json()["state"] == "done"
+    assert dest.read_bytes() == good and not source.exists()

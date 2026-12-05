@@ -16,6 +16,10 @@ import pytest
 from backend.core import data_lock
 from backend.core.data_lock import DataFolderLock
 from backend.core.notices import notices_of, to_json
+from backend.manager import registry as registry_module
+from backend.manager import storage_move
+from backend.manager.storage import Storage
+from backend.manager.storage_move import MoveRunner
 
 Entry = dict[str, Any]
 
@@ -51,7 +55,27 @@ def _held_folder(found: dict[str, Entry], tmp: Path) -> None:
         held.release()
 
 
+def _one_folder_two_names(found: dict[str, Entry], tmp: Path) -> None:
+    registry = registry_module.load()
+    model = next(iter(registry.models.values()))
+    old = tmp / "models"
+    (old / model.id).mkdir(parents=True)
+    (old / model.id / model.file).write_bytes(b"x")
+    other = tmp / "other"
+    other.mkdir()
+    runner = MoveRunner(Storage(tmp / "moving"), registry, lambda: False)
+    (other / model.id).mkdir()
+
+    def another_name(_source: Path, _dest: Path) -> bool:
+        return True  # as for a junction or a share of one folder, without making either
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(storage_move, "_same_file_by_another_name", another_name)
+        found["move.sameDirectory"] = _raised(lambda: runner.start(old, other), tmp)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
     _held_folder(found, tmp)
+    _one_folder_two_names(found, tmp)
     return found

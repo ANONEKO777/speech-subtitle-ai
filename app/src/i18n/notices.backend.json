@@ -686,6 +686,13 @@
       "path": "text"
     }
   },
+  "move.sameDirectory": {
+    "english": "{target} is the same folder as {source} under another name, so nothing was moved",
+    "params": {
+      "target": "text",
+      "source": "text"
+    }
+  },
   "move.sameFolder": {
     "english": "source and target are the same folder",
     "params": {}
