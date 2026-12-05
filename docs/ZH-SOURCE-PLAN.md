@@ -131,7 +131,7 @@ The 24 pieces of 5 s and the two filters (probability 0.5, speech 0.5 s) are the
 
 ### Measured
 
-RTX 4090, Idle priority, whisper large-v3-turbo b5454, 88 files, each with the 24 pieces the detector takes. Public recordings from Wikimedia Commons (CC0, CC BY, CC BY-SA, GFDL or public domain), the FLEURS test split (CC BY 4.0), talks spliced from FLEURS utterances in blocks of about 30 s, Windows speech voices reading invented sentences, and ffmpeg noise. No file is in the repository. "Before" is the Z1 branch.
+RTX 4090, Idle priority, whisper large-v3-turbo b5454, 88 files, each with the 24 pieces the detector takes. Public recordings from Wikimedia Commons (CC0, CC BY, CC BY-SA, GFDL or public domain), the FLEURS test split (CC BY 4.0), talks spliced from FLEURS utterances in blocks of about 30 s, Windows speech voices reading invented sentences, and ffmpeg noise. No recording is in the repository; the 35 from Wikimedia Commons are listed with licence and hash in `docs/zh-detect-sources.tsv`. "Before" is the Z1 branch.
 
 | material | files | Chinese share of the clear pieces | before | with Chinese offered |
 |---|---|---|---|---|
@@ -162,6 +162,8 @@ RTX 4090, Idle priority, whisper large-v3-turbo b5454, 88 files, each with the 2
 - Threshold: one-language English, Japanese and Korean files hold no Chinese piece, and Mandarin recordings hold 0.92 or more, so the value of the share only decides mixed talks. Over the 24-piece measurements, 0.5 and 0.6 call the same files Chinese, 0.4 adds the two half-and-half splices, and 0.7 loses five splices that are 60 to 80% Chinese or Cantonese.
 - Unchanged answers: `decide` gave the same fields as the Z1 branch on all 88 files and on 300,000 random sets of pieces, and `with_chinese` returned its input on all 202,260 of those sets with a Chinese share under 0.15.
 - The rule runs after the pieces are named, so it adds no model run and no time.
+- A real backend asked about 21 of the files without the field gave replies byte-identical to the Z1 branch. With the field, 19 stayed byte-identical (English, Japanese, `ja+en`, Korean, silence) and the two mostly Chinese talks changed.
+- The built window, driven over CDP with five of the videos, sends no `offer_chinese` and showed what it showed before. With the request rewritten to ask for Chinese, the same window showed "detected: English (95%)" for a Mandarin talk, which is why the field has to be asked for.
 
 ### What it cannot do
 
