@@ -58,7 +58,7 @@ const withoutData = (text: string, notices: readonly Notice[]) =>
 
 describe("every backend scenario", () => {
   it("has a notice the window keeps, with nothing dropped by the parser", () => {
-    expect(WIRE).toHaveLength(20);
+    expect(WIRE).toHaveLength(22);
     for (const [name, entry] of WIRE) expect(parseNotices(entry.notices), name).toEqual(entry.notices);
   });
 
