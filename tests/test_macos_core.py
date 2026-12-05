@@ -81,6 +81,8 @@ def collection(fonts_: list[tuple[list[str], list[tuple[int, int]]]]) -> bytes:
 HANGUL = [(0xAC00, 0xD7A3)]
 KANA_KANJI = [(0x3040, 0x30FF), (0x4E00, 0x9FFF)]
 CYRILLIC = [(0x0400, 0x04FF)]
+ARIAL_LIKE = [(0x20, 0x24F), (0x300, 0x36F), (0x1E00, 0x206F)]
+"""Latin letters with their marks, Vietnamese ones included, and general punctuation."""
 
 
 def folder_with(tmp_path: Path, **files: bytes) -> str:
@@ -277,11 +279,47 @@ LATIN_TARGETS = sorted(
 )  # fmt: skip
 
 
+def arial_here(tmp_path: Path) -> fonts.Lookup:
+    folder = folder_with(tmp_path, **{"Arial.ttf": sfnt(["Arial"], ARIAL_LIKE)})
+    return lambda chars: macos_coverage(chars, [folder])
+
+
 @pytest.mark.parametrize("code", LATIN_TARGETS)
-def test_a_translation_in_latin_letters_burns_in_arial_on_a_mac(code: str, as_mac: None) -> None:
-    assert target_font(cues("x", "en", "Đây"), get_language(code), lambda _c: lambda _f: None) == (
-        "Arial"
+def test_a_translation_in_latin_letters_burns_in_arial_on_a_mac(
+    code: str, tmp_path: Path, as_mac: None
+) -> None:
+    said = cues("x", "en", "Đây là “tiếng Việt”…")
+
+    assert target_font(said, get_language(code), arial_here(tmp_path)) == "Arial"
+
+
+@pytest.mark.parametrize("text", ["We reached 東京 at noon.", "Hello 안녕", "とても good"])
+def test_a_latin_translation_with_a_letter_arial_lacks_stays_in_heiti_tc(
+    text: str, tmp_path: Path, as_mac: None
+) -> None:
+    """On the runner, libass found no font to fall back to from Arial for kanji: empty boxes."""
+    said = cues("x", "ja", text)
+
+    assert target_font(said, get_language("en"), arial_here(tmp_path)) == "Heiti TC"
+
+
+def test_a_latin_translation_stays_in_heiti_tc_on_a_mac_where_arial_is_not_found(
+    tmp_path: Path, as_mac: None
+) -> None:
+    folder = folder_with(tmp_path)
+
+    found = target_font(
+        cues("x", "en", "Đây"), get_language("vi"), lambda chars: macos_coverage(chars, [folder])
     )
+
+    assert found == "Heiti TC"
+
+
+def test_a_translation_in_plain_ascii_burns_in_arial_on_a_mac_with_no_lookup(as_mac: None) -> None:
+    def boom(_chars: Any) -> Any:
+        raise AssertionError("no lookup for plain ASCII")
+
+    assert target_font(cues("x", "ja", "We arrived."), get_language("en"), boom) == "Arial"
 
 
 def test_the_latin_targets_are_the_ones_this_file_means() -> None:
