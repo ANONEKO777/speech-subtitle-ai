@@ -17,6 +17,7 @@ export const shell = {
   "app.importHint": "粘贴视频路径、点击“选择文件”，或把文件拖到窗口上，再点击“导入”。",
   "app.dropHint": "松开鼠标，导入这个文件",
   "app.processing": "正在处理",
+  "app.cpuRun": "这台电脑的语音识别和内置翻译模型用处理器运行，不用 GPU，所以耗时会长很多。",
   "app.processingFailed": "处理失败：{reason}",
   "app.libraryTitle": "回到媒体库",
   "app.library": "媒体库",

@@ -150,6 +150,7 @@ describe("who sees the wizard", () => {
     profile: "gpu-24gb",
     missing: ids.map((id) => ({ id, type: id.startsWith("whispercpp") ? "runtime" : "model", sizeBytes: 1, localBuild: false })),
     downloadBytes: ids.length,
+    onCpu: false,
   });
   it("shows it while anything the active profile needs is missing, a program as much as a model", () => {
     expect(needsWizard(setup("whisper-large-v3-turbo", "qwen3-8b-q4_k_m"), false)).toBe(true);

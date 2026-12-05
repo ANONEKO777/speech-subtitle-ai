@@ -13,7 +13,7 @@ from pathlib import Path
 
 from backend.manager import registry as registry_module
 from backend.manager.hardware import Hardware, detect
-from backend.manager.profiles import Device, Selection, select, selection_for
+from backend.manager.profiles import Device, Profile, Selection, select, selection_for
 from backend.manager.registry import Registry
 from backend.manager.selftest_store import SelfTestStore
 from backend.manager.settings import AppSettings, load_settings
@@ -65,9 +65,7 @@ def compute_for(
     if profile.asr.device is Device.CPU:
         automatic = settings.profile is None
         return Compute(True, automatic and hardware.gpu_probe_failed)
-    record = SelfTestStore(user_data).load()
-    fell_back = record is not None and record.fallback is not None and record.profile == profile.id
-    return Compute(fell_back)
+    return Compute(SelfTestStore(user_data).fell_back(profile.id))
 
 
 def runs_on_cpu(
@@ -77,3 +75,7 @@ def runs_on_cpu(
 ) -> bool:
     """Whether a job started now uses the CPU runtimes."""
     return compute_for(user_data, detect_hardware, registry).cpu
+
+
+def selection_runs_on_cpu(profile: Profile, selftest: SelfTestStore) -> bool:
+    return profile.asr.device is Device.CPU or selftest.fell_back(profile.id)

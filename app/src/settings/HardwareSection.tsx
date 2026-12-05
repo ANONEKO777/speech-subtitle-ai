@@ -16,6 +16,17 @@ import type { Locale } from "../i18n/locale";
 import { type Said, said, word } from "../i18n/notice";
 
 /** The notice under a processor-only profile. A Mac has no NVIDIA card to be missing and its GPU is Metal, so it says what this profile gives up. */
+/** The one CPU run that was timed. It was a Windows PC, so a Mac's profile gets no number. */
+export function CpuMeasured({ id }: { id: ProfileId }) {
+  const { t } = useT();
+  if (id !== "cpu") return null;
+  return (
+    <span className="sub" data-testid="cpu-measured">
+      {t("hw.cpuMeasured")}
+    </span>
+  );
+}
+
 export const cpuNotice = (id: ProfileId, t: Translate): string =>
   t(id === "apple-cpu" ? "hw.cpuNotice.apple" : "hw.cpuNotice.cpu", { advice: t("hw.cloudAdvice") });
 
@@ -223,7 +234,10 @@ export function HardwareSection({ backend, downloads, onOpenLlm }: Props) {
                 {p.recommendCloud && (
                   <p className="note cloud" data-testid="cpu-cloud-note">
                     <Cloud className="icon" aria-hidden />
-                    {cpuNotice(p.id, t)}
+                    <span>
+                      {cpuNotice(p.id, t)}
+                      <CpuMeasured id={p.id} />
+                    </span>
                   </p>
                 )}
                 <button type="button" className={p.active ? "ghost" : "primary"} data-testid={`profile-use-${p.id}`} disabled={p.active || busy} onClick={() => void choose(p.id)}>

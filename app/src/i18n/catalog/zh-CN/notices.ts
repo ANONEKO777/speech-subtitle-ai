@@ -14,6 +14,8 @@ export const notices = {
   "notice.audio.videoNotFound": "找不到视频：{video}",
   "notice.audio.wavCutShort": "{file} 不完整：只有 {actual} 字节，文件头记载应有 {promised} 字节",
   "notice.audio.wrongFormat": "{file} 不是 16 kHz 单声道 16 位的 PCM 音频",
+  "notice.download.unreachable": "无法连接 {host}：{error}",
+  "notice.download.waiting": "目前收不到数据（{reason}）。请检查网络连接。程序会自动重试（第 {attempt} 次，最多 {max} 次）。",
   "notice.download.cutShort": "文件尚未传完，连接就中断了",
   "notice.download.hashMismatch": "{file} 未通过 SHA256 校验（应为 {expected}，实际为 {actual}），下载的文件已删除。",
   "notice.download.http": "{url} 返回 HTTP {status}",

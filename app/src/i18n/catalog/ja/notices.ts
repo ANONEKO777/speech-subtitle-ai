@@ -14,6 +14,8 @@ export const notices = {
   "notice.audio.videoNotFound": "動画が見つかりません：{video}",
   "notice.audio.wavCutShort": "{file} は途中で切れています：{actual} バイトしかありません（ヘッダーでは {promised} バイト）",
   "notice.audio.wrongFormat": "{file} は 16 kHz モノラル 16 ビットの PCM ではありません",
+  "notice.download.unreachable": "{host} に接続できません：{error}",
+  "notice.download.waiting": "データを受信できていません（{reason}）。ネットワーク接続を確認してください。自動で再試行します（{max} 回中 {attempt} 回目）。",
   "notice.download.cutShort": "ファイルを受信し終える前に接続が切れました",
   "notice.download.hashMismatch": "{file} は SHA256 の検証に失敗しました（想定 {expected}、実際 {actual}）。ダウンロードしたファイルは削除しました。",
   "notice.download.http": "{url} が HTTP {status} を返しました",

@@ -13,6 +13,8 @@ export const notices = {
   "notice.audio.videoNotFound": "找不到影片：{video}",
   "notice.audio.wavCutShort": "{file} 不完整：只有 {actual} 位元組，檔頭記載應有 {promised} 位元組",
   "notice.audio.wrongFormat": "{file} 不是 16 kHz 單聲道 16 位元的 PCM 音訊",
+  "notice.download.unreachable": "連不上 {host}：{error}",
+  "notice.download.waiting": "目前收不到資料（{reason}）。請檢查網路連線。程式會自動重試（第 {attempt} 次，最多 {max} 次）。",
   "notice.download.cutShort": "檔案還沒傳完，連線就中斷了",
   "notice.download.hashMismatch": "{file} 的 SHA256 檢查沒有通過（應為 {expected}，實際是 {actual}），下載的檔案已刪除。",
   "notice.download.http": "{url} 回應 HTTP {status}",
