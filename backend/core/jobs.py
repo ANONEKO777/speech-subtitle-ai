@@ -295,11 +295,21 @@ class JobBook:
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vst-job")
         self._submit_listeners: list[Callable[[], None]] = []
+        self._end_listeners: list[Callable[[str], None]] = []
 
     def on_submit(self, listener: Callable[[], None]) -> None:
         """Call `listener` after each job is registered, by any caller. It runs outside the book
         lock."""
         self._submit_listeners.append(listener)
+
+    def on_end(self, listener: Callable[[str], None]) -> None:
+        """Call `listener` with the project id after each job has ended. It runs outside the book
+        lock."""
+        self._end_listeners.append(listener)
+
+    def _ended(self, project_id: str) -> None:
+        for listener in self._end_listeners:
+            listener(project_id)
 
     def busy(self) -> bool:
         """Whether any job, of any project, has not finished."""
@@ -347,7 +357,8 @@ class JobBook:
                 raise ProjectBusy(busy.id)
             job = Job(project_id, ports.warnings, only)
             self._jobs[job.id] = job
-        self._pool.submit(_work, job, video, folder, settings, ports)
+        work = self._pool.submit(_work, job, video, folder, settings, ports)
+        work.add_done_callback(lambda _: self._ended(project_id))
         for listener in self._submit_listeners:
             listener()
         return job
