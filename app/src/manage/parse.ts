@@ -191,6 +191,7 @@ export function parseSettings(raw: unknown): SettingsView {
     cloudModel: str(l, "cloud_model"),
     cloudConsent: bool(l, "cloud_consent"),
     apiKeySet: bool(l, "api_key_set"),
+    apiKeyAddress: str(l, "api_key_address"),
   };
   const s = rec(o["storage"]);
   return {

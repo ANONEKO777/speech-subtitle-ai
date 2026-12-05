@@ -5,9 +5,11 @@ The key never goes into `settings.json`, a log line, an API response or a projec
 from __future__ import annotations
 
 import ctypes
+import json
 import sys
 import threading
 from ctypes import wintypes
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -19,6 +21,7 @@ from backend.core.notices import (
 )
 from backend.core.subtitle_io import write_bytes_file
 from backend.manager.platforms import WIN_X64, detect_platform
+from backend.manager.settings import LlmSettings, LlmSource
 
 SECRETS_DIR = "secrets"
 LLM_KEY = "llm_api_key"
@@ -34,6 +37,41 @@ class SecretStore(Protocol):
     def get(self, name: str) -> str | None: ...
     def set(self, name: str, value: str) -> None: ...
     def clear(self, name: str) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class BoundKey:
+    """The saved cloud key with the one address it may be sent to."""
+
+    key: str
+    address: str
+    """The cloud address it was entered for. Empty when nothing says which that was."""
+    bare: bool = False
+    """Stored by an earlier version without its address, which `address` only infers."""
+
+
+def save_llm_key(store: SecretStore, key: str, address: str) -> None:
+    """Keep the key and its address as one value, so that neither is ever written alone."""
+    store.set(LLM_KEY, json.dumps({"v": 1, "address": address, "key": key}))
+
+
+def read_llm_key(store: SecretStore, saved: LlmSettings) -> BoundKey | None:
+    """The saved cloud key. A bare one, from an earlier version, belongs to the address of the
+    saved settings when they are a cloud source the person consented to, else to none."""
+    value = store.get(LLM_KEY)
+    if not value:
+        return None
+    try:
+        stored: object = json.loads(value)
+    except ValueError:
+        stored = None
+    match stored:
+        case {"v": 1, "key": str(key), "address": str(address)}:
+            return BoundKey(key, address)
+        case _:
+            pass
+    consented = saved.source is LlmSource.CLOUD and saved.cloud_consent
+    return BoundKey(value, saved.cloud_url if consented else "", bare=True)
 
 
 class _Blob(ctypes.Structure):

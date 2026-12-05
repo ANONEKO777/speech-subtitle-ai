@@ -110,6 +110,7 @@ export const notices2 = {
   "notice.queue.setAside": "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: {error}",
   "notice.run.folderNotAProject": "{folder} has no project.json and already holds {files}, which a run would replace, so nothing was done. Choose an empty folder or a project folder.",
   "notice.run.inputIsOutput": "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another project folder.",
+  "notice.refuse.keyForOtherAddress": "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key for this address again in Settings",
   "noticeWord.apple-cpu": "Apple silicon, processor only",
   "noticeWord.cancelled": "cancelled",
   "noticeWord.cloud_url": "cloud_url",

@@ -21,6 +21,7 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "problems.dismiss": "F1: the button that closes it",
   "notice.run.folderNotAProject": "F1: a run refuses to replace files of a folder that is no project",
   "notice.run.inputIsOutput": "F1: a run refuses an input that it would write",
+  "notice.refuse.keyForOtherAddress": "F1: a job does not send the key to an address it was not entered for",
 };
 
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */

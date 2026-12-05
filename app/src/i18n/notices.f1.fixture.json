@@ -86,5 +86,18 @@
       }
     ],
     "zh": "audio: <tmp>/my videos/audio.wav 是這次執行會在 <tmp>/my videos 裡寫入的檔案之一，所以沒有做任何事。請選擇其他專案資料夾。"
+  },
+  "refuse.keyForOtherAddress": {
+    "text": "the saved cloud API key was not entered for https://api.example.invalid/v1, so it is not sent there; enter the key for this address again in Settings",
+    "notices": [
+      {
+        "code": "refuse.keyForOtherAddress",
+        "params": {
+          "url": "https://api.example.invalid/v1"
+        },
+        "message": "the saved cloud API key was not entered for https://api.example.invalid/v1, so it is not sent there; enter the key for this address again in Settings"
+      }
+    ],
+    "zh": "已儲存的雲端 API 金鑰不是為 https://api.example.invalid/v1 輸入的，所以不會送到那裡；請到「設定」為這個網址重新輸入金鑰"
   }
 }

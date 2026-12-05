@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from test_pipeline import SETTINGS, Fakes
 
+from backend import main as app_main
 from backend.core import data_lock
 from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderLock
@@ -23,6 +24,8 @@ from backend.core.pipeline import run
 from backend.core.queue_store import open_queue
 from backend.manager import registry as registry_module
 from backend.manager import storage_move
+from backend.manager.secrets import MemorySecretStore, save_llm_key
+from backend.manager.settings import AppSettings, LlmSettings, LlmSource, SettingsStore
 from backend.manager.storage import Storage, set_aside_unreadable_config
 from backend.manager.storage_move import MoveRunner
 
@@ -110,10 +113,35 @@ def _a_run_that_would_destroy(found: dict[str, Entry], tmp: Path) -> None:
         found[code] = _raised(lambda v=video: run(v, mine, SETTINGS, Fakes().ports()), tmp)
 
 
+def _a_key_for_another_address(found: dict[str, Entry], tmp: Path) -> None:
+    data = tmp / "keyed"
+    data.mkdir()
+    cloud = LlmSettings(
+        source=LlmSource.CLOUD,
+        cloud_url="https://api.example.invalid/v1",
+        cloud_model="m",
+        cloud_consent=True,
+    )
+    SettingsStore(data).save(AppSettings(llm=cloud))
+    secrets = MemorySecretStore()
+    save_llm_key(secrets, "sk-invented", "https://other.example.invalid/v1")
+
+    def the_store(_data: Path) -> MemorySecretStore:
+        return secrets
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(app_main, "default_secret_store", the_store)
+        found["refuse.keyForOtherAddress"] = _raised(
+            lambda: app_main._configured_llm(data),  # pyright: ignore[reportPrivateUsage]
+            tmp,
+        )
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
     _held_folder(found, tmp)
     _one_folder_two_names(found, tmp)
     _damaged_files(found, tmp)
     _a_run_that_would_destroy(found, tmp)
+    _a_key_for_another_address(found, tmp)
     return found

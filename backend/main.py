@@ -42,7 +42,13 @@ from backend.core.audio import probe_duration_s
 from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderInUse, DataFolderLock
 from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
-from backend.core.notices import SAVED_KEY_UNREADABLE, notice_lines, noticed, notices_of
+from backend.core.notices import (
+    KEY_FOR_OTHER_ADDRESS,
+    SAVED_KEY_UNREADABLE,
+    notice_lines,
+    noticed,
+    notices_of,
+)
 from backend.core.pipeline import Ports, Settings
 from backend.core.power import COUNTDOWN_S, PowerExecutor, system_power
 from backend.core.process_guard import stop_children_on_signals
@@ -55,7 +61,7 @@ from backend.manager.context import ManagerContext, build_context
 from backend.manager.detect import Detector, real_detector
 from backend.manager.platforms import check_platform
 from backend.manager.profiles import QWEN3_8B
-from backend.manager.secrets import LLM_KEY, SecretError, default_secret_store
+from backend.manager.secrets import SecretError, default_secret_store, read_llm_key
 from backend.manager.settings import LlmSource, load_settings
 from backend.manager.storage import default_user_data, set_aside_unreadable_config
 
@@ -85,11 +91,13 @@ def _configured_llm(user_data: Path) -> tuple[str, str | None, str]:
         return f"{source.ollama_url}/v1", source.ollama_model, ""
     if source.source is LlmSource.CLOUD:
         try:
-            key = (default_secret_store(user_data).get(LLM_KEY) or "").strip()
+            saved = read_llm_key(default_secret_store(user_data), source)
         except SecretError as exc:
             unreadable = SAVED_KEY_UNREADABLE(error=str(exc))
             raise noticed(OptionsError, unreadable) from exc
-        return source.cloud_url, source.cloud_model, key
+        if saved and saved.address != source.cloud_url:
+            raise noticed(OptionsError, KEY_FOR_OTHER_ADDRESS(url=source.cloud_url))
+        return source.cloud_url, source.cloud_model, saved.key.strip() if saved else ""
     return QWEN3_8B, None, ""
 
 

@@ -10,6 +10,7 @@ const saved = (over: Partial<LlmSaved> = {}): LlmSaved => ({
   cloudModel: "",
   cloudConsent: false,
   apiKeySet: false,
+  apiKeyAddress: "",
   ...over,
 });
 const cloud = (over = {}) => ({
@@ -21,7 +22,8 @@ const cloud = (over = {}) => ({
   consent: true,
   ...over,
 });
-const savedCloud = saved({ source: "cloud", cloudUrl: "https://a.example.com/v1", cloudModel: "m", cloudConsent: true, apiKeySet: true });
+const A = "https://a.example.com/v1";
+const savedCloud = saved({ source: "cloud", cloudUrl: A, cloudModel: "m", cloudConsent: true, apiKeySet: true, apiKeyAddress: A });
 
 describe("LLM source validation", () => {
   it("accepts the built-in source with nothing to fill", () => {
@@ -58,6 +60,22 @@ describe("LLM source validation", () => {
     expect(check.errors.apiKey).toContain("網址已變更");
     expect(check.canSave).toBe(false);
     expect(validateLlm({ ...moved, apiKey: "sk-2" }, savedCloud).canSave).toBe(true);
+  });
+
+  it("asks for the key when it was entered for another address than the one saved beside it", () => {
+    // The built-in model was saved with another address left in the cloud field.
+    const after = saved({ cloudUrl: "https://b.example.com/v1", cloudModel: "m", apiKeySet: true, apiKeyAddress: A });
+    const back = { ...draftFrom(after), source: "cloud" as const, consent: true };
+
+    expect(validateLlm(back, after).errors.apiKey).toContain("網址已變更");
+    expect(validateLlm(back, after).canTest).toBe(false);
+    expect(validateLlm({ ...back, cloudUrl: A }, after).canSave).toBe(true);
+  });
+
+  it("asks for a key of an earlier version whose address nothing says", () => {
+    const old = saved({ cloudUrl: A, cloudModel: "m", apiKeySet: true });
+
+    expect(validateLlm({ ...draftFrom(old), source: "cloud", consent: true }, old).canSave).toBe(false);
   });
 
   it("treats a trailing slash as the same address", () => {

@@ -952,6 +952,12 @@
       "error": "text"
     }
   },
+  "refuse.keyForOtherAddress": {
+    "english": "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key for this address again in Settings",
+    "params": {
+      "url": "text"
+    }
+  },
   "render.noH264Mac": {
     "english": "The ffmpeg on this Mac has no usable H.264 encoder, so the subtitles can't be burned into the video. In Terminal, run brew install ffmpeg to install the full ffmpeg, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "params": {}

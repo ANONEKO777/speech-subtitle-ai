@@ -112,6 +112,7 @@ export const notices2 = {
   "notice.queue.setAside": "処理キュー {file} が壊れていたため {moved} に移動し、新しい空のキューを作りました。プロジェクトと字幕に影響はありません。待機中だった動画はもう一度追加してください。理由：{error}",
   "notice.run.folderNotAProject": "{folder} には project.json がないのに {files} がすでにあります。実行するとこれらが置き換えられるため、何もしませんでした。空のフォルダーかプロジェクトフォルダーを選んでください。",
   "notice.run.inputIsOutput": "{input} はこの実行で {folder} に書き出すファイルの一つのため、何もしませんでした。別のプロジェクトフォルダーを選んでください。",
+  "notice.refuse.keyForOtherAddress": "保存されているクラウドの API キーは {url} 用に入力されたものではないため、そこへは送信しません。「設定」でこのアドレス用のキーを入力し直してください",
   "noticeWord.apple-cpu": "Apple シリコン（プロセッサーのみ）",
   "noticeWord.cancelled": "キャンセル済み",
   "noticeWord.cloud_url": "クラウドサービスの URL",

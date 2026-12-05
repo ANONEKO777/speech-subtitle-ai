@@ -753,6 +753,12 @@ MIXED_NOT_INSTALLED = _template(
 SAVED_KEY_UNREADABLE = _template(
     "resolve.keyUnreadable", "cannot read the saved API key: {error}", error="text"
 )
+KEY_FOR_OTHER_ADDRESS = _template(
+    "refuse.keyForOtherAddress",
+    "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key "
+    "for this address again in Settings",
+    url="text",
+)
 
 # W4b part 2. Each group is in its own block, so the part 1 fix round and this one merge cleanly.
 

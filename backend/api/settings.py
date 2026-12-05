@@ -12,7 +12,13 @@ from backend.core import notices
 from backend.core.notices import CLOUD_CONSENT_TEXT, noticed, to_json
 from backend.llm.client import sendable
 from backend.manager.llm_check import test_connection
-from backend.manager.secrets import LLM_KEY, SecretError
+from backend.manager.secrets import (
+    LLM_KEY,
+    BoundKey,
+    SecretError,
+    read_llm_key,
+    save_llm_key,
+)
 from backend.manager.settings import (
     DEFAULT_OLLAMA_URL,
     AppSettings,
@@ -69,14 +75,21 @@ class SettingsBody(BaseModel):
 
 
 def _llm_json(ctx: Context, llm: LlmSettings) -> dict[str, Any]:
-    return {**asdict(llm), "source": llm.source.value, "api_key_set": _key_saved(ctx)}
+    saved = _saved_key(ctx, llm)
+    return {
+        **asdict(llm),
+        "source": llm.source.value,
+        "api_key_set": saved is not None,
+        "api_key_address": saved.address if saved else "",
+    }
 
 
-def _key_saved(ctx: Context) -> bool:
+def _saved_key(ctx: Context, saved: LlmSettings) -> BoundKey | None:
+    """The saved key, or None when there is none or it cannot be read."""
     try:
-        return bool(ctx.secrets.get(LLM_KEY))
+        return read_llm_key(ctx.secrets, saved)
     except SecretError:
-        return False
+        return None
 
 
 def view(ctx: Context) -> dict[str, Any]:
@@ -111,40 +124,34 @@ def put_settings(body: SettingsBody, ctx: Context) -> dict[str, Any]:
         ui_language = body.ui_language or current.ui_language
         updated = AppSettings(current.profile, llm, registry_url or None, ui_language)
         key = body.llm.sendable_key() if body.llm else None
-        if llm.source is LlmSource.CLOUD and not (key or (key is None and _key_saved(ctx))):
+        saved = _saved_key(ctx, current.llm)
+        if llm.source is LlmSource.CLOUD and not (key or (key is None and saved)):
             raise noticed(SettingsError, notices.SETTINGS_KEY_REQUIRED())
-        if _url_changed(current.llm, llm) and key is None:
-            raise noticed(SettingsError, notices.SETTINGS_KEY_FOR_NEW_ADDRESS())
-        if key is not None:
-            if key:
-                ctx.secrets.set(LLM_KEY, key)
-            else:
-                ctx.secrets.clear(LLM_KEY)
+        if body.llm and llm.source is LlmSource.CLOUD and key is None:
+            if saved and saved.address != llm.cloud_url:
+                raise noticed(SettingsError, notices.SETTINGS_KEY_FOR_NEW_ADDRESS())
+        if key:
+            save_llm_key(ctx.secrets, key, llm.cloud_url)
+        elif key == "":
+            ctx.secrets.clear(LLM_KEY)
+        elif saved and saved.bare and saved.address:
+            # Written down before the settings that it is inferred from can change.
+            save_llm_key(ctx.secrets, saved.key, saved.address)
     except (SettingsError, SecretError) as exc:
         raise _unprocessable(exc) from exc
     ctx.settings.save(updated)
     return view(ctx)
 
 
-def _url_changed(saved: LlmSettings, new: LlmSettings) -> bool:
-    """A saved key belongs to the address it was entered for, so a cloud save that moves to
-    another address needs its own key. Asking is safer than deleting the old key behind the
-    user's back, and the old key and address stay as they were when the save is refused."""
-    return new.source is LlmSource.CLOUD and new.cloud_url != saved.cloud_url
-
-
 def _saved_key_for(ctx: Context, llm: LlmSettings) -> str | None:
-    """The saved key goes only to the cloud address the user saved and consented to. A typo or
-    another address gets no key unless the request carries its own."""
+    """The saved key goes only to the cloud address it was entered for, and only while the saved
+    settings carry consent. A typo or another address gets no key unless the request carries its
+    own."""
     saved = ctx.settings.current.llm
-    if llm.source is not LlmSource.CLOUD or not (saved.cloud_consent and saved.cloud_url):
+    if llm.source is not LlmSource.CLOUD or not saved.cloud_consent:
         return None
-    if llm.cloud_url != saved.cloud_url:
-        return None
-    try:
-        return ctx.secrets.get(LLM_KEY)
-    except SecretError:
-        return None
+    key = _saved_key(ctx, saved)
+    return key.key if key and key.address == llm.cloud_url else None
 
 
 class TestBody(BaseModel):
