@@ -481,6 +481,7 @@ def _attempt(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy
                 os.fsync(out.fileno())
         except OSError as exc:
             raise _disk_failure(exc) from exc
+    job.raise_if_cancelled()
     if received < item.size_bytes:
         raise noticed(_Transient, notices.CONNECTION_CUT())
     return digest.hexdigest()

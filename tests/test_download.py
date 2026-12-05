@@ -224,6 +224,55 @@ def test_a_cancelled_job_leaves_only_the_part_file(tmp_path: Path) -> None:
     assert sorted(p.name for p in dest.parent.iterdir()) == ["m.bin.part"]
 
 
+class _Body:
+    """A reply whose last read happens only after `before_the_end` has run."""
+
+    status = 200
+    headers: dict[str, str] = {}
+
+    def __init__(self, data: bytes, before_the_end: Callable[[], None]) -> None:
+        self._data = data
+        self._before_the_end = before_the_end
+
+    def __enter__(self) -> _Body:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return
+
+    def readinto(self, view: memoryview) -> int:
+        self._before_the_end()
+        got = len(self._data)
+        view[:got] = self._data
+        self._data = b""
+        return got
+
+
+def test_a_cancel_during_the_last_read_ends_the_job_and_keeps_the_bytes(tmp_path: Path) -> None:
+    data = blob(1000)
+    submitted = threading.Event()
+    ids: list[str] = []
+
+    def cancel() -> None:
+        assert submitted.wait(5)
+        downloads.cancel(ids[0])
+
+    downloads = JobRunner(policy=RetryPolicy(), opener=lambda request, timeout: _Body(data, cancel))
+    dest = tmp_path / "m.bin"
+    plan = Plan("m", (Item("http://offline.invalid/m.bin", dest, sha(data), len(data)),))
+    ids.append(downloads.submit(plan).id)
+    submitted.set()
+    final = downloads.wait(ids[0], 10)
+    held = part_of(dest).read_bytes() if part_of(dest).exists() else None
+
+    assert final is not None
+    assert final.state is JobState.CANCELLED
+    assert not dest.exists()
+    assert held == data
+    assert settle(downloads, plan).state is JobState.DONE
+    assert dest.read_bytes() == data
+
+
 def test_a_queued_job_cancels_at_once_and_never_runs(tmp_path: Path) -> None:
     with serve() as origin:
         origin.files["/a.bin"] = blob(8 * 1024 * 1024)
