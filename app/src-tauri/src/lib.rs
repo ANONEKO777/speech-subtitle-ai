@@ -226,8 +226,7 @@ mod tests {
 
 pub fn run() {
     let mut context = tauri::generate_context!();
-    let identifier = instance::identifier(&context.config().identifier, std::env::var_os("VST_USER_DATA"));
-    context.config_mut().identifier = identifier;
+    instance::separate(context.config_mut(), std::env::var_os("VST_USER_DATA"));
     let app = tauri::Builder::default()
         // First, so a second launch ends before anything else is set up.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| instance::show_window(app)))

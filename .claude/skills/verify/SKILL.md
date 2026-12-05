@@ -23,6 +23,8 @@ Models and runtimes: a first import needs the whisper and llama runtimes and mod
 
 Open seams: `launch()` sets `VST_OPEN_URL_LOG` and `VST_OPEN_FOLDER_LOG` to files in the shots folder (`app/e2e/seams.mjs`). With them the shell appends the address or path to the file and starts no browser or Explorer. Never start the exe by hand or with your own `spawn` for a driver: a click on a link without the seam opens a real browser on the operator's desktop. Before any click that can reach `open_url` or `open_folder`, read `app.page` env back or check the log file exists after one harmless allowed call. Read the log to see what the app would have opened.
 
+Webview profile: a run with `VST_USER_DATA` has its own single-instance lock but uses the app's webview profile (`%LOCALAPPDATA%pp.videosubtitletranslator`), where the preferences of the installed app live. So `launch()` also sets `WEBVIEW2_USER_DATA_FOLDER` to `<VST_USER_DATA>.webview2` unless you set one.
+
 GPU rule: a first import runs whisper and llama on the GPU. Before one, run in Git Bash `tasklist | grep -iE "whisper-cli|crispasr|llama-server"`. Exit 1 means free. Wait if another job runs. To avoid the GPU, point `--projects` at a copy of an already processed project folder and import the same video path (`project.json` stores it), and the window goes straight to the player.
 
 ## Doctor
