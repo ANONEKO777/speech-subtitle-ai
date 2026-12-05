@@ -23,9 +23,18 @@ ON_CPU = "whisper_backend_init_gpu: no GPU found\n"
 Whisper = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
 
 
+def must_answers(monkeypatch: pytest.MonkeyPatch, said: str) -> None:
+    def must(command: list[str], timeout: float = 600) -> str:
+        return said
+
+    monkeypatch.setattr(prove_bundle, "must", must)
+
+
 def answers(stdout: str = TRANSCRIPT, code: int = 0, metal: str = ON_METAL) -> Whisper:
     def whisper(command: list[str]) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(command, code, stdout, ON_CPU if "-ng" in command else metal)
+        return subprocess.CompletedProcess(
+            command, code, stdout, ON_CPU if "-ng" in command else metal
+        )
 
     return whisper
 
@@ -34,20 +43,25 @@ def hangs(command: list[str]) -> subprocess.CompletedProcess[str]:
     raise subprocess.TimeoutExpired(command, 900)
 
 
-def proof_in(tmp_path: Path) -> prove_bundle.Proof:
+def proof_in(
+    tmp_path: Path, kind: type[prove_bundle.Proof] = prove_bundle.Proof
+) -> prove_bundle.Proof:
     work = tmp_path / "work"
     (work / "data").mkdir(parents=True)
     (work / "data" / "ggml-large-v3-turbo.bin").write_bytes(b"model")
     report = prove_bundle.Report(tmp_path / "out")
-    return prove_bundle.Proof(report, tmp_path / "App.app", tmp_path / "inputs", work)
+    return kind(report, tmp_path / "App.app", tmp_path / "inputs", work)
 
 
 def failures_of_whisper_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, whisper: Whisper
 ) -> int:
+    def run(command: list[str], timeout: float = 600) -> subprocess.CompletedProcess[str]:
+        return whisper(command)
+
     proof = proof_in(tmp_path)
-    monkeypatch.setattr(prove_bundle, "must", lambda command, timeout=600: "")
-    monkeypatch.setattr(prove_bundle, "run", lambda command, timeout=600, **_: whisper(command))
+    must_answers(monkeypatch, "")
+    monkeypatch.setattr(prove_bundle, "run", run)
     proof.report.step("whisper-cli on its own", proof.whisper_directly)
     return proof.report.failed
 
@@ -87,7 +101,7 @@ class JobsApi:
 
     def call(self, method: str, path: str, body: Any = None) -> Any:
         if path.endswith("/jobs"):
-            self.cpu = body["cpu"]
+            self.cpu = body.get("cpu", False)
         return {"id": "p1"}
 
     def wait(self, path: str, finished: object, timeout: float, key: str = "state") -> Any:
@@ -132,11 +146,18 @@ EXPORTED = "stream|codec_name=h264|width=1280|height=720\nstream|codec_name=aac\
 def test_a_broken_export_fails_the_proof(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, probed: str, changed: int, failed: int
 ) -> None:
-    proof = proof_in(tmp_path)
-    monkeypatch.setattr(prove_bundle, "must", lambda command, timeout=600: probed)
-    monkeypatch.setattr(proof, "first_cue_time", lambda api: 1.0)
-    monkeypatch.setattr(proof, "changed_pixels", lambda one, other: changed)
-    monkeypatch.setattr(proof, "libass_log", lambda target, at: None)
+    class WithoutPictures(prove_bundle.Proof):
+        def first_cue_time(self, api: prove_bundle.Api) -> float:
+            return 1.0
+
+        def changed_pixels(self, one: Path, other: Path) -> int:
+            return changed
+
+        def libass_log(self, target: str, at: float) -> None:
+            pass
+
+    must_answers(monkeypatch, probed)
+    proof = proof_in(tmp_path, WithoutPictures)
     api: Any = BurnApi()
     proof.report.step("burned subtitles", lambda: proof.burn(api))
     assert proof.report.failed == failed

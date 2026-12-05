@@ -47,6 +47,14 @@ SPEECH = (
     "After lunch we will walk home slowly and talk about the music we heard last night."
 )
 SPOKEN_WORDS = ("subtitles", "weather", "library", "music")
+WHISPER_RUNS = (
+    # name, options, the line whisper.cpp writes about the backend it took
+    ("Metal", (), "whisper_backend_init_gpu: using MTL0 backend"),
+    ("processor", ("-ng",), "whisper_backend_init_gpu: no GPU found"),
+)
+# A subtitle changes part of the bottom third of the 1280x720 picture. Another picture, such as a
+# black or broken frame, changes most of it.
+SUBTITLE_PIXELS = range(2001, 1280 * 240 // 2)
 STAND_IN = {
     "zh-TW": "這是燒錄在影片上的繁體中文字幕測試，今天天氣很好，我們一起讀書聽音樂。",
     "ja": "これは動画に焼き込んだ日本語字幕のテストです。今日はいい天気なので、本を読みます。",
@@ -180,6 +188,10 @@ def must(command: list[str], timeout: float = 600) -> str:
     if done.returncode != 0:
         raise RuntimeError(f"{command[0]} exited {done.returncode}: {done.stderr[-2000:]}")
     return done.stdout
+
+
+def words_heard(text: str) -> list[str]:
+    return [word for word in SPOKEN_WORDS if word in text.lower()]
 
 
 def make_inputs(ffmpeg: str, out: Path) -> None:
@@ -400,14 +412,8 @@ class Proof:
             done = api.wait(f"/downloads/{job['id']}", ("done", "failed", "cancelled"), 1200)
             self.report.check(f"downloaded {model} through the app", done["state"] == "done", done)
 
-    def job(self, api: Api, llm: str, target: str, cpu: bool) -> dict[str, Any]:
-        body = {
-            "llm": llm,
-            "llm_model": "stand-in",
-            "target_lang": target,
-            "source_lang": "en",
-            "cpu": cpu,
-        }
+    def job(self, api: Api, llm: str, target: str) -> dict[str, Any]:
+        body = {"llm": llm, "llm_model": "stand-in", "target_lang": target, "source_lang": "en"}
         job = api.call("POST", f"/projects/{self.project}/jobs", body)
         return api.wait(f"/jobs/{job['id']}", ("done", "failed", "cancelled"), 900, key="status")
 
@@ -420,20 +426,18 @@ class Proof:
         self.project = api.call("POST", "/projects", {"video_path": str(video)})["id"]
         with translator() as llm:
             for target in STAND_IN:
-                for cpu in (False, True):
-                    ended = self.job(api, llm, target, cpu)
-                    self.report.say(
-                        f"job into {target}, processor only asked: {cpu}: {ended['status']} "
-                        f"at step {ended['step']}; {ended['error'] or ''}"
-                    )
-                    # The stand-in writes no summary, so that step is the last one it can reach.
-                    if ended["status"] == "done" or ended["step"] == "summarize":
-                        break
+                ended = self.job(api, llm, target)
+                # The stand-in writes no summary, so that step is the last one a job can reach.
+                self.report.check(
+                    f"the job into {target} with the default settings reaches the summary",
+                    ended["status"] == "done" or ended["step"] == "summarize",
+                    f"{ended['status']} at step {ended['step']}; {(ended['error'] or '')[:300]}",
+                )
                 text = self.subtitles(api, target)
                 (self.report.out / f"speech.{target}.srt").write_text(text, encoding="utf-8")
-                heard = [w for w in SPOKEN_WORDS if w in text.lower()]
+                heard = words_heard(text)
                 self.report.check(
-                    f"the bundled whisper-cli transcribed the speech ({target})",
+                    f"the {target} subtitles hold what the bundled whisper-cli heard",
                     len(heard) >= 3,
                     f"heard {heard}",
                 )
@@ -444,40 +448,30 @@ class Proof:
     def whisper_directly(self) -> None:
         wav = self.work / "speech16k.wav"
         must(
-            [
-                self.ffmpeg,
-                "-y",
-                "-v",
-                "error",
-                "-i",
-                str(self.inputs / "speech.mp4"),
-                "-ar",
-                "16000",
-                "-ac",
-                "1",
-                str(wav),
-            ]
-        )
+            [self.ffmpeg, "-y", "-v", "error", "-i", str(self.inputs / "speech.mp4"),
+             "-ar", "16000", "-ac", "1", str(wav)]
+        )  # fmt: skip
         model = next((self.work / "data").rglob("ggml-large-v3-turbo*.bin"))
         program = str(self.resources / "runtimes" / WHISPER / "whisper-cli")
-        for name, extra in (("Metal", []), ("CPU", ["-ng"])):
+        for name, options, backend_line in WHISPER_RUNS:
+            what = f"whisper-cli transcribes the speech on its own ({name})"
             started = time.monotonic()
             try:
-                done = run([program, "-m", str(model), "-l", "en", "-f", str(wav), *extra], 900)
+                done = run([program, "-m", str(model), "-l", "en", "-f", str(wav), *options], 900)
             except subprocess.TimeoutExpired:
-                self.report.say(f"INFO  whisper-cli {name}: no result in 900 s")
+                self.report.check(what, False, "no result in 900 s")
                 continue
             (self.report.out / f"whisper-cli.{name}.log").write_text(
                 done.stdout + done.stderr, encoding="utf-8"
             )
-            used = [
-                line for line in done.stderr.splitlines() if "ggml_metal" in line and "GPU" in line
-            ][:4]
-            self.report.say(
-                f"INFO  whisper-cli {name}: exit {done.returncode} "
-                f"in {time.monotonic() - started:.0f} s"
+            heard = words_heard(done.stdout)
+            took = backend_line in done.stderr
+            self.report.check(
+                what,
+                done.returncode == 0 and len(heard) >= 3 and took,
+                f"exit {done.returncode} in {time.monotonic() - started:.0f} s; heard {heard}; "
+                f"{'wrote' if took else 'did not write'} {backend_line!r}",
             )
-            self.report.say("\n".join(used))
             self.report.say(done.stdout.strip()[:600])
 
     def first_cue_time(self, api: Api) -> float:
@@ -521,7 +515,7 @@ class Proof:
             changed = self.changed_pixels(Path(plain["path"]), picture)
             self.report.check(
                 f"a still has the {target} subtitle burned in",
-                changed > 2000,
+                changed in SUBTITLE_PIXELS,
                 f"{changed} pixels changed",
             )
             self.libass_log(target, at)
@@ -552,24 +546,20 @@ class Proof:
                     str(frame),
                 ]
             )
-            self.report.say(
-                must(
-                    [
-                        str(Path(self.ffmpeg).with_name("ffprobe")),
-                        "-v",
-                        "error",
-                        "-show_entries",
-                        "stream=codec_name,width,height:format=duration",
-                        "-of",
-                        "compact",
-                        done["output"],
-                    ]
-                )
+            probed = must(
+                [str(Path(self.ffmpeg).with_name("ffprobe")), "-v", "error", "-show_entries",
+                 "stream=codec_name,width,height:format=duration", "-of", "compact",
+                 done["output"]]
+            )  # fmt: skip
+            self.report.say(probed)
+            self.report.check(
+                f"the {target} export is H.264 with sound",
+                "codec_name=h264" in probed and "codec_name=aac" in probed,
             )
             changed = self.changed_pixels(Path(plain["path"]), frame)
             self.report.check(
                 f"the exported video shows the {target} subtitle",
-                changed > 2000,
+                changed in SUBTITLE_PIXELS,
                 f"{changed} pixels changed",
             )
 
