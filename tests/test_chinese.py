@@ -16,7 +16,7 @@ from test_resolve import REGISTRY, install
 from test_translate import completion, send, serve
 
 from backend.api.jobs import JobBody
-from backend.core import fonts, translate
+from backend.core import fonts, summarize, translate
 from backend.core.jobs import JobOptions
 from backend.core.languages import get
 from backend.core.model import Cue, Segment, Word
@@ -484,3 +484,88 @@ def test_a_queued_chinese_job_keeps_its_choices() -> None:
     assert options_from_json(options_json(options)) == options
     assert options.engine == "auto"
     assert Request(source_lang="zh").engine == "auto"
+
+
+def note_chat(note: str, written: str) -> Any:
+    """A model that writes `note` as the one note of a part, however often it is told not to, and
+    a summary in `written` from it."""
+
+    def chat(messages: Sequence[Message], temperature: float) -> str:
+        if messages[1]["content"].startswith("Part "):
+            return json.dumps({"topic": written, "points": [{"at": "00:00", "text": note}]})
+        return json.dumps(
+            {
+                "one_liner": written,
+                "chapters": [{"at": "00:00", "title": written, "summary": written}],
+                "key_points": [written],
+                "takeaways": [],
+            }
+        )
+
+    return chat
+
+
+def summary_of(target: str, note: str, written: str, source: Any = ZH) -> summarize.SummaryDoc:
+    return summarize.run(
+        [summarize.Line(0, 4000, "今天介紹一張新的專輯")],
+        note_chat(note, written),
+        target,
+        source=source.toward(get(target)),
+    )
+
+
+JA_WRITTEN = "新しいアルバムを紹介した話です。"
+EN_WRITTEN = "The talk introduces a new album."
+
+
+@pytest.mark.parametrize(
+    ("target", "note", "written"),
+    [
+        ("ja", "話し手はアルバム『你好嗎我的朋友』を紹介しました。", JA_WRITTEN),
+        (
+            "en",
+            "The speaker introduces the album 《你好嗎我的朋友》 and why it was made.",
+            EN_WRITTEN,
+        ),
+    ],
+)
+def test_a_note_that_keeps_a_chinese_title_gives_a_summary_marked_as_degraded(
+    target: str, note: str, written: str
+) -> None:
+    doc = summary_of(target, note, written)
+    assert doc.result.degraded and not doc.gaps
+    assert doc.result.one_liner == written
+
+
+@pytest.mark.parametrize(
+    ("target", "note", "written"),
+    [
+        ("ja", "话说这张专辑是关于你和我的朋友们的故事。", JA_WRITTEN),
+        ("ja", "这张专辑の名字是你好吗我的朋友。", JA_WRITTEN),
+        ("en", "這張專輯講的是你和我的朋友們的故事", EN_WRITTEN),
+        ("en", "這張 album 講的是你和我的朋友們的故事", EN_WRITTEN),
+    ],
+)
+def test_a_note_written_in_chinese_is_never_kept(target: str, note: str, written: str) -> None:
+    with pytest.raises(summarize.SummaryError):
+        summary_of(target, note, written)
+
+
+def test_a_japanese_talk_keeps_no_note_that_broke_the_check() -> None:
+    with pytest.raises(summarize.SummaryError):
+        summary_of("en", "The speaker introduces ひらがな here.", EN_WRITTEN, JAPANESE_SOURCE)
+
+
+def test_a_degraded_note_is_still_degraded_when_the_summary_resumes() -> None:
+    parts = summarize.Parts()
+    note = "話し手はアルバム『你好嗎我的朋友』を紹介しました。"
+    for _ in range(2):
+        doc = summarize.run(
+            [summarize.Line(0, 4000, "今天介紹一張新的專輯")],
+            note_chat(note, JA_WRITTEN),
+            "ja",
+            parts=parts,
+            source=ZH.toward(JA),
+        )
+        assert doc.result.degraded
+        parts = summarize.parse_parts(summarize.render_parts(parts))
