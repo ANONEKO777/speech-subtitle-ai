@@ -1,6 +1,8 @@
 export const shell = {
   "common.cancel": "Cancel",
   "common.close": "Close",
+  "problems.label": "Problem in the data folder",
+  "problems.dismiss": "Got it",
   "common.listSeparator": ", ",
   "common.clauseSeparator": "; ",
   "app.title": "Video Subtitle Translator",

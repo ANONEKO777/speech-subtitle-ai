@@ -65,7 +65,7 @@ export function validateLlm(draft: LlmDraft, saved: LlmSaved, t: Translate = tZh
     const e = urlError(draft.cloudUrl, true, t);
     if (e) errors.cloudUrl = e;
     if (draft.cloudModel.trim() === "") errors.cloudModel = t("llm.err.modelEmpty");
-    const moved = trimmed(draft.cloudUrl) !== trimmed(saved.cloudUrl);
+    const moved = trimmed(draft.cloudUrl) !== trimmed(saved.apiKeyAddress);
     if (draft.apiKey === "" && (!saved.apiKeySet || moved)) {
       errors.apiKey = saved.apiKeySet && moved ? t("llm.err.keyMoved") : t("llm.err.keyEmpty");
     }

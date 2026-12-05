@@ -34,27 +34,36 @@ from backend.api import (
     runtimes,
     settings,
 )
+from backend.api import problems as problems_api
 from backend.api.auth import APP_ORIGINS, Guard, GuardConfig, local_hosts, new_token
 from backend.api.deps import locked_path_response, noticed_http_error
 from backend.core import parent_watch
 from backend.core.audio import probe_duration_s
+from backend.core.damaged import ProblemLog
+from backend.core.data_lock import DataFolderInUse, DataFolderLock
 from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
-from backend.core.notices import SAVED_KEY_UNREADABLE, notice_lines, noticed, notices_of
+from backend.core.notices import (
+    KEY_FOR_OTHER_ADDRESS,
+    SAVED_KEY_UNREADABLE,
+    notice_lines,
+    noticed,
+    notices_of,
+)
 from backend.core.pipeline import Ports, Settings
 from backend.core.power import COUNTDOWN_S, PowerExecutor, system_power
 from backend.core.process_guard import stop_children_on_signals
 from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
-from backend.core.queue_store import QueueStore
+from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
 from backend.manager.active import runs_on_cpu
 from backend.manager.context import ManagerContext, build_context
 from backend.manager.detect import Detector, real_detector
 from backend.manager.platforms import check_platform
 from backend.manager.profiles import QWEN3_8B
-from backend.manager.secrets import LLM_KEY, SecretError, default_secret_store
+from backend.manager.secrets import SecretError, default_secret_store, read_llm_key
 from backend.manager.settings import LlmSource, load_settings
-from backend.manager.storage import default_user_data
+from backend.manager.storage import default_user_data, set_aside_unreadable_config
 
 GRACEFUL_SHUTDOWN_S = 5
 
@@ -82,11 +91,13 @@ def _configured_llm(user_data: Path) -> tuple[str, str | None, str]:
         return f"{source.ollama_url}/v1", source.ollama_model, ""
     if source.source is LlmSource.CLOUD:
         try:
-            key = (default_secret_store(user_data).get(LLM_KEY) or "").strip()
+            saved = read_llm_key(default_secret_store(user_data), source)
         except SecretError as exc:
             unreadable = SAVED_KEY_UNREADABLE(error=str(exc))
             raise noticed(OptionsError, unreadable) from exc
-        return source.cloud_url, source.cloud_model, key
+        if saved and saved.address != source.cloud_url:
+            raise noticed(OptionsError, KEY_FOR_OTHER_ADDRESS(url=source.cloud_url))
+        return source.cloud_url, source.cloud_model, saved.key.strip() if saved else ""
     return QWEN3_8B, None, ""
 
 
@@ -123,9 +134,14 @@ def default_resolver(user_data: Path) -> Resolver:
 
 
 def create_app(config: AppConfig) -> FastAPI:
+    """The service on `config.user_data`, which it holds until it stops. Raises `DataFolderInUse`
+    before it touches anything there when another service holds the folder."""
+    held = DataFolderLock.acquire(config.user_data)
+    problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects")
-    queue_store = QueueStore(config.user_data / "queue.db")
+    queue_store = open_queue(config.user_data / "queue.db", problems)
+    set_aside_unreadable_config(config.user_data, problems)
     burns = BurnBook()
     runner = QueueRunner(
         queue_store,
@@ -147,6 +163,7 @@ def create_app(config: AppConfig) -> FastAPI:
         await asyncio.to_thread(burns.shutdown)
         await asyncio.to_thread(jobs_book.shutdown)
         queue_store.close()
+        held.release()
 
     app = FastAPI(
         title="video-subtitle-translator",
@@ -162,6 +179,7 @@ def create_app(config: AppConfig) -> FastAPI:
     app.state.projects = projects_store
     app.state.burns = burns
     app.state.user_data = config.user_data
+    app.state.problems = problems
     app.state.jobs = jobs_book
     app.state.queue = runner
     app.state.resolver = config.resolver
@@ -177,6 +195,7 @@ def create_app(config: AppConfig) -> FastAPI:
         jobs,
         queue,
         languages,
+        problems_api,
     ):
         app.include_router(module.router)
 
@@ -218,6 +237,14 @@ def serve(user_data: Path, projects_dir: Path | None, extra_origins: Sequence[st
     server.run(sockets=[listener])
 
 
+def _refuse(why: Exception) -> int:
+    """Say on stderr, for a person and for the window, why the service does not start."""
+    for line in notice_lines(notices_of(why)):
+        print(line, file=sys.stderr)
+    print(f"error: {why}", file=sys.stderr)
+    return 2
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m backend.main",
@@ -247,12 +274,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     unsupported = check_platform()
     if unsupported:
-        for line in notice_lines(notices_of(unsupported)):
-            print(line, file=sys.stderr)
-        print(f"error: {unsupported}", file=sys.stderr)
-        return 2
+        return _refuse(unsupported)
     stop_children_on_signals()
-    serve(args.user_data or default_user_data(), args.projects, args.origin)
+    try:
+        serve(args.user_data or default_user_data(), args.projects, args.origin)
+    except DataFolderInUse as exc:
+        return _refuse(exc)
     return 0
 
 
