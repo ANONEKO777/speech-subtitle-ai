@@ -71,6 +71,12 @@ try {
     }
 } finally { Pop-Location }
 Copy-Item "$build/pyi/vst-backend/*" "$build/backend" -Recurse
+$app = Get-Content "$root/app/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+$version = $app.version
+$stamp = (Get-Item "$build/backend/vst-backend.exe").VersionInfo
+if ($stamp.ProductName -cne $app.productName -or $stamp.ProductVersion -cne $version) {
+    throw "vst-backend.exe says '$($stamp.ProductName)' '$($stamp.ProductVersion)', not '$($app.productName)' '$version' as tauri.conf.json does"
+}
 
 # 2. FFmpeg: download, check the hash, check it is really the LGPL build, keep what the app runs.
 $zip = Join-Path $cache $ffmpeg.file
@@ -96,7 +102,6 @@ Copy-Item "$PSScriptRoot/licenses/FFmpeg-external-libraries.txt" "$build/ffmpeg/
 
 # 3. The installer. The updater key stays outside the repository. -Unsigned builds without it and
 #    without the updater files, for a build check that holds no secret.
-$version = (Get-Content "$root/app/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
 $configs = @('--config', '../installer/tauri.bundle.conf.json')
 if ($Unsigned) {
     Set-Content "$build/unsigned.conf.json" '{ "bundle": { "createUpdaterArtifacts": false } }'

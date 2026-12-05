@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import wave
 from bisect import bisect_left
 from collections.abc import Sequence
@@ -71,8 +72,22 @@ def _require_model(model: Path) -> None:
         )
 
 
-def _open_session(model: Path) -> Any:
+def _onnxruntime() -> Any:
+    """onnxruntime with the telemetry its vendor lets an application turn off, turned off. Nothing
+    else may import it.
+
+    Its Privacy.md documents two switches for run time. The variable, set before ONNX Runtime
+    starts, stops the HTTPS uploader of the builds that have one, which the macOS wheel is. The
+    Windows event tracing backend ignores it and obeys the call, which suppresses non-essential
+    events only and cannot reach the events written while the import itself runs."""
+    os.environ["ORT_DISABLE_TELEMETRY"] = "1"
     ort: Any = importlib.import_module("onnxruntime")
+    ort.disable_telemetry_events()
+    return ort
+
+
+def _open_session(model: Path) -> Any:
+    ort = _onnxruntime()
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
