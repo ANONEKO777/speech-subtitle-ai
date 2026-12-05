@@ -62,6 +62,7 @@ export const hardware = {
   "hw.cloudAdvice": "建议改用云端 LLM：翻译快、质量好，但视频的逐字稿与字幕内容会发送到云端服务，离开这台电脑。内置模型和 Ollama 全程在本机运行，不会外传。",
   "hw.cpuNotice.apple": "这个配置方案只用处理器，不用 GPU（Metal），本机内置的 LLM 会慢很多。{advice}",
   "hw.cpuNotice.cpu": "CPU 配置方案没有 GPU 加速，本机内置的 LLM 会慢很多。{advice}",
+  "hw.cpuMeasured": "只测过一次：在 8 核的台式机处理器（AMD Ryzen 7 9700X）上，用只用 CPU 的配置方案处理 45 秒的英语视频，语音识别约 80 秒，开始后 2 分 20 秒翻译仍未完成。你的电脑和视频可能不同。",
   "localBuild.text": "在这台 Mac 上自行构建（{script}，步骤见 docs/MACOS.md）",
   "localBuild.elsewhere": "不是本软件构建的，而是在 PATH 或 Homebrew 的文件夹中找到的。本软件不会删除它，如需移除请自行处理。",
   "localBuild.noUpdate": "自行构建的程序没有更新检查，如需新版本，请重新运行 {script}",

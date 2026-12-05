@@ -14,6 +14,7 @@ export const shell = {
   "app.importHint": "Paste a video path, click “Choose file”, or drag a file onto the window, then click “Import”.",
   "app.dropHint": "Release to import this file",
   "app.processing": "Processing",
+  "app.cpuRun": "On this computer, speech recognition and the built-in translation model run on the processor, not the GPU, so they take much longer.",
   "app.processingFailed": "Processing failed: {reason}",
   "app.libraryTitle": "Back to library",
   "app.library": "Library",

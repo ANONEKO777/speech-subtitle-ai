@@ -13,7 +13,7 @@ from pathlib import Path
 
 from backend.manager import registry as registry_module
 from backend.manager.hardware import Hardware, detect
-from backend.manager.profiles import Device, Selection, select, selection_for
+from backend.manager.profiles import Device, Profile, Selection, select, selection_for
 from backend.manager.registry import Registry
 from backend.manager.selftest_store import SelfTestStore
 from backend.manager.settings import AppSettings, load_settings
@@ -52,6 +52,8 @@ def runs_on_cpu(
         profile = select(detect_hardware(), registry).profile
     else:
         profile = selection_for(settings.profile, detect_hardware(), registry).profile
-    if profile.asr.device is Device.CPU:
-        return True
-    return SelfTestStore(user_data).fell_back(profile.id)
+    return selection_runs_on_cpu(profile, SelfTestStore(user_data))
+
+
+def selection_runs_on_cpu(profile: Profile, selftest: SelfTestStore) -> bool:
+    return profile.asr.device is Device.CPU or selftest.fell_back(profile.id)

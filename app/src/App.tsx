@@ -1,4 +1,4 @@
-import { Captions, Film, Home, Layers, ListPlus, LoaderCircle, Settings, TriangleAlert, X } from "lucide-react";
+import { Captions, Cpu, Film, Home, Layers, ListPlus, LoaderCircle, Settings, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDetection, preselect } from "./api/detect";
 import { planImport } from "./api/importPlan";
@@ -47,8 +47,9 @@ import { ProgressBar } from "./progress/ProgressBar";
 import type { EditsReport } from "./progress/job";
 import { useJob } from "./progress/useJob";
 import { fetchSetup } from "./manage/api";
+import { CpuMeasured } from "./settings/HardwareSection";
 import { SetupCard } from "./manage/SetupCard";
-import type { Setup } from "./manage/types";
+import type { Setup, ProfileId } from "./manage/types";
 import { SettingsPage } from "./settings/SettingsPage";
 import { ProblemBanner } from "./settings/ProblemBanner";
 import { UpdateBanner } from "./settings/UpdateBanner";
@@ -117,6 +118,7 @@ function Importing({
   backend,
   screen,
   targetLabel,
+  cpu,
   onDone,
   onStop,
 }: {
@@ -124,6 +126,8 @@ function Importing({
   screen: Extract<Screen, { kind: "importing" }>;
   /** The name of the language the run translates into. */
   targetLabel: string;
+  /** The profile id when jobs run on the processor, else null. */
+  cpu: ProfileId | null;
   onDone: (edits: EditsReport) => void;
   onStop: (error?: ImportError) => void;
 }) {
@@ -148,6 +152,15 @@ function Importing({
           </div>
         </div>
         <ProgressBar view={view} target={targetLabel} addsTarget={screen.addsTarget} />
+        {cpu && (
+          <p className="note cloud" data-testid="importing-cpu">
+            <Cpu className="icon" aria-hidden />
+            <span>
+              {t("app.cpuRun")}
+              <CpuMeasured id={cpu} />
+            </span>
+          </p>
+        )}
         <button type="button" className="ghost" onClick={() => void cancelJob(backend, screen.jobId)}>
           <X className="icon" aria-hidden />
           {t("common.cancel")}
@@ -600,6 +613,7 @@ export function App() {
             backend={backend}
             screen={importing}
             targetLabel={languageName(locale, targetLanguage(languageSet, sourceLang, importing.target ?? languageSet.defaultCode))}
+            cpu={setup?.onCpu ? setup.profile : null}
             onDone={finishImport}
             onStop={stopImport}
           />

@@ -120,7 +120,7 @@ const missing = (raw: unknown): MissingAsset => {
 
 export function parseSetup(raw: unknown): Setup {
   const o = rec(raw);
-  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
+  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), onCpu: bool(o, "on_cpu"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
 }
 
 function parseOption(raw: unknown): ProfileOption {

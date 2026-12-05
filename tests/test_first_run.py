@@ -167,6 +167,7 @@ def test_with_translation_outside_the_app_a_broken_gpu_falls_back_to_the_cpu(
     assert report["device"] == "cpu"
     assert report["fallback"] is not None
     assert runs_on_cpu(rig.data, rig.ctx.detect_hardware, rig.registry)
+    assert setup(rig)["on_cpu"] is True
     assert setup(rig)["missing"] == []
 
 
@@ -188,3 +189,10 @@ def test_back_to_the_built_in_translation_after_a_cpu_fallback_lists_the_cpu_pro
     assert LLAMA_CPU_RUNTIME in needs
     assert setup(rig)["missing"] == []
     assert self_test(rig)["device"] == "cpu"
+
+
+@pytest.mark.parametrize(("profile", "on_cpu"), [("cpu", True), ("gpu-24gb", False)])
+def test_setup_says_whether_jobs_run_on_the_processor(rig: Rig, profile: str, on_cpu: bool) -> None:
+    assert rig.client.put("/api/profile", json={"profile": profile}).status_code == 200
+
+    assert setup(rig)["on_cpu"] is on_cpu
