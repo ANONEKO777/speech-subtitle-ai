@@ -1,10 +1,12 @@
 import json
+import random
 import subprocess
 import sys
 import threading
 import time
 import wave
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -619,6 +621,75 @@ def test_question_marks_and_ellipses_at_an_edge_stay() -> None:
     for tail in ("why?", "wait...", "yes!"):
         words = [[w(tail, 0, 300)], [w("Next", 350, 600)]]
         assert repair_boundaries(spaced(2, 100), words) == words
+
+
+@pytest.mark.parametrize("language", ["en", "ja", "zh"])
+def test_a_last_word_timed_past_its_chunk_costs_the_next_chunk_no_word(language: str) -> None:
+    engine = StubEngine(
+        [
+            [w("not", 400, 720), w("fifty", 1970, 3470)],
+            [w("ask", 0, 306), w("your", 306, 506), w("neighbours", 506, 1226)],
+        ]
+    )
+    chunks = [Chunk(0, 2032), Chunk(2186, 5000)]
+    words = transcribe_chunks(engine, WAV_15S, chunks, language)
+    assert [(x.text, x.start_ms, x.end_ms) for x in words] == [
+        ("not", 400, 720),
+        ("fifty", 1970, 2186),
+        ("ask", 2186, 2492),
+        ("your", 2492, 2692),
+        ("neighbours", 2692, 3412),
+    ]
+
+
+def test_a_word_timed_past_its_chunk_into_silence_keeps_its_time() -> None:
+    engine = StubEngine([[w("one", 900, 1150)], [w("two", 0, 300)]])
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 1000), Chunk(2000, 3000)])
+    assert [(x.text, x.start_ms, x.end_ms) for x in words] == [
+        ("one", 900, 1150),
+        ("two", 2000, 2300),
+    ]
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_chunks_that_share_no_audio_never_lose_a_word_to_late_timestamps(seed: int) -> None:
+    rng = random.Random(seed)
+    chunks: list[Chunk] = []
+    heard: list[list[Word]] = []
+    start = count = 0
+    for _ in range(rng.randint(2, 4)):
+        length = rng.randint(1500, 2500)
+        words: list[Word] = []
+        at = rng.randint(0, 100)
+        while at < length - 100:
+            spoken = rng.randint(40, 500)
+            words.append(w(f"w{count}", at, min(at + spoken, length)))
+            count += 1
+            at += spoken + rng.choice([0, 50, 300])
+        if rng.random() < 0.7:
+            words[-1] = replace(words[-1], end_ms=length + rng.randint(1, 3000))
+        if rng.random() < 0.2:
+            late = length + rng.randint(0, 1500)
+            words.append(w(f"w{count}", late, late + 200))
+            count += 1
+        chunks.append(Chunk(start, start + length))
+        heard.append(words)
+        start += length + rng.choice([0, 20, 154, 800])
+    merged = transcribe_chunks(StubEngine(heard), WAV_15S, chunks)
+    assert texts(merged) == [f"w{i}" for i in range(count)]
+    assert all(a.start_ms <= b.start_ms for a, b in zip(merged, merged[1:], strict=False))
+    assert all(x.start_ms <= x.end_ms for x in merged)
+
+
+def test_a_word_both_overlapping_chunks_heard_still_appears_once() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("beta", 2650, 2950)],
+            [w("beta", 70, 360), w("gamma", 500, 800)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "beta", "gamma"]
 
 
 def test_empty_chunks_are_skipped_when_repairing_and_merging() -> None:
