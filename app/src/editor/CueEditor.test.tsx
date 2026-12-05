@@ -58,8 +58,18 @@ describe("a failed save shows its reason on the cue after the person has typed",
   });
 
   it("409 job busy", async () => {
-    await typeAndSave(() => reply(409, { detail: "job j1 is using this project" }));
-    expect((await screen.findByTestId("edit-error")).textContent).toContain("job j1 is using this project");
+    const message = "job j1 is using this project";
+    await typeAndSave(() => reply(409, { detail: message, notices: [{ code: "cues.jobUsing", params: { job: "j1" }, message }] }));
+    expect((await screen.findByTestId("edit-error")).textContent).toBe("專案正被工作使用，暫時不能儲存（工作 j1 正在使用這個專案）");
+  });
+
+  it("409 a file that cannot be written is named, and no job is blamed", async () => {
+    const path = "C:\\p\\subs.zh-TW.json";
+    const message = `${path} is locked by another program.`;
+    await typeAndSave(() => reply(409, { detail: { message }, notices: [{ code: "download.locked", params: { path }, message }] }));
+    expect((await screen.findByTestId("edit-error")).textContent).toBe(
+      `${path} 正被其他程式鎖定。請關閉占用它的程式（例如正在執行的語音辨識或 LLM 伺服器、命令列視窗，或開著那個資料夾的檔案總管視窗），然後再試一次。`,
+    );
   });
 
   it("network failure", async () => {
