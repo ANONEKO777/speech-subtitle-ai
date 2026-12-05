@@ -265,3 +265,12 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | may not fit this computer | 本机显存或内存可能不够 | メモリ不足の可能性 | The check compares only video memory or unified memory, so no wording about speed. |
 | mixed-language video | 日语与英语混合 | 日本語と英語が混在する動画 | The picker's words, also in backend sentences. |
 | count of models and items | 个, 项 | 件 | |
+
+## Z2 (Chinese as a video language)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| Chinese, as a video language | 中文 | 中文 | 中国語 | Chinese | The picker's word. The note under the toolbar says it is Mandarin. |
+| Mandarin | 華語 | 普通话 | 標準中国語 | Mandarin | |
+| characters (the forms of Han characters) | 字形 | 字形 | 字体 | characters | 保留辨識出的字形 is the switch. |
+| Traditional characters | 繁體字 | 繁体字 | 繁体字 | Traditional characters | |

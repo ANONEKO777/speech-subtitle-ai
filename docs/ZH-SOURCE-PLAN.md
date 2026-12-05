@@ -178,3 +178,37 @@ Send `offer_chinese: true` from `detectLanguage` in `app/src/api/detect.ts`, and
 ### Not measured
 
 A real interpreted talk in Chinese and another language, Taiwanese Hokkien speech (the Hokkien conference talk found was given in English), real Taiwanese talks beyond the two above, a CPU profile (it is not asked), and a Mac.
+
+## Wave Z2 as built (2026-12-06)
+
+Chinese is the last choice of the video language picker. Its subtitle languages are English, preselected, and Japanese, marked experimental.
+
+### A translated project keeps its speech
+
+The source subtitles and the translations share their file names (`subs.en.json` is the English translation of a Chinese talk and the source of an English one). A job in another video language, or with the other character setting, is therefore refused for a project that has a finished translation. `source_refusal` in `backend/core/pipeline.py` owns the rule. A translation counts when its step is done, or when its `.ass` export is on disk, which covers a later run of the same language that stopped halfway.
+
+| where | what happens |
+|---|---|
+| `pipeline.run`, so every client | fails before anything is written, with `job.sourceLocked` or `job.scriptLocked` |
+| `POST /api/projects/{id}/jobs` | 409 with the notice |
+| the batch | the video is skipped with the notice; one translated while it waited fails with it |
+| the command line | exit 1, folder unchanged |
+
+Speech with no finished translation can still be taken again in another language, which is how a wrong pick is corrected. This applies to English and Japanese projects too: a video translated from one language can no longer be redone as another, where such a run used to write over it.
+
+`project.json` gains `keep_script`, written only when true, and every project reply carries it.
+
+### The window
+
+- It keeps a project's video language as the backend wrote it, including one it does not offer, and sends it back with every job on that project.
+- A switch under the toolbar and in the add dialog keeps the characters as speech recognition wrote them. It starts off and is not remembered.
+- The default subtitle language of a video language comes from `default_target`.
+- Detection sends `offer_chinese: true`.
+- Converted Chinese lines are marked `zh-Hant`, kept ones `zh`.
+- Exports of the original are named `<video>.zh.srt`.
+- The note on failed cues names Chinese.
+
+### Left
+
+- With the switch set the other way from a translated project's, importing it plays it as it is and says nothing about the switch.
+- A Chinese project made before this wave with `--keep-script` does not record it, so a later run with the flag is refused.
