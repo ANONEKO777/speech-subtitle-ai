@@ -128,6 +128,16 @@ def test_an_unsigned_folder_passes_without_sig_and_latest_json(signed: Path) -> 
     assert problems(signed, "1.2.3", trusted_key=THROWAWAY_KEY) != []
 
 
+def test_the_command_can_check_against_a_key_in_a_file(
+    signed: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    key = tmp_path_factory.mktemp("key") / "throwaway.pub"
+    key.write_text(THROWAWAY_KEY + "\n", encoding="utf-8")
+    assert main([str(signed), "1.2.3", "--pubkey", str(key)]) == 0
+    with pytest.raises(SystemExit):
+        main([str(signed), "1.2.3", "--pubkey", str(key), "--unsigned"])
+
+
 def test_a_changed_file_fails_its_checksum(signed: Path) -> None:
     (signed / "latest.json").write_text("{}", encoding="utf-8")
     assert "latest.json: its SHA-256 is not the one in SHA256SUMS.txt" in problems(

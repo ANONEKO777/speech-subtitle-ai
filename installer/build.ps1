@@ -1,29 +1,24 @@
 <#
 Builds the Windows installer: the PyInstaller backend, the LGPL FFmpeg, the frontend, then the
-per-user NSIS installer with the Tauri updater files. Everything lands under installer/build and
-app/src-tauri/target. Nothing is installed on this machine.
+per-user NSIS installer. Everything lands under installer/build and app/src-tauri/target. Nothing
+is installed on this machine.
 
-  powershell -File installer/build.ps1 [-Key <path to the updater private key>] [-UpdateBaseUrl <https folder that will hold the installer>] [-Notes <text>] [-Unsigned]
+  powershell -File installer/build.ps1
 
-The updater key is taken from TAURI_SIGNING_PRIVATE_KEY (its text or a path) when that is set, else
-from -Key. The script never prints it. The files to upload land in installer/build/release: the
-installer, its .sig, SHA256SUMS.txt, and with -UpdateBaseUrl (or VST_UPDATE_BASE_URL) latest.json,
-which the app's update check reads. Upload them all to that folder. -Unsigned needs no key and makes
-only the installer and SHA256SUMS.txt; such a build cannot be offered as an update.
+It signs nothing and refuses to run with the updater key in its environment: installer/sign.ps1
+signs the finished installer and is the one script that gets the key. The installer and
+SHA256SUMS.txt land in installer/build/release.
 #>
-param(
-    [string]$Key = (Join-Path $HOME '.tauri/video-subtitle-translator-v2.key'),
-    [string]$UpdateBaseUrl = $env:VST_UPDATE_BASE_URL,
-    [string]$Notes = '',
-    [switch]$Unsigned
-)
 $ErrorActionPreference = 'Stop'
+$held = @(Get-ChildItem env: | Where-Object Name -like 'TAURI_SIGNING_PRIVATE_KEY*')
+if ($held) { throw "build.ps1 runs without the updater key: remove $($held.Name -join ', ') from the environment. installer/sign.ps1 signs the finished installer." }
 $root = Split-Path $PSScriptRoot -Parent
 $build = Join-Path $PSScriptRoot 'build'
 $cache = Join-Path $build 'cache'
 $env:PATH = "$HOME/.cargo/bin;$env:PATH"
 # Windows PowerShell 5.1 downloads many times slower while it draws a progress bar.
 $ProgressPreference = 'SilentlyContinue'
+. "$PSScriptRoot/release-sums.ps1"
 
 # FFmpeg from BtbN's builds, the LGPL variant (no x264, no x265, no nonfree), pinned by hash in
 # installer/ffmpeg.json. BtbN deletes daily autobuild tags after a few weeks and keeps the month-end
@@ -94,20 +89,10 @@ foreach ($file in 'ffmpeg.exe', 'ffprobe.exe', 'avcodec-62.dll', 'avdevice-62.dl
 Copy-Item "$($ffRoot.FullName)/LICENSE.txt" "$build/ffmpeg/LICENSE-FFmpeg-LGPL-3.0.txt"
 Copy-Item "$PSScriptRoot/licenses/FFmpeg-external-libraries.txt" "$build/ffmpeg/"
 
-# 3. The installer. The updater key stays outside the repository. -Unsigned builds without it and
-#    without the updater files, for a build check that holds no secret.
+# 3. The installer, without the updater files: sign.ps1 makes those from the finished installer.
 $version = (Get-Content "$root/app/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
-$configs = @('--config', '../installer/tauri.bundle.conf.json')
-if ($Unsigned) {
-    Set-Content "$build/unsigned.conf.json" '{ "bundle": { "createUpdaterArtifacts": false } }'
-    $configs += @('--config', "$build/unsigned.conf.json")
-} else {
-    if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
-        if (-not (Test-Path $Key)) { throw "Updater private key not found at $Key and TAURI_SIGNING_PRIVATE_KEY is not set (see installer/README.md)" }
-        $env:TAURI_SIGNING_PRIVATE_KEY = $Key
-    }
-    if (-not $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '' }
-}
+Set-Content "$build/unsigned.conf.json" '{ "bundle": { "createUpdaterArtifacts": false } }'
+$configs = @('--config', '../installer/tauri.bundle.conf.json', '--config', "$build/unsigned.conf.json")
 Invoke-Checked 'npm ci' { npm --prefix "$root/app" ci }
 Push-Location "$root/app"
 try { Invoke-Checked 'tauri build' { npx tauri build --bundles nsis @configs } } finally { Pop-Location }
@@ -130,34 +115,5 @@ Remove-Item $release -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $release | Out-Null
 $asset = $installer.Name -replace ' ', '-'
 Copy-Item $installer.FullName (Join-Path $release $asset)
-if (-not $Unsigned) {
-    $signature = Join-Path $nsis "$($installer.Name).sig"
-    if (-not (Test-Path $signature)) { throw "No $($installer.Name).sig beside the installer; the updater key was not used" }
-    Copy-Item $signature (Join-Path $release "$asset.sig")
-    if ($UpdateBaseUrl) {
-        if ($UpdateBaseUrl -notmatch '^https://') { throw "-UpdateBaseUrl must be an https address" }
-        $latest = [ordered]@{
-            version  = $version
-            notes    = $Notes
-            # The invariant culture: another one writes its own time separator or its own calendar.
-            pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
-            platforms = [ordered]@{
-                'windows-x86_64' = [ordered]@{
-                    signature = (Get-Content $signature -Raw).Trim()
-                    url       = "$($UpdateBaseUrl.TrimEnd('/'))/$asset"
-                }
-            }
-        }
-        # Windows PowerShell's -Encoding utf8 adds a byte-order mark, which serde_json (the updater's
-        # parser) does not accept.
-        [IO.File]::WriteAllText((Join-Path $release 'latest.json'), ($latest | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
-        Write-Host "latest.json written for $version"
-    } else {
-        Write-Warning "No -UpdateBaseUrl: latest.json was not written, so this build cannot be offered as an update yet."
-    }
-}
-$sums = Get-ChildItem $release -File | Sort-Object Name | ForEach-Object {
-    "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
-}
-[IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
-Write-Host "OK $release ($mb MB installer)"
+Write-ReleaseSums $release
+Write-Host "OK $release ($mb MB installer, unsigned)"

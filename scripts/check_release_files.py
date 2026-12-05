@@ -1,17 +1,19 @@
 """Checks the folder installer/build.ps1 fills with the files to upload, before they are uploaded.
 
-    python scripts/check_release_files.py <folder> <version> [--unsigned]
+    python scripts/check_release_files.py <folder> <version> [--unsigned | --pubkey <file>]
 
 Every file is listed in SHA256SUMS.txt with its hash. There is one installer for the version, with
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
 version, the installer and that signature, in the shape installer/build.ps1 writes, and the .sig
 verifies against the updater public key in app/src-tauri/tauri.conf.json the way the app's updater
 checks it, which includes naming the version it was signed for; an unsigned build has neither file.
+--pubkey checks against the public key in that file instead, for a rehearsal with a throwaway key.
 Prints the installer's name. Standard library only.
 """
 
 from __future__ import annotations
 
+import argparse
 import base64
 import hashlib
 import json
@@ -305,9 +307,18 @@ def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str
 
 
 def main(argv: list[str]) -> int:
-    folder, version, *flags = argv
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder")
+    parser.add_argument("version")
+    key = parser.add_mutually_exclusive_group()
+    key.add_argument("--unsigned", action="store_true")
+    key.add_argument("--pubkey", type=Path)
+    args = parser.parse_args(argv)
+    folder, version = args.folder, args.version
     trusted_key = None
-    if "--unsigned" not in flags:
+    if args.pubkey:
+        trusted_key = args.pubkey.read_text(encoding="utf-8").strip()
+    elif not args.unsigned:
         trusted_key = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["plugins"]["updater"][
             "pubkey"
         ]
