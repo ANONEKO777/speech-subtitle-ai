@@ -544,7 +544,7 @@ def test_overlap_is_cut_at_its_middle_so_the_whole_word_wins() -> None:
 def test_chunks_that_do_not_overlap_keep_every_word() -> None:
     chunks = [Chunk(0, 5000), Chunk(5000, 9000), Chunk(12_000, 15_000)]
     per_chunk = [[w("a", 4900, 5100)], [w("b", 5200, 5300)], [w("c", 12_100, 12_200)]]
-    assert trim_overlaps(chunks, per_chunk) == per_chunk
+    assert trim_overlaps(chunks, per_chunk) == [[w("a", 4900, 5000)], *per_chunk[1:]]
 
 
 def spaced(count: int, gap_ms: int) -> list[Chunk]:

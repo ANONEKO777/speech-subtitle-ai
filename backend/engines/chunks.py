@@ -92,10 +92,25 @@ def place(chunk: Chunk, segments: Sequence[Segment]) -> list[Word]:
     ]
 
 
+def _ending_by(word: Word, limit_ms: int) -> Word:
+    if word.end_ms <= limit_ms:
+        return word
+    return replace(word, start_ms=min(word.start_ms, limit_ms), end_ms=limit_ms)
+
+
 def trim_overlaps(chunks: Sequence[Chunk], per_chunk: Sequence[list[Word]]) -> list[list[Word]]:
+    """Leave each stretch of audio to the words of one chunk.
+
+    An engine can time a word past the end of the audio it was given (whisper.cpp pads it to a
+    longer window), and `merge_words` would then take the next chunk's first words for repeats of
+    that word. So no word reaches into audio that only a later chunk heard. A time that runs into
+    the silence before the next chunk is left alone. Where two chunks share audio, it is cut at
+    its middle."""
     kept = [list(words) for words in per_chunk]
     for index in range(len(chunks) - 1):
         left, right = chunks[index], chunks[index + 1]
+        limit_ms = max(left.end_ms, right.start_ms)
+        kept[index] = [_ending_by(w, limit_ms) for w in kept[index]]
         if left.end_ms <= right.start_ms:
             continue
         twice_mid = left.end_ms + right.start_ms
