@@ -25,7 +25,7 @@ Open seams: `launch()` sets `VST_OPEN_URL_LOG` and `VST_OPEN_FOLDER_LOG` to file
 
 `VST_BACKEND_PYTHON` and `VST_EXPORT_DIR` work in developer builds only (`tauri dev`, or `tauri build` without an installer overlay). A build made with `installer/tauri.bundle*.conf.json` runs the backend beside it and always asks where to save.
 
-Webview profile: a run with `VST_USER_DATA` has its own single-instance lock but uses the app's webview profile (`%LOCALAPPDATA%pp.videosubtitletranslator`), where the preferences of the installed app live. So `launch()` also sets `WEBVIEW2_USER_DATA_FOLDER` to `<VST_USER_DATA>.webview2` unless you set one.
+Webview profile: a run with `VST_USER_DATA` has its own single-instance lock but uses the app's webview profile (`%LOCALAPPDATA%\app.videosubtitletranslator`), where the preferences of the installed app live. So `launch()` also sets `WEBVIEW2_USER_DATA_FOLDER` to `<VST_USER_DATA>.webview2` unless you set one.
 
 GPU rule: a first import runs whisper and llama on the GPU. Before one, run in Git Bash `tasklist | grep -iE "whisper-cli|crispasr|llama-server"`. Exit 1 means free. Wait if another job runs. To avoid the GPU, point `--projects` at a copy of an already processed project folder and import the same video path (`project.json` stores it), and the window goes straight to the player.
 
