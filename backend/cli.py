@@ -18,7 +18,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from backend.core.languages import DEFAULT_CODE, LANGUAGES
+from backend.core.languages import LANGUAGES
 from backend.core.languages import get as get_language
 from backend.core.media import accepted_extensions, is_media
 from backend.core.model import DEFAULT_SOURCE, FormatError
@@ -31,6 +31,7 @@ from backend.core.pipeline import (
 )
 from backend.core.source_langs import SOURCES
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
+from backend.engines.table import AUTO_ENGINE
 from backend.llm.local_server import ServerError
 from backend.manager.platforms import check_platform
 from backend.manager.profiles import QWEN3_8B
@@ -62,9 +63,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--engine",
-        default="whispercpp",
+        default=AUTO_ENGINE,
         help=f"speech recognition engine: {', '.join(ENGINE_ALIASES)} or a full engine id "
-        "(default: whispercpp, whisper.cpp large-v3-turbo). A talk in ja+en always uses crispasr",
+        f"(default: {AUTO_ENGINE}, which is whisper.cpp large-v3-turbo, except that a talk in "
+        "zh uses crispasr where the 24 GB profile has it installed). A talk in ja+en always uses "
+        "crispasr",
     )
     parser.add_argument(
         "--llm",
@@ -93,12 +96,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--lang",
-        default=DEFAULT_CODE,
         choices=list(LANGUAGES),
         metavar="CODE",
         help="the language to translate into: "
         + ", ".join(f"{lang.code} ({lang.name})" for lang in LANGUAGES.values())
-        + f" (default: {DEFAULT_CODE}). A project keeps one translation per language",
+        + ". The default depends on the language of the talk: "
+        + ", ".join(f"{source.home} for {source.code}" for source in SOURCES.values())
+        + ". A project keeps one translation per language",
     )
     parser.add_argument(
         "--source-lang",
@@ -107,8 +111,14 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CODE",
         help="the language the talk is spoken in: "
         + ", ".join(f"{source.code} ({source.name})" for source in SOURCES.values())
-        + f" (default: {DEFAULT_SOURCE}). Japanese can be translated into Traditional Chinese "
-        "(zh-TW) for now",
+        + f" (default: {DEFAULT_SOURCE}). Each language can be translated into: "
+        + "; ".join(f"{source.code}: {source.allowed_targets()}" for source in SOURCES.values()),
+    )
+    parser.add_argument(
+        "--keep-script",
+        action="store_true",
+        help="keep the Chinese characters the speech recognition wrote. By default a talk in zh "
+        "is written in Traditional characters, with no change of wording",
     )
     parser.add_argument(
         "--summary-en", action="store_true", help="also write summary.en.md in English"
@@ -210,8 +220,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             glossary=_glossary(args.glossary),
             summary_en=args.summary_en,
             batch_size=args.batch_size,
-            target_lang=args.lang,
+            target_lang=args.lang or "",
             source_lang=args.source_lang,
+            keep_script=args.keep_script,
         )
         settings, ports = resolve(request, folder)
     except (SettingsError, ValueError) as exc:
@@ -229,7 +240,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_FAILED
     print(report.describe())
-    files = get_language(args.lang).files
+    files = get_language(request.target_lang).files
     source_srt = SOURCES[args.source_lang].files.srt
     print(
         f"project: {folder}  ({PROJECT_JSON}, {source_srt}, {files.srt}, {files.ass}, "

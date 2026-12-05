@@ -387,6 +387,18 @@
       "chars": "text"
     }
   },
+  "fonts.noChineseMac": {
+    "english": "This Mac has no font that can show Chinese subtitles (tried {fonts}), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as PingFang TC or PingFang SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "params": {
+      "fonts": "list"
+    }
+  },
+  "fonts.noChineseWindows": {
+    "english": "This computer has no font that can show Chinese subtitles (tried {fonts}), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as Microsoft JhengHei or Microsoft YaHei) in \"Settings > Personalization > Fonts\", or add the Chinese supplemental fonts in \"Settings > System > Optional features\", then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "params": {
+      "fonts": "list"
+    }
+  },
   "fonts.noJapaneseMac": {
     "english": "This Mac has no font that can show Japanese subtitles (tried {fonts}), so burned-in Japanese would turn into empty boxes. Install a Japanese font (such as Hiragino Sans or Yu Gothic) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "params": {

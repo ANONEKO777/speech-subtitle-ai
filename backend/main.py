@@ -113,6 +113,7 @@ def default_resolver(user_data: Path) -> Resolver:
             batch_size=options.batch_size,
             target_lang=options.target_lang,
             source_lang=options.source_lang,
+            keep_script=options.keep_script,
         )
         try:
             return r.resolve(request, folder)

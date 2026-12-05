@@ -399,7 +399,10 @@ def _check_text(lang: Language, cue_id: int, zh: str, en: str, source: SourceLan
             f"cue {cue_id} has only punctuation; translate its own words {_quoted(en)}"
         )
     required = lang.needs_script(en) or bool(source.needs_script and source.needs_script(en))
-    if problem := lang.check(zh, en, required) or source.problem(zh):
+    problem = lang.check(zh, en, required) or source.problem(zh)
+    if not problem and source.against_source:
+        problem = source.against_source(zh, en)
+    if problem:
         raise ReplyError(f"cue {cue_id} {problem}")
     density = source.density or lang.density
     if len(zh) > density.max_per_en_char * len(en) + density.slack:

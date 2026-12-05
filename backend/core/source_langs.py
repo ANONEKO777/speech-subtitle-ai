@@ -15,14 +15,15 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
-from backend.core import unspaced
+from backend.core import unspaced, zh_routes
 from backend.core.ja_routes import HOME_RULES, ROUTES
 from backend.core.ja_terms import JA_TERMS, JaTerm, fix_from_source
 from backend.core.kana import romanize_katakana
-from backend.core.languages import LANGUAGES, Density, Language
+from backend.core.languages import DEFAULT_CODE, LANGUAGES, Density, Language
 from backend.core.model import DEFAULT_SOURCE
 from backend.core.segmenter import CueRules
 from backend.core.target_routes import OnFailure, TargetRoute
+from backend.core.zh_script import TRADITIONAL, Conversion
 from backend.core.zh_tw import (
     japanese_only_chars,
     taiwan_terms_from_japanese,
@@ -31,6 +32,7 @@ from backend.core.zh_tw import (
 
 ENGLISH = DEFAULT_SOURCE
 JAPANESE = "ja"
+CHINESE = "zh"
 
 _KANA = re.compile("[぀-ヿㇰ-ㇿｦ-ﾟ]")
 _LATIN_WORD = re.compile(r"[A-Za-z0-9]+")
@@ -115,7 +117,7 @@ class SourceLanguage:
     translations the rewrite leaves alone."""
     routes: Mapping[str, TargetRoute] = field(default_factory=lambda: MappingProxyType({}))
     """The other targets of `targets`, each as the fields of this language that change with it. The
-    fields above describe the first target. `toward` applies a route."""
+    fields above describe the home target. `toward` applies a route."""
     needs_script: Callable[[str], bool] | None = None
     """Whether a source text has words that must come back in the target's script, when the target
     cannot tell from the text of an unspaced language."""
@@ -123,6 +125,14 @@ class SourceLanguage:
     """The text for the marks in the summary notes prompt, when the prompt has any."""
     on_failure: OnFailure = OnFailure.KEEP_SOURCE
     """What a cue gets when every attempt at it failed."""
+    home: str = DEFAULT_CODE
+    """The target a job gets when it names none (`default_target`). The fields above describe the
+    translation into it."""
+    against_source: Callable[[str, str], str | None] | None = None
+    """What is wrong with a translation that only its source text shows, given both."""
+    script: Conversion | None = None
+    """The characters the recognised text is rewritten in before it is cut into cues, unless the
+    job keeps the recogniser's own. None leaves it as it was recognised."""
 
     @property
     def mixed(self) -> bool:
@@ -156,17 +166,19 @@ class SourceLanguage:
 
     def toward(self, target: Language) -> SourceLanguage:
         """This language as it is translated into `target`: the rules, checks, terms and notes of
-        the target's row. The first target, and a target with no row, is this language itself."""
+        the target's row. The home target, and a target with no row, is this language itself."""
         route = self.routes.get(target.code)
-        if route is None:
-            return self
+        return self if route is None else self.under(target.code, route)
+
+    def under(self, target: str, route: TargetRoute) -> SourceLanguage:
+        """This language with the fields of `route`, its translation into `target`."""
         prompt = SourcePrompt(
             self.prompt.name,
             self.prompt.key,
             self.prompt.entries,
             route.rules,
             route.leftover,
-            {target.code: route.example},
+            {target: route.example},
         )
         return replace(
             self,
@@ -182,6 +194,7 @@ class SourceLanguage:
             needs_script=route.needs_script,
             summary_marks=MappingProxyType(route.notes.marks),
             on_failure=route.on_failure,
+            against_source=route.against_source,
         )
 
     def example(self, target: Language) -> str:
@@ -337,6 +350,41 @@ JAPANESE_SOURCE = SourceLanguage(
     routes=ROUTES,
 )
 
+_CHINESE_SENTENCE_END = re.compile(r"[。！？!?…][」』）)\"”]*\Z")
+
+_CHINESE_BEFORE_ITS_TARGETS = SourceLanguage(
+    CHINESE,
+    "Chinese",
+    "中文",
+    SourceFiles("subs.zh.json", "zh.srt"),
+    CueRules(max_line_chars=40, unspaced=True, break_words=unspaced.CHINESE, max_cps=14.0),
+    SourcePrompt("Chinese", "zh", zh_routes.ENTRIES, "", "", {}),
+    "",
+    1.3,
+    1.7,
+    _CHINESE_SENTENCE_END,
+    None,
+    frozenset(zh_routes.ROUTES),
+    _no_problem,
+    _identity,
+    True,
+    None,
+    ("Microsoft JhengHei", "Microsoft YaHei"),
+    rejects_bare_punctuation=True,
+    home=zh_routes.HOME_TARGET,
+    script=TRADITIONAL,
+)
+"""What a Mandarin talk is whatever it is translated into. Its home target is a row of
+`zh_routes` like the others, so the fields that change with the target are filled from there."""
+CHINESE_SOURCE = replace(
+    _CHINESE_BEFORE_ITS_TARGETS.under(
+        zh_routes.HOME_TARGET, zh_routes.ROUTES[zh_routes.HOME_TARGET]
+    ),
+    routes=MappingProxyType(
+        {code: route for code, route in zh_routes.ROUTES.items() if code != zh_routes.HOME_TARGET}
+    ),
+)
+
 MIXED = "ja+en"
 MIXED_SOURCE = replace(
     JAPANESE_SOURCE,
@@ -352,8 +400,16 @@ MIXED_SOURCE = replace(
 )
 
 SOURCES: Mapping[str, SourceLanguage] = MappingProxyType(
-    {source.code: source for source in (ENGLISH_SOURCE, JAPANESE_SOURCE, MIXED_SOURCE)}
+    {
+        source.code: source
+        for source in (ENGLISH_SOURCE, JAPANESE_SOURCE, MIXED_SOURCE, CHINESE_SOURCE)
+    }
 )
+
+
+def default_target(source: str) -> str:
+    """The language a job on speech in `source` translates into when it names none."""
+    return get_source(source).home
 
 
 def is_spaced(code: str) -> bool:
@@ -374,7 +430,17 @@ def get_source(code: str) -> SourceLanguage:
 
 
 def _check_targets() -> None:
+    """Every row can translate into its home, and every other target it allows has a route. A row
+    that allows every language has none: the language table describes each of them."""
     for source in SOURCES.values():
+        assert source.home in LANGUAGES, f"{source.code} has an unknown home {source.home}"
+        assert source.supports(LANGUAGES[source.home]), (
+            f"{source.code} cannot translate into its home"
+        )
+        for code in source.targets or ():
+            assert code == source.home or code in source.routes, (
+                f"{source.code} allows {code} and has no route for it"
+            )
         for code in source.routes:
             assert code in LANGUAGES, f"{source.code} has a route for the unknown language {code}"
             assert source.targets is not None and code in source.targets, (

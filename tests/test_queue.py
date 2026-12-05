@@ -226,6 +226,31 @@ def test_each_item_carries_its_own_source_language(client: Client, tmp_path: Pat
     assert unknown.status_code == 422
 
 
+def test_an_item_that_names_no_target_takes_the_default_of_its_source(
+    client: Client, tmp_path: Path
+) -> None:
+    chinese, english = video(tmp_path, "chinese"), video(tmp_path, "english")
+    response = client.post(
+        "/api/queue/items",
+        json={
+            "items": [{"path": str(chinese), "source_lang": "zh"}, {"path": str(english)}],
+            "options": {"keep_script": True},
+        },
+    )
+    assert response.status_code == 201, response.text
+    added = {Path(i["video_path"]).stem: i for i in response.json()["added"]}
+    assert {name: i["target_lang"] for name, i in added.items()} == {
+        "chinese": "en",
+        "english": "zh-TW",
+    }
+    assert added["chinese"]["options"]["keep_script"] is True
+    refused = client.post(
+        "/api/queue/items",
+        json={"items": [{"path": str(chinese), "source_lang": "zh", "target_lang": "zh-TW"}]},
+    )
+    assert refused.status_code == 422 and "into en, ja, not zh-TW" in refused.text
+
+
 def test_a_queue_saved_before_source_languages_still_loads() -> None:
     from backend.core.queue_store import options_from_json
 

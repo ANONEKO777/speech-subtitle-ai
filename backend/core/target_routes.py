@@ -70,3 +70,6 @@ class TargetRoute:
     notes: SummaryNotes
     on_failure: OnFailure
     experimental: bool = False
+    against_source: Callable[[str, str], str | None] | None = None
+    """What is wrong with a translation that only its source text shows, given both. For a pair of
+    languages that share characters, where the translation alone cannot tell."""

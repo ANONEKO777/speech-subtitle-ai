@@ -44,6 +44,7 @@ def list_languages(request: Request, ctx: Context) -> dict[str, Any]:
                 "code": source.code,
                 "name": source.name,
                 "native_name": source.native,
+                "default_target": source.home,
                 "available": reasons[source.code] is None,
                 "reason": reasons[source.code],
                 "targets": [
