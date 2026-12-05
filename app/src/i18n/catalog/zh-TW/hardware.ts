@@ -70,6 +70,8 @@ export const hardware = {
   "download.state.downloading": "下載中",
   "download.state.verifying": "檢查 SHA256",
   "download.state.extracting": "解壓縮",
+  "download.state.held": "等待移入檔案",
+  "download.heldHint": "還有其他程式（例如防毒軟體）開著剛解壓縮的檔案。App 會再試一小段時間。",
   "download.state.done": "完成",
   "download.state.failed": "失敗",
   "download.state.cancelled": "已取消",

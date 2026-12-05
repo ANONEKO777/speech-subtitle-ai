@@ -44,7 +44,7 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], what: string): T
 
 const STATES = ["not_installed", "partial", "installing", "installed"] as const;
 const SHA = ["verified", "unchecked", "corrupt", "not_installed"] as const;
-const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "done", "failed", "cancelled"];
+const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "held", "done", "failed", "cancelled"];
 const SOURCES: readonly LlmSource[] = ["builtin", "ollama", "cloud"];
 
 export function parseAsset(raw: unknown): Asset {

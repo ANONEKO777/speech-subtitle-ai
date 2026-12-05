@@ -71,6 +71,8 @@ export const hardware = {
   "download.state.downloading": "ダウンロード中",
   "download.state.verifying": "SHA256 を確認中",
   "download.state.extracting": "展開中",
+  "download.state.held": "ファイルの移動を待機中",
+  "download.heldHint": "ウイルス対策ソフトなど別のプログラムが、展開したばかりのファイルを開いています。アプリはしばらく再試行します。",
   "download.state.done": "完了",
   "download.state.failed": "失敗",
   "download.state.cancelled": "キャンセル済み",

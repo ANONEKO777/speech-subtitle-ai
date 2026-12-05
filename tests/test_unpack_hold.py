@@ -2,6 +2,7 @@
 that to a program folder that was unpacked a moment ago, and lets go again, so the move into place
 waits for it. These tests hold a real handle."""
 
+import subprocess
 import sys
 import threading
 import time
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import IO
 
 import pytest
+from download_support import wait_until
 
 from backend.manager import download
 from backend.manager.download import DownloadError, Item, Job, Plan
@@ -72,6 +74,14 @@ def holder(monkeypatch: pytest.MonkeyPatch) -> Iterator[Holder]:
     found.release()
 
 
+def unpacking(plan: Plan) -> Job:
+    """A job at the step in which the runner unpacks."""
+    job = Job(plan)
+    job.try_start()
+    job.move(download.JobState.EXTRACTING)
+    return job
+
+
 def installed_before(plan: Plan) -> Path:
     assert plan.unpack_to is not None
     (plan.unpack_to / "Release").mkdir(parents=True)
@@ -88,7 +98,7 @@ def test_a_program_that_lets_go_after_a_moment_does_not_fail_the_install(
     assert folder is not None
     holder.seconds = 0.8
 
-    download.unpack(plan, Job(plan))
+    download.unpack(plan, unpacking(plan))
 
     assert (folder / PROGRAM).read_bytes() == b"new program"
     assert sorted(p.name for p in folder.parent.iterdir()) == ["rt"]
@@ -103,7 +113,7 @@ def test_a_program_that_never_lets_go_fails_with_what_to_do_and_keeps_the_downlo
     folder = installed_before(plan)
 
     with pytest.raises(DownloadError) as caught:
-        download.unpack(plan, Job(plan))
+        download.unpack(plan, unpacking(plan))
 
     said = caught.value.failure
     assert [n.code for n in said.message_notices] == ["download.unpackHeld"]
@@ -114,13 +124,13 @@ def test_a_program_that_never_lets_go_fails_with_what_to_do_and_keeps_the_downlo
 
     holder.release()
     monkeypatch.undo()
-    download.unpack(plan, Job(plan))
+    download.unpack(plan, unpacking(plan))
     assert (folder / PROGRAM).read_bytes() == b"new program"
 
 
 def test_cancel_ends_the_wait(tmp_path: Path, holder: Holder) -> None:
     plan = runtime_plan(tmp_path)
-    job = Job(plan)
+    job = unpacking(plan)
     threading.Timer(0.5, job.request_cancel).start()
     began = time.monotonic()
 
@@ -137,7 +147,7 @@ def test_the_app_can_still_look_at_the_runtime_while_the_move_waits(
     plan = runtime_plan(tmp_path)
     folder = plan.unpack_to
     assert folder is not None
-    job = Job(plan)
+    job = unpacking(plan)
     worker = threading.Thread(target=lambda: _cancelled(plan, job))
     worker.start()
     try:
@@ -168,8 +178,70 @@ def test_a_held_program_that_is_already_installed_is_reported_at_once(tmp_path: 
     began = time.monotonic()
 
     with (folder / PROGRAM).open("rb"), pytest.raises(OSError) as caught:
-        download.unpack(plan, Job(plan))
+        download.unpack(plan, unpacking(plan))
 
     assert download.is_locked(caught.value)
     assert time.monotonic() - began < 5
     assert (folder / PROGRAM).read_bytes() == b"old program"
+
+
+def test_a_job_says_that_it_waits_for_the_new_files_and_then_that_it_unpacks_again(
+    tmp_path: Path, holder: Holder
+) -> None:
+    holder.seconds = 1.5
+    plan = runtime_plan(tmp_path)
+    job = unpacking(plan)
+    worker = threading.Thread(target=lambda: download.unpack(plan, job))
+    worker.start()
+
+    wait_until(lambda: job.snapshot().state is download.JobState.HELD, 5)
+    worker.join(10)
+
+    assert job.snapshot().state is download.JobState.EXTRACTING
+
+
+def test_a_second_try_while_the_first_unpacked_copy_is_still_held_says_why(
+    tmp_path: Path, holder: Holder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(download, "UNPACKED_HOLD_LIMIT_S", 1.0)
+    plan = runtime_plan(tmp_path)
+    with pytest.raises(DownloadError):
+        download.unpack(plan, unpacking(plan))
+
+    with pytest.raises(DownloadError) as caught:
+        download.unpack(plan, unpacking(plan))
+
+    assert [n.code for n in caught.value.failure.message_notices] == ["download.unpackHeld"]
+    holder.release()
+    monkeypatch.undo()
+    download.unpack(plan, unpacking(plan))
+    assert plan.unpack_to is not None
+    assert (plan.unpack_to / PROGRAM).read_bytes() == b"new program"
+
+
+def test_a_folder_that_may_not_be_changed_is_not_waited_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan = runtime_plan(tmp_path)
+    assert plan.unpack_to is not None
+    parent = plan.unpack_to.parent
+    unpacked = download.extract_archive
+
+    def extract_then_deny(archive_path: Path, into: Path, job: Job) -> None:
+        unpacked(archive_path, into, job)
+        icacls(parent, "/deny", "*S-1-1-0:(AD)")
+
+    monkeypatch.setattr(download, "extract_archive", extract_then_deny)
+    began = time.monotonic()
+    try:
+        with pytest.raises(DownloadError) as caught:
+            download.unpack(plan, unpacking(plan))
+    finally:
+        icacls(parent, "/remove:d", "*S-1-1-0")
+
+    assert time.monotonic() - began < 5
+    assert [n.code for n in caught.value.failure.message_notices] == ["download.writeFailed"]
+
+
+def icacls(folder: Path, *change: str) -> None:
+    subprocess.run(["icacls", str(folder), *change], check=True, capture_output=True)

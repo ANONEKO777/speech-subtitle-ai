@@ -68,6 +68,8 @@ export const hardware = {
   "download.state.downloading": "Downloading",
   "download.state.verifying": "Checking SHA256",
   "download.state.extracting": "Extracting",
+  "download.state.held": "Waiting to move the files",
+  "download.heldHint": "Another program, such as an antivirus scanner, still has one of the new files open. The app keeps trying for a short while.",
   "download.state.done": "Done",
   "download.state.failed": "Failed",
   "download.state.cancelled": "Cancelled",

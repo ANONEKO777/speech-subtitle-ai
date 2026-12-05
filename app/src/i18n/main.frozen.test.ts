@@ -36,6 +36,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "setup.title": "F3: new, the home screen's card for a setup that did not finish",
     "setup.hint": "F3: new, as above",
     "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
+    "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
+    "download.heldHint": "F3: new, as above",
   },
   en: {
     ...ADDED_BY_F1,
@@ -53,6 +55,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "setup.title": "F3: new, the home screen's card for a setup that did not finish",
     "setup.hint": "F3: new, as above",
     "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
+    "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
+    "download.heldHint": "F3: new, as above",
   },
 };
 

@@ -71,6 +71,8 @@ export const hardware = {
   "download.state.downloading": "下载中",
   "download.state.verifying": "检查 SHA256",
   "download.state.extracting": "解压缩",
+  "download.state.held": "等待移动文件",
+  "download.heldHint": "还有其他程序（例如杀毒软件）打开着刚解压的文件。软件会再尝试一小段时间。",
   "download.state.done": "完成",
   "download.state.failed": "失败",
   "download.state.cancelled": "已取消",

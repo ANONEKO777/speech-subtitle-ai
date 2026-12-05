@@ -49,7 +49,8 @@ export interface Inventory {
   readonly assets: readonly Asset[];
 }
 
-export type JobState = "queued" | "downloading" | "verifying" | "extracting" | "done" | "failed" | "cancelled";
+/** `held`: unpacking waits for another program to let go of the unpacked files. */
+export type JobState = "queued" | "downloading" | "verifying" | "extracting" | "held" | "done" | "failed" | "cancelled";
 
 export interface JobFailure {
   readonly kind: string;

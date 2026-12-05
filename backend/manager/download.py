@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import errno
 import gzip
 import hashlib
@@ -45,6 +46,8 @@ class JobState(StrEnum):
     DOWNLOADING = "downloading"
     VERIFYING = "verifying"
     EXTRACTING = "extracting"
+    HELD = "held"
+    """Unpacking waits for another program to let go of the unpacked files."""
     DONE = "done"
     FAILED = "failed"
     CANCELLED = "cancelled"
@@ -73,7 +76,10 @@ _NEXT: Mapping[JobState, frozenset[JobState]] = MappingProxyType(
                 JobState.CANCELLED,
             }
         ),
-        JobState.EXTRACTING: frozenset({JobState.DONE, JobState.FAILED, JobState.CANCELLED}),
+        JobState.EXTRACTING: frozenset(
+            {JobState.HELD, JobState.DONE, JobState.FAILED, JobState.CANCELLED}
+        ),
+        JobState.HELD: frozenset({JobState.EXTRACTING, JobState.FAILED, JobState.CANCELLED}),
         JobState.DONE: frozenset(),
         JobState.FAILED: frozenset(),
         JobState.CANCELLED: frozenset(),
@@ -746,33 +752,86 @@ def recover_swap(folder: Path, entry_point: str | None) -> bool:
 
 
 UNPACKED_HOLD_LIMIT_S = 30.0
-"""How long the move of a freshly unpacked folder into place is tried again."""
+"""How long a step on a freshly unpacked folder is tried again."""
+_ACCESS_DENIED = 5
+_DIRECTORY_NOT_EMPTY = 145
+_READER_WINERRORS = _LOCKED_WINERRORS | {_DIRECTORY_NOT_EMPTY}
 
 
-def _swap_folder(staging: Path, folder: Path, job: Job) -> None:
-    """Put `staging` at `folder`, waiting while Windows refuses to move the new files.
+def _folders_may_move(parent: Path) -> bool:
+    """Whether a new empty folder in `parent`, which no other program has a reason to open, can
+    be renamed there. Windows answers access denied both for a folder with an open file and for
+    a missing permission, and only the second also refuses this one."""
+    probe = parent / f".probe-{uuid.uuid4().hex[:8]}"
+    moved = probe.with_name(probe.name + ".moved")
+    try:
+        probe.mkdir()
+        probe.rename(moved)
+    except PermissionError:
+        return False
+    except OSError as exc:
+        log.warning("could not probe %s: %r", parent, exc)
+    finally:
+        for left in (probe, moved):
+            with contextlib.suppress(OSError):
+                left.rmdir()
+    return True
 
-    It refuses while any file inside is open, and a virus scanner reads program files just after
-    they are written. No program of ours holds them then, and the filesystem may name nobody, so
-    all that can be done is to try again for a while. A refusal to set aside the installed folder
-    is not waited out: a program is using it, and the person has to close it."""
+
+def _when_let_go(
+    step: Callable[[], None], refused: Callable[[OSError], bool], folder: Path, job: Job
+) -> None:
+    """Run `step`, a step on the unpacked copy of `folder`, again while Windows refuses it because
+    a file inside is open. An antivirus scanner reads program files just after they are written.
+    No program of ours holds them then, and the filesystem may name nobody, so all that can be
+    done is to try again for a while. `refused` picks the errors that a reader can cause."""
     began = time.monotonic()
     pause = 0.05
+    waiting = False
     while True:
         try:
-            return _swap_once(staging, folder)
+            step()
+            break
         except OSError as exc:
-            held = getattr(exc, "winerror", None) in _LOCKED_WINERRORS
-            if not held or exc.filename != str(staging):
+            winerror = getattr(exc, "winerror", None)
+            if winerror not in _READER_WINERRORS or not refused(exc):
                 raise
+            if winerror == _ACCESS_DENIED and not _folders_may_move(folder.parent):
+                raise _failed(FailureKind.IO, notices.DISK_WRITE_FAILED(error=str(exc))) from exc
             waited = time.monotonic() - began
             if waited >= UNPACKED_HOLD_LIMIT_S:
                 log.warning("unpacked folder still held after %.1f s: %r", waited, exc)
                 said = notices.UNPACK_HELD(target=str(folder), seconds=str(round(waited)))
                 raise _failed(FailureKind.IO, said) from exc
+        job.move(JobState.HELD)
+        waiting = True
         job.cancel.wait(pause)
         job.raise_if_cancelled()
         pause = min(pause * 2, 1.0)
+    if waiting:
+        job.move(JobState.EXTRACTING)
+
+
+def _empty_staging(staging: Path, folder: Path, job: Job) -> None:
+    """Make `staging` anew. A failed install can leave one behind that a program still reads."""
+
+    def clear() -> None:
+        if staging.exists():
+            shutil.rmtree(staging)
+        staging.mkdir(parents=True)
+
+    _when_let_go(clear, lambda _: True, folder, job)
+
+
+def _swap_folder(staging: Path, folder: Path, job: Job) -> None:
+    """Put `staging` at `folder`, waiting while the new files are held. A refusal to set aside the
+    installed folder is not waited out: a program is using it, and the person has to close it."""
+    _when_let_go(
+        lambda: _swap_once(staging, folder),
+        lambda exc: exc.filename == str(staging),
+        folder,
+        job,
+    )
 
 
 def _swap_once(staging: Path, folder: Path) -> None:
@@ -800,8 +859,7 @@ def unpack(plan: Plan, job: Job) -> None:
     if folder is None:
         return
     staging = staging_of(folder)
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True)
+    _empty_staging(staging, folder, job)
     try:
         for item in plan.items:
             extract_archive(item.dest, staging, job)

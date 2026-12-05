@@ -26,6 +26,11 @@ export function JobRow({ job, testId }: { job: DownloadJob; testId: string }) {
         {job.resumedFrom > 0 && <span>{t("download.resumedFrom", { size: bytes(job.resumedFrom, locale) })}</span>}
         {job.retries > 0 && isActive(job) && <span>{plural("download.retries", job.retries)}</span>}
       </div>
+      {job.state === "held" && (
+        <p className="note" data-testid={`${testId}-held`}>
+          {t("download.heldHint")}
+        </p>
+      )}
       {job.failure && (
         <p className="note bad" role="alert" data-testid={`${testId}-error`}>
           {word(job.failure.message, locale)}
