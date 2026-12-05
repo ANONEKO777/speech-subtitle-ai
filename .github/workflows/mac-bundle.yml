@@ -48,7 +48,8 @@ jobs:
           clang --version
           cmake --version | head -n 1
           command -v pkg-config || brew install pkgconf
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tools
         if: ${{ !inputs.fresh }}
         with:
           path: |
@@ -60,6 +61,15 @@ jobs:
         run: bash scripts/mac/build_media_tools.sh
       - name: Check the programs
         run: python3 scripts/mac/check_bundle.py --resources installer/build
+      # Saved here, not at the end of the job, so a later failure does not throw the compile away.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !inputs.fresh && steps.tools.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            installer/build/ffmpeg
+            installer/build/runtimes
+            installer/build/mac-sources
+          key: mac-tools-${{ runner.arch }}-${{ hashFiles('installer/mac-tools.json', 'scripts/mac/build_media_tools.py') }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-corresponding-source
@@ -98,6 +108,37 @@ jobs:
         if: always()
         with:
           name: mac-proof
+          path: ${{ runner.temp }}/vst-report/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # A later macOS keeps its fonts differently, and libass draws empty boxes without an error. This
+  # burns each language with the app from the disk image on that release too.
+  fonts-on-a-newer-macos:
+    needs: bundle
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.8.3"
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-app
+          path: ${{ runner.temp }}/vst-dmg
+      - name: Burn each language with the app's FFmpeg
+        run: |
+          dmg="$(ls "$RUNNER_TEMP"/vst-dmg/*.dmg)"
+          uv run python scripts/mac/prove_bundle.py fonts --dmg "$dmg" \
+            --work "$RUNNER_TEMP/vst-fonts" --out "$RUNNER_TEMP/vst-report"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mac-proof-fonts-newer-macos
           path: ${{ runner.temp }}/vst-report/
           if-no-files-found: warn
           retention-days: 14

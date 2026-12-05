@@ -56,6 +56,18 @@ OTHER_CODECS = {
     "vp9.webm": ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-c:a", "libopus"],
     "hevc.mp4": ["-c:v", "libx265", "-preset", "ultrafast", "-tag:v", "hvc1", "-c:a", "aac"],
 }
+FONT_SAMPLES = {
+    # name: spoken language, its line, target language, its line
+    "zh-TW": ("en", "A font test.", "zh-TW", "這是燒錄在影片上的繁體中文字幕，臺灣讀者看得懂。"),
+    "zh-CN": ("en", "A font test.", "zh-CN", "这是烧录在视频上的简体中文字幕，读者看得懂。"),
+    "ja": ("en", "A font test.", "ja", "これは日本語字幕のテストです。漢字と仮名を読みます。"),
+    "ja-spoken": ("ja", "これは日本語の音声です。漢字と仮名。", "zh-TW", "這是日文語音。"),
+    "ko": ("en", "A font test.", "ko", "이것은 한국어 자막 시험입니다."),
+    "ru": ("en", "A font test.", "ru", "Это проверка русских субтитров."),
+    "th": ("en", "A font test.", "th", "นี่คือการทดสอบคำบรรยายภาษาไทย"),
+    "vi": ("en", "A font test.", "vi", "Đây là bài kiểm tra phụ đề tiếng Việt."),
+}
+PLAIN = ["-f", "lavfi", "-i", "color=c=0x24344e:s=1280x720:r=30:d=1"]
 MODELS = ("whisper-large-v3-turbo", "silero-vad-onnx-v6.2.3")
 WHISPER = "whispercpp-b5454-macos-metal"
 _MARKER = re.compile(r"\[\[(\d+)\]\]")
@@ -278,6 +290,69 @@ def copy_out_of_dmg(report: Report, dmg: Path, work: Path) -> Path:
     return app
 
 
+def libass_draws(
+    report: Report,
+    ffmpeg: str,
+    video: list[str],
+    script: str,
+    folder: Path,
+    label: str,
+    picture: Path | None = None,
+) -> None:
+    """Draws one frame of `video` with the subtitle file `script` and checks from libass's own log
+    that it found a glyph for every character."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sub.ass").write_text(script, encoding="utf-8")
+    out = [str(picture)] if picture else ["-f", "null", "-"]
+    done = run(
+        [ffmpeg, "-y", "-v", "verbose", "-nostdin", *video, "-vf", "ass=sub.ass",
+         "-frames:v", "1", *out],
+        cwd=folder,
+    )  # fmt: skip
+    (report.out / f"libass.{label}.log").write_text(done.stderr, encoding="utf-8")
+    said = [line.split("] ", 1)[-1] for line in done.stderr.splitlines() if "Parsed_ass" in line]
+    chosen = list(dict.fromkeys(line for line in said if line.startswith("fontselect:")))
+    missing = list(dict.fromkeys(line for line in chosen if "failed to find any fallback" in line))
+    for line in [line for line in chosen if line not in missing][:12]:
+        report.say(f"  {line}")
+    report.check(
+        f"libass found a glyph for every {label} character",
+        done.returncode == 0 and bool(chosen) and not missing,
+        missing[:3] or done.stderr[-300:] * (done.returncode != 0),
+    )
+    # A font that libass cannot open is replaced by Helvetica without any error.
+    replaced = [
+        line for line in chosen
+        if "Helvetica" in line.partition("->")[2] and "(Helvetica" not in line
+    ]  # fmt: skip
+    report.check(f"libass opened every font the {label} subtitle names", not replaced, replaced[:3])
+
+
+def prove_fonts(report: Report, ffmpeg: str, work: Path) -> None:
+    """A burned line in each language whose characters Arial may lack, with the fonts the app
+    chooses on this Mac and the FFmpeg inside the app."""
+    from backend.core.fonts import burn_font, target_font
+    from backend.core.languages import get
+    from backend.core.model import Cue
+    from backend.core.subtitle_io import render_burn_ass
+
+    for name, (spoken, source, target, text) in FONT_SAMPLES.items():
+        cues = [Cue(1, 0, 2000, source, text, spoken)]
+        lang = get(target)
+        try:
+            fonts = burn_font(cues), target_font(cues, lang)
+        except Exception as exc:
+            report.check(f"the app finds fonts for the {name} subtitle", False, exc)
+            continue
+        report.say(f"{name}: the app names {fonts[0]!r} and {fonts[1]!r}")
+        script = render_burn_ass(
+            cues, lang.wrap, mode="both", zh_first=True, size_ratio=0.07, color="#ffffff",
+            source_font=fonts[0], target_font=fonts[1],
+        )  # fmt: skip
+        picture = report.out / f"font.{name}.png"
+        libass_draws(report, ffmpeg, PLAIN, script, work / name, f"font-{name}", picture)
+
+
 class Proof:
     def __init__(self, report: Report, app: Path, inputs: Path, work: Path) -> None:
         self.report, self.app, self.inputs, self.work = report, app, inputs, work
@@ -351,7 +426,8 @@ class Proof:
                         f"job into {target}, processor only asked: {cpu}: {ended['status']} "
                         f"at step {ended['step']}; {ended['error'] or ''}"
                     )
-                    if ended["status"] == "done":
+                    # The stand-in writes no summary, so that step is the last one it can reach.
+                    if ended["status"] == "done" or ended["step"] == "summarize":
                         break
                 text = self.subtitles(api, target)
                 (self.report.out / f"speech.{target}.srt").write_text(text, encoding="utf-8")
@@ -506,30 +582,12 @@ class Proof:
 
         lang = get(target)
         cues = ProjectStore(self.work / "data" / "projects").cues(self.project, target)
-        folder = self.work / f"ass-{target}"
-        folder.mkdir(exist_ok=True)
         script = render_burn_ass(
             cues, lang.wrap, mode="both", zh_first=True, size_ratio=0.06, color="#ffffff",
             source_font=burn_font(cues), target_font=target_font(cues, lang),
         )  # fmt: skip
-        (folder / "sub.ass").write_text(script, encoding="utf-8")
-        video = str(self.inputs / "speech.mp4")
-        done = run(
-            [self.ffmpeg, "-v", "verbose", "-nostdin", "-i", video, "-ss", f"{at:.3f}",
-             "-vf", "ass=sub.ass", "-frames:v", "1", "-f", "null", "-"],
-            cwd=folder,
-        )  # fmt: skip
-        (self.report.out / f"libass.{target}.log").write_text(done.stderr, encoding="utf-8")
-        lines = [line for line in done.stderr.splitlines() if "ass" in line.lower()]
-        for line in lines:
-            if re.search("fontselect|font provider|API version|not found|failed", line):
-                self.report.say("  " + line)
-        missing = [line for line in lines if re.search("failed to find any fallback", line)]
-        self.report.check(
-            f"libass found a glyph for every {target} character",
-            done.returncode == 0 and not missing,
-            missing[:3],
-        )
+        video = ["-i", str(self.inputs / "speech.mp4"), "-ss", f"{at:.3f}"]
+        libass_draws(self.report, self.ffmpeg, video, script, self.work / f"ass-{target}", target)
 
     def videotoolbox_diagnosis(self) -> None:
         source = ["-f", "lavfi", "-i", "color=c=black:s=1280x720:r=30:d=1"]
@@ -649,8 +707,22 @@ def prove(dmg: Path, inputs: Path, work: Path, out: Path) -> int:
     except Exception:
         report.check("the backend inside the app starts", False)
         report.say(traceback.format_exc() + log.read_text(errors="replace")[-4000:])
+    report.step("fonts", lambda: prove_fonts(report, proof.ffmpeg, proof.work / "fonts"))
     report.step("whisper-cli on its own", proof.whisper_directly)
     report.step("the window", proof.window)
+    report.say(f"\n{report.failed} check(s) failed")
+    return 1 if report.failed else 0
+
+
+def fonts_only(dmg: Path, work: Path, out: Path) -> int:
+    """The font check alone, for a second macOS release."""
+    sys.path.insert(0, str(ROOT))
+    report = Report(out)
+    work.mkdir(parents=True)
+    report.say(must(["sw_vers"]).strip())
+    app = copy_out_of_dmg(report, dmg, work)
+    ffmpeg = str(app / "Contents" / "Resources" / "ffmpeg" / "ffmpeg")
+    report.step("fonts", lambda: prove_fonts(report, ffmpeg, work.resolve() / "fonts"))
     report.say(f"\n{report.failed} check(s) failed")
     return 1 if report.failed else 0
 
@@ -664,6 +736,9 @@ def main(argv: list[str] | None = None) -> int:
     app = sub.add_parser("app")
     for name in ("--dmg", "--inputs", "--work", "--out"):
         app.add_argument(name, type=Path, required=True)
+    fonts = sub.add_parser("fonts")
+    for name in ("--dmg", "--work", "--out"):
+        fonts.add_argument(name, type=Path, required=True)
     args = parser.parse_args(argv)
     if sys.platform != "darwin":
         parser.error("this runs on a Mac")
@@ -671,6 +746,8 @@ def main(argv: list[str] | None = None) -> int:
         make_inputs(args.ffmpeg, cast("Path", args.out))
         return 0
     shutil.rmtree(args.work, ignore_errors=True)
+    if args.what == "fonts":
+        return fonts_only(args.dmg.resolve(), args.work, args.out.resolve())
     return prove(args.dmg.resolve(), args.inputs, args.work, args.out.resolve())
 
 
