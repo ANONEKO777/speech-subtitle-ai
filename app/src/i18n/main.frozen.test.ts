@@ -57,6 +57,10 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
     body: "text-overflow: ellipsis;",
     reason: "P68: an experimental Chinese target in an English window needs up to 217 px in the 190 px side panel picker; a name that fits draws as before",
   },
+  ".editor p.editor-error": {
+    body: "overflow-wrap: anywhere;",
+    reason: "H1: a refused save names a file path, which pushed the time fields and the text box out of the side panel",
+  },
   ".field input": {
     body: "text-overflow: ellipsis;",
     reason: "P68: at 960 px the player's path box cut the placeholder in Traditional Chinese, English and Japanese; a text that fits draws as before",
