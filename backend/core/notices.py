@@ -439,6 +439,11 @@ LOCKED_WHILE_MOVING = _template(
 LOCKED_SOMEWHERE = _template(
     "download.lockedUnknown", "a file or folder of the runtime or model" + _IS_LOCKED
 )
+READ_ONLY = _template(
+    "download.readOnly",
+    "{path} is read-only. Clear the read-only setting in its properties, then try again.",
+    path="text",
+)
 DISK_WRITE_FAILED = _template("download.writeFailed", "disk write failed: {error}", error="text")
 DOWNLOAD_INTERRUPTED = _template(
     "download.interrupted",

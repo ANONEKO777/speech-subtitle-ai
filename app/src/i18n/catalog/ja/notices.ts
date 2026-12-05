@@ -25,6 +25,7 @@ export const notices = {
   "notice.download.noEntryPoint": "アーカイブに {file} がありません",
   "notice.download.noSpace": "{folder} の空き容量が足りません：あと {needed} 必要ですが、空きは {free} です。",
   "notice.download.rangeRefused": "サーバーが再開の要求を拒否したため、最初からやり直します",
+  "notice.download.readOnly": "{path} は読み取り専用です。ファイルのプロパティで「読み取り専用」のチェックを外してから、もう一度お試しください。",
   "notice.download.unsafeLink": "アーカイブに安全でないリンクがあります：{name} -> {target}",
   "notice.download.unsafeLinkEntry": "アーカイブに安全でないリンクがあります：{name}",
   "notice.download.unsafePath": "アーカイブに安全でないパスがあります：{name}",
