@@ -68,10 +68,17 @@ compiled. The notices are in `installer/THIRD_PARTY-macos.md`, which the app car
 `THIRD_PARTY.md`. The exact sources are kept as the `mac-corresponding-source` artifact of the
 build, and a release that carries the Mac app has to offer them too.
 
+`whisper-cli` is built with `GGML_BLAS=OFF`: ggml's BLAS part calls a function that macOS has only
+from 13.3, without asking which macOS it runs on. `scripts/mac/check_bundle.py` fails when a
+bundled program imports such a symbol weakly and the name is not on its short list of imports
+whose use is guarded by a version test. No GitHub runner has macOS 13, so nothing has run the
+programs there.
+
 Burned subtitles use fonts that ship with macOS: Heiti TC for Traditional Chinese, Heiti SC for
-Simplified Chinese, Hiragino Sans for Japanese and Apple SD Gothic Neo for Korean. PingFang is not
-used. On macOS 15 it exists only in a format that the subtitle renderer (libass) cannot open, and
-Chinese then burns as empty boxes without any error.
+Simplified Chinese, Hiragino Sans for Japanese, Apple SD Gothic Neo for Korean, and Arial for
+English, the other languages in Latin letters and Russian. PingFang is not used. On macOS 15 it
+exists only in a format that the subtitle renderer (libass) cannot open, and Chinese then burns as
+empty boxes without any error.
 
 The window tells the backend where these folders are (`VST_BUNDLE_DIR`, `VST_FFMPEG_DIR`). Set
 `VST_FFMPEG_DIR` yourself to use another FFmpeg.
@@ -275,18 +282,25 @@ with 7 GB of memory), removes Homebrew's FFmpeg, and uses the app copied out of 
 (`scripts/mac/prove_bundle.py`; the report and pictures are the `mac-proof` artifact). It checks
 that:
 
-- `codesign --verify --deep --strict` accepts the app, and the two programs inside it are arm64,
-  load only libraries that macOS has, and FFmpeg reports the LGPL;
+- `codesign --verify --deep --strict` accepts the app, the programs inside it (`ffmpeg`,
+  `ffprobe`, `whisper-cli`) are arm64, load only libraries that macOS has and import nothing weakly
+  beyond the listed guarded names, FFmpeg reports the LGPL, and the app's notices name every
+  library packed beside the backend;
 - the packed backend lists the bundled `whisper-cli` as installed and downloads the speech models;
-- the bundled `whisper-cli` transcribes synthetic English speech, with Metal on the runner's virtual
-  GPU and on the processor;
+- a job with the default settings transcribes synthetic English speech and goes as far as the
+  summary;
+- `whisper-cli` on its own transcribes the same speech twice, once saying it uses the Metal device
+  (the runner's virtual GPU) and once, with `-ng`, saying it uses no GPU;
 - the bundled FFmpeg burns Traditional Chinese and Japanese subtitles into stills and into an
-  exported H.264 video (VideoToolbox), and libass finds a glyph for every character;
-- one line in each of Traditional Chinese, Simplified Chinese, Japanese, Korean, Russian, Thai and
-  Vietnamese burns with every glyph found, on macOS 15 and again on macOS 26;
+  exported H.264 video with sound (VideoToolbox), and libass finds a glyph for every character;
+- lines in Traditional Chinese, Simplified Chinese, Japanese, Korean, Russian, Thai, Vietnamese,
+  Spanish, French, German, Portuguese, Italian, Indonesian and English burn with every glyph
+  found, the Russian line and those in Latin letters with Arial alone, on macOS 15 and again on
+  macOS 26;
 - the bundled FFmpeg decodes AV1, VP9 and HEVC;
-- the window opens on the first-run page, starts the backend inside the app, and leaves nothing
-  running when its process is ended with a signal.
+- the window opens on the first-run page (macOS reads the page's heading in a photograph of the
+  screen), starts the backend inside the app, and leaves nothing running when its process is ended
+  with a signal.
 
 The translation in that run is a stand-in that answers with fixed text, and no summary is made. The
 run says nothing about quality or speed.
