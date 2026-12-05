@@ -3,12 +3,18 @@ Builds the Windows installer: the PyInstaller backend, the LGPL FFmpeg, the fron
 per-user NSIS installer. Everything lands under installer/build and app/src-tauri/target. Nothing
 is installed on this machine.
 
-  powershell -File installer/build.ps1
+  powershell -File installer/build.ps1 [-AnyPython]
 
 It signs nothing and refuses to run with the updater key in its environment: installer/sign.ps1
 signs the finished installer and is the one script that gets the key. The installer and
 SHA256SUMS.txt land in installer/build/release.
+
+The backend is packed from the Python installer/python.json pins, which uv downloads (uv must be at
+least the version named there). -AnyPython packs whatever Python uv picks, for a local trial build.
 #>
+param(
+    [switch]$AnyPython
+)
 $ErrorActionPreference = 'Stop'
 $held = @(Get-ChildItem env: | Where-Object Name -like 'TAURI_SIGNING_PRIVATE_KEY*')
 if ($held) { throw "build.ps1 runs without the updater key: remove $($held.Name -join ', ') from the environment. installer/sign.ps1 signs the finished installer." }
@@ -19,6 +25,9 @@ $env:PATH = "$HOME/.cargo/bin;$env:PATH"
 # Windows PowerShell 5.1 downloads many times slower while it draws a progress bar.
 $ProgressPreference = 'SilentlyContinue'
 . "$PSScriptRoot/release-sums.ps1"
+$pin = Get-Content "$PSScriptRoot/python.json" -Raw | ConvertFrom-Json
+$python = @()
+if (-not $AnyPython) { $python = @('--python', $pin.python, '--python-preference', 'only-managed') }
 
 # FFmpeg from BtbN's builds, the LGPL variant (no x264, no x265, no nonfree), pinned by hash in
 # installer/ffmpeg.json. BtbN deletes daily autobuild tags after a few weeks and keeps the month-end
@@ -59,13 +68,21 @@ New-Item -ItemType Directory -Force $cache, $build/backend, $build/ffmpeg | Out-
 #    because nothing is unpacked to %TEMP% on each start (measured: see prs/P14.md).
 Push-Location $root
 try {
-    Invoke-Checked 'uv sync' { uv sync --group build --locked }
+    Invoke-Checked 'uv sync' { uv sync @python --group build --locked }
+    if ($AnyPython) {
+        Write-Warning "-AnyPython: the packed Python is not checked against installer/python.json"
+    } else {
+        Invoke-Checked 'Python pin' { uv run --no-sync @python python installer/check_python.py }
+    }
     Invoke-Checked 'pyinstaller' {
-        uv run --group build pyinstaller installer/sidecar.spec --noconfirm `
+        uv run @python --group build pyinstaller installer/sidecar.spec --noconfirm `
             --distpath "$build/pyi" --workpath "$build/pyi-work"
     }
+    Copy-Item "$build/pyi/vst-backend/*" "$build/backend" -Recurse
+    if (-not $AnyPython) {
+        Invoke-Checked 'packed Python' { uv run --no-sync @python python installer/check_python.py "$build/backend" }
+    }
 } finally { Pop-Location }
-Copy-Item "$build/pyi/vst-backend/*" "$build/backend" -Recurse
 
 # 2. FFmpeg: download, check the hash, check it is really the LGPL build, keep what the app runs.
 $zip = Join-Path $cache $ffmpeg.file
@@ -80,7 +97,7 @@ Set-Content "$build/ffmpeg-configuration.txt" $config
 Push-Location $root
 try {
     Invoke-Checked 'FFmpeg license check' {
-        uv run --no-sync python installer/fetch_ffmpeg_licenses.py --check "$build/ffmpeg-configuration.txt"
+        uv run --no-sync @python python installer/fetch_ffmpeg_licenses.py --check "$build/ffmpeg-configuration.txt"
     }
 } finally { Pop-Location }
 foreach ($file in 'ffmpeg.exe', 'ffprobe.exe', 'avcodec-62.dll', 'avdevice-62.dll', 'avfilter-11.dll', 'avformat-62.dll', 'avutil-60.dll', 'swresample-6.dll', 'swscale-9.dll') {
@@ -106,7 +123,7 @@ if ($installer.Length -ge 150MB) { throw "Installer is $mb MB; the limit is 150 
 
 $env:VST_INSTALLER = $installer.FullName
 Push-Location $root
-try { Invoke-Checked 'package contents test' { uv run pytest tests/test_package_contents.py -q } } finally { Pop-Location }
+try { Invoke-Checked 'package contents test' { uv run @python pytest tests/test_package_contents.py -q } } finally { Pop-Location }
 
 # 4. The files to upload, in installer/build/release. GitHub turns spaces in a release file's name
 #    into dots, so the installer is renamed first and latest.json names it as GitHub will serve it.

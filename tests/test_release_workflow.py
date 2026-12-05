@@ -235,6 +235,12 @@ def test_the_draft_is_made_from_what_the_signing_job_uploaded() -> None:
     assert signed not in _jobs()["installer"]
 
 
+def test_the_workflow_installs_the_uv_that_knows_the_pinned_python() -> None:
+    pin = json.loads((ROOT / "installer" / "python.json").read_text(encoding="utf-8"))
+    (step,) = [s for s in _steps(_jobs()["installer"]) if any("setup-uv@" in x for x in s)]
+    assert f'          version: "{pin["uv"]}"' in step
+
+
 USES_KEY = r"""(?<![\w-])["']?uses["']?[ \t]*:[ \t]*([^\s,}]*)"""
 
 
@@ -487,7 +493,7 @@ def _run_script(
 def test_build_refuses_to_run_with_the_updater_key_in_its_environment(
     tmp_path: Path, variable: str
 ) -> None:
-    root = _checkout(tmp_path, "build.ps1", "release-sums.ps1", "ffmpeg.json")
+    root = _checkout(tmp_path, "build.ps1", "release-sums.ps1", "python.json", "ffmpeg.json")
     result = _run_script(root / "installer" / "build.ps1", [], {variable: "not-a-real-key"})
     assert result.returncode != 0
     assert "build.ps1 runs without the updater key" in result.stdout + result.stderr

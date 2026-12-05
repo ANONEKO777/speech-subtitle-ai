@@ -1,10 +1,16 @@
 # Windows installer
 
-`powershell -File installer/build.ps1` builds the per-user NSIS installer (no admin rights). It needs Rust (`~/.cargo/bin`), Node, `uv`, and network access for the FFmpeg zip, NSIS and the WebView2 bootstrapper on the first run.
+`powershell -File installer/build.ps1` builds the per-user NSIS installer (no admin rights). It needs Rust (`~/.cargo/bin`), Node, `uv` (see Packed Python), and network access for the pinned Python, the FFmpeg zip, NSIS and the WebView2 bootstrapper on the first run.
 
 Steps: PyInstaller makes the backend folder (`sidecar.spec`, no PyTorch, no CUDA), the pinned LGPL FFmpeg is downloaded, hash-checked, checked for `--enable-gpl` and `--enable-nonfree`, and checked for libraries without a license entry, then `tauri build --bundles nsis` packs the shell, front end, backend, FFmpeg and licenses (`tauri.bundle.conf.json` adds the two build folders). The script fails above 150 MB and runs `tests/test_package_contents.py` against the installer.
 
 Output: `installer/build/release` holds the installer and `SHA256SUMS.txt`. `build.ps1` signs nothing: `installer/sign.ps1` then adds the installer's `.sig` and, when `-UpdateBaseUrl` is given, `latest.json`, and rewrites `SHA256SUMS.txt`. Tauri's own output stays in `app/src-tauri/target/release/bundle/nsis`, and `installer/build/size.txt` records the size.
+
+## Packed Python
+
+`installer/python.json` names the CPython the backend is packed from, the OpenSSL and SQLite it carries, and the `uv` version that knows that build. `build.ps1` asks `uv` for that managed Python, never one installed on the machine, and replaces the repository's `.venv` when it holds another. `installer/check_python.py` stops the build when the version, OpenSSL or SQLite differ, or when a Python, OpenSSL or SQLite DLL in the packed backend is not that Python's own file. A local build needs `uv` at that version or newer (`uv self update`). `build.ps1 -AnyPython` skips the pin for a local trial build; the release workflow never passes it.
+
+To move to a newer Python: set `uv` and `python` in `python.json` (and the same `uv` version in `.github/workflows/release.yml`, which `tests/test_release_workflow.py` compares), run the check as `build.ps1` does, and copy in the `openssl` and `sqlite` versions it reports.
 
 ## FFmpeg pin
 
