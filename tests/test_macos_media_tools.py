@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import sys
+from os import linesep
 from pathlib import Path
 
 import pytest
@@ -221,6 +222,75 @@ def test_the_minimum_macos_is_read_from_the_load_commands() -> None:
 @pytest.mark.parametrize("flag", ["--enable-gpl", "--enable-nonfree", "--enable-libx264"])
 def test_a_gpl_or_nonfree_configuration_is_reported(flag: str) -> None:
     assert check_bundle.forbidden_flags(f"configuration: --enable-libass {flag}") == [flag]
+
+
+# The imports of the whisper-cli that was built with ggml's BLAS part (CI run 47493491420), as
+# `nm -m -u` writes them. It calls a function of macOS 13.3 without asking which macOS it runs on,
+# so it would crash on 13.0 to 13.2.
+GUARDED = tuple(
+    f"                 (undefined) {line}"
+    for line in (
+        "weak external _OBJC_CLASS_$_MTLResidencySetDescriptor (from Metal)",
+        "external _abort (from libSystem)",
+        "weak external __availability_version_check (from libSystem)",
+        "weak external _dispatch_once_f (from libSystem)",
+    )
+)
+UNGUARDED = (
+    "                 (undefined) weak external _cblas_sgemm$NEWLAPACK$ILP64 (from Accelerate)"
+)
+
+
+def mac_tools_answer(monkeypatch: pytest.MonkeyPatch, imports: str) -> None:
+    """The tools check_bundle asks about a program, for a program that is fine apart from
+    `imports`."""
+    said = {
+        "otool -L": """program:
+        /usr/lib/libSystem.B.dylib (compatibility version 1.0.0)""",
+        "otool -l": """      cmd LC_BUILD_VERSION
+    minos 13.0""",
+        "nm -m": imports,
+        "lipo -archs": "arm64",
+        "codesign --verify": "",
+    }
+
+    def output_of(*command: str | Path) -> str:
+        return said[f"{command[0]} {command[1]}"]
+
+    monkeypatch.setattr(check_bundle, "output_of", output_of)
+
+
+def problems_of_whisper(tmp_path: Path) -> list[str]:
+    program = tmp_path / "whisper-cli"
+    program.write_bytes(b"program")
+    program.chmod(0o755)
+    return [p for p in check_bundle.check_program(program, PINS) if "not executable" not in p]
+
+
+def test_imports_that_are_asked_for_first_are_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mac_tools_answer(monkeypatch, linesep.join(GUARDED))
+
+    assert problems_of_whisper(tmp_path) == []
+
+
+def test_a_call_into_a_newer_macos_than_the_app_accepts_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mac_tools_answer(monkeypatch, linesep.join((*GUARDED, UNGUARDED)))
+
+    [problem] = problems_of_whisper(tmp_path)
+    assert "_cblas_sgemm$NEWLAPACK$ILP64" in problem and "_dispatch_once_f" not in problem
+
+
+def test_a_list_of_imports_that_cannot_be_read_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mac_tools_answer(monkeypatch, "nm: no symbols")
+
+    [problem] = problems_of_whisper(tmp_path)
+    assert "imports" in problem
 
 
 def test_a_missing_program_is_one_problem(tmp_path: Path) -> None:
