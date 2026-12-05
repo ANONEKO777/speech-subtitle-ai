@@ -76,8 +76,25 @@ FONT_SAMPLES = {
     "ko": ("en", "A font test.", "ko", "이것은 한국어 자막 시험입니다."),
     "ru": ("en", "A font test.", "ru", "Это проверка русских субтитров."),
     "th": ("en", "A font test.", "th", "นี่คือการทดสอบคำบรรยายภาษาไทย"),
-    "vi": ("en", "A font test.", "vi", "Đây là bài kiểm tra phụ đề tiếng Việt."),
+    "vi": (
+        "en",
+        "A font test.",
+        "vi",
+        "Tiếng Việt: Đây ĂăÂâÊêÔôƠơƯư ắằẳẵặ ấầẩẫậ ếềểễệ ốồổỗộ ớờởỡợ",
+    ),
+    "vi-2": ("en", "A font test.", "vi", "ứừửữự ỳýỷỹỵ ảãạ ẻẽẹ ỉĩị ỏõọ ủũụ ẮẰẲẴẶ ẤẦẨẪẬ ẾỀỂỄỆ ỚỜỞỠỢ"),
+    "es": ("en", "A font test.", "es", "¿Dónde está el niño? ¡Qué pingüino! ÁÉÍÓÚÑ"),
+    "fr": ("en", "A font test.", "fr", "L’été, où ça ? « Cœur, naïf, prêt » ÀÂÇÈÉÊËÎÏÔÙÛŒ"),
+    "de": ("en", "A font test.", "de", "Über die Straße: „Äpfel“ und Öl – schön. ÄÖÜ"),
+    "pt": ("en", "A font test.", "pt", "Ação e informações: você à tarde, pêssego. ÃÕÂÊÔÇ"),
+    "it": ("en", "A font test.", "it", "Perché è così? Città, più, però, lunedì. ÀÈÌÒÙ"),
+    "id": ("en", "A font test.", "id", "Ini adalah uji coba takarir bahasa Indonesia."),
+    "en": ("en", "A font test.", "en", "A plain English line: “quotes” – done…"),
+    # Arial has no kanji, so libass has to find another font for the two in this English line.
+    "en-kanji": ("ja", "東京に着きました。", "en", "We reached 東京 at noon."),
 }
+# The samples whose every line is in Arial and in letters Arial has.
+ARIAL_ALONE = ("ru", "vi", "vi-2", "es", "fr", "de", "pt", "it", "id", "en")
 PLAIN = ["-f", "lavfi", "-i", "color=c=0x24344e:s=1280x720:r=30:d=1"]
 MODELS = ("whisper-large-v3-turbo", "silero-vad-onnx-v6.2.3")
 WHISPER = "whispercpp-b5454-macos-metal"
@@ -313,9 +330,11 @@ def libass_draws(
     folder: Path,
     label: str,
     picture: Path | None = None,
+    only: str | None = None,
 ) -> None:
     """Draws one frame of `video` with the subtitle file `script` and checks from libass's own log
-    that it found a glyph for every character."""
+    that it found a glyph for every character, and, with `only`, that no font but that family was
+    needed for one."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "sub.ass").write_text(script, encoding="utf-8")
     out = [str(picture)] if picture else ["-f", "null", "-"]
@@ -341,6 +360,11 @@ def libass_draws(
         if "Helvetica" in line.partition("->")[2] and "(Helvetica" not in line
     ]  # fmt: skip
     report.check(f"libass opened every font the {label} subtitle names", not replaced, replaced[:3])
+    if only:
+        others = [line for line in chosen if not line.rsplit(", ", 1)[-1].startswith(only)]
+        report.check(
+            f"{only} alone draws the {label} subtitle", bool(chosen) and not others, others[:3]
+        )
 
 
 def prove_fonts(report: Report, ffmpeg: str, work: Path) -> None:
@@ -365,7 +389,8 @@ def prove_fonts(report: Report, ffmpeg: str, work: Path) -> None:
             source_font=fonts[0], target_font=fonts[1],
         )  # fmt: skip
         picture = report.out / f"font.{name}.png"
-        libass_draws(report, ffmpeg, PLAIN, script, work / name, f"font-{name}", picture)
+        only = "Arial" if name in ARIAL_ALONE else None
+        libass_draws(report, ffmpeg, PLAIN, script, work / name, f"font-{name}", picture, only)
 
 
 class Proof:
@@ -451,9 +476,20 @@ class Proof:
     def whisper_directly(self) -> None:
         wav = self.work / "speech16k.wav"
         must(
-            [self.ffmpeg, "-y", "-v", "error", "-i", str(self.inputs / "speech.mp4"),
-             "-ar", "16000", "-ac", "1", str(wav)]
-        )  # fmt: skip
+            [
+                self.ffmpeg,
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(self.inputs / "speech.mp4"),
+                "-ar",
+                "16000",
+                "-ac",
+                "1",
+                str(wav),
+            ]
+        )
         model = next((self.work / "data").rglob("ggml-large-v3-turbo*.bin"))
         program = str(self.resources / "runtimes" / WHISPER / "whisper-cli")
         for name, options, backend_line in WHISPER_RUNS:

@@ -185,3 +185,28 @@ def test_the_heading_the_proof_reads_is_the_one_the_first_run_page_shows() -> No
     catalog = ROOT / "app" / "src" / "i18n" / "catalog" / "en" / "wizard.ts"
 
     assert f'"wizard.title": "{prove_bundle.FIRST_RUN_HEADING}"' in catalog.read_text("utf-8")
+
+
+ARIAL = "fontselect: (Arial, 400, 0) -> /System/Library/Fonts/Supplemental/Arial.ttf, -1, ArialMT"
+HEITI = (
+    "fontselect: (Arial, 400, 0) -> /System/Library/Fonts/STHeiti Light.ttc, -1, STHeitiTC-Light"
+)
+
+
+@pytest.mark.parametrize(("lines", "failed"), [([ARIAL], 0), ([ARIAL, HEITI], 1), ([], 2)])
+def test_a_subtitle_that_needed_a_second_font_fails_the_arial_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[str], failed: int
+) -> None:
+    said = "".join(f"[Parsed_ass_0 @ 0x1] {line}\n" for line in lines)
+
+    def run(
+        command: list[str], timeout: float = 600, **_: object
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 0, "", said)
+
+    monkeypatch.setattr(prove_bundle, "run", run)
+    report = prove_bundle.Report(tmp_path / "out")
+
+    prove_bundle.libass_draws(report, "ffmpeg", [], "script", tmp_path / "f", "vi", only="Arial")
+
+    assert report.failed == failed

@@ -135,11 +135,13 @@ MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
 """For each family a Windows PC has, the families to try on a Mac, best first. A family that is
 not listed (Arial ships with macOS) stays as it is. Chinese goes to Heiti TC, not PingFang: macOS 15
 keeps PingFang in a format that libass cannot open, and Chinese then burns as empty boxes."""
+MACOS_LATIN_TARGETS = ("de", "en", "es", "fr", "id", "it", "pt", "vi")
 MACOS_TARGET_FONTS: Mapping[str, str] = MappingProxyType(
-    {"ja": "Hiragino Sans", "zh-CN": "Heiti SC"}
+    {"ja": "Hiragino Sans", "zh-CN": "Heiti SC", **dict.fromkeys(MACOS_LATIN_TARGETS, "Arial")}
 )
 """Translations that burn in the default font on Windows but in a font of their own on a Mac: Heiti
-TC sets Japanese and Simplified Chinese with the punctuation and letter forms of Taiwan."""
+TC sets Japanese and Simplified Chinese with the punctuation and letter forms of Taiwan, and its
+Latin letters are thin, so Latin-script translations use Arial, as the English source line does."""
 MACOS_FONT_DIRS = (
     "/System/Library/Fonts",
     "/Library/Fonts",
