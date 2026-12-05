@@ -87,6 +87,10 @@ A six minute stretch of a Taiwanese talk (private, not in the repository, no ref
 
 The first run showed three faults that are fixed. Japanese hesitation sounds in cues that say more went from 8 to 1 of 80 (the last count applies the final clean-up to the replies of the final prompt). One spoken English clause that stayed untranslated in Japanese is now translated. Two English cues no longer have a space before the full stop.
 
+### After the independent check
+
+The check found that Japanese from a 361 s public recording (Wikimedia Commons, CC BY-SA 3.0) ended as a failed job: at the translate step on one recognition, at the summary step on the other. Both steps were replayed on the saved recognitions with the fixes. The translate step finishes with 4 of 67 cues left without Japanese. The summary is written and marked as degraded. The public FLEURS clip into Japanese on Qwen3-ASR ran end to end in 53 s: 29 cues, none without Japanese, with one English word left inside a Japanese cue.
+
 ### Defects that remain
 
 - Recognition garbles English product and company names spoken inside Chinese, and both translations carry the garble.
