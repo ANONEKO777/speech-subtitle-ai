@@ -35,11 +35,13 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
     "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
+    "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
+    "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
     "noticeWord.gpu-24gb": "P67: a profile reads as its name, not as its id",
@@ -81,6 +83,10 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
   ".add-target-list": {
     body: "overflow-y: auto;",
     reason: "J9: as above, for the menu of languages a project can still take",
+  },
+  ".editor p.editor-error": {
+    body: "overflow-wrap: anywhere;",
+    reason: "H1: a refused save names a file path, which pushed the time fields and the text box out of the side panel",
   },
   ".field input": {
     body: "text-overflow: ellipsis;",

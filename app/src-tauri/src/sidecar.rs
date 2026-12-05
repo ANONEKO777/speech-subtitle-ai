@@ -60,9 +60,13 @@ impl Inner {
         #[cfg(windows)]
         let job = self.job.take();
         if let Some(mut child) = self.child.take() {
+            // The job is ended while the backend lives. The backend ties its programs to a job of its
+            // own, which Windows closes as soon as the backend dies. They then leave this job's list
+            // before they have exited, and cannot be waited on.
             #[cfg(windows)]
-            if job.is_none() {
-                kill_tree(child.id());
+            match job {
+                Some(job) => job.end(),
+                None => kill_tree(child.id()),
             }
             #[cfg(unix)]
             crate::group::end(&mut child);
@@ -391,12 +395,18 @@ fn watch(state: &BackendState, mut out: impl BufRead, tail: &Mutex<Vec<u8>>, tel
 mod job {
     use std::os::windows::io::AsRawHandle;
     use std::process::Child;
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use std::time::Duration;
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
-        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicProcessIdList,
+        JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+        TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
+    use windows_sys::Win32::System::Threading::{OpenProcess, WaitForMultipleObjects, PROCESS_SYNCHRONIZE};
+
+    /// How long the processes of a job that was told to end get to exit.
+    const GONE_WITHIN: Duration = Duration::from_secs(5);
 
     /// A job object that kills every process in it when its handle closes, which also happens
     /// when the app is killed, so a hard-killed app leaves no backend behind.
@@ -407,26 +417,91 @@ mod job {
 
     impl Job {
         pub fn adopt(child: &Child) -> Option<Job> {
-            // SAFETY: plain Win32 calls with a zeroed, correctly sized info struct and a live
-            // process handle owned by `child`.
+            // SAFETY: plain Win32 calls, with a live process handle owned by `child`.
             unsafe {
                 let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
                 if handle.is_null() {
                     return None;
                 }
+                let job = Job(handle);
+                let assigned = job.limit(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+                    && AssignProcessToJobObject(handle, child.as_raw_handle() as HANDLE) != 0;
+                assigned.then_some(job)
+            }
+        }
+
+        /// Sets the job's limits to `flags`, where a limit on active processes means one.
+        fn limit(&self, flags: u32) -> bool {
+            // SAFETY: a zeroed, correctly sized info struct for a live job handle.
+            unsafe {
                 let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-                let set = SetInformationJobObject(
-                    handle,
+                info.BasicLimitInformation.LimitFlags = flags;
+                info.BasicLimitInformation.ActiveProcessLimit = 1;
+                SetInformationJobObject(
+                    self.0,
                     JobObjectExtendedLimitInformation,
-                    (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
-                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-                );
-                if set == 0 || AssignProcessToJobObject(handle, child.as_raw_handle() as HANDLE) == 0 {
-                    CloseHandle(handle);
-                    return None;
+                    (&raw const info).cast(),
+                    std::mem::size_of_val(&info) as u32,
+                ) != 0
+            }
+        }
+
+        /// Ends every process of the job and returns once they have exited, so that none still has
+        /// a file open that an installer is about to replace.
+        pub fn end(self) {
+            self.end_after(|| {});
+        }
+
+        /// `end`, with `listed` run between the list of the processes to wait on and their end.
+        pub fn end_after(self, listed: impl FnOnce()) {
+            // From here on no process of the job can start another, so the list below is complete.
+            self.limit(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_ACTIVE_PROCESS);
+            // The job stops counting a process before the process has exited, so each one is waited
+            // on.
+            let running: Vec<HANDLE> = self
+                .processes()
+                .into_iter()
+                // SAFETY: opening a process by id only to wait on it.
+                .map(|id| unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, id) })
+                .filter(|handle| !handle.is_null())
+                .collect();
+            listed();
+            // SAFETY: the job handle is live until `self` is dropped, and each process handle is
+            // closed once, after the wait.
+            unsafe {
+                TerminateJobObject(self.0, 1);
+                let count = running.len() as u32;
+                let within = GONE_WITHIN.as_millis() as u32;
+                if count > 0 && WaitForMultipleObjects(count, running.as_ptr(), 1, within) >= WAIT_OBJECT_0 + count {
+                    eprintln!("processes of the backend are still ending after {GONE_WITHIN:?}");
                 }
-                Some(Job(handle))
+                for handle in running {
+                    CloseHandle(handle);
+                }
+            }
+        }
+
+        /// The ids of the processes in the job, at most 64, which is what one wait takes.
+        pub fn processes(&self) -> Vec<u32> {
+            #[repr(C)]
+            struct List {
+                assigned: u32,
+                listed: u32,
+                ids: [usize; 64],
+            }
+            // SAFETY: `List` is laid out as JOBOBJECT_BASIC_PROCESS_ID_LIST with room for 64 ids,
+            // and its size is passed.
+            unsafe {
+                let mut list: List = std::mem::zeroed();
+                let size = std::mem::size_of_val(&list) as u32;
+                QueryInformationJobObject(
+                    self.0,
+                    JobObjectBasicProcessIdList,
+                    (&raw mut list).cast(),
+                    size,
+                    std::ptr::null_mut(),
+                );
+                list.ids[..list.listed as usize].iter().map(|id| *id as u32).collect()
             }
         }
     }
@@ -584,6 +659,197 @@ mod tests {
         pub(crate) fn held_process(&self) -> Option<u32> {
             self.0.lock().unwrap().child.as_ref().map(Child::id)
         }
+    }
+
+    /// Handles on running processes, taken before they are told to end.
+    #[cfg(windows)]
+    struct Watched(Vec<windows_sys::Win32::Foundation::HANDLE>);
+
+    #[cfg(windows)]
+    impl Watched {
+        fn new(ids: &[u32]) -> Watched {
+            use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
+            // SAFETY: opening a process by id only to wait on it.
+            let handles: Vec<_> = ids.iter().map(|id| unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, *id) }).collect();
+            assert!(handles.iter().all(|handle| !handle.is_null()), "a program ended before it was watched");
+            Watched(handles)
+        }
+
+        fn running(&self) -> usize {
+            use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+            use windows_sys::Win32::System::Threading::WaitForSingleObject;
+            // SAFETY: each handle is open until `self` is dropped.
+            self.0.iter().filter(|handle| unsafe { WaitForSingleObject(**handle, 0) } != WAIT_OBJECT_0).count()
+        }
+    }
+
+    #[cfg(windows)]
+    impl Drop for Watched {
+        fn drop(&mut self) {
+            for handle in &self.0 {
+                // SAFETY: each handle came from `OpenProcess` and is closed once.
+                unsafe { windows_sys::Win32::Foundation::CloseHandle(*handle) };
+            }
+        }
+    }
+
+    /// A backend that started eight programs, as the real one starts whisper, llama and FFmpeg.
+    #[cfg(windows)]
+    #[test]
+    fn stop_returns_once_every_program_the_backend_started_is_gone() {
+        use std::os::windows::process::CommandExt;
+        let ping = "ping -n 60 127.0.0.1 >nul";
+        let mut cmd = Command::new("cmd");
+        cmd.raw_arg(format!("/c {}{ping}", format!("start /b {ping} & ").repeat(7)));
+        cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        let state = BackendState::default();
+        assert!(adopt(&mut state.0.lock().unwrap(), cmd.spawn().unwrap()));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let ids = loop {
+            let ids = state.0.lock().unwrap().job.as_ref().expect("a job").processes();
+            if ids.len() == 9 || std::time::Instant::now() >= deadline {
+                break ids;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        let watched = Watched::new(&ids);
+
+        state.stop();
+
+        assert_eq!(ids.len(), 9, "cmd and its eight programs");
+        assert_eq!(watched.running(), 0, "programs of the backend still ran when stop() returned");
+    }
+
+    /// The folder in which a stand-in backend says what it started. The `stand_in_` tests below are
+    /// its parts: each is run by this test program, started again, and does nothing without it.
+    #[cfg(windows)]
+    const STAND_IN: &str = "VST_TEST_STAND_IN";
+
+    /// This test program again, running only the part `name`. Each part starts only the next one.
+    #[cfg(windows)]
+    fn part(name: &str) -> Command {
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.args([&format!("sidecar::tests::{name}"), "--exact", "--ignored"]);
+        cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        cmd
+    }
+
+    #[cfg(windows)]
+    fn wait_for(file: &Path) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while !file.exists() {
+            assert!(std::time::Instant::now() < deadline, "{} never appeared", file.display());
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    /// As a venv's `python.exe` does: starts the interpreter in a job that ends with the launcher.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "a part of the stand-in backend"]
+    fn stand_in_launcher() {
+        if std::env::var_os(STAND_IN).is_none() {
+            return;
+        }
+        let mut interpreter = part("stand_in_backend").spawn().unwrap();
+        let _tied = job::Job::adopt(&interpreter).expect("a job");
+        let _ = interpreter.wait();
+    }
+
+    /// As the backend does with whisper, llama and FFmpeg: starts programs, each tied to a job that
+    /// Windows closes when this process dies.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "a part of the stand-in backend"]
+    fn stand_in_backend() {
+        let Some(dir) = std::env::var_os(STAND_IN).map(PathBuf::from) else { return };
+        let programs: Vec<Child> = (0..3).map(|_| part("stand_in_program").spawn().unwrap()).collect();
+        let _tied: Vec<_> = programs.iter().map(|p| job::Job::adopt(p).expect("a job")).collect();
+        for program in &programs {
+            wait_for(&dir.join(program.id().to_string()));
+        }
+        let ids: Vec<String> = programs.iter().map(|p| p.id().to_string()).collect();
+        std::fs::write(dir.join("ids.part"), ids.join(" ")).unwrap();
+        std::fs::rename(dir.join("ids.part"), dir.join("ids")).unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
+
+    /// A program with enough memory that Windows takes a while to end it, as it does a model server.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "a part of the stand-in backend"]
+    fn stand_in_program() {
+        let Some(dir) = std::env::var_os(STAND_IN).map(PathBuf::from) else { return };
+        let mut held = vec![0u8; 400 << 20];
+        for page in held.chunks_mut(4096) {
+            page[0] = 1;
+        }
+        std::fs::write(dir.join(std::process::id().to_string()), "").unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        std::hint::black_box(&held);
+    }
+
+    /// The backend's own job closes when the backend dies, so `stop()` must end the shell's job
+    /// first. Run for a backend of one process, as packaged, and for one below a launcher.
+    #[cfg(windows)]
+    #[test]
+    fn stop_returns_once_the_programs_the_backend_tied_to_itself_are_gone() {
+        for first in ["stand_in_backend", "stand_in_launcher"] {
+            let dir = std::env::temp_dir().join(format!("vst-{first}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let state = BackendState::default();
+            assert!(adopt(&mut state.0.lock().unwrap(), part(first).env(STAND_IN, &dir).spawn().unwrap()));
+            wait_for(&dir.join("ids"));
+            let ids: Vec<u32> = std::fs::read_to_string(dir.join("ids")).unwrap().split(' ').map(|id| id.parse().unwrap()).collect();
+            let watched = Watched::new(&ids);
+
+            state.stop();
+
+            let running = watched.running();
+            let _ = std::fs::remove_dir_all(&dir);
+            assert_eq!(ids.len(), 3);
+            assert_eq!(running, 0, "{first}: programs the backend tied to itself still ran when stop() returned");
+        }
+    }
+
+    /// A program that starts after the list is made would not be waited on.
+    #[cfg(windows)]
+    #[test]
+    fn no_program_of_the_backend_can_start_another_once_those_to_wait_on_are_listed() {
+        use std::io::Write;
+        // A backend that does what it is told on its stdin, so it can be told to start a program.
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/d", "/q"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut backend = cmd.spawn().unwrap();
+        let mut told = backend.stdin.take().unwrap();
+        // Bytes, because cmd writes in the code page of the machine.
+        let mut says = BufReader::new(backend.stdout.take().unwrap())
+            .split(b'\n')
+            .map_while(Result::ok)
+            .map(|line| String::from_utf8_lossy(&line).trim_end().to_string());
+        let job = job::Job::adopt(&backend).expect("a job");
+        let mut answer = None;
+
+        job.end_after(|| {
+            writeln!(told, "ping -n 1 127.0.0.1 >nul && echo it-started || echo it-was-refused").unwrap();
+            answer = says.find(|line| line.ends_with("it-started") || line.ends_with("it-was-refused"));
+        });
+
+        let _ = backend.wait();
+        let answer = answer.expect("cmd answered");
+        assert!(answer.ends_with("it-was-refused"), "{answer}");
+    }
+
+    #[test]
+    fn a_backend_started_again_after_a_stop_has_all_its_restarts() {
+        let state = with_restarts(MAX_RESTARTS);
+        state.stop();
+        assert!(state.reopen());
+
+        let (again, _) = follow(&state, READY, "");
+
+        assert!(again);
     }
 
     #[test]
