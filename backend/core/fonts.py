@@ -127,6 +127,7 @@ MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         "Microsoft JhengHei": ("PingFang TC",),
         "Malgun Gothic": ("Apple SD Gothic Neo",),
+        "Leelawadee UI": ("Thonburi",),
         "Yu Gothic": ("Hiragino Sans", "Yu Gothic", "Hiragino Kaku Gothic ProN"),
         "Meiryo": ("Hiragino Maru Gothic ProN",),
         "MS Gothic": (),
@@ -384,13 +385,20 @@ def burn_font(cues: Sequence[Cue], lookup: Lookup | None = None) -> str:
     )
 
 
-def target_font(cues: Sequence[Cue], lang: Language, lookup: Lookup | None = None) -> str:
-    """The font to burn the translation of `cues` in. A language that keeps the default font
-    (Chinese, English) is not looked up, as before. A language with fonts of its own (Korean,
-    Russian) goes to the first installed one that draws every character of its text, or raises
-    `FontMissing` saying what is missing."""
-    families = fonts_for(lang.fonts)
-    if lang.fonts == (DEFAULT_FONT,):
+def target_font(
+    cues: Sequence[Cue],
+    lang: Language,
+    lookup: Lookup | None = None,
+    *,
+    wanted: Sequence[str] = (),
+) -> str:
+    """The font to burn the translation of `cues` in, from `wanted` or else the language's own. A
+    language that keeps the default font (Chinese, English) is not looked up, as before. One with
+    fonts of its own (Korean, Russian, or the `wanted` of a route) goes to the first installed one
+    that draws every character of its text, or raises `FontMissing` saying what is missing."""
+    chosen = tuple(wanted) or lang.fonts
+    families = fonts_for(chosen)
+    if chosen == (DEFAULT_FONT,):
         return families[0]
     needed = {c for cue in cues for c in cue.zh if ord(c) > 0x7F and not c.isspace()}
     if not needed:

@@ -40,6 +40,7 @@ from backend.core.notices import noticed
 from backend.core.segmenter import CueRules, to_cues, to_mixed_cues
 from backend.core.source_langs import SourceLanguage, get_source
 from backend.core.subtitle_io import (
+    SCREEN_RULES,
     parse_project,
     parse_subs,
     read_text_file,
@@ -48,6 +49,7 @@ from backend.core.subtitle_io import (
     render_srt,
     render_subs,
     render_vtt,
+    to_screens,
     write_text_file,
 )
 from backend.core.translate import BATCH_SIZE, DEFAULT_GLOSSARY, GlossaryEntry
@@ -317,10 +319,12 @@ def write_exports(
     folder: Path, cues: Sequence[Cue], lang: Language, source: SourceLanguage
 ) -> None:
     files = lang.files
+    screen = source.toward(lang).screen
+    shown = to_screens(cues, lang.wrap, screen)
     write_text_file(folder / source.files.srt, render_srt(cues, "en"))
-    write_text_file(folder / files.srt, render_srt(cues, "zh"))
-    write_text_file(folder / files.ass, render_ass(cues, lang.wrap))
-    write_text_file(folder / files.vtt, render_vtt(cues, "bilingual"))
+    write_text_file(folder / files.srt, render_srt(shown, "zh"))
+    write_text_file(folder / files.ass, render_ass(shown, lang.wrap, screen))
+    write_text_file(folder / files.vtt, render_vtt(shown, "bilingual"))
 
 
 def _export(ctx: _Ctx) -> None:
@@ -373,6 +377,13 @@ def _summary_prompt_digest(settings: Settings) -> str:
         return digest
     marks = "|".join(f"{mark}={text}" for mark, text in sorted(routed.summary_marks.items()))
     return hashlib.blake2b(f"{digest}|{marks}".encode(), digest_size=8).hexdigest()
+
+
+def _screen_key(settings: Settings) -> dict[str, object]:
+    """How the translation is cut into screens, for the files made from it. A route that does not
+    cut adds nothing, so its key is what it was."""
+    screen = settings.source.toward(settings.lang).screen
+    return {} if screen is None else {"screen": [SCREEN_RULES, asdict(screen)]}
 
 
 def _lang_key(settings: Settings) -> dict[str, str]:
@@ -493,7 +504,7 @@ STEPS: tuple[_StepSpec, ...] = (
         1,
         (Step.TRANSLATE,),
         lambda s: (s.source.files.srt, s.lang.files.srt, s.lang.files.ass, s.lang.files.vtt),
-        lambda s, video: _lang_key(s),
+        lambda s, video: {**_lang_key(s), **_screen_key(s)},
         _export,
     ),
     _StepSpec(
