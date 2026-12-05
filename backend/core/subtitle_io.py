@@ -10,7 +10,7 @@ import re
 import time
 import unicodedata
 import uuid
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal, NamedTuple, cast
@@ -28,6 +28,7 @@ from backend.core.model import (
 )
 from backend.core.source_langs import UnknownSource, get_source
 from backend.core.target_routes import Screen
+from backend.core.thai_words import word_ends
 
 MonoLang = Literal["en", "zh"]
 RenderLang = Literal["en", "zh", "bilingual"]
@@ -64,6 +65,10 @@ SCREEN_RULES = 2
 _SENTENCE_BREAKS = ".!?…"
 _CLAUSE_BREAKS = ",;:"
 _THAI_LEADING_VOWELS = "เแโใไ"
+_THAI_FOLLOWERS = "ๆฯ"
+"""The marks that repeat or cut short the word before them, also across a space."""
+_SPACE_BEFORE_FOLLOWER = re.compile(rf" +(?=[{_THAI_FOLLOWERS}])")
+_CLOSING_PUNCTUATION = ("Po", "Pe", "Pf")
 _ASS_OPENERS = "(（[【「『《〈“‘"
 _ASS_CLOSERS = "，。？！、；：)）]】」』》〉”’…"
 _ASS_CLAUSE_END = "，。？！、；："
@@ -369,9 +374,11 @@ def _can_break(before: str, after: str, wrap: Wrap) -> bool:
             return not (_in_a_word(before) and _in_a_word(after))
 
 
-def _cuts(line: str, limit: int, parts: int, wrap: Wrap) -> list[int]:
+def _cuts(
+    line: str, limit: int, parts: int, wrap: Wrap, may_end: Callable[[int], bool]
+) -> list[int]:
     """Up to `parts - 1` break indexes that split `line` into `parts` lines of at most `limit`
-    columns, each at a break `_can_break` allows. A break prefers the end of a clause (a space,
+    columns, each at a break `may_end` allows. A break prefers the end of a clause (a space,
     in Thai) that is not too close to the line start, then the point nearest an even split."""
     ends = list(itertools.accumulate(_columns(c) for c in line))
     total = ends[-1]
@@ -385,7 +392,7 @@ def _cuts(line: str, limit: int, parts: int, wrap: Wrap) -> list[int]:
             col = ends[i - 1]
             if col - start_col > limit:
                 break
-            if total - col <= limit * (parts - k) and _can_break(line[i - 1], line[i], wrap):
+            if total - col <= limit * (parts - k) and may_end(i):
                 clause = line[i - 1] in clause_end and col - start_col >= limit // 4
                 found.append((abs(col - ideal), i, clause))
         if not found:
@@ -401,17 +408,22 @@ def wrap_line(line: str, wrap: Wrap = Wrap.CJK, limit: int = ASS_ZH_LINE_COLUMNS
     where a break may go. It never splits a word of a spaced script or a Thai grapheme cluster and
     never starts a line with closing punctuation. A line with no room to break is returned
     whole. Joining the parts gives `line`."""
+    return _wrap(line, wrap, limit, lambda i: _can_break(line[i - 1], line[i], wrap))
+
+
+def _wrap(line: str, wrap: Wrap, limit: int, may_end: Callable[[int], bool]) -> list[str]:
+    """`wrap_line` with the places a line may end given by `may_end`."""
     total = sum(_columns(c) for c in line)
     if total <= limit:
         return [line]
     least = -(-total // limit)
     cuts: list[int] = []
     for parts in range(least, least + _EXTRA_LINES + 1):
-        cuts = _cuts(line, limit, parts, wrap)
+        cuts = _cuts(line, limit, parts, wrap, may_end)
         if len(cuts) == parts - 1:
             break
     else:
-        cuts = _cuts(line, limit, least, wrap)
+        cuts = _cuts(line, limit, least, wrap, may_end)
     bounds = [0, *cuts, len(line)]
     return [line[a:b] for a, b in itertools.pairwise(bounds)]
 
@@ -437,15 +449,47 @@ class _Said(NamedTuple):
         return _Said(text, tuple(at - first for at in self.breaks[low:high]))
 
 
-def _said(text: str, wrap: Wrap) -> _Said:
-    return _Said(
-        text,
-        tuple(
-            i
-            for i in range(1, len(text))
-            if text[i - 1] == "\n" or (text[i] != "\n" and _can_break(text[i - 1], text[i], wrap))
-        ),
+def _follows_on(text: str, start: int) -> bool:
+    """Whether a Thai line that begins at `start` would begin with what belongs to the word before:
+    a repeat or short-form mark, or punctuation written against it."""
+    at = start
+    while at < len(text) and text[at] == " ":
+        at += 1
+    if text[at : at + 1] and text[at] in _THAI_FOLLOWERS:
+        return True
+    return (
+        not text[start - 1].isspace() and unicodedata.category(text[start]) in _CLOSING_PUNCTUATION
     )
+
+
+def _thai_breaks(text: str, letters: list[int], limit: int) -> list[int]:
+    """Of the places in `letters`, where the letters allow a line to end, those that split no word
+    and part no mark from its word. A stretch with none of those that is wider than a line, and any
+    stretch on a computer without a Thai dictionary, is broken where the letters allow."""
+    own = [i for i in letters if text[i - 1] == "\n" or not _follows_on(text, i)]
+    ends = word_ends(text)
+    if ends is None:
+        return own
+    words = [i for i in own if text[i - 1].isspace() or i in ends]
+    inside = [
+        i
+        for start, end in itertools.pairwise((0, *words, len(text)))
+        if _width(text[start:end].strip()) > limit
+        for i in own
+        if start < i < end
+    ]
+    return sorted((*words, *inside))
+
+
+def _said(text: str, wrap: Wrap, limit: int) -> _Said:
+    breaks = [
+        i
+        for i in range(1, len(text))
+        if text[i - 1] == "\n" or (text[i] != "\n" and _can_break(text[i - 1], text[i], wrap))
+    ]
+    if wrap is Wrap.THAI:
+        breaks = _thai_breaks(text, breaks, limit)
+    return _Said(text, tuple(breaks))
 
 
 def _wide_parts(said: _Said, limit: int) -> dict[int, int]:
@@ -472,7 +516,7 @@ def _filled(said: _Said, limit: int) -> list[str]:
 
 def _wrapped(said: _Said, wrap: Wrap, limit: int) -> list[str]:
     """The lines of a stretch whose parts all fit a line."""
-    lines = [line.strip() for line in wrap_line(said.text, wrap, limit)]
+    lines = [line.strip() for line in _wrap(said.text, wrap, limit, set(said.breaks).__contains__)]
     # `wrap_line` gives up on a long stretch of wide parts and leaves one line with the rest
     if _width(said.text) > SCREEN_LINES * limit and any(_width(line) > limit for line in lines):
         return _filled(said, limit)
@@ -528,8 +572,8 @@ def _is_screen(said: _Said, wrap: Wrap, limit: int) -> bool:
 
 def _screen_break_cost(text: str, end: int, wrap: Wrap) -> float:
     """How bad it is to end a screen at `end` of `text`, on the scale of `_screen_spans`: a screen
-    that ends a sentence or at a person's line break costs nothing, and one that ends inside a Thai
-    word costs the most."""
+    that ends a sentence or at a person's line break costs nothing, and one that ends in the middle
+    of a Thai phrase, where there is no space, costs the most."""
     at = end
     while at and text[at - 1].isspace():
         at -= 1
@@ -682,7 +726,8 @@ def _screens_of(cue: Cue, wrap: Wrap, limit: int, *, broken: bool) -> list[Cue]:
     """The screens the translation of `cue` takes, each with its share of the cue's time. With
     `broken` the text of each is broken into its lines, else it is the stretch of the translation
     the screen shows, with only a person's line breaks."""
-    screens = _cut(_said(cue.zh, wrap), wrap, limit, (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS)
+    most = (cue.end_ms - cue.start_ms) // MIN_SCREEN_MS
+    screens = _cut(_said(cue.zh, wrap, limit), wrap, limit, most)
     times = itertools.pairwise(_screen_starts(cue, [screen.text for screen in screens]))
     return [
         replace(cue, start_ms=start, end_ms=end, zh="\n".join(s.lines) if broken else s.text)
@@ -925,12 +970,19 @@ def render_api_subs(
     its source text under `en`, because the UI reads that key. Temporary alias: P24 moves the UI to
     `src` and deletes it. The files on disk never have it. With a `screen`, each cue also lists the
     screens its translation goes on, for the player. Their lines are broken as in the exported
-    files, except Thai, whose lines the window breaks with its own dictionary."""
+    files, except Thai: the window wraps the text of a Thai screen itself, with its own dictionary,
+    so only a person's line breaks are in it, and a space before a repeat mark is made one the
+    window does not wrap at."""
     entries: list[dict[str, object]] = []
     for cue in _check_unique_ids(list(cues)):
         entry = {**_cue_json(cue), "en": cue.src}
         if screen:
             parts = _screens_of(cue, wrap, screen.line_columns, broken=wrap is not Wrap.THAI)
+            if wrap is Wrap.THAI:
+                parts = [
+                    replace(part, zh=_SPACE_BEFORE_FOLLOWER.sub("\u00a0", part.zh))
+                    for part in parts
+                ]
             entry["screens"] = [
                 {"start_ms": part.start_ms, "end_ms": part.end_ms, "zh": part.zh} for part in parts
             ]

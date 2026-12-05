@@ -13,7 +13,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Callable, Sequence
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +25,7 @@ from test_pipeline import Fakes
 from test_queue import QueueRig
 from test_summarize import good_map, good_reduce
 
-from backend.core import fonts, pipeline, render, translate
+from backend.core import fonts, pipeline, render, subtitle_io, translate
 from backend.core.ja_routes import ROUTES
 from backend.core.languages import LANGUAGES, Wrap
 from backend.core.languages import get as get_language
@@ -51,6 +51,7 @@ from backend.core.subtitle_io import (
     wrap_line,
 )
 from backend.core.target_routes import OnFailure, Screen
+from backend.core.thai_words import word_ends
 from backend.core.translate import Batch, Failure, Unit, build_request, parse_reply
 from backend.llm.ask import ReplyError
 from backend.llm.client import Message
@@ -266,6 +267,15 @@ class TestChecks:
 
 
 FR = Screen(42)
+
+
+def no_dictionary(_text: str) -> None:
+    """`word_ends` on a computer with no Thai dictionary."""
+
+
+THAI_RUN = (
+    "วันนี้อากาศดีมากเราจึงออกไปเดินเล่นในสวนสาธารณะใกล้บ้านแล้วแวะซื้อผลไม้จากร้านเล็กๆริมถนนก่อนกลับมาทำอาหารเย็น"
+)
 LONG = (
     "Le mois dernier, nous avons refait toute la chaîne de livraison de notre jeu. "
     "Les artistes envoient leurs fichiers, le serveur les vérifie, puis il prévient l'équipe "
@@ -432,6 +442,59 @@ class TestScreens:
         assert len(screens) >= 2
         for cue in screens[:-1]:
             assert cue.zh.endswith(("หมด", "งาน")), cue.zh
+
+    @pytest.mark.parametrize("ms", [3500, 7000, 20000])
+    def test_no_thai_line_or_screen_splits_a_word(self, ms: int) -> None:
+        screens = shown(THAI_RUN, ms=ms, wrap=Wrap.THAI)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert "".join(lines) == THAI_RUN
+        ends = word_ends(THAI_RUN)
+        if ends is None:
+            pytest.skip("this computer has no Thai dictionary")
+        assert set(accumulate(map(len, lines))) <= ends
+
+    @pytest.mark.parametrize("dictionary", [True, False])
+    @pytest.mark.parametrize("ms", [1500, 4000, 12000])
+    def test_no_thai_line_or_screen_starts_with_a_mark_of_the_word_before(
+        self, monkeypatch: pytest.MonkeyPatch, dictionary: bool, ms: int
+    ) -> None:
+        if not dictionary:
+            monkeypatch.setattr(subtitle_io, "word_ends", no_dictionary)
+        for lead in range(1, 30):
+            text = "ก" * lead + " " + " ".join(["ดอกไม้ต่าง ๆ ในสวนและบ้านอื่นๆ ผัก ฯลฯ"] * 3)
+            screens = shown(text, ms=ms, wrap=Wrap.THAI)
+            for line in (line for cue in screens for line in cue.zh.split("\n")):
+                assert not line.startswith(("ๆ", "ฯ")), (lead, line)
+            assert "".join(c.zh for c in screens).replace("\n", "").replace(" ", "") == (
+                text.replace(" ", "")
+            )
+
+    def test_the_window_gets_no_space_to_wrap_at_before_a_thai_repeat_mark(self) -> None:
+        text = "ดอกไม้ต่าง ๆ รอบบ้าน และผัก ฯลฯ ในสวน"
+        (entry,) = json.loads(
+            render_api_subs([Cue(1, 0, 4000, "原文", text, "ja")], Wrap.THAI, FR)
+        )["cues"]
+        assert entry["zh"] == text
+        assert [s["zh"] for s in entry["screens"]] == ["ดอกไม้ต่าง ๆ รอบบ้าน และผัก ฯลฯ ในสวน"]
+
+    def test_a_thai_number_is_not_split_at_its_comma(self) -> None:
+        for lead in range(20, 45):
+            text = "ก" * lead + "2,000รายการ"
+            lines = "\n".join(c.zh for c in shown(text, wrap=Wrap.THAI)).split("\n")
+            assert any("2,000" in line for line in lines), lines
+
+    def test_a_thai_stretch_no_dictionary_word_ends_in_still_fits_its_lines(self) -> None:
+        screens = shown("ก" * 150, wrap=Wrap.THAI)
+        lines = [line for cue in screens for line in cue.zh.split("\n")]
+        assert "".join(lines) == "ก" * 150 and all(width(line) <= 42 for line in lines)
+
+    def test_the_wrapping_english_talks_use_in_thai_has_not_changed(self) -> None:
+        # `wrap_line` also splits words here: it is what an English talk's Thai files always had
+        assert wrap_line(THAI_RUN, Wrap.THAI, 40) == [
+            "วันนี้อากาศดีมากเราจึงออกไปเดินเล่นใน",
+            "สวนสาธารณะใกล้บ้านแล้วแวะซื้อผลไม้จา",
+            "กร้านเล็กๆริมถนนก่อนกลับมาทำอาหารเย็น",
+        ]
 
     @pytest.mark.parametrize("wrap", [Wrap.SPACES, Wrap.THAI])
     def test_any_text_is_kept_whole_and_cut_into_screens_that_fit(self, wrap: Wrap) -> None:
