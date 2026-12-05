@@ -125,7 +125,7 @@ def file_covers(path: Path, chars: Iterable[str]) -> set[str]:
 
 MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
-        "Microsoft JhengHei": ("PingFang TC",),
+        "Microsoft JhengHei": ("Heiti TC",),
         "Malgun Gothic": ("Apple SD Gothic Neo",),
         "Yu Gothic": ("Hiragino Sans", "Yu Gothic", "Hiragino Kaku Gothic ProN"),
         "Meiryo": ("Hiragino Maru Gothic ProN",),
@@ -133,16 +133,16 @@ MACOS_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
     }
 )
 """For each family a Windows PC has, the families to try on a Mac, best first. A family that is
-not listed (Arial ships with macOS) stays as it is."""
+not listed (Arial ships with macOS) stays as it is. Chinese goes to Heiti TC, not PingFang: macOS 15
+keeps PingFang in a format that libass cannot open, and Chinese then burns as empty boxes."""
 MACOS_FONT_DIRS = (
     "/System/Library/Fonts",
     "/Library/Fonts",
     "~/Library/Fonts",
     "/System/Library/AssetsV2",
 )
-"""Where macOS keeps fonts. The system folder has a `Supplemental` folder with Arial in it, and the
-newer CJK families (PingFang among them) are said to live in font assets under `AssetsV2`: that
-last one is an assumption not yet checked on a Mac (P37d)."""
+"""Where macOS keeps fonts. The system folder has a `Supplemental` folder with Arial in it, and
+fonts that macOS downloads on demand live in font assets under `AssetsV2`."""
 _FONT_SUFFIXES = frozenset({".ttf", ".otf", ".ttc", ".otc"})
 _NAME_FAMILY_IDS = (1, 16)
 _MAX_COLLECTION = 64

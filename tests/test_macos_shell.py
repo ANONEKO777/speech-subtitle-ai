@@ -43,7 +43,7 @@ def as_mac(monkeypatch: pytest.MonkeyPatch) -> None:
 # --- the burned subtitle names fonts of this machine ---
 
 
-def test_a_burn_on_a_mac_names_pingfang_and_arial_in_the_ass_file(
+def test_a_burn_on_a_mac_names_heiti_and_arial_in_the_ass_file(
     tmp_path: Path, as_mac: None
 ) -> None:
     cues = [Cue(1, 0, 1000, "Hello", "你好", "en")]
@@ -52,7 +52,7 @@ def test_a_burn_on_a_mac_names_pingfang_and_arial_in_the_ass_file(
     render._ass_file(tmp_path, cues, get_language("zh-TW").wrap, look, 0)  # pyright: ignore[reportPrivateUsage]
 
     ass = (tmp_path / "sub.ass").read_text(encoding="utf-8-sig")
-    assert "Style: Zh,PingFang TC," in ass
+    assert "Style: Zh,Heiti TC," in ass
     assert "Style: En,Arial," in ass
     assert "JhengHei" not in ass
 

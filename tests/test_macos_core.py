@@ -243,7 +243,7 @@ def test_the_families_are_mapped_for_a_mac_and_left_alone_for_windows() -> None:
         "Meiryo",
         "MS Gothic",
     )
-    assert fonts_for(["Microsoft JhengHei"], "darwin") == ("PingFang TC",)
+    assert fonts_for(["Microsoft JhengHei"], "darwin") == ("Heiti TC",)
     assert fonts_for(["Malgun Gothic"], "darwin") == ("Apple SD Gothic Neo",)
     assert fonts_for(["Arial"], "darwin") == ("Arial",)
     assert fonts_for(["Yu Gothic", "Meiryo", "MS Gothic"], "darwin") == (
@@ -254,11 +254,11 @@ def test_the_families_are_mapped_for_a_mac_and_left_alone_for_windows() -> None:
     )
 
 
-def test_the_default_chinese_font_on_a_mac_is_pingfang_with_no_lookup(as_mac: None) -> None:
+def test_the_default_chinese_font_on_a_mac_is_heiti_with_no_lookup(as_mac: None) -> None:
     def boom(_chars: Any) -> Any:
         raise AssertionError("no lookup for the default font")
 
-    assert target_font(cues("x", "en", "你好"), get_language("zh-TW"), boom) == "PingFang TC"
+    assert target_font(cues("x", "en", "你好"), get_language("zh-TW"), boom) == "Heiti TC"
 
 
 @windows_host
