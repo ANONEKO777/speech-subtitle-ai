@@ -9,13 +9,30 @@
 ![license](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)
 ![platform](https://img.shields.io/badge/platform-Windows-0078D6)
 ![runs](https://img.shields.io/badge/runs-locally%20on%20your%20GPU-f0b23e)
-![status](https://img.shields.io/badge/status-build%20from%20source-lightgrey)
+[![download](https://img.shields.io/badge/download-latest%20release-f0b23e)](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)
 
 <img src="docs/media/hero.png" alt="播放器在视频下方显示英文和繁体中文字幕，右侧是字幕列表" width="900">
 
 </div>
 
 选一个没有字幕的英文、日文，或日文与英文混合的演讲视频。程序会识别语音、切成字幕、翻译、写出带章节的总结，然后让你在视频下方看着字幕播放。每一步都在你自己的电脑上运行。在 RTX 4090 上，一场 38 分钟的演讲大约 5 到 6 分钟就能处理完。
+
+## 下载与安装
+
+程序发布的是 64 位 Windows 版，没有 Mac 或 Linux 的下载。
+
+1. 打开[最新版本的发布页](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)，下载 `Video-Subtitle-Translator_<version>_x64-setup.exe`。
+2. 运行它。程序只安装在你自己的 Windows 账户下，不需要管理员权限。安装包内含程序、后端和 FFmpeg，不需要另外安装 Python 或 CUDA Toolkit。
+3. 启动程序。设置向导会检测你的电脑，列出要下载的项目（语音和语言模型，以及运行它们的程序，默认配置约 12 GB），你点开始后才下载。如果它提示缺少 Microsoft Visual C++ 运行库，请先按它给的链接安装。另见[系统要求](#系统要求)。
+
+安装包目前还没有代码签名，所以 Windows 可能会弹出警告：
+
+- **Microsoft Edge** 可能提示该文件“通常不会下载”。打开下载列表，在文件上选 **...**，选**保留**，再选**显示更多**和**仍然保留**。
+- **SmartScreen** 可能显示“Windows 已保护你的电脑”。选**更多信息**，再选**仍要运行**。
+
+要核对下载的文件，可以在 PowerShell 运行 `Get-FileHash <文件名>`，把结果和发布页上 `SHA256SUMS.txt` 里同一个文件的那一行比对。
+
+**更新。** 有新版本时程序会提示你，你点按钮后才安装。手动安装过 0.1.0 的人，请手动下载并运行一次新版安装包：更新签名密钥换了，那个版本无法自行更新。如果安装时要求先卸载旧版本，不要勾选删除已下载数据的选项，模型和项目就会保留。
 
 ## 特色
 
@@ -77,6 +94,8 @@
 
 第一次启动时，如果没有安装语音或翻译模型，设置向导会检测你的显卡、显存、驱动、内存和可用磁盘，从三种配置（24 GB 显卡、8 GB 显卡、仅 CPU）里推荐一个，列出每个要下载的项目及其大小和许可证，显示下载进度并可以取消，最后做一次自检。如果 GPU 自检失败，会退回 CPU 并说明原因。
 
+界面有繁体中文、英文、简体中文和日文。简体中文和日文的界面文字是机器翻译，还没有母语者审阅过。
+
 齿轮按钮会打开设置页。你可以在那里验证、修复、重新下载或删除每个模型和运行环境、检查更新、移动模型文件夹、随时切换配置、选择语言模型（内置、Ollama，或在你同意文本会离开电脑之后使用云端模型），也能查看每个组件的许可证。在 Windows 上，程序启动时也会检查是否有新版本，每天最多一次，有新版本会在上方显示提示。你点击按钮之前不会安装任何东西，这项检查也可以在同一页关闭。
 
 | 首次使用向导 | 下载中，附进度 |
@@ -125,7 +144,7 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 
 以下功能还没有放进程序。
 
-- **安装程序。** 目前没有安装程序，也没有下载链接，所以要从源码构建。请看[从源码安装与运行](#从源码安装与运行)。
+- **Mac 版下载。** 目前只发布 Windows 安装包。[docs/MACOS.md](docs/MACOS.md) 说明如何在 Apple 芯片的 Mac 上自行构建，那些步骤还没有在 Mac 上实际跑过。
 - **日文视频的更多目标语言，以及日英混合视频翻译成繁体中文以外的语言。** 日文视频可以翻译成四种语言（见[支持的目标语言](#支持的目标语言)），日英混合视频只能翻译成繁体中文（台湾）。
 - **选音轨。** 视频有好几个音轨时，程序用第一个，不能选。
 - **其他来源语言。** 目前只支持英文、日文，以及两者混合。
@@ -139,11 +158,11 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 - NVIDIA 显卡和较新的驱动，不需要另外安装 CUDA Toolkit。
 - 默认配置要求至少 16 GB 显存。后端另有 8 GB 配置（显存 7 GB 以上）和纯 CPU 配置，这两个还没有在对应的硬件上实际跑过。
 - 运行环境和模型的磁盘空间：默认配置约 12 GB（会多下载一个备用语音引擎），8 GB 配置约 8 GB。另外要给项目文件夹留出空间。
-- `PATH` 里要有 ffmpeg，或者把它所在的文件夹设置到 `VST_FFMPEG_DIR`。
+- 安装包已经内含 FFmpeg。从源码运行时，`PATH` 里要有 ffmpeg，或者把它所在的文件夹设置到 `VST_FFMPEG_DIR`。
 
-## 从源码安装与运行
+## 从源码运行
 
-**程序还没有打包。** 目前没有安装程序，也没有下载链接，必须自己构建。以下步骤写给开发者。
+以下步骤写给开发者。只是要使用程序，请看[下载与安装](#下载与安装)。
 
 需要 Python 3.11 以上和 [uv](https://docs.astral.sh/uv/)、Node.js 和 npm、Rust 和 MSVC 工具链（Tauri 2 的前置要求），以及 ffmpeg。
 

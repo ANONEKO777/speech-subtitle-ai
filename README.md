@@ -9,13 +9,30 @@
 ![license](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)
 ![platform](https://img.shields.io/badge/platform-Windows-0078D6)
 ![runs](https://img.shields.io/badge/runs-locally%20on%20your%20GPU-f0b23e)
-![status](https://img.shields.io/badge/status-build%20from%20source-lightgrey)
+[![download](https://img.shields.io/badge/download-latest%20release-f0b23e)](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)
 
 <img src="docs/media/hero.png" alt="The player with English and Traditional Chinese subtitles under the video, and the cue list on the right" width="900">
 
 </div>
 
 Pick an English, Japanese, or mixed Japanese and English talk video that has no subtitles. The app recognizes the speech, cuts it into subtitle lines, translates them, writes a summary with chapters, and plays the video with the subtitles under it. Every step runs on your machine. On an RTX 4090 a 38-minute talk takes about 5 to 6 minutes.
+
+## Download and install
+
+The app is released for 64-bit Windows. There is no Mac or Linux download.
+
+1. Open the [latest release](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest) and download `Video-Subtitle-Translator_<version>_x64-setup.exe`.
+2. Run it. It installs for your Windows account only and needs no administrator rights. The installer brings the app, its backend and FFmpeg, so you need no Python and no CUDA Toolkit.
+3. Start the app. The setup wizard checks your PC, lists what it would download (the speech and language models and the programs that run them, about 12 GB for the default profile) and waits for you to start. If it says the Microsoft Visual C++ runtime is missing, follow its link first. See [System requirements](#system-requirements).
+
+The installer is not code-signed yet, so Windows may warn you:
+
+- **Microsoft Edge** may say the file "isn't commonly downloaded". Open the downloads list, select **...** on the file, select **Keep**, then **Show more** and **Keep anyway**.
+- **SmartScreen** may show "Windows protected your PC". Select **More info**, then **Run anyway**.
+
+To check the download, run `Get-FileHash <file name>` in PowerShell and compare the result with the line for that file in the release's `SHA256SUMS.txt`.
+
+**Updating.** The app tells you when a newer version is out and installs it only when you click. If you installed a 0.1.0 build by hand, download and run the new installer by hand once: the update signing key changed, so that build cannot update itself. If the installer asks you to uninstall the old version, leave the box that deletes downloaded data unticked, and your models and projects stay.
 
 ## Features
 
@@ -77,6 +94,8 @@ Queue many videos and let them run, overnight if you like. Add several files at 
 
 The first time you start the app with no speech or translation model installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
 
+The interface is in Traditional Chinese, English, Simplified Chinese and Japanese. The Simplified Chinese and Japanese interface texts are machine translations that no native speaker has reviewed.
+
 The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
 
 | First-run wizard | Downloading, with progress |
@@ -125,7 +144,7 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 
 These are not in the app yet.
 
-- **An installer.** There is no installer and no download, so you build the app from source. See [Install and run from source](#install-and-run-from-source).
+- **A Mac download.** Only the Windows installer is released. [docs/MACOS.md](docs/MACOS.md) describes how to build the app on a Mac with Apple silicon. Those steps have not been run on a Mac yet.
 - **More target languages for a Japanese video, and any other than Traditional Chinese for a mixed one.** A Japanese video can be translated into four languages (see [Target languages](#target-languages)). A mixed Japanese and English video only into Traditional Chinese (Taiwan).
 - **Choosing an audio track.** When a video has several audio tracks, the app uses the first one and you cannot choose.
 - **Other source languages.** Only English, Japanese and the mix of the two are supported.
@@ -139,11 +158,11 @@ This project is developed and measured on one machine: Windows 11, an NVIDIA RTX
 - An NVIDIA GPU and a current NVIDIA driver. You do not need to install the CUDA Toolkit.
 - The default profile expects at least 16 GB of VRAM. The backend also has an 8 GB profile (from 7 GB of VRAM) and a CPU-only profile. Neither has been run on matching hardware yet.
 - Disk for the runtimes and models: about 12 GB for the default profile, which also fetches a fallback speech engine, and about 8 GB for the 8 GB profile. Add room for project folders.
-- ffmpeg on `PATH`, or its folder in `VST_FFMPEG_DIR`.
+- FFmpeg comes with the installer. When you run from source, you need ffmpeg on `PATH`, or its folder in `VST_FFMPEG_DIR`.
 
-## Install and run from source
+## Run from source
 
-**The app is not packaged yet.** There is no installer or download, so you build it yourself. These steps are for developers.
+These steps are for developers. To use the app, see [Download and install](#download-and-install).
 
 You need Python 3.11 or newer with [uv](https://docs.astral.sh/uv/), Node.js with npm, Rust with the MSVC toolchain (the Tauri 2 prerequisites), and ffmpeg.
 
