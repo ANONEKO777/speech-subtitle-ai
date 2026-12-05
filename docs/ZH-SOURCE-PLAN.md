@@ -112,3 +112,67 @@ The check found that Japanese from a 361 s public recording (Wikimedia Commons, 
 ### Not measured
 
 The CPU and 16 GB or smaller profiles, a Mac, a whole talk of normal length, and the packaged sidecar's conversion.
+
+## Wave Z3 as built, backend part (2026-12-05)
+
+Automatic detection can now answer `zh`, only to a caller that asks for it. `POST /api/languages/detect` takes `offer_chinese` (default false). Without it `detected`, `suggested`, `confidence`, `sure`, `shares` and `clear` are what they were, so today's window, which never sends it and would show an unknown code as English, behaves as before. The raw tag of each piece in `samples` was already `zh` where Whisper named it.
+
+### The rule
+
+The 24 pieces of 5 s and the two filters (probability 0.5, speech 0.5 s) are the ones Japanese and English use. With `offer_chinese` the pieces clear in Chinese, Japanese or English are counted (`with_chinese` in `backend/core/language_detect.py`):
+
+| Chinese share of those pieces | answer |
+|---|---|
+| fewer than 3 pieces, or under 0.15 | the Japanese and English answer, unchanged |
+| 0.15 to 0.5 | the same language, but `confidence` is its share of all three, so it is not sure. A `ja+en` answer stays as it was |
+| over 0.5 | `zh`, sure from 0.9 |
+
+0.15 and 0.9 are the lines the detector already uses for a second language and for a sure answer. Chinese must be more than half because no source language holds Chinese and another one.
+
+### Measured
+
+RTX 4090, Idle priority, whisper large-v3-turbo b5454, 88 files, each with the 24 pieces the detector takes. Public recordings from Wikimedia Commons (CC0, CC BY, CC BY-SA, GFDL or public domain), the FLEURS test split (CC BY 4.0), talks spliced from FLEURS utterances in blocks of about 30 s, Windows speech voices reading invented sentences, and ffmpeg noise. No file is in the repository. "Before" is the Z1 branch.
+
+| material | files | Chinese share of the clear pieces | before | with Chinese offered |
+|---|---|---|---|---|
+| Mandarin recordings (spoken articles, a poem, two conference talks of 28 and 90 minutes, speakers with Yunnan and Henan accents) | 11 | 0.92 to 1.00 | no guess | `zh`, sure |
+| Mandarin from FLEURS and two Taiwan Mandarin voices, one reading sentences with English terms | 3 | 1.00 | no guess | `zh`, sure |
+| Mandarin under orchestral music, under noise, or three minutes followed by music | 3 | 0.93 to 1.00 | no guess | `zh`, sure |
+| A Wikimania talk from Taiwan, mostly Chinese with English parts | 1 | 0.79 | `en`, sure, from 5 pieces | `zh` 0.79, not sure |
+| English (spoken articles, an interview, FLEURS, two voices, two Wikimania talks given in English about languages of Taiwan) | 9 | 0.00 | `en`, sure | unchanged |
+| Japanese (spoken articles, FLEURS) | 4 | 0.00 | `ja`, sure | unchanged |
+| Japanese and English spliced, with 0, 10 or 20% Chinese | 6 | 0.00 to 0.33 | `ja+en` or `ja` | unchanged |
+| Chinese spliced into English or Japanese, 5 and 10% | 4 | 0.04 to 0.08 | `en` or `ja`, sure | unchanged |
+| the same, 20 to 50% | 8 | 0.22 to 0.48 | `en` or `ja`, sure | same language, 0.52 to 0.78, not sure |
+| the same, 60 to 80% | 6 | 0.62 to 0.73 | `en` or `ja` (0.83 to 1.00) | `zh`, 0.62 to 0.73, not sure |
+| the same, 90 and 95%, and Chinese with 10% Korean | 5 | 0.91 to 1.00 | no guess | `zh`, sure |
+| Cantonese (10 minutes of FLEURS, two spoken articles, one speaker of Siyi Yue) | 4 | 0.95 to 1.00 | no guess | `zh`, sure |
+| Cantonese spliced with Mandarin | 3 | 1.00 | no guess | `zh`, sure |
+| 80% Cantonese, 20% English | 1 | 0.67 | `en`, sure | `zh` 0.67, not sure |
+| Dongping and Laiwu dialects, two Min Dong readings, one Hakka speaker | 5 | 0.92 to 1.00 | no guess | `zh`, sure |
+| Penang Hokkien | 1 | 0.17 | `en`, sure, from 5 pieces | `en` 0.83, not sure |
+| Medan Hokkien; Hakka as spoken in Pontianak | 2 | 0.33; 0.00 | no guess | unchanged |
+| A Mandarin pop song in concert | 1 | 1.00 | no guess | `zh`, sure |
+| An old Shanghainese song | 1 | 0.00 | `en`, sure, from 3 pieces | unchanged |
+| Korean (FLEURS) | 1 | 0.00 | no guess | unchanged |
+| Orchestral music, pink and white noise, a chord, silence | 5 | no clear piece | no guess | unchanged |
+| The first 12, 15 and 45 s of the Mandarin splice; 5 s of speech and then silence | 4 | 1.00 | no guess | no guess at 12 s and for 5 s of speech, else `zh`, sure |
+
+- Stability: 24 pieces drawn 2000 times from up to 96 pieces of a file. Every English, Japanese and Korean recording with more than 40 pieces gave the same answer in every draw. Every Mandarin recording with more than 40 pieces was `zh` in every draw. It was sure in every draw except the Taiwan conference talk with English terms (COSCUP, 71% of draws) and the 90 minute talk (95%).
+- Threshold: one-language English, Japanese and Korean files hold no Chinese piece, and Mandarin recordings hold 0.92 or more, so the value of the share only decides mixed talks. Over the 24-piece measurements, 0.5 and 0.6 call the same files Chinese, 0.4 adds the two half-and-half splices, and 0.7 loses five splices that are 60 to 80% Chinese or Cantonese.
+- Unchanged answers: `decide` gave the same fields as the Z1 branch on all 88 files and on 300,000 random sets of pieces, and `with_chinese` returned its input on all 202,260 of those sets with a Chinese share under 0.15.
+- The rule runs after the pieces are named, so it adds no model run and no time.
+
+### What it cannot do
+
+- **Cantonese is answered as Chinese.** Whisper large-v3 turbo named `zh` for 91 of 92 pieces of read Cantonese and `yue` for none. Its transcripts of 20 pieces of the same set, with `-l zh` and with `-l yue`, held none of the characters typical of written Cantonese that were looked for (嘅, 咗, 哋, 喺, 唔 and ten more), so the text gives no second signal either. Most other Chinese speech measured here is also named `zh`. How well the Mandarin recognition and translation handle any of it is not measured.
+- A mostly Chinese talk with a lot of English is `zh` but not sure, so the window will ask the person to check it.
+- A window that does not offer Chinese still says English for the Wikimania talk that is 79% Chinese, as it did before.
+
+### For the window (after Z2)
+
+Send `offer_chinese: true` from `detectLanguage` in `app/src/api/detect.ts`, and read `zh` there as an offered source. A window that sends the field to a backend without it is refused with 422, so the two ship together.
+
+### Not measured
+
+A real interpreted talk in Chinese and another language, Taiwanese Hokkien speech (the Hokkien conference talk found was given in English), real Taiwanese talks beyond the two above, a CPU profile (it is not asked), and a Mac.
