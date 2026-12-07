@@ -237,6 +237,14 @@ class TestChunks:
         assert len(chunks) > 1 and all(c.duration_ms <= vad.PAUSE_MAX_MS for c in chunks)
 
 
+def test_a_word_timed_past_its_piece_costs_the_next_piece_no_word() -> None:
+    pieces = [
+        Piece(Chunk(0, 2032), (word("fifty.", 1970, 3470),)),
+        Piece(Chunk(2186, 5000), say("ask", "your", "neighbours", start=2186)),
+    ]
+    assert [w.text for w in mixed.tag_pieces(pieces)] == ["fifty.", "ask", "your", "neighbours"]
+
+
 RULES = {JA: JAPANESE_SOURCE.cues, EN: ENGLISH_SOURCE.cues}
 
 

@@ -96,6 +96,9 @@ def merge_words(segments: Sequence[Segment]) -> list[Word]:
     when they follow within 250 ms. Starts never go backward, every word ends at or after
     its start, and a word longer than 1.5 s is shortened to its last 1.5 s, because an
     aligner stretches a word across the silence before it and the sound sits at the end.
+
+    An overlap in time is read as shared audio, so the caller must not pass a word timed into
+    audio that only a later segment heard.
     """
     kept: list[Word] = []
     clamped = 0
