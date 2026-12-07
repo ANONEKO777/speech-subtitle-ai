@@ -164,7 +164,7 @@ def test_latest_json_must_match_the_version_and_signature(signed: Path) -> None:
 def test_an_installer_name_with_spaces_is_refused(signed: Path) -> None:
     (signed / f"{INSTALLER}.sig").unlink()
     (signed / "latest.json").unlink()
-    (signed / INSTALLER).rename(signed / f"Yimu Setup{INSTALLER.removeprefix('Yimu')}")
+    (signed / INSTALLER).rename(signed / "Yimu Setup_1.2.3_x64-setup.exe")
     _write_sums(signed)
     assert any("spaces" in p for p in problems(signed, "1.2.3", trusted_key=None))
 
