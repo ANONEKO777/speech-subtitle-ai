@@ -52,7 +52,7 @@ def test_the_packaged_backend_is_stamped_with_the_apps_name_and_version(repo: Pa
     stamp = version.windows_version_file(repo)
     assert "filevers=(7, 8, 9, 0), prodvers=(7, 8, 9, 0)" in stamp
     for key, value in (
-        ("ProductName", "Video Subtitle Translator"),
+        ("ProductName", "Yimu"),
         ("ProductVersion", "7.8.9"),
         ("FileVersion", "7.8.9"),
         ("OriginalFilename", "vst-backend.exe"),

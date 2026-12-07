@@ -211,4 +211,4 @@ jobs:
           export INSTALLER
           envsubst '${INSTALLER} ${NOTES}' < installer/release-notes.md > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "Video Subtitle Translator $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "Yimu $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

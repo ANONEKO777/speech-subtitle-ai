@@ -409,7 +409,7 @@ def test_the_latest_json_the_signing_writes_passes_the_release_check(
     assert POWERSHELL
     release = tmp_path / "release"
     release.mkdir()
-    asset = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
+    asset = "Yimu_1.2.3_x64-setup.exe"
     signer = Signer(b"\x02" * 32)
     signed = sign(signer, b"installer", "timestamp:1\tfile:x\tversion:1.2.3").text()
     (release / asset).write_bytes(b"installer")
@@ -450,7 +450,7 @@ def test_build_keeps_an_ffmpeg_zip_with_the_pinned_hash(tmp_path: Path) -> None:
     assert "ACCEPTED True" in out
 
 
-ASSET = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
+ASSET = "Yimu_1.2.3_x64-setup.exe"
 # Stands in for the Tauri CLI: it records its arguments and leaves the signature it was handed.
 FAKE_CLI = r"""
 const fs = require("fs");

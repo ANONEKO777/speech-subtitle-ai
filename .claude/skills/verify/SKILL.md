@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Drive the Video Subtitle Translator desktop window (Tauri 2 + React, Python backend sidecar) the way a user does, to import a video, watch the progress bar, play it with subtitles under the video, and save screenshots. Use to prove any change in app/** or backend/api/** works in the real window.
+description: Drive the Yimu desktop window (Tauri 2 + React, Python backend sidecar) the way a user does, to import a video, watch the progress bar, play it with subtitles under the video, and save screenshots. Use to prove any change in app/** or backend/api/** works in the real window.
 ---
 
 # Verify the desktop app

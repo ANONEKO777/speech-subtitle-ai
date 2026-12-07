@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-# Video Subtitle Translator
+# Yimu: video subtitle translator
 
 **Turn a long English or Japanese talk into well-timed bilingual subtitles and a key-points summary, on your own PC and your own GPU.**
 

@@ -53,7 +53,7 @@
 | 團隊成員在 GitHub 和 SignPath 都用多重要素驗證 | T「Follow security best practices」 | 要你處理 | GitHub 的設定我查不到。SignPath 帳號還不存在。 |
 | 指定 Authors、Reviewers、Approvers | T「Assign code signing roles」 | 要你處理 | 單人專案三個角色都是你。外部的 pull request 要由你審查。 |
 | 首頁和下載頁要有「Code signing policy」，含指定的聲明文字、角色名單、隱私權政策 | T「Specify a code signing policy」 | 不符合 | 草稿在下面。 |
-| 被簽章的檔案要有版本資訊欄位並由 SignPath 強制檢查。產品名稱都是專案名稱，同一次建置的產品版本一致 | T「SignPath configuration requirements」 | 部分 | 安裝檔、主程式和 `vst-backend.exe` 的 ProductName 都是 `Video Subtitle Translator`，ProductVersion 都是 `0.1.0`（P72 的未簽章本機建置，用 7-Zip 解開讀取）。後端執行檔的這兩欄和 `tauri.conf.json` 不同時，`installer/build.ps1` 會停下來。SignPath 端的強制檢查要等有帳號才能設定。 |
+| 被簽章的檔案要有版本資訊欄位並由 SignPath 強制檢查。產品名稱都是專案名稱，同一次建置的產品版本一致 | T「SignPath configuration requirements」 | 部分 | 安裝檔、主程式和 `vst-backend.exe` 的 ProductName 都取自 `tauri.conf.json` 的 `productName`。P72 的未簽章本機建置用 7-Zip 解開讀取，三個都是當時的名稱 `Video Subtitle Translator`，ProductVersion 都是 `0.1.0`。改名後是 `Yimu`（NM 讀了本機建置的主程式，以及 `scripts/version.py` 產生的後端版本資訊）。後端執行檔的這兩欄和 `tauri.conf.json` 不同時，`installer/build.ps1` 會停下來。SignPath 端的強制檢查要等有帳號才能設定。 |
 | 從原始碼可驗證地建置，GitHub 整合要求簽章前的工作都在 GitHub 代管的執行器上 | T「Don't fight the system」，G「Checks performed by SignPath」 | 大致符合 | `release.yml` 用 GitHub 代管的 Windows 和 Ubuntu 執行器，打包工作不使用快取，FFmpeg 以雜湊值固定。測試工作重用 `ci.yml`，那裡有快取。Rust 用當時的 stable 版，NSIS 和 WebView2 啟動安裝程式在建置時下載。 |
 | 每次發布都要人工核准簽章 | T「Don't fight the system」 | 要你處理 | 每次發布到 SignPath 按核准。 |
 | 收到違規指控時，團隊要協助查證和找原因 | T「Investigate accusations of violation」、「Conditions for free code signing certificates from SignPath Foundation」 | 要你處理 | 申請表要你勾選同意行為準則。專案只要違反其中任何規則，SignPath Foundation 保留兩項權利：不事先通知就暫停或終止訂閱，以及撤銷憑證，撤銷可以立即生效，也可以追溯生效。 |
@@ -138,10 +138,9 @@ P72 改寫了四個語言版本 README 的隱私段落，逐項列出什麼資�
 
 ### 名稱
 
-申請表要求用網路搜尋能清楚認出專案。「Video Subtitle Translator」是描述性名稱。2026-12-05 用一個只回美國結果的搜尋工具查這個名稱，結果裡有同名的 [iOS App](https://apps.apple.com/us/app/id6740042270) 和同名的[網頁工具](https://elysiatools.com/en/tools/video-subtitle-translator)，前面的結果沒有本專案。
+申請表要求用網路搜尋能清楚認出專案。原本的「Video Subtitle Translator」是描述性名稱。2026-12-05 用一個只回美國結果的搜尋工具查這個名稱，結果裡有同名的 [iOS App](https://apps.apple.com/us/app/id6740042270) 和同名的[網頁工具](https://elysiatools.com/en/tools/video-subtitle-translator)，前面的結果沒有本專案。
 
-- 下面的草稿沿用現在的名稱，因為它要和檔案的 ProductName 一致。
-- 比較穩的做法是加上限定詞，例如 `ANONEKO Video Subtitle Translator`，或改一個獨特的名稱。改名會動到產品名稱、安裝路徑和各語言文字，要在第一次公開發布之前決定。
+2026-12-08 你決定改名為「譯幕」，拉丁字母寫作 `Yimu`，在第一次公開發布之前。產品名稱、安裝路徑、安裝檔名稱和各語言的視窗標題都已改成這個名稱，下面的草稿也用 `Yimu`，和檔案的 ProductName 一致。用 `Yimu` 搜尋能不能認出本專案，要等公開發布之後再查。
 
 ## 申請表草稿
 
@@ -149,7 +148,7 @@ P72 改寫了四個語言版本 README 的隱私段落，逐項列出什麼資�
 
 | 欄位 | 要填的內容 |
 |---|---|
-| Project Name* | `Video Subtitle Translator`（見「名稱」） |
+| Project Name* | `Yimu`（見「名稱」） |
 | Repository URL* | `https://github.com/ANONEKO777/speech-subtitle-ai` |
 | Homepage URL* | `https://github.com/ANONEKO777/speech-subtitle-ai` |
 | Download URL | `https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest`（發布後，而且頁面上有簽章政策文字才填） |
@@ -180,7 +179,7 @@ Open-source Windows app that makes bilingual subtitles and a key-points summary 
 表單的欄位說明要求不要列出版本特定的功能或相依套件（F「Description」：Avoid listing version-specific features or dependencies）。
 
 ```text
-Video Subtitle Translator is a free and open-source desktop application that turns a long recorded talk into timed bilingual subtitles and a key-points summary. Speech recognition, translation and summarizing run on the user's own computer with openly published models that the user chooses to download, so the video, audio and transcript stay on that computer unless the user deliberately configures a language model somewhere else. The application is licensed under AGPL-3.0-or-later.
+Yimu is a free and open-source desktop application that turns a long recorded talk into timed bilingual subtitles and a key-points summary. Speech recognition, translation and summarizing run on the user's own computer with openly published models that the user chooses to download, so the video, audio and transcript stay on that computer unless the user deliberately configures a language model somewhere else. The application is licensed under AGPL-3.0-or-later.
 ```
 
 ### Reputation
@@ -234,7 +233,7 @@ Signed files: the installer, the application executable and the backend executab
 ```markdown
 # Privacy policy
 
-Video Subtitle Translator has no account, no analytics of its own and no server run by this project. Speech recognition, translation and summaries run on your computer by default.
+Yimu has no account, no analytics of its own and no server run by this project. Speech recognition, translation and summaries run on your computer by default.
 
 ## What stays on your computer
 
@@ -309,10 +308,10 @@ SignPath 不能打開 NSIS 安裝檔簽裡面的檔案（它列的組合格式�
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="video-subtitle-translator.exe" product-name="Video Subtitle Translator" product-version="${version}">
+    <pe-file path="video-subtitle-translator.exe" product-name="Yimu" product-version="${version}">
       <authenticode-sign />
     </pe-file>
-    <pe-file path="vst-backend.exe" product-name="Video Subtitle Translator" product-version="${version}">
+    <pe-file path="vst-backend.exe" product-name="Yimu" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>
@@ -327,7 +326,7 @@ SignPath 不能打開 NSIS 安裝檔簽裡面的檔案（它列的組合格式�
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="Video-Subtitle-Translator_${version}_x64-setup.exe" product-name="Video Subtitle Translator" product-version="${version}">
+    <pe-file path="Yimu_${version}_x64-setup.exe" product-name="Yimu" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

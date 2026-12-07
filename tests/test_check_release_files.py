@@ -15,7 +15,7 @@ from minisign_support import L, P, Signer, b64, pubkey, sign
 
 from scripts.check_release_files import TAURI_CONF, _point, main, problems  # pyright: ignore[reportPrivateUsage]
 
-INSTALLER = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
+INSTALLER = "Yimu_1.2.3_x64-setup.exe"
 URL = f"https://github.com/o/r/releases/download/v1.2.3/{INSTALLER}"
 PUB_DATE = "2026-11-28T00:00:00Z"
 
@@ -164,7 +164,7 @@ def test_latest_json_must_match_the_version_and_signature(signed: Path) -> None:
 def test_an_installer_name_with_spaces_is_refused(signed: Path) -> None:
     (signed / f"{INSTALLER}.sig").unlink()
     (signed / "latest.json").unlink()
-    (signed / INSTALLER).rename(signed / INSTALLER.replace("-", " ", 2))
+    (signed / INSTALLER).rename(signed / f"Yimu Setup{INSTALLER.removeprefix('Yimu')}")
     _write_sums(signed)
     assert any("spaces" in p for p in problems(signed, "1.2.3", trusted_key=None))
 
@@ -295,7 +295,7 @@ def test_a_y_with_no_curve_point_does_not_decode() -> None:
 
 
 def _problems_of_release(folder: Path, version: str, signed_for: str | None = None) -> list[str]:
-    installer = f"Video-Subtitle-Translator_{version}_x64-setup.exe"
+    installer = f"Yimu_{version}_x64-setup.exe"
     (folder / installer).write_bytes(CONTENT)
     comment = f"timestamp:1\tfile:x\tversion:{signed_for or version}"
     text = sign(SIGNER, CONTENT, comment).text()
@@ -313,7 +313,7 @@ def _unread(version: str) -> str:
 
 
 def test_a_version_that_is_not_semver_must_match_letter_for_letter(tmp_path: Path) -> None:
-    installer = "Video-Subtitle-Translator_1.2_x64-setup.exe"
+    installer = "Yimu_1.2_x64-setup.exe"
     assert _problems_of_release(tmp_path, "1.2", signed_for="v1.2") == [
         f"{installer}.sig was signed for version v1.2, but latest.json announces 1.2:"
         " every installed copy would refuse this update",

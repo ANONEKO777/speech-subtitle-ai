@@ -1,6 +1,6 @@
 # Third-party components
 
-Video Subtitle Translator is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The full text is in `LICENSE` in the install folder.
+Yimu is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The full text is in `LICENSE` in the install folder.
 
 **Source code of this application:** https://github.com/ANONEKO777/speech-subtitle-ai
 

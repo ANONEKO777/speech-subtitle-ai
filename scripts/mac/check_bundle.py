@@ -1,7 +1,7 @@
 """Check the programs the Mac app carries, on a Mac.
 
     python3 scripts/mac/check_bundle.py --resources installer/build
-    python3 scripts/mac/check_bundle.py --app "<path to Video Subtitle Translator.app>"
+    python3 scripts/mac/check_bundle.py --app "<path to Yimu.app>"
 
 `--resources` is a folder holding `ffmpeg/` and `runtimes/` (the build folder, or the Resources
 folder of the app). `--app` checks that folder inside the app and the app itself. No Mach-O file in

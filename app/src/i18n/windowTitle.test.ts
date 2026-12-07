@@ -18,8 +18,8 @@ beforeEach(() => {
 
 describe("setWindowTitle", () => {
   it("sets the title of the native window", async () => {
-    await setWindowTitle("Video Subtitle Translator");
-    expect(mocks.setTitle).toHaveBeenCalledWith("Video Subtitle Translator");
+    await setWindowTitle("Yimu");
+    expect(mocks.setTitle).toHaveBeenCalledWith("Yimu");
   });
 
   it("is not an error outside the shell", async () => {
