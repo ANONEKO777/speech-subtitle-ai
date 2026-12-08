@@ -547,3 +547,32 @@ describe("the question about the language", () => {
     expect(await screen.findByText(tZhTW("gate.replaced", { video: "new.mp4" }))).toBeTruthy();
   });
 });
+
+describe("the switch that keeps the characters", () => {
+  it("does not apply to a video when it was out of sight", async () => {
+    await home();
+    pick("zh");
+    press("keep-script");
+    pick("");
+    importPath(NEW);
+
+    await answer(guess("zh"));
+
+    await screen.findByTestId("importing");
+    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en" }]);
+  });
+
+  it("is offered when the question can change the video to Chinese", async () => {
+    await home();
+    pick("en");
+    importPath(NEW);
+    await answer(guess("zh"));
+    expect(gate()!.getAttribute("data-phase")).toBe("differs");
+
+    press("keep-script");
+    press("language-gate-confirm");
+
+    await screen.findByTestId("importing");
+    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en", keep_script: true }]);
+  });
+});

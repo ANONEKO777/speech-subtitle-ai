@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isDetection, judge, sureLanguage } from "./api/detect";
 import { planImport } from "./api/importPlan";
-import { type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
+import { CHINESE, type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
 import { isExperimentalTarget, targetFor, targetLanguage, targetsOf } from "./api/targets";
 import { type BackendStatus, allowVideo, watchBackend } from "./api/backend";
 import {
@@ -573,7 +573,7 @@ export function App() {
       const [first] = paths;
       /* the guess about a typed path says nothing about a dropped one */
       const into = targetFor(languageSet, picked ?? "", wantedTarget);
-      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, { kind: "pick", lang: picked, keepScript }, into);
+      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, { kind: "pick", lang: picked, keepScript: keepScript && picked === CHINESE }, into);
       else if (paths.length > 0) setAdding(rowsFor(paths, [into], picked));
     },
     setDropping,
@@ -876,7 +876,7 @@ export function App() {
             target={target}
             onTarget={setWantedTarget}
             withPicker={screen.kind !== "playing"}
-            onImport={(p) => void startImport(p, null, { kind: "pick", lang: picked, keepScript }, target)}
+            onImport={(p) => void startImport(p, null, { kind: "pick", lang: picked, keepScript: keepScript && shownSource === CHINESE }, target)}
             onPath={setTypedPath}
             pathBox={pathBox}
           />
