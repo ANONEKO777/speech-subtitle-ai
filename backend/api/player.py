@@ -15,11 +15,12 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.api.deps import refused
-from backend.api.projects import store_of
+from backend.api.projects import jobs_of, store_of
 from backend.api.queue import queue_of
 from backend.core import notices, recognition, render
 from backend.core.audio import AudioError, probe_duration_s
 from backend.core.fonts import FontMissing, burn_font, target_font
+from backend.core.jobs import JobKind
 from backend.core.languages import Language, UnknownLanguage, get
 from backend.core.model import Cue, Step, StepStatus
 from backend.core.notices import noticed, to_json
@@ -212,8 +213,11 @@ def _unfinished(info: ProjectInfo) -> tuple[int, dict[str, Any]] | None:
 def list_projects(request: Request) -> dict[str, Any]:
     """`projects`: every project with a finished translation, most recently opened first.
     `unfinished`: every other one that a run started on, most recently worked on first, except
-    those the batch still holds, which it shows itself."""
-    store = store_of(request)
+    those the batch still holds, which it shows itself.
+
+    `rerun_job` is the job running recognition again on a project, so that a window that has
+    reloaded can follow it again."""
+    store, jobs = store_of(request), jobs_of(request)
     held = queue_of(request).held_projects()
     items: list[dict[str, Any]] = []
     unfinished: list[tuple[int, dict[str, Any]]] = []
@@ -227,6 +231,7 @@ def list_projects(request: Request) -> dict[str, Any]:
                 continue
             state = store.playback(pid)
             project = store.info(pid).project
+            job = jobs.active(pid)
             video = Path(project.video_path)
             items.append(
                 {
@@ -242,6 +247,7 @@ def list_projects(request: Request) -> dict[str, Any]:
                     "duration_s": store.length_s(pid),
                     "position_s": state.position_s,
                     "opened_at_ms": state.opened_at_ms,
+                    "rerun_job": job.id if job and job.kind is JobKind.RERECOGNIZE else None,
                 }
             )
         except (UnknownProject, OSError):
