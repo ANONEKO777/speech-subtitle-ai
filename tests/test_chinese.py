@@ -551,6 +551,29 @@ def test_a_note_written_in_chinese_is_never_kept(target: str, note: str, written
         summary_of(target, note, written)
 
 
+@pytest.mark.parametrize(("target", "written"), [("en", EN_WRITTEN), ("ja", JA_WRITTEN)])
+def test_every_note_a_chinese_talk_is_asked_for_reaches_its_summary(
+    target: str, written: str
+) -> None:
+    said = "這間圖書館只有兩位館員，藏書大約八千本。"
+    lines = [summarize.Line(i * 4000, i * 4000 + 3500, said) for i in range(15)]
+    asked_for: list[str] = []
+    summarised_from: list[str] = []
+
+    def chat(messages: Sequence[Message], temperature: float) -> str:
+        user = messages[1]["content"]
+        if user.startswith("Part "):
+            asked_for.extend(re.findall(r"\d\d:\d\d", user.split("these times:")[1].split("\n")[0]))
+            points = [{"at": time, "text": written} for time in asked_for]
+            return json.dumps({"topic": written, "points": points})
+        summarised_from.extend(re.findall(r"^\[(\d\d:\d\d)\]", user, re.MULTILINE))
+        return note_chat(written, written)(messages, temperature)
+
+    summarize.run(lines, chat, target, source=ZH.toward(get(target)))
+    assert len(asked_for) > 1
+    assert len(summarised_from) == len(asked_for)
+
+
 def test_a_japanese_talk_keeps_no_note_that_broke_the_check() -> None:
     with pytest.raises(summarize.SummaryError):
         summary_of("en", "The speaker introduces ひらがな here.", EN_WRITTEN, JAPANESE_SOURCE)
