@@ -347,6 +347,15 @@ def test_a_taiwan_reader_is_told_the_gatekeeper_button_macos_shows(page: str) ->
     assert "仍要打開" not in text
 
 
+def test_the_mac_checks_reopen_the_app_before_they_try_the_icon_colors() -> None:
+    # The step before this part ends by quitting the app, and the steps are numbered from 1 again.
+    text = (ROOT / "docs/MAC-CHECK.zh-TW.md").read_text(encoding="utf-8")
+    before, part = text.split("### 圖示顏色")
+    assert "按 Cmd+Q 結束" in before.rsplit("\n9. ", 1)[1]
+    first = next(line for line in part.splitlines() if line.startswith("1. "))
+    assert "重新打開 App" in first
+
+
 def test_the_workflow_runs_only_on_v_tags_and_pull_requests() -> None:
     triggers = _blocks(_blocks(_lines(), 0)["on"][1:], 2)
     assert set(triggers) == {"push", "pull_request"}

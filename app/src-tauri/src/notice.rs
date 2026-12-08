@@ -36,8 +36,11 @@ templates! {
     UPDATE_TIMEOUT: "shell.update.timeout", [], "The update server didn't respond within 10 seconds. Try again later.";
     UPDATE_UNREACHABLE: "shell.update.unreachable", [], "Can't reach the update server. Check your internet connection, then try again later.";
     UPDATE_BAD_SIGNATURE: "shell.update.badSignature", [], "The signature of the downloaded update doesn't match, so the app discarded it and won't install it. Download the installer again from the project page.";
+    UPDATE_BAD_SIGNATURE_MAC: "shell.update.badSignatureMac", [], "The signature of the downloaded update doesn't match, so the app discarded it and won't install it. Download the disk image (.dmg) again from the project page, and drag the app into the Applications folder to replace the old one.";
     UPDATE_INCOMPLETE: "shell.update.incomplete", [], "The update didn't finish. Try again later, or download the installer again from the project page.";
+    UPDATE_INCOMPLETE_MAC: "shell.update.incompleteMac", [], "The update didn't finish. Try again later, or download the disk image (.dmg) from the project page and drag the app into the Applications folder to replace the old one.";
     UPDATE_NOT_INFO: "shell.update.notUpdateInfo", [], "The update source didn't return update information (the address may no longer work, or you may need to sign in first). Try again later, or download the installer again from the project page.";
+    UPDATE_NOT_INFO_MAC: "shell.update.notUpdateInfoMac", [], "The update source didn't return update information (the address may no longer work, or you may need to sign in first). Try again later, or download the disk image (.dmg) from the project page and drag the app into the Applications folder to replace the old one.";
     UPDATE_BAD_URL: "shell.update.badUrl", [], "VST_UPDATE_URL isn't a valid address.";
     UPDATE_CHECK_FIRST: "shell.update.checkFirst", [], "Check for updates first.";
     UPDATE_NOT_DOWNLOADED: "shell.update.notDownloaded", [], "The update hasn't finished downloading yet.";

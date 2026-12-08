@@ -210,6 +210,7 @@ class QueueStore:
             self._check()
             self._db.executescript(_SCHEMA)
             self._add_columns()
+            self._unreadable: set[str] = set()
             self._give_items_their_own_engine()
         except BaseException:
             self._db.close()
@@ -237,12 +238,12 @@ class QueueStore:
             return
         defaults = {source.engine for source in SOURCES.values()}
         changes: list[tuple[str, Sequence[Any]]] = []
-        for item_id, text in self._rows("SELECT id, options FROM items"):
-            options = options_from_json(text)
+        for item in self.items():
+            options = item.options
             source = SOURCES.get(options.source_lang)
             if source and options.engine in defaults and options.engine != source.engine:
                 right = options_json(replace(options, engine=source.engine))
-                changes.append(("UPDATE items SET options = ? WHERE id = ?", (right, item_id)))
+                changes.append(("UPDATE items SET options = ? WHERE id = ?", (right, item.id)))
         self._tx([*changes, (f"PRAGMA user_version = {_OWN_ENGINES}", ())])
 
     def close(self) -> None:
@@ -274,12 +275,27 @@ class QueueStore:
         self._tx([("UPDATE items SET state = 'queued' WHERE state = 'running'", ())])
         return ids
 
+    def _readable(self, rows: Iterable[Sequence[Any]]) -> list[QueueItem]:
+        """The items of `rows`. A row that does not parse is no item: it is not listed or run, and
+        it stays in the file as it is."""
+        found: list[QueueItem] = []
+        for row in rows:
+            try:
+                found.append(_item(row))
+            except (AttributeError, KeyError, TypeError, ValueError):
+                if row[0] not in self._unreadable:
+                    self._unreadable.add(row[0])
+                    log.warning(
+                        "queue item %s cannot be read; left as it is", row[0], exc_info=True
+                    )
+        return found
+
     def items(self) -> list[QueueItem]:
-        return [_item(r) for r in self._rows(f"SELECT {_COLUMNS} FROM items ORDER BY position")]
+        return self._readable(self._rows(f"SELECT {_COLUMNS} FROM items ORDER BY position"))
 
     def get(self, item_id: str) -> QueueItem | None:
         rows = self._rows(f"SELECT {_COLUMNS} FROM items WHERE id = ?", (item_id,))
-        return _item(rows[0]) if rows else None
+        return next(iter(self._readable(rows)), None)
 
     def add(
         self,
@@ -341,11 +357,12 @@ class QueueStore:
         or when it is no longer queued by the time of the change."""
         with self._lock:
             rows = self._rows(
-                "SELECT id FROM items WHERE state = 'queued' ORDER BY position LIMIT 1"
+                f"SELECT {_COLUMNS} FROM items WHERE state = 'queued' ORDER BY position"
             )
-            if not rows:
+            waiting = self._readable(rows)
+            if not waiting:
                 return None
-            item_id = rows[0][0]
+            item_id = waiting[0].id
             claimed = self._tx(
                 [
                     (

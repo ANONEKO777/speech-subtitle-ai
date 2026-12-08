@@ -37,6 +37,7 @@ export const shell = {
   "edits.unmatched.other": "原文が変わったため、修正 {n} 件は適用されませんでした。プロジェクトフォルダーの edits ファイルには残っています",
   "edits.join": "；",
   "queue.finished": "バッチの処理が終わりました：{done} 件完了",
+  "queue.finishedNoSummary": "（うち {n} 件は要約なし）",
   "queue.finishedFailed": "、{n} 件失敗",
   "queue.finishedCancelled": "、{n} 件キャンセル",
   "queue.view": "バッチを表示",

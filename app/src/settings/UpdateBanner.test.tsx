@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { NOT_ENGLISH } from "../i18n/notEnglish";
+import { isMacShell } from "../platform";
 import { UpdateBanner } from "./UpdateBanner";
 import { UpdateSection } from "./UpdateSection";
 import * as update from "./update";
@@ -18,10 +19,13 @@ vi.mock("./update", async (orig) => ({
   updateInstall: vi.fn(),
 }));
 
+vi.mock("../platform", () => ({ isMacShell: vi.fn() }));
+
 const NEWER: update.Checked = { state: "available", current: "0.1.0", version: "0.2.0", notes: "Faster export.\nA new player." };
 
 beforeEach(() => {
   localStorage.clear();
+  vi.mocked(isMacShell).mockReturnValue(false);
   vi.mocked(update.updateBuildInfo).mockResolvedValue({ supported: true, current: "0.1.0" });
   vi.mocked(update.updateCheck).mockResolvedValue(NEWER);
   vi.mocked(update.updateDownload).mockResolvedValue();
@@ -182,6 +186,19 @@ describe("the banner", () => {
     await waitFor(() => expect(update.updateInstall).toHaveBeenCalledOnce());
     expect(update.updateDownload).toHaveBeenCalledOnce();
     expect(update.updateCheck).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["Windows", false, "正在啟動安裝程式…"],
+    ["a Mac", true, "正在安裝更新…"],
+  ])("says on %s what installing does there", async (_system, mac, said) => {
+    vi.mocked(isMacShell).mockReturnValue(mac);
+    vi.mocked(update.updateInstall).mockReturnValue(new Promise(() => {}));
+    await start({ section: true });
+    click("update-banner-install");
+    await waitFor(() => expect(update.updateInstall).toHaveBeenCalledOnce());
+    expect(screen.getByTestId("update-banner").textContent).toContain(said);
+    expect(screen.getByTestId("update-status").textContent).toBe(said);
   });
 
   it("checks again before it downloads a version remembered from an earlier start", async () => {

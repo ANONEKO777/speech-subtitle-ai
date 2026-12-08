@@ -36,6 +36,7 @@ export const shell = {
   "edits.unmatched.other": "{n} 條修改因原文已變而沒有套用，仍存在專案資料夾的 edits 檔",
   "edits.join": "；",
   "queue.finished": "佇列已全部處理完：{done} 項完成",
+  "queue.finishedNoSummary": "（其中 {n} 項沒有摘要）",
   "queue.finishedFailed": "，{n} 項失敗",
   "queue.finishedCancelled": "，{n} 項取消",
   "queue.view": "查看佇列",
