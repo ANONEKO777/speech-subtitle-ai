@@ -205,8 +205,12 @@ export function App() {
     return () => stop?.();
   }, []);
 
-  useEffect(() => writeStored(KEY, JSON.stringify(settings)), [settings]);
-  useEffect(() => writeStored(QUEUE_KEY, JSON.stringify(queue)), [queue]);
+  useEffect(() => {
+    writeStored(KEY, JSON.stringify(settings));
+  }, [settings]);
+  useEffect(() => {
+    writeStored(QUEUE_KEY, JSON.stringify(queue));
+  }, [queue]);
 
   const backend = status.kind === "ready" ? status.backend : null;
   useUiLanguageSync(backend);

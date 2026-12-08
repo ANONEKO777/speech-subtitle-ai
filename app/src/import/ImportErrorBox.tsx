@@ -20,7 +20,9 @@ export function ImportErrorBox({
 }) {
   const { t } = useT();
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView?.({ block: "nearest" }), [occasion]);
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: "nearest" });
+  }, [occasion]);
   return (
     <div className="error" role="alert" data-testid="error" ref={box}>
       <TriangleAlert className="icon" aria-hidden />

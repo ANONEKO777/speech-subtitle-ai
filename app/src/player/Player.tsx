@@ -131,7 +131,9 @@ export function Player(props: Props) {
     },
   });
 
-  useEffect(() => setStatus(notice), [notice]);
+  useEffect(() => {
+    setStatus(notice);
+  }, [notice]);
   useEffect(() => () => window.clearTimeout(osdTimer.current), []);
 
   const undo = editing.undo;
