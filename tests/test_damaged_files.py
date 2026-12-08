@@ -7,6 +7,9 @@ import json
 import sqlite3
 import stat
 import sys
+import time
+from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +21,7 @@ from backend import main as app_main
 from backend.core import damaged
 from backend.core.damaged import ProblemLog
 from backend.core.queue_store import QueueStore, open_queue
+from backend.core.source_langs import SOURCES
 from backend.main import AppConfig, create_app
 from backend.manager import storage
 from backend.manager.secrets import LLM_KEY, DpapiSecretStore
@@ -83,6 +87,74 @@ def test_a_damaged_queue_is_moved_aside_and_the_app_starts_with_an_empty_one(
     assert told["message_notices"][0]["code"] == "queue.setAside"
     assert told["message_notices"][0]["params"]["moved"] == str(aside)
     assert str(aside) in told["message"]
+
+
+_NO_GLOSSARY = '{"engine": "whispercpp"}'
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("options", _NO_GLOSSARY),
+        ("options", "{ not json"),
+        ("options", '"text"'),
+        ("options", '{"glossary": [], "a_later_field": 1}'),
+        ("state", "a_later_state"),
+    ],
+    ids=["no-glossary", "not-json", "not-an-object", "unknown-field", "unknown-state"],
+)
+@pytest.mark.parametrize("version", [0, 1])
+def test_one_unreadable_row_stays_in_the_file_and_the_rest_of_the_queue_runs(
+    tmp_path: Path, column: str, value: str, version: int
+) -> None:
+    data = tmp_path / "data"
+    queue = data / "queue.db"
+    store = QueueStore(queue)
+    bad = store.add("bad.mp4", "p-bad", options_for("zh-TW"), None, 1)
+    good = store.add("good.mp4", "p-good", options_for("zh-TW"), None, 2)
+    store.close()
+    with closing(sqlite3.connect(queue)) as db, db:
+        db.execute(f"UPDATE items SET {column} = ? WHERE id = ?", (value, bad.id))
+        db.execute(f"PRAGMA user_version = {version}")
+
+    with start(data) as client:
+        deadline = time.monotonic() + 10
+        while True:
+            reply = client.get("/api/queue")
+            assert reply.status_code == 200, reply.text
+            items = reply.json()["items"]
+            # the video of the readable item is not there, so running it ends in "failed"
+            if [i["state"] for i in items] == ["failed"]:
+                break
+            assert time.monotonic() < deadline, items
+            time.sleep(0.02)
+        assert [i["id"] for i in items] == [good.id]
+        assert problems(client) == []
+
+    with closing(sqlite3.connect(queue)) as db:
+        kept = db.execute(f"SELECT {column} FROM items WHERE id = ?", (bad.id,)).fetchone()
+    assert kept == (value,)
+    assert not list(data.glob("*.damaged-*"))
+
+
+def test_an_unreadable_row_does_not_stop_the_engine_correction_of_the_others(
+    tmp_path: Path,
+) -> None:
+    queue = tmp_path / "queue.db"
+    store = QueueStore(queue)
+    bad = store.add("bad.mp4", "p-bad", options_for("zh-TW"), None, 1)
+    chinese = replace(options_for("en"), source_lang="zh")
+    wrong = store.add("zh.mp4", "p-zh", chinese, None, 2)
+    store.close()
+    with closing(sqlite3.connect(queue)) as db, db:
+        db.execute("UPDATE items SET options = ? WHERE id = ?", (_NO_GLOSSARY, bad.id))
+        db.execute("PRAGMA user_version = 0")
+
+    store = QueueStore(queue)
+    [item] = store.items()
+    store.close()
+
+    assert (item.id, item.options.engine) == (wrong.id, SOURCES["zh"].engine)
 
 
 def test_log_files_still_there_after_the_refusal_go_aside_with_the_queue(
