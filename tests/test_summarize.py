@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -565,6 +566,42 @@ def test_every_request_in_a_real_size_run_fits_the_context_budget() -> None:
     for call in llm.calls:
         tokens = sum(estimate_tokens(m["content"]) for m in call)
         assert tokens <= 0.75 * 8192
+
+
+def test_an_english_talk_is_counted_at_the_rate_of_english_not_by_character() -> None:
+    first = FakeLlm()
+    summarize.run(talk(10), first, "en", sleep=no_sleep)
+    largest = max(sum(len(message["content"]) for message in call) for call in first.calls)
+    context = math.ceil(largest / 3.4 / 0.75)
+    again = FakeLlm()
+    summarize.run(talk(10), again, "en", context_tokens=context, sleep=no_sleep)
+    assert again.calls == first.calls
+
+
+def test_a_digit_counts_as_a_token_when_a_request_is_measured() -> None:
+    numbers = "1234567890 abcdefghij " * 8
+    lines = [Line(i * 4000, i * 4000 + 3500, numbers) for i in range(40)]
+    llm = FakeLlm()
+    source = get_source("ja").toward(get("zh-TW"))
+    with pytest.raises(SummaryError, match="75%"):
+        summarize.run(lines, llm, context_tokens=3600, source=source, sleep=no_sleep)
+    assert llm.calls == []
+
+
+def test_notes_that_do_not_all_fit_still_reach_the_start_and_end_of_every_part() -> None:
+    source = get_source("ja").toward(get("zh-TW"))
+    lines = [Line(i * 4000, i * 4000 + 3500, SPOKEN["ja"][0]) for i in range(4500)]
+    model = Noting("zh-TW")
+    summarize.run(lines, model, "zh-TW", source=source, sleep=no_sleep)
+    assert len(model.summarised) < len(model.asked)
+    for part in make_windows(lines, chars_per_token=source.chars_per_token):
+        low, high = part.start_ms // 1000 * 1000, part.end_ms
+        asked = [summarize.parse_clock(t) // 4000 * 4000 for t in model.asked]
+        asked = [at for at in asked if low <= at <= high]
+        sent = [summarize.parse_clock(t) for t in model.summarised]
+        sent = [at for at in sent if low <= at <= high]
+        assert 1 < len(sent) < len(asked)
+        assert (sent[0], sent[-1]) == (asked[0], asked[-1])
 
 
 def test_a_runaway_reply_is_not_echoed_back_in_the_retry() -> None:
