@@ -156,6 +156,7 @@ describe("a processor that was chosen in the settings", () => {
     await screen.findByTestId("ready");
     fireEvent.click(screen.getByTestId("settings-open"));
     onCpu = true;
+    fireEvent.change(screen.getByTestId("source-lang"), { target: { value: "en" } });
     fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
     fireEvent.click(screen.getByTestId("import"));
     await screen.findByTestId("importing");

@@ -300,6 +300,20 @@ describe("the detecting state", () => {
     expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en" }]);
   });
 
+  it("stays on the list of languages when the person chose to pick, whatever is heard afterwards", async () => {
+    await home();
+    importPath(NEW);
+    await waitFor(() => expect(detections).toHaveLength(1));
+
+    press("language-gate-extra");
+    await act(async () => detections[0]!.answer(guess("ja")));
+    await settled();
+
+    expect(screen.getByTestId("language-gate").getAttribute("data-phase")).toBe("asking");
+    expect(detections[0]!.signal.aborted).toBe(true);
+    expect(jobs).toEqual([]);
+  });
+
   it("goes on with the detection that the home screen already started for the typed path", async () => {
     await home();
     fireEvent.change(screen.getByTestId("video-path"), { target: { value: NEW } });
@@ -417,11 +431,11 @@ describe("a video that is already processed", () => {
 
   it("keeps the hand pick for the next new video", async () => {
     await home();
-    pick("zh");
+    pick("en");
     importPath(DONE);
     await screen.findByTestId("side-panel");
 
-    expect(picker().value).toBe("zh");
+    expect(picker().value).toBe("en");
   });
 });
 

@@ -203,6 +203,7 @@ async function importVideo(startJob: { status: number; body: unknown }) {
   vi.stubGlobal("EventSource", JobStream);
   tauri.invoke.mockImplementation((command) => Promise.resolve(command === "backend_info" ? backend : null));
   show(<App />);
+  fireEvent.change(screen.getByTestId("source-lang"), { target: { value: "en" } });
   fireEvent.change(screen.getByTestId("video-path"), { target: { value: project.video_path } });
   await waitFor(() => expect(screen.getByTestId("import")).toHaveProperty("disabled", false));
   fireEvent.click(screen.getByTestId("import"));

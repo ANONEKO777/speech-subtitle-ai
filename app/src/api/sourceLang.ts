@@ -40,9 +40,6 @@ export const sourceNote = (code: SourceLang, t: Translate): string | undefined =
 /** The picker's language for a code, or null for one this window cannot offer. */
 export const offered = (code: unknown): SourceLang | null => SOURCE_LANGS.find((l) => l.code === code)?.code ?? null;
 
-/** The value of a `<select>` of video languages. Never use it on a code a project holds: `parseSourceCode` keeps that. */
-export const parseSourceLang = (value: unknown): SourceLang => offered(value) ?? DEFAULT_SOURCE;
-
 /** The code a project or a batch item names. An absent one is English, the only source older projects had. */
 export const parseSourceCode = (value: unknown): string => (typeof value === "string" && value !== "" ? value : DEFAULT_SOURCE);
 
@@ -79,9 +76,9 @@ export function parseUnavailable(sources: unknown, t: Translate = tZhTW): Unavai
   return out;
 }
 
-/** The language to keep selected: the one picked, or the default when this machine can no longer process it. */
-export const usableSource = (picked: SourceLang, unavailable: Unavailable): SourceLang =>
-  unavailable[picked] === undefined ? picked : DEFAULT_SOURCE;
+/** The pick to keep: the one made, or none when this machine can no longer process it. */
+export const usableSource = (picked: SourceLang | null, unavailable: Unavailable): SourceLang | null =>
+  picked === null || unavailable[picked] === undefined ? picked : null;
 
 /** The two cue languages the window marks in a mixed talk: the short mark and the full name. */
 export const cueMark = (lang: string, t: Translate = tZhTW): { readonly mark: string; readonly name: string } => {

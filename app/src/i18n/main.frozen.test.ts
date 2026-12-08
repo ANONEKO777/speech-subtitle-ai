@@ -162,8 +162,37 @@ const ADDED_BY_RR4: Readonly<Record<string, string>> = Object.fromEntries(
     .map((key) => [key, "RR4: the window of running speech recognition again"]),
 );
 
+/** Sentences added so that no import takes a video language nobody picked or heard. */
+const ADDED_BY_LD: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    [
+      "source.auto",
+      "import.sourceNext",
+      "gate.title",
+      "gate.start",
+      "gate.choose",
+      "gate.chooseNow",
+      "gate.startNow",
+      "gate.keep",
+      "detect.failed",
+      "detect.noSpeech",
+      "detect.folder",
+      "app.runSource",
+      "app.runSourceDetected",
+      "batch.keepsLanguage",
+      "batch.needsLanguage",
+      "batch.detecting",
+      "batch.differs",
+      "batch.addAnyway",
+      "batch.addNoWait",
+    ].map((key) => [key, "LD: new, the language of a new import is picked, heard or asked for"]),
+  ),
+  "detect.mixedCannot": "LD: a talk in two languages that cannot run here is no longer given one of them by itself",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    ...ADDED_BY_LD,
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
     ...ADDED_BY_IP,
@@ -196,6 +225,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
+    ...ADDED_BY_LD,
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
     ...ADDED_BY_IP,
@@ -290,6 +320,14 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
   ".target-choice-list": {
     body: "overflow-y: auto;",
     reason: "J9: thirteen languages ran off a 960 by 600 window; a list that fits draws as before",
+  },
+  ".gate-choices": {
+    body: "display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0;",
+    reason: "LD: the languages offered when an import asks which one the video is in",
+  },
+  ".gate-choices label": {
+    body: "display: flex; align-items: center; gap: var(--space-2);",
+    reason: "LD: one language a line",
   },
   ".lib-resume": {
     body: "display: inline-flex; align-items: center; gap: 4px; color: var(--on-accent-light); font-size: var(--text-xs); font-weight: var(--weight-semibold);",

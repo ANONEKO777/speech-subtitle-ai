@@ -73,6 +73,7 @@ afterEach(() => {
 async function importPath(path: string) {
   render(<App />);
   await screen.findByTestId("unfinished-resume-p2");
+  fireEvent.change(screen.getByTestId("source-lang"), { target: { value: "en" } });
   fireEvent.change(screen.getByTestId("video-path"), { target: { value: path } });
   fireEvent.click(screen.getByTestId("import"));
   return screen.findByTestId("error");

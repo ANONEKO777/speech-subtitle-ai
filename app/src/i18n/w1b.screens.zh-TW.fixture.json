@@ -101,23 +101,23 @@
  },
  "the progress screen, translating into each language": {
   "importing into zh-TW": {
-   "text": "正在處理p1.mp4C:/invented/p1.mp4翻譯成繁體中文（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成繁體中文輸出字幕重點摘要取消",
+   "text": "正在處理p1.mp4C:/invented/p1.mp4影片語言：日文，字幕：繁體中文翻譯成繁體中文（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成繁體中文輸出字幕重點摘要取消",
    "attrs": []
   },
   "importing into ko": {
-   "text": "正在處理p1.mp4C:/invented/p1.mp4翻譯成한국어（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成한국어輸出字幕重點摘要取消",
+   "text": "正在處理p1.mp4C:/invented/p1.mp4影片語言：日文，字幕：한국어翻譯成한국어（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成한국어輸出字幕重點摘要取消",
    "attrs": []
   },
   "importing into es": {
-   "text": "正在處理p1.mp4C:/invented/p1.mp4翻譯成Español（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成Español輸出字幕重點摘要取消",
+   "text": "正在處理p1.mp4C:/invented/p1.mp4影片語言：日文，字幕：Español翻譯成Español（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成Español輸出字幕重點摘要取消",
    "attrs": []
   },
   "importing into vi": {
-   "text": "正在處理p1.mp4C:/invented/p1.mp4翻譯成Tiếng Việt（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成Tiếng Việt輸出字幕重點摘要取消",
+   "text": "正在處理p1.mp4C:/invented/p1.mp4影片語言：日文，字幕：Tiếng Việt翻譯成Tiếng Việt（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成Tiếng Việt輸出字幕重點摘要取消",
    "attrs": []
   },
   "importing into id": {
-   "text": "正在處理p1.mp4C:/invented/p1.mp4翻譯成Bahasa Indonesia（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成Bahasa Indonesia輸出字幕重點摘要取消",
+   "text": "正在處理p1.mp4C:/invented/p1.mp4影片語言：日文，字幕：Bahasa Indonesia翻譯成Bahasa Indonesia（5/7）55%擷取音訊偵測語音語音辨識斷句翻譯成Bahasa Indonesia輸出字幕重點摘要取消",
    "attrs": []
   }
  },

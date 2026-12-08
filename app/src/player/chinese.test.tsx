@@ -12,7 +12,7 @@ import { SourceBar } from "../import/SourceBar";
 import { failureSummary } from "./failures";
 import { SpokenLang } from "./spokenLang";
 
-vi.mock("../import/useDetections", () => ({ useDetections: () => new Map() }));
+vi.mock("../import/useDetections", () => ({ useDetections: () => new Map(), heardOf: () => "failed" }));
 
 afterEach(() => {
   cleanup();

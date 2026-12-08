@@ -6,11 +6,11 @@ import { ImportPanel, SourcePick, TargetPick } from "./ImportPanel";
 afterEach(cleanup);
 
 describe("the video language picker", () => {
-  it("offers four choices, Chinese last, and the mixed one is picked like the others", () => {
+  it("offers 自動 and four languages, Chinese last, and the mixed one is picked like the others", () => {
     const onSourceLang = vi.fn();
     render(<SourcePick busy={false} sourceLang="en" unavailable={{}} onSourceLang={onSourceLang} />);
     const select = screen.getByTestId("source-lang") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.label)).toEqual(["英文", "日文", "日文與英文混合", "中文"]);
+    expect([...select.options].map((o) => o.label)).toEqual(["自動", "英文", "日文", "日文與英文混合", "中文"]);
     fireEvent.change(select, { target: { value: "ja+en" } });
     expect(onSourceLang).toHaveBeenCalledWith("ja+en");
   });

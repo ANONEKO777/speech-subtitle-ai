@@ -45,7 +45,7 @@ export function parseDetection(body: unknown): Detection | null {
 
 export const DETECT_TIMEOUT_MS = 25_000;
 
-/** Asks the backend which language the video is in. Any failure, refusal or timeout is null: the guess is a help, never a requirement. */
+/** Asks the backend which language the video is in. Any failure, refusal or timeout is null, and then nothing is assumed about the video. */
 export async function detectLanguage(b: Backend, videoPath: string, signal: AbortSignal): Promise<Detection | null> {
   try {
     const res = await fetch(`${base(b)}/api/languages/detect`, {
@@ -67,15 +67,18 @@ export function detectLine(d: Detection, t: Translate = tZhTW): string | null {
   if (d.detected === null || d.suggested === null) return null;
   if (d.detected === MIXED) {
     const mix = t("detect.mix", { ja: percent(d.ja), en: percent(d.en) });
-    return d.mixedUnavailable === null ? t("detect.mixed", { mix }) : t("detect.mixedCannot", { mix, source: sourceLabel(d.suggested, t) });
+    return t(d.mixedUnavailable === null ? "detect.mixed" : "detect.mixedCannot", { mix });
   }
   const params = { source: sourceLabel(d.detected, t), percent: percent(d.confidence) };
   return d.sure ? t("detect.sure", params) : t("detect.unsure", params);
 }
 
-/** The language to put in the picker for a guess, or null to leave it alone: the person already chose, the guess is not clear, or this machine cannot process it. */
-export function preselect(d: Detection, touched: boolean, unavailable: Unavailable): SourceLang | null {
-  if (touched || !d.sure || d.suggested === null || unavailable[d.suggested] !== undefined) return null;
+/**
+ * The language a guess settles by itself, or null when it does not: it is not clear, this machine
+ * cannot process it, or the talk holds two languages and only one of them could be processed here.
+ */
+export function sureLanguage(d: Detection, unavailable: Unavailable): SourceLang | null {
+  if (!d.sure || d.suggested === null || d.mixedUnavailable !== null || unavailable[d.suggested] !== undefined) return null;
   return d.suggested;
 }
 
@@ -98,6 +101,33 @@ export function hintFor(d: Detection, picked: SourceLang, unavailable: Unavailab
   }
   const heard = sourceLabel(d.suggested, t);
   return { text: t(d.detected === MIXED ? "detect.hintMostly" : "detect.hintSounds", { heard, choice }), switchTo: d.suggested };
+}
+
+/** What the import of a new video does about its language. */
+export type Verdict =
+  | { readonly kind: "wait" }
+  | { readonly kind: "go"; readonly lang: SourceLang; readonly detected: boolean }
+  /** Nothing was picked and nothing heard settles it, so only the person can say. */
+  | { readonly kind: "ask"; readonly found: Detection | null }
+  /** The person picked one language and the video clearly sounds like another. */
+  | { readonly kind: "differs"; readonly picked: SourceLang; readonly hint: Hint };
+
+/** `picked` is what the person chose by hand, or null. A language is never made up: with no pick and no clear guess the answer is to ask. */
+export function judge(picked: SourceLang | null, found: Detected | undefined, unavailable: Unavailable, t: Translate = tZhTW): Verdict {
+  if (found === undefined || found === "running") return { kind: "wait" };
+  const heard = isDetection(found) ? found : null;
+  if (picked === null) {
+    const lang = heard && sureLanguage(heard, unavailable);
+    return lang ? { kind: "go", lang, detected: true } : { kind: "ask", found: heard };
+  }
+  const hint = heard && hintFor(heard, picked, unavailable, t);
+  return hint ? { kind: "differs", picked, hint } : { kind: "go", lang: picked, detected: false };
+}
+
+/** Why the person is asked, in words. */
+export function askReason(heard: Detection | null, t: Translate = tZhTW): string {
+  if (heard === null) return t("detect.failed");
+  return detectLine(heard, t) ?? t("detect.noSpeech");
 }
 
 export const switchLabel = (code: SourceLang, t: Translate = tZhTW): string => t("detect.switch", { source: sourceLabel(code, t) });

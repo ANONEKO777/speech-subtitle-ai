@@ -234,7 +234,11 @@ const SCREENS: Record<string, Screen> = {
   },
   "the batch dialog with several files, a folder and the language guesses": async (shot, locale) => {
     replies["POST /api/languages/detect"] = { status: 200, body: { detected: "ja", suggested: "en", mixed_unavailable: null, confidence: 0.9, sure: true, shares: { ja: 0.9, en: 0.1 }, clear: 20, samples: [] } };
-    const initial = rowsFor(["C:/videos/first-talk.mp4", "C:/videos/second-talk.mkv", "C:/videos/a folder"], ["zh-TW", "ko"], "ja");
+    const initial = [
+      ...rowsFor(["C:/videos/first-talk.mp4"], ["zh-TW", "ko"], "ja"),
+      ...rowsFor(["C:/videos/second-talk.mkv"], ["zh-TW", "ko"], null),
+      ...rowsFor(["C:/videos/a folder"], ["zh-TW", "ko"], "ja"),
+    ];
     const { container } = render(wrap(locale, <AddDialog backend={backend} languages={SET} initial={initial} onClose={() => undefined} onAdded={() => undefined} />));
     shot("detecting", container);
     // The person picks the first row's language, so its guess offers a switch and does not replace it.

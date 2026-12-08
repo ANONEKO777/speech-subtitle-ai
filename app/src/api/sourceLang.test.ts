@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cueMark, parseSourceLang, parseUnavailable, sourceLabel, sourceNote, sourceTag, usableSource } from "./sourceLang";
+import { cueMark, offered, parseUnavailable, sourceLabel, sourceNote, sourceTag, usableSource } from "./sourceLang";
 import { tZhTW } from "../i18n";
 
 describe("the mixed Japanese and English choice", () => {
   it("is a source language with its own label and tag", () => {
-    expect(parseSourceLang("ja+en")).toBe("ja+en");
-    expect(parseSourceLang("xx")).toBe("en");
+    expect(offered("ja+en")).toBe("ja+en");
+    expect(offered("xx")).toBeNull();
     expect(sourceLabel("ja+en")).toBe("日文與英文混合");
     expect(sourceTag("ja+en")).toBe("日英混合");
     expect(sourceTag("ja")).toBe("日文影片");
@@ -45,9 +45,10 @@ describe("parseUnavailable", () => {
 });
 
 describe("usableSource", () => {
-  it("keeps a choice this machine can process, and falls back to English when it cannot", () => {
+  it("keeps a choice this machine can process, and drops it when it cannot", () => {
     expect(usableSource("ja+en", {})).toBe("ja+en");
     expect(usableSource("ja", { "ja+en": "x" })).toBe("ja");
-    expect(usableSource("ja+en", { "ja+en": "x" })).toBe("en");
+    expect(usableSource("ja+en", { "ja+en": "x" })).toBeNull();
+    expect(usableSource(null, {})).toBeNull();
   });
 });
