@@ -83,10 +83,12 @@ class LlamaServer:
         vc_runtime.require(ServerError)
         self.port = free_port()
         self.api_key = secrets.token_urlsafe(32)
+        # By default llama-server keeps up to 8 GiB of earlier prompts in RAM. Requests here run
+        # one at a time, and the measured imports never restored one of those prompts.
         command = [
             str(self.exe), "-m", str(self.gguf), "--host", HOST, "--port", str(self.port),
-            "-ngl", str(self.gpu_layers), "-c", str(self.ctx), "-np", "1", "--no-webui",
-            "--cors-origins", _NO_PAGE_ORIGIN, "--no-cors-credentials",
+            "-ngl", str(self.gpu_layers), "-c", str(self.ctx), "-np", "1", "--cache-ram", "0",
+            "--no-webui", "--cors-origins", _NO_PAGE_ORIGIN, "--no-cors-credentials",
         ]  # fmt: skip
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0

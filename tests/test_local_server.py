@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import socket
 import sys
 import time
@@ -98,3 +99,16 @@ def test_the_server_stops_when_the_job_object_step_is_interrupted(
     with pytest.raises(KeyboardInterrupt):
         server.__enter__()
     assert server._proc is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_the_server_keeps_no_prompt_cache_in_ram(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dump = tmp_path / "dump.json"
+    monkeypatch.setenv("VST_FAKE_LLAMA_DUMP", str(dump))
+
+    with LlamaServer(make_exe(tmp_path), make_gguf(tmp_path), log_path=tmp_path / "s.log"):
+        argv = json.loads(dump.read_text(encoding="utf-8"))["argv"]
+
+    limits = [value for flag, value in zip(argv, argv[1:], strict=False) if flag == "--cache-ram"]
+    assert limits == ["0"], "llama-server keeps up to 8 GiB of earlier prompts unless told not to"
