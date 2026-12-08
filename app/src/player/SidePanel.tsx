@@ -19,6 +19,10 @@ export type Tab = "cues" | "summary" | "library" | "queue";
 interface Props {
   readonly backend: Backend;
   readonly projectId: string;
+  /** What running recognition again has to say, above the list. */
+  readonly notices?: ReactNode;
+  /** The button beside the one that adds a subtitle language. */
+  readonly langTools?: ReactNode;
   readonly tab: Tab;
   readonly onTab: (tab: Tab) => void;
   readonly editing: CueEditing;
@@ -103,7 +107,7 @@ export function SidePanel(p: Props) {
           <ExportMenu backend={p.backend} projectId={p.projectId} items={p.exports} actions={p.actions} onResult={p.onStatus} />
         </div>
       </div>
-      {(p.languages.length > 1 || p.addable.length > 0) && (
+      {(p.languages.length > 1 || p.addable.length > 0 || p.langTools) && (
         <div className="side-langs" data-testid="side-langs">
           <span className="side-langs-label">{t("player.langs")}</span>
           {p.languages.length > 1 && (
@@ -123,8 +127,10 @@ export function SidePanel(p: Props) {
             </select>
           )}
           <AddTarget targets={p.addable} blocked={p.addBlocked} onAdd={p.onAddTarget} />
+          {p.langTools}
         </div>
       )}
+      {p.notices}
       {p.tab === "cues" && p.failed.size > 0 && (
         <div className="failed-note" role="status" data-testid="failed-note" data-count={p.failed.size}>
           <TriangleAlert className="icon" aria-hidden />

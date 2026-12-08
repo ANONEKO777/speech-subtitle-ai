@@ -6,7 +6,7 @@ import { MIXED, type ProjectSource, sourceHtmlLang } from "../api/sourceLang";
 import { SpokenLang } from "./spokenLang";
 import type { Target } from "../api/targets";
 import { type Look, type Playback, takeStill } from "../api/library";
-import { type Loaded, useCueEditing } from "../editor/useCueEditing";
+import { type CueEditing, type Loaded, useCueEditing } from "../editor/useCueEditing";
 import { exportItems } from "../export/exports";
 import { useT } from "../i18n/I18nProvider";
 import type { Settings } from "../settings/settings";
@@ -59,6 +59,13 @@ interface Props {
   readonly hasNextVideo: boolean;
   /** Plays the previous (-1) or next (1) video of the play queue. */
   readonly onStep: (dir: 1 | -1) => void;
+  /** Why the cues cannot be changed now, or null. */
+  readonly locked?: string | null;
+  /** A change of the cues was saved. */
+  readonly onSaved?: () => void;
+  /** Passed to the side column. */
+  readonly notices?: ReactNode;
+  readonly langTools?: ReactNode;
   /** The library tab of the side column. */
   readonly library: ReactNode;
   /** The queue tab of the side column, and the text on its tab. */
@@ -106,8 +113,14 @@ export function Player(props: Props) {
   const osdTimer = useRef(0);
   const { toast, show: showToast, hide: hideToast } = useToast();
 
-  const editing = useCueEditing(backend, projectId, lang, loaded);
-  const summary = useSummary(backend, projectId, lang);
+  const own = useCueEditing(backend, projectId, lang, loaded, props.onSaved);
+  const locked = props.locked ?? null;
+  const editing = useMemo<CueEditing>(() => {
+    if (locked === null) return own;
+    const refuse = () => setStatus(locked);
+    return { ...own, state: { ...own.state, undo: [] }, editingId: null, begin: refuse, undo: async () => refuse() };
+  }, [own, locked]);
+  const summary = useSummary(backend, projectId, lang, loaded);
   const cues = editing.state.cues;
   const { offsetMs, change: changeOffset } = useOffset(backend, projectId, playback.offsetMs);
   const { cue: active, screen } = useActiveCue(video, cues, offsetMs);
@@ -446,8 +459,10 @@ export function Player(props: Props) {
           { id: "burn-full", label: translate("player.burn.full"), run: () => startBurn(false), disabled: burn.view?.state === "running" },
           { id: "burn-clip", label: translate("player.burn.clip", { seconds: CLIP_S }), run: () => startBurn(true), disabled: burn.view?.state === "running" },
         ]}
-        status={status}
+        status={status ?? locked}
         onStatus={setStatus}
+        notices={props.notices}
+        langTools={props.langTools}
         onSeekCue={seekCue}
         onSeekSeconds={seekChapter}
         library={props.library}

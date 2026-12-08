@@ -1044,6 +1044,13 @@
     "english": "the batch crashed",
     "params": {}
   },
+  "queue.rowsUnreadable": {
+    "english": "Entries in the processing queue {file} that could not be read: {count}. They are not listed and will not run. They stay in the file as they are, and projects and subtitles are not touched. Add any video that is missing from the queue again.",
+    "params": {
+      "file": "text",
+      "count": "text"
+    }
+  },
   "queue.setAside": {
     "english": "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: {error}",
     "params": {
@@ -1075,7 +1082,7 @@
     "params": {}
   },
   "rerun.filesInUse": {
-    "english": "The subtitles were not replaced, because a file in {folder} is open in another program or cannot be moved. The current subtitles are as they were. Close that program, then try again. ({error})",
+    "english": "A file in {folder} could not be moved or replaced, so the change was not made and the current subtitles are as they were. Another program may have the file open, or the file may be read-only. Close that program or turn off read-only, then try again. ({error})",
     "params": {
       "folder": "text",
       "error": "text"
@@ -1090,6 +1097,12 @@
     "params": {
       "needed": "text",
       "free": "text"
+    }
+  },
+  "rerun.swapNoSpace": {
+    "english": "The disk that holds your projects is full, so the change was not made and the current subtitles are as they were. Free some space, then try again. ({error})",
+    "params": {
+      "error": "text"
     }
   },
   "resolve.alignerMissing": {

@@ -1,14 +1,24 @@
-import { Clock, Film, ListPlus, ListX, Play, RotateCw, TriangleAlert } from "lucide-react";
+import { AudioLines, Clock, Film, ListPlus, ListX, Play, RotateCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import type { Backend } from "../api/client";
 import { type LibraryItem, type UnfinishedItem, fetchThumbnail } from "../api/library";
 import { DEFAULT_SOURCE, sourceTag } from "../api/sourceLang";
 import { stepLabel } from "../progress/job";
+import type { Running } from "../rerun/useRerun";
 import { type Queue } from "./queue";
 import { playClock } from "./transport";
 
+/** What the cards need to offer running recognition again. */
+export interface LibraryRerun {
+  readonly running: Running | null;
+  /** Why it cannot be started on `item` now, or null. */
+  readonly blocked: (item: LibraryItem) => string | null;
+  readonly onRerun: (item: LibraryItem) => void;
+}
+
 interface Props {
+  readonly rerun?: LibraryRerun;
   readonly backend: Backend;
   readonly items: readonly LibraryItem[];
   readonly unfinished: readonly UnfinishedItem[];
@@ -61,6 +71,8 @@ function Thumb({ backend, id }: { backend: Backend; id: string }) {
 function Card({ item, p, queued, kind }: { item: LibraryItem; p: Props; queued: boolean; kind: "recent" | "lib" }) {
   const { t } = useT();
   const resume = item.positionS > 5 && item.positionS < item.durationS - 10;
+  const running = p.rerun?.running?.projectId === item.id ? p.rerun.running : null;
+  const blocked = p.rerun?.blocked(item) ?? null;
   return (
     <li className="lib-card" data-testid={`${kind}-${item.id}`} data-current={item.id === p.currentId} data-missing={!item.exists}>
       <button type="button" className="lib-open" data-testid={`${kind}-play-${item.id}`} disabled={!item.exists} onClick={() => p.onPlay(item)}>
@@ -81,6 +93,17 @@ function Card({ item, p, queued, kind }: { item: LibraryItem; p: Props; queued: 
                 {p.names.get(l) ?? l}
               </span>
             ))}
+            {running ? (
+              <span className="chip chip-older" data-testid={`${kind}-rerunning-${item.id}`}>
+                {t("rerun.chipRunning", { percent: running.view.kind === "running" ? Math.round(running.view.overall * 100) : 0 })}
+              </span>
+            ) : (
+              item.olderRecognition && (
+                <span className="chip chip-older" data-testid={`${kind}-older-${item.id}`} title={t("rerun.chipTitle")}>
+                  {t("rerun.chip")}
+                </span>
+              )
+            )}
             {!item.exists && (
               <span className="lib-missing">
                 <TriangleAlert className="icon" aria-hidden />
@@ -107,6 +130,19 @@ function Card({ item, p, queued, kind }: { item: LibraryItem; p: Props; queued: 
       >
         {queued ? <ListX className="icon" aria-hidden /> : <ListPlus className="icon" aria-hidden />}
       </button>
+      {p.rerun && (
+        <button
+          type="button"
+          className="ghost icon-button lib-rerun"
+          data-testid={`${kind}-rerecognize-${item.id}`}
+          title={blocked ?? t("rerun.action")}
+          aria-label={t("rerun.action")}
+          disabled={blocked !== null}
+          onClick={() => p.rerun?.onRerun(item)}
+        >
+          <AudioLines className="icon" aria-hidden />
+        </button>
+      )}
     </li>
   );
 }

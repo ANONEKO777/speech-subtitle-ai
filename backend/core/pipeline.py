@@ -17,7 +17,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, ExitStack
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, astuple, dataclass, field, replace
 from enum import StrEnum
 from functools import cache
 from importlib.resources import files as package_files
@@ -657,6 +657,16 @@ class _Store:
         self.project = replace(self.project, recognition=revision)
         write_text_file(self.path, render_project(self.project))
 
+    def keep_languages(self, langs: Sequence[str]) -> None:
+        """Forget the states of every target language not in `langs`. When the active one is not,
+        the last of `langs` takes its place."""
+        project = self.project
+        if project.active_lang not in langs:
+            project = project.activate(langs[-1])
+        parked = {code: states for code, states in project.parked.items() if code in langs}
+        self.project = replace(project, parked=parked)
+        write_text_file(self.path, render_project(self.project))
+
     def reset(self, step: Step) -> None:
         self.project = self.project.with_step(step, StepState())
         write_text_file(self.path, render_project(self.project))
@@ -850,6 +860,29 @@ def save_edited_cues(folder: Path, cues: Sequence[Cue], lang: Language) -> None:
     write_text_file(folder / lang.files.subs, render_subs(cues))
     write_exports(folder, cues, lang, get_source(store.project.source_lang))
     store.touch(Step.EXPORT)
+
+
+def _target_files(lang: Language) -> tuple[str, ...]:
+    return (*astuple(lang.files), translate_draft(lang), cue_failures.failures_file(lang))
+
+
+def forget_other_languages(folder: Path, parts: Sequence[Settings]) -> None:
+    """Take out of the project in `folder`, if there is one, every target language that none of
+    `parts` makes: its states and its files, an English summary included. The speech stays. The
+    caller makes sure no run is using `folder`."""
+    record = folder / PROJECT_JSON
+    if not record.is_file():
+        return
+    langs = [settings.target_lang for settings in parts]
+    kept = {parts[0].source.files.subs, parts[0].source.files.srt}
+    kept.update(name for code in langs for name in _target_files(get_language(code)))
+    if any(ENGLISH in settings.summary_langs for settings in parts):
+        kept.add(File.SUMMARY_EN.value)
+    others = {name for lang in LANGUAGES.values() for name in _target_files(lang)}
+    for name in (others | {File.SUMMARY_EN.value}) - kept:
+        (folder / name).unlink(missing_ok=True)
+    store = _Store(folder, Path(parse_project(read_text_file(record)).video_path))
+    store.keep_languages(langs)
 
 
 def run(

@@ -1,6 +1,6 @@
 {
   "rerun.filesInUse": {
-    "text": "The subtitles were not replaced, because a file in <tmp>/0123456789abcdef.rerun is open in another program or cannot be moved. The current subtitles are as they were. Close that program, then try again. ([Errno 17] cannot rename <tmp>/0123456789abcdef.rerun: <tmp>/0123456789abcdef.ready already exists)",
+    "text": "A file in <tmp>/0123456789abcdef.rerun could not be moved or replaced, so the change was not made and the current subtitles are as they were. Another program may have the file open, or the file may be read-only. Close that program or turn off read-only, then try again. ([Errno 17] cannot rename <tmp>/0123456789abcdef.rerun: <tmp>/0123456789abcdef.ready already exists)",
     "notices": [
       {
         "code": "rerun.filesInUse",
@@ -8,10 +8,10 @@
           "folder": "<tmp>/0123456789abcdef.rerun",
           "error": "[Errno 17] cannot rename <tmp>/0123456789abcdef.rerun: <tmp>/0123456789abcdef.ready already exists"
         },
-        "message": "The subtitles were not replaced, because a file in <tmp>/0123456789abcdef.rerun is open in another program or cannot be moved. The current subtitles are as they were. Close that program, then try again. ([Errno 17] cannot rename <tmp>/0123456789abcdef.rerun: <tmp>/0123456789abcdef.ready already exists)"
+        "message": "A file in <tmp>/0123456789abcdef.rerun could not be moved or replaced, so the change was not made and the current subtitles are as they were. Another program may have the file open, or the file may be read-only. Close that program or turn off read-only, then try again. ([Errno 17] cannot rename <tmp>/0123456789abcdef.rerun: <tmp>/0123456789abcdef.ready already exists)"
       }
     ],
-    "zh": "字幕沒有被取代，因為 <tmp>/0123456789abcdef.rerun 裡有檔案正被其他程式開啟，或無法搬移。目前的字幕維持原狀。請關閉那個程式後再試一次。（[Errno 17] cannot rename <tmp>/0123456789abcdef.rerun: <tmp>/0123456789abcdef.ready already exists）"
+    "zh": "無法搬移或取代 <tmp>/0123456789abcdef.rerun 裡的檔案，所以變更沒有完成，目前的字幕維持原狀。可能是其他程式正開啟著那個檔案，或檔案被設為唯讀。請關閉該程式或取消唯讀後再試一次。（[Errno 17] cannot rename <tmp>/0123456789abcdef.rerun: <tmp>/0123456789abcdef.ready already exists）"
   },
   "rerun.noSpace": {
     "text": "There is not enough free space to run speech recognition again: about 120 MB are needed on the disk that holds your projects, and 49 MB are free. Nothing was changed. Free some space, then try again.",

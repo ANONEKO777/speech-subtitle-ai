@@ -35,6 +35,16 @@ export const RUN_STEPS: Readonly<Record<RunKind, readonly Step[]>> = {
   summary: ["summarize"],
 };
 
+/** Which of the languages a rerun of recognition is making now. */
+export interface Part {
+  readonly lang: string;
+  readonly part: number;
+  readonly parts: number;
+}
+
+const partOf = (o: Record<string, unknown> | null): { readonly part?: Part } =>
+  typeof o?.["lang"] === "string" && typeof o["part"] === "number" && typeof o["parts"] === "number" ? { part: { lang: o["lang"], part: o["part"], parts: o["parts"] } } : {};
+
 /** What the backend says about how it runs the job, such as why it is on the CPU. */
 interface Warned {
   readonly warnings?: readonly Said[];
@@ -42,7 +52,7 @@ interface Warned {
 
 export type JobView =
   | ({ readonly kind: "waiting" } & Warned)
-  | ({ readonly kind: "running"; readonly step: Step | null; readonly stepFraction: number; readonly overall: number } & Warned)
+  | ({ readonly kind: "running"; readonly step: Step | null; readonly stepFraction: number; readonly overall: number; readonly part?: Part } & Warned)
   | { readonly kind: "done"; readonly edits: EditsReport }
   /** `disconnected` is set when the event stream dropped: the window says so in its own language. */
   | { readonly kind: "failed"; readonly error: Said; readonly disconnected?: true }
@@ -72,7 +82,7 @@ export function reduceJob(view: JobView, event: string, data: unknown): JobView 
       const step = isStep(o?.["step"]) ? o["step"] : null;
       const fraction = typeof o?.["fraction"] === "number" ? o["fraction"] : 0;
       const overall = typeof o?.["overall"] === "number" ? o["overall"] : 0;
-      return { kind: "running", step, stepFraction: fraction, overall, ...carried(view) };
+      return { kind: "running", step, stepFraction: fraction, overall, ...partOf(o), ...carried(view) };
     }
     case "done": {
       const report = asRecord(o?.["report"]);

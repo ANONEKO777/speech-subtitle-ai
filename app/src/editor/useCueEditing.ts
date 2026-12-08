@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ApiError, type Backend, fetchCues, fetchEditedIds, putCues } from "../api/client";
 import type { Translate } from "../i18n";
 import { useT } from "../i18n/I18nProvider";
@@ -36,22 +36,25 @@ const reason = (e: unknown, id: number, t: Translate, locale: Locale): string =>
     const key = BACKEND_PROBLEM[own.code];
     return key === undefined ? own.message : t(key);
   }
-  const fileRefused = e.notices.some((n) => n.code.startsWith("download.locked") || n.code === "download.readOnly");
+  const fileRefused = e.notices.some((n) => n.code.startsWith("download.locked") || n.code === "download.readOnly" || n.code === "rerun.filesInUse" || n.code === "rerun.swapNoSpace");
   return e.status === 409 && !fileRefused ? t("editor.busy", { reason: worded }) : worded;
 };
 
 /**
  * The cues of one project language and the edits made to them in this session. Every save sends
  * the whole list, which the backend checks again. `loaded` is a new object whenever the cues are
- * read afresh, such as after a change of language, and the edit state starts over then.
+ * read afresh, such as after a change of language, and the edit state starts over then. A save that
+ * is answered after that changes nothing here, so an old text never joins the new list.
  */
-export function useCueEditing(backend: Backend, projectId: string, lang: string, loaded: Loaded): CueEditing {
+export function useCueEditing(backend: Backend, projectId: string, lang: string, loaded: Loaded, onSaved?: () => void): CueEditing {
   const { t, locale } = useT();
   const [state, setState] = useState(() => fresh(loaded.cues, loaded.editedIds));
   const [source, setSource] = useState(loaded);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const current = useRef(loaded);
+  current.current = loaded;
   if (source !== loaded) {
     setSource(loaded);
     setState(fresh(loaded.cues, loaded.editedIds));
@@ -89,15 +92,19 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
       }
       if (validate(id, { ...draft, zh: after.zh })) return false;
       setRefusal(null);
+      const from = current.current;
       try {
         await putCues(backend, projectId, lang, replaceCue(state.cues, after));
       } catch (e) {
+        if (current.current !== from) return true;
         setRefusal(reason(e, id, t, locale));
         return false;
       }
+      onSaved?.();
       // the backend cuts the screens of a translation, so those of the new text are read back
       const screens = before.screens && (await fetchCues(backend, projectId, lang).catch(() => [])).find((c) => c.id === id)?.screens;
       const marks = await fetchEditedIds(backend, projectId, lang).catch(() => null);
+      if (current.current !== from) return true;
       setState((s) => {
         const next = edited(s, before, { ...after, screens });
         return marks ? withEdited(next, marks) : next;
@@ -107,26 +114,30 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
       setFailure(null);
       return true;
     },
-    [backend, projectId, lang, state.cues, validate, cancel, t, locale],
+    [backend, projectId, lang, state.cues, validate, cancel, t, locale, onSaved],
   );
 
   const undo = useCallback(async () => {
     const plan = undoPlan(state);
     if (!plan) return;
+    const from = current.current;
     try {
       await putCues(backend, projectId, lang, plan.cues);
     } catch (e) {
+      if (current.current !== from) return;
       setFailure(t("editor.undoFailed", { reason: reason(e, plan.restore.id, t, locale) }));
       return;
     }
+    onSaved?.();
     const marks = await fetchEditedIds(backend, projectId, lang).catch(() => null);
+    if (current.current !== from) return;
     setState((s) => {
       const next = undone(s);
       return marks ? withEdited(next, marks) : next;
     });
     setEditingId(null);
     setFailure(null);
-  }, [backend, projectId, lang, state, t, locale]);
+  }, [backend, projectId, lang, state, t, locale, onSaved]);
 
   return { state, editingId, refusal, failure, begin, cancel, validate, commit, undo };
 }

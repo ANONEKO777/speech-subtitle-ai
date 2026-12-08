@@ -1,4 +1,5 @@
 import { type Translate, tZhTW } from "../i18n";
+import { type Backup, type PendingRerun, parseBackup, parsePending } from "./rerun";
 import type { Cue, ScreenText } from "../player/cues";
 import { DEFAULT_SOURCE, ENGLISH_SOURCE, type ProjectSource, type Unavailable, parseSourceCode, parseUnavailable } from "./sourceLang";
 import { type DefaultTargets, type SourceTargets, parseDefaultTargets, parseSourceTargets } from "./targets";
@@ -14,6 +15,12 @@ export interface ProjectView {
   readonly videoPath: string;
   readonly translated: boolean;
   readonly activeJob: string | null;
+  /** What `activeJob` does. A rerun of recognition is followed in the player, the others on their own screen. */
+  readonly activeJobKind: JobKind | null;
+  /** An earlier speech recognition made the words, and the person has not dismissed saying so. */
+  readonly olderRecognition: boolean;
+  readonly previous: Backup | null;
+  readonly pendingRerun: PendingRerun | null;
   readonly activeLang: string;
   /** The languages whose subtitles are finished and whose summary failed. */
   readonly summaryFailed: readonly string[];
@@ -23,6 +30,16 @@ export interface ProjectView {
   readonly source: ProjectSource;
   /** The cues of each language's translation that the translator could not do, for the languages that have any. */
   readonly failedCues: Readonly<Record<string, CueFailures>>;
+}
+
+export type JobKind = "run" | "summary" | "rerecognize";
+
+const jobKind = (value: unknown): JobKind | null => (value === "run" || value === "summary" || value === "rerecognize" ? value : null);
+
+/** The backend sends the revisions; the notice is due while words are older and not dismissed since. */
+function noticeDue(value: unknown): boolean {
+  const o = asRecord(value);
+  return o?.["older"] === true && typeof o["current"] === "number" && typeof o["dismissed"] === "number" && o["dismissed"] < o["current"];
 }
 
 /** Cue ids of one translation that failed every attempt. `english` are the failed cues that show their English. */
@@ -124,6 +141,10 @@ function projectView(body: unknown): ProjectView {
     videoPath: o["video_path"],
     translated: translate?.["status"] === "done",
     activeJob: typeof job === "string" ? job : null,
+    activeJobKind: jobKind(o["active_job_kind"]),
+    olderRecognition: noticeDue(o["recognition"]),
+    previous: parseBackup(o["previous"]),
+    pendingRerun: parsePending(o["rerun"]),
     activeLang: active,
     translatedLangs,
     summaryFailed: Object.entries(languages).flatMap(([code, steps]) => (summaryFailedIn(steps) ? [code] : [])),
