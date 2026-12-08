@@ -3,7 +3,8 @@
 One table (`STEPS`) says, for each step, which steps it reads, which files it writes and what its
 cache key is made of. `run` walks the table. A step is skipped when `project.json` says it is done
 under the same key and its files exist. Keys chain, so a change reaches exactly the steps that
-read from it. Everything that starts a process or touches the network is behind `Ports`.
+read from it. The speech steps of a translated project are the exception: they are not run again,
+whatever their keys say. Everything that starts a process or touches the network is behind `Ports`.
 """
 
 from __future__ import annotations
@@ -21,17 +22,21 @@ from enum import StrEnum
 from functools import cache
 from importlib.resources import files as package_files
 from pathlib import Path
+from typing import NoReturn
 
 from backend.core import cue_edits, cue_failures, notices, summarize, translate
 from backend.core.artifacts import parse_chunks, parse_words, render_chunks, render_words
 from backend.core.audio import partial_name
+from backend.core.damaged import was_set_aside
 from backend.core.ja_terms import SOURCE_FIXES
-from backend.core.languages import ENGLISH, Language
+from backend.core.languages import ENGLISH, LANGUAGES, Language
 from backend.core.languages import get as get_language
 from backend.core.line_breaks import SCREEN_RULES, to_screens
 from backend.core.model import (
     DEFAULT_SOURCE,
+    SPEECH_STEPS,
     Cue,
+    FormatError,
     Project,
     Segment,
     Step,
@@ -66,7 +71,8 @@ LLM_LOG = "llama-server.log"
 """Where a run on the local model writes the server's log."""
 MIXED_CUT = "pauses-300-guard-tail-1"
 UNSPACED_CUT = "numbers-whole-1"
-"""How cues of an unspaced language (Japanese) are cut. A talk cut by an older rule is cut again."""
+"""How cues of an unspaced language (Japanese) are cut. A talk with no finished translation that
+was cut by an older rule is cut again."""
 JAPANESE_UNITS = "finals-3"
 """How the cues of a Japanese talk are grouped into sentences for translation."""
 
@@ -459,7 +465,8 @@ def _units_key(settings: Settings) -> dict[str, str]:
 
 def _cut_key(settings: Settings) -> dict[str, str]:
     """A talk in two languages is cut at its pauses and recognised in passes (`engines.mixed`).
-    The label changes when those rules do, so the chunks and the words are made again."""
+    The label changes when those rules do, so the chunks and the words of a talk with no finished
+    translation are made again."""
     return {"cut": MIXED_CUT} if settings.source.mixed else {}
 
 
@@ -658,9 +665,17 @@ class _Store:
 
 
 def _plan(
-    store: _Store, folder: Path, settings: Settings, video: str, only: Step | None
+    store: _Store,
+    folder: Path,
+    settings: Settings,
+    video: str,
+    only: Step | None,
+    pinned: tuple[Step, ...],
 ) -> tuple[dict[Step, str], dict[Step, bool]]:
     """Work out every step's key and whether it is fresh, and fix `project.json` up front.
+
+    A `pinned` step counts as fresh whatever its key and files say, and keeps its state, so what
+    reads from it builds on the key its output was made under.
 
     A step whose key changed has the partial files a resume would trust deleted and goes back to
     pending. Its finished files stay until the step writes new ones. A step that was done but reads
@@ -670,11 +685,12 @@ def _plan(
     keys: dict[Step, str] = {}
     fresh: dict[Step, bool] = {}
     for spec in STEPS:
-        if only not in (None, spec.step):
+        held = spec.step in pinned
+        if held or only not in (None, spec.step):
             # Left as it is: the step that runs reads its files, and builds its key on this one.
             state = store.project.steps[spec.step]
             keys[spec.step] = state.key or ""
-            fresh[spec.step] = state.status is StepStatus.DONE
+            fresh[spec.step] = held or state.status is StepStatus.DONE
             continue
         key = derive_key(spec, settings, video, keys)
         keys[spec.step] = key
@@ -700,6 +716,10 @@ def _plan(
     return keys, fresh
 
 
+def _refuse(said: notices.Notice, step: Step = Step.AUDIO) -> NoReturn:
+    raise PipelineError(step, said.message) from noticed(ValueError, said)
+
+
 def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
     """A run writes over the files of its steps and removes some. Refuse, before anything is
     touched, when one of them is the input, or when `folder` is no project yet and holds one of
@@ -719,7 +739,7 @@ def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
         said = notices.RUN_FOLDER_NOT_A_PROJECT(folder=str(folder), files=held)
     else:
         return
-    raise PipelineError(Step.AUDIO, said.message) from noticed(ValueError, said)
+    _refuse(said)
 
 
 def _holds_translation(project: Project, folder: Path) -> bool:
@@ -731,6 +751,47 @@ def _holds_translation(project: Project, folder: Path) -> bool:
         or (folder / get_language(lang).files.ass).is_file()
         for lang, states in project.languages().items()
     )
+
+
+def _has_translated_lines(path: Path) -> bool:
+    """Whether a cue file holds translated text. One that cannot be read is taken to."""
+    try:
+        return any(cue.zh for cue in parse_subs(read_text_file(path)))
+    except (OSError, FormatError):
+        return True
+
+
+def _translations_in(folder: Path) -> dict[str, str]:
+    """The files in `folder` that show a translation, each with its language, read from the folder
+    alone: a two-language export, or a cue file with translated lines."""
+    found: dict[str, str] = {}
+    for code, lang in LANGUAGES.items():
+        if (folder / lang.files.ass).is_file():
+            found[lang.files.ass] = code
+        subs = folder / lang.files.subs
+        if subs.is_file() and _has_translated_lines(subs):
+            found[lang.files.subs] = code
+    return found
+
+
+def lost_record_refusal(folder: Path, project: Project | None) -> notices.Notice | None:
+    """Why nothing may be started on `folder`: it holds a translation that its record cannot
+    account for, so a run could write over it. `project` is None when the record is missing or
+    damaged. A readable record is trusted, unless it replaced a damaged one and either no speech
+    step has run under it or it has no state for a language the folder holds."""
+    record = folder / PROJECT_JSON
+    if project is not None and not was_set_aside(record):
+        return None
+    held = _translations_in(folder)
+    if not held:
+        return None
+    if (
+        project is not None
+        and any(project.steps[step] != StepState() for step in SPEECH_STEPS)
+        and set(held.values()) <= set(project.languages())
+    ):
+        return None
+    return notices.PROJECT_RECORD_LOST(file=str(record), folder=str(folder), files=sorted(held))
 
 
 def source_refusal(
@@ -778,8 +839,12 @@ def run(
     which the caller has checked are there.
 
     Raises `PipelineError` before touching anything when a file the run writes is not its own to
-    write (`_refuse_to_destroy`), or when the run's speech differs from what a finished translation
-    was made from (`source_refusal`).
+    write (`_refuse_to_destroy`), when the folder holds a translation its record cannot account for
+    (`lost_record_refusal`), when the run's speech differs from what a finished translation was
+    made from (`source_refusal`), or when the cues as said of a translated project are gone.
+
+    Once a project holds a finished translation, its speech steps are never run again here,
+    whatever changed in the models, the engine or the video file.
 
     A step runs when it is not done under its current key, when a file it writes is missing, or
     when a step it reads ran in this call. When the key changed, the partial files a resume would
@@ -792,8 +857,14 @@ def run(
     stop = cancel or threading.Event()
     _refuse_to_destroy(video, folder, settings)
     store = _Store(folder, video)
+    if said := lost_record_refusal(folder, store.project if store.path.is_file() else None):
+        _refuse(said)
     if said := source_refusal(store.project, folder, settings.source_lang, settings.keep_script):
-        raise PipelineError(Step.AUDIO, said.message) from noticed(ValueError, said)
+        _refuse(said)
+    pinned = SPEECH_STEPS if _holds_translation(store.project, folder) else ()
+    spoken = folder / settings.source.files.subs
+    if pinned and not spoken.is_file():
+        _refuse(notices.RUN_SOURCE_SUBS_MISSING(file=str(spoken)), Step.SEGMENT)
     fingerprint = _video_fingerprint(video)
 
     def report(step: Step, fraction: float, message: str) -> None:
@@ -806,7 +877,7 @@ def run(
     failures: list[translate.Failure] = []
     store.use_source(settings.source_lang, settings.keep_script)
     store.activate(settings.target_lang)
-    keys, fresh = _plan(store, folder, settings, fingerprint, only)
+    keys, fresh = _plan(store, folder, settings, fingerprint, only, pinned)
     with ExitStack() as stack:
         opened: list[LlmSession] = []
 

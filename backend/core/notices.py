@@ -799,6 +799,13 @@ RUN_FOLDER_NOT_A_PROJECT = _template(
     folder="text",
     files="list",
 )
+RUN_SOURCE_SUBS_MISSING = _template(
+    "run.sourceSubsMissing",
+    "{file} is missing. This video already has a translation, so speech recognition was not run "
+    "again and nothing was changed. Put the file back, or run speech recognition again on this "
+    "video.",
+    file="text",
+)
 RUN_INPUT_IS_OUTPUT = _template(
     "run.inputIsOutput",
     "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another "
@@ -1151,6 +1158,15 @@ PROJECT_SET_ASIDE = _template(
     "The other files in that folder were kept.",
     file="text",
     moved="text",
+)
+PROJECT_RECORD_LOST = _template(
+    "project.recordLost",
+    "The project record {file} is damaged or missing, and its folder already holds translated "
+    "subtitles ({files}). Going on could replace them, so nothing was changed. To start over, move "
+    "the folder {folder} somewhere else and import the video again.",
+    file="text",
+    folder="text",
+    files="list",
 )
 PROJECT_UNREADABLE = _template(
     "project.unreadable",

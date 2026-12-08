@@ -1011,6 +1011,14 @@
       "accepted": "text"
     }
   },
+  "project.recordLost": {
+    "english": "The project record {file} is damaged or missing, and its folder already holds translated subtitles ({files}). Going on could replace them, so nothing was changed. To start over, move the folder {folder} somewhere else and import the video again.",
+    "params": {
+      "file": "text",
+      "folder": "text",
+      "files": "list"
+    }
+  },
   "project.setAside": {
     "english": "{file} was damaged, so it was moved to {moved} and a new project was started for the video. The other files in that folder were kept.",
     "params": {
@@ -1146,6 +1154,12 @@
     "params": {
       "input": "text",
       "folder": "text"
+    }
+  },
+  "run.sourceSubsMissing": {
+    "english": "{file} is missing. This video already has a translation, so speech recognition was not run again and nothing was changed. Put the file back, or run speech recognition again on this video.",
+    "params": {
+      "file": "text"
     }
   },
   "runtime.foundElsewhere": {

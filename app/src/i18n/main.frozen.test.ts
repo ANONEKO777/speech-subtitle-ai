@@ -63,6 +63,12 @@ const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.batch.badName": "F2: a name that cannot be stored is skipped",
 };
 
+/** Sentences added with the speech pin. */
+const ADDED_BY_RR1: Readonly<Record<string, string>> = {
+  "notice.project.recordLost": "RR1: a folder whose record cannot account for its translations is left as it is",
+  "notice.run.sourceSubsMissing": "RR1: a translated project is not recognized again when its source cues are gone",
+};
+
 /** Sentences and names added with Chinese as a video language. */
 const ADDED_BY_Z2: Readonly<Record<string, string>> = {
   "notice.job.sourceLocked": "Z2: a job may not change the video language of a translated project",
@@ -125,6 +131,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
     ...ADDED_BY_Z2,
+    ...ADDED_BY_RR1,
     ...ADDED,
     ...ADDED_BY_F5,
     ...ADDED_BY_F2,
@@ -155,6 +162,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
     ...ADDED_BY_Z2,
+    ...ADDED_BY_RR1,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
