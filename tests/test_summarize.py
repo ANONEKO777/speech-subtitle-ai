@@ -466,12 +466,21 @@ def test_the_reduce_prompt_names_the_chapter_count_the_language_and_the_glossary
 
 SPOKEN = {
     "zh": ("這間圖書館只有兩位館員，藏書大約八千本。",),
+    "ja": ("この図書館には職員が二人しかいなくて、蔵書は約八千冊です。",),
+    "ja+en": ("今日は小さな図書館の話をします。", "We changed how the library lends books."),
 }
 NOTES = {
     "en": "The library replaced its paper forms with a barcode scan, cutting each loan to 40 s.",
     "ja": "図書館は紙の申込書をやめ、バーコードで貸し出します。",
+    "zh-TW": "圖書館取消紙本表格，改用條碼掃描借書。",
 }
-UNSPACED_ROUTES = [("zh", "en"), ("zh", "ja")]
+UNSPACED_ROUTES = [
+    ("zh", "en"),
+    ("zh", "ja"),
+    ("ja", "zh-TW"),
+    ("ja", "en"),
+    ("ja+en", "zh-TW"),
+]
 
 
 class Noting:
@@ -516,8 +525,20 @@ def summarised(code: str, target: str, minutes: float) -> tuple[Noting, list[Win
     return model, make_windows(lines, chars_per_token=source.chars_per_token), doc
 
 
-def test_an_english_summary_of_a_75_minute_talk_still_has_room_for_every_note() -> None:
-    model, _, _ = summarised("zh", "en", 75)
+@pytest.mark.parametrize(("code", "target"), UNSPACED_ROUTES)
+def test_every_note_a_talk_without_spaces_is_asked_for_reaches_its_summary(
+    code: str, target: str
+) -> None:
+    model, windows, _ = summarised(code, target, 12)
+    assert len(model.asked) > len(windows)
+    assert len(model.summarised) == len(model.asked)
+
+
+@pytest.mark.parametrize(("code", "target"), [("zh", "en"), ("ja", "en")])
+def test_an_english_summary_of_a_75_minute_talk_still_has_room_for_every_note(
+    code: str, target: str
+) -> None:
+    model, _, _ = summarised(code, target, 75)
     assert len(model.summarised) == len(model.asked)
 
 
