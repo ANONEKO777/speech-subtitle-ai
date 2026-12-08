@@ -19,7 +19,7 @@ import { bytes, mib, speed } from "../manage/format";
 import { JobRow } from "../manage/JobRow";
 import type { DownloadJob, LicenseEntry, ProfileId } from "../manage/types";
 import { useDownloads } from "../manage/useDownloads";
-import { CpuMeasured, SelfTestPanel, cpuNotice } from "../settings/HardwareSection";
+import { SelfTestPanel, cpuNotice } from "../settings/HardwareSection";
 import { chipOrGpu, isCpuProfile, isMac } from "../manage/hardwareText";
 import { localBuildText, toBuild, toDownload } from "../manage/localBuild";
 import { profileBlurb, profileName } from "../manage/profileText";
@@ -360,10 +360,7 @@ function Choose({
       {option?.recommendCloud && (
         <p className="note cloud" data-testid="wizard-cpu-note">
           <Cloud className="icon" aria-hidden />
-          <span>
-            {cpuNotice(option.id, t)}
-            <CpuMeasured id={option.id} />
-          </span>
+          {cpuNotice(option.id, t)}
         </p>
       )}
 
