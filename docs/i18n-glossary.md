@@ -285,3 +285,12 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | Concept | zh-TW | zh-CN | ja | English | Note |
 | --- | --- | --- | --- | --- | --- |
 | reload the window | 重新載入視窗 | 重新加载窗口 | ウィンドウを再読み込み | Reload the window | The way back when a screen fails. The button reads 重新載入, 重新加载, 再読み込み, Reload. |
+
+## IP (app icon color)
+
+| Concept | zh-TW | zh-CN | ja | English |
+| --- | --- | --- | --- | --- |
+| app icon | App 圖示 | 软件图标 | アプリのアイコン | app icon |
+| shortcut | 捷徑 | 快捷方式 | ショートカット | shortcut |
+| pinned to the taskbar | 釘選在工作列 | 固定到任务栏 | タスクバーにピン留め | pinned taskbar icon |
+| Mac Dock | Dock | 程序坞 | Dock | Dock |

@@ -107,10 +107,17 @@ const ADDED_BY_FU3: Readonly<Record<string, string>> = {
   "app.summaryNotMade": "FU3: new, the player says on opening that the summary failed",
 };
 
+const ADDED_BY_IP: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("appicon.") || key.startsWith("notice.shell.icon."))
+    .map((key) => [key, "IP: new, the choice of the app icon's color"]),
+);
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
+    ...ADDED_BY_IP,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
@@ -136,6 +143,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   en: {
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
+    ...ADDED_BY_IP,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,

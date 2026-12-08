@@ -1,0 +1,25 @@
+import type { appicon as en } from "../en/appicon";
+
+export const appicon = {
+  "appicon.nav": "App 圖示",
+  "appicon.title": "App 圖示",
+  "appicon.hint": "選擇 App 圖示的顏色。選了立刻套用，重新啟動或更新之後也維持不變。",
+  "appicon.label": "圖示顏色",
+  "appicon.default": "預設",
+  "appicon.noteWindows": "視窗、工作列按鈕，以及安裝程式建立的「開始」功能表捷徑和桌面捷徑會用這個顏色。釘選在工作列的圖示和程式檔本身維持預設顏色。",
+  "appicon.noteMac": "App 開啟時，Dock 會顯示這個顏色。Finder 裡的 App，以及 App 關閉時留在 Dock 的圖示，維持預設顏色。",
+  "appicon.saved": "已套用。",
+  "appicon.partly": "顏色已儲存，但有些地方沒有改成功：",
+  "appicon.palette.blue-amber": "藍與琥珀",
+  "appicon.palette.midnight-gold": "午夜藍與金",
+  "appicon.palette.ink-green-gold": "墨綠與金",
+  "appicon.palette.violet-pink": "紫與粉紅",
+  "appicon.palette.coral-gold": "珊瑚紅與金",
+  "appicon.palette.graphite-orange": "石墨灰與橘",
+  "appicon.palette.sky-yellow": "天藍與黃",
+  "appicon.palette.white-blue": "白與藍",
+  "appicon.palette.wine-champagne": "酒紅與香檳金",
+  "notice.shell.icon.notSaved": "無法儲存圖示顏色：{error}",
+  "notice.shell.icon.notShown": "無法更換 App 圖示：{error}",
+  "notice.shell.icon.shortcut": "無法更換捷徑 {path} 的圖示：{error}",
+} satisfies Record<keyof typeof en, string>;

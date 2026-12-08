@@ -1,0 +1,11 @@
+[
+  { "id": "blue-amber", "art": "palette-1-blue-amber.svg" },
+  { "id": "midnight-gold", "art": "icon.svg", "default": true },
+  { "id": "ink-green-gold", "art": "palette-3-ink-green-gold.svg" },
+  { "id": "violet-pink", "art": "palette-4-violet-pink.svg" },
+  { "id": "coral-gold", "art": "palette-5-coral-gold.svg" },
+  { "id": "graphite-orange", "art": "palette-6-graphite-orange.svg" },
+  { "id": "sky-yellow", "art": "palette-7-sky-yellow.svg" },
+  { "id": "white-blue", "art": "palette-8-white-blue.svg" },
+  { "id": "wine-champagne", "art": "palette-9-wine-champagne.svg" }
+]

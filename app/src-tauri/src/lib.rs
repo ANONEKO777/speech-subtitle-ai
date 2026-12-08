@@ -1,3 +1,4 @@
+mod appicon;
 mod folders;
 #[cfg(unix)]
 mod group;
@@ -8,6 +9,7 @@ mod platform;
 mod sidecar;
 mod updater;
 
+use appicon::AppIcon;
 use folders::Folders;
 use notice::Said;
 
@@ -262,7 +264,8 @@ pub fn run() {
         .manage(Picked::default())
         .manage(updater::Pending::default())
         .manage(Folders::new(folders::user_data()))
-        .invoke_handler(tauri::generate_handler![backend_info, backend_failure, backend_ended, pick_video, allow_video, save_export, pick_folder, open_folder, open_url, pick_videos, updater::update_build_info, updater::update_check, updater::update_download, updater::update_install])
+        .manage(AppIcon::new(folders::user_data()))
+        .invoke_handler(tauri::generate_handler![backend_info, backend_failure, backend_ended, pick_video, allow_video, save_export, pick_folder, open_folder, open_url, pick_videos, updater::update_build_info, updater::update_check, updater::update_download, updater::update_install, appicon::app_icon, appicon::set_app_icon])
         .setup(|app| {
             sidecar::start(app.handle().clone());
             Ok(())
@@ -281,9 +284,10 @@ pub fn run() {
         })
         .build(context)
         .expect("failed to build the app");
-    app.run(|handle, event| {
-        if let RunEvent::Exit = event {
-            handle.state::<BackendState>().stop();
-        }
+    app.run(|handle, event| match event {
+        // After the launch, which is also where Tauri sets a developer build's Dock icon.
+        RunEvent::Ready => appicon::restore(handle.clone()),
+        RunEvent::Exit => handle.state::<BackendState>().stop(),
+        _ => {}
     });
 }
