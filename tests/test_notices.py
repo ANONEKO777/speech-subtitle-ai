@@ -102,7 +102,6 @@ _TRANSLATION_DATA = frozenset(
         "core/language_prompts.py",
         "core/languages.py",
         "core/line_breaks.py",
-        "core/repair_checks.py",
         "core/segmenter.py",
         "core/source_langs.py",
         "core/translate.py",

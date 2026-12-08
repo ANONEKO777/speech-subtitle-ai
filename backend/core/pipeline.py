@@ -290,9 +290,6 @@ class _StepSpec:
     key_parts: Callable[[Settings, str], object]
     body: Callable[[_Ctx], None]
     partials: Callable[[Settings], tuple[str, ...]] = lambda s: ()
-    outdated: Callable[[Path, Settings], bool] = lambda folder, s: False
-    """Whether what the step wrote into the folder is to be made again though its key is the
-    same. The partial files are kept, so only what is out of date is asked for again."""
 
 
 def _read(ctx: _Ctx, name: str) -> str:
@@ -591,9 +588,6 @@ STEPS: tuple[_StepSpec, ...] = (
         },
         _summarize,
         partials=lambda s: (s.lang.files.summary_parts,),
-        outdated=lambda folder, s: summarize.holds_stale_repairs(
-            folder / s.lang.files.summary_parts, s.source.toward(s.lang).notes_lang
-        ),
     ),
 )
 
@@ -736,7 +730,6 @@ def _plan(
             and state.status is StepStatus.DONE
             and all((folder / name).is_file() for name in outputs)
             and all(fresh[need] for need in spec.needs)
-            and not spec.outdated(folder, settings)
         )
         if state.status is StepStatus.DONE and state.key == key and not fresh[spec.step]:
             store.mark(spec.step, StepStatus.PENDING, key)

@@ -151,11 +151,8 @@ class Fakes:
         return translation_reply(messages, self.mark)
 
     def summarize(self, messages: Sequence[Message], temperature: float) -> str:
-        asked = messages[1]["content"]
-        if asked.startswith("Part "):
+        if messages[1]["content"].startswith("Part "):
             return good_map(messages)
-        if asked.startswith("Translate into "):
-            return asked.rsplit("\n", 1)[1]
         return good_reduce(messages, "zh-TW")
 
 
@@ -653,16 +650,3 @@ def test_a_normal_summary_is_not_degraded(video: Path, folder: Path) -> None:
     report = run(video, folder, SETTINGS, Fakes().ports())
     assert not report.summary_degraded
     assert "degraded" not in (folder / "project.json").read_text(encoding="utf-8")
-
-
-def test_a_summary_holding_a_line_translated_by_older_rules_is_made_again(
-    video: Path, folder: Path
-) -> None:
-    run(video, folder, SETTINGS, Fakes().ports())
-    parts = folder / "summary.parts.json"
-    saved = json.loads(read_text_file(parts))
-    saved["reduces"]["zh-TW"]["digest"] += "+an-older-rule"
-    parts.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
-    again = run(video, folder, SETTINGS, Fakes().ports())
-    assert again.ran == (Step.SUMMARIZE,)
-    assert run(video, folder, SETTINGS, Fakes().ports()).ran == ()

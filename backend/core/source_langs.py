@@ -132,8 +132,7 @@ class SourceLanguage:
     """What is wrong with a translation that only its source text shows, given both."""
     kept_note: Callable[[str], str | None] | None = None
     """What is wrong with a note that broke `problem`, when no reply passed. A note it accepts is
-    kept as written. Any other is left out, as every one is when None, unless its part would be
-    left with no note."""
+    kept as written. Any other is left out, as every one is when None."""
     script: Conversion | None = None
     """The characters the recognised text is rewritten in before it is cut into cues, unless the
     job keeps the recogniser's own. None leaves it as it was recognised."""
@@ -147,8 +146,6 @@ class SourceLanguage:
     None to send back any. A model that is shown a runaway reply writes it again."""
     screen: Screen | None = None
     """How the translated subtitles go on screen, for a route that cuts them into screens."""
-    notes_lang: str = DEFAULT_CODE
-    """The language the notes of the summary are written in: the target these fields describe."""
 
     @property
     def mixed(self) -> bool:
@@ -218,7 +215,6 @@ class SourceLanguage:
             against_source=route.against_source,
             kept_note=route.kept_note,
             screen=route.screen,
-            notes_lang=target,
         )
 
     def example(self, target: Language) -> str:
