@@ -259,9 +259,9 @@ library replaces that folder with the contents of the archive the build packed, 
 made for that run, and the ad hoc signature of the result verifies. No installed copy of the app is
 replaced, and nothing is started. Not proven, because it needs a Mac with a person at it: the
 update of a real installed app, the restart after it, what Gatekeeper says about the replaced app,
-the password prompt, and whether macOS asks again for permissions the old copy had. If an update fails, install the newer disk image by hand. Your
-projects, models and runtimes are in `~/Library/Application Support/video-subtitle-translator` and
-stay.
+the password prompt, and whether macOS asks again for permissions the old copy had. If an update
+fails, install the newer disk image by hand. Your projects, models and runtimes are in
+`~/Library/Application Support/video-subtitle-translator` and stay.
 
 ### What the build cannot promise
 
