@@ -177,6 +177,29 @@
     "english": "the cues must have exactly the ids the project has",
     "params": {}
   },
+  "delete.burning": {
+    "english": "This video is being exported with burned-in subtitles. Cancel the export or wait until it finishes, then delete the video.",
+    "params": {}
+  },
+  "delete.changed": {
+    "english": "What this video holds changed after the question was shown, so nothing was deleted. Close the question and ask again.",
+    "params": {}
+  },
+  "delete.inBatch": {
+    "english": "The batch is processing this video or still has it waiting. Cancel those items or wait until they finish, then delete the video.",
+    "params": {}
+  },
+  "delete.jobActive": {
+    "english": "A job on this video is running or waiting. Cancel it or wait until it finishes, then delete the video.",
+    "params": {}
+  },
+  "delete.unfinished": {
+    "english": "The video is no longer in the library, but some of its data in {folder} could not be removed yet. Another program may have a file open. It is removed the next time this app starts. ({error})",
+    "params": {
+      "folder": "text",
+      "error": "text"
+    }
+  },
   "download.cutShort": {
     "english": "connection closed before the whole file arrived",
     "params": {}

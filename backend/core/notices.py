@@ -1215,6 +1215,37 @@ PROJECT_UNREADABLE = _template(
     error="text",
 )
 UNKNOWN_PROJECT = _template("player.unknownProject", "unknown project {id}", id="text")
+
+# Deleting a video from the library (`api/deletion.py`, `core/project_folders.py`): why it is
+# refused, and a deletion that a held file has not finished.
+DELETE_JOB_ACTIVE = _template(
+    "delete.jobActive",
+    "A job on this video is running or waiting. Cancel it or wait until it finishes, then delete "
+    "the video.",
+)
+DELETE_IN_BATCH = _template(
+    "delete.inBatch",
+    "The batch is processing this video or still has it waiting. Cancel those items or wait until "
+    "they finish, then delete the video.",
+)
+DELETE_BURNING = _template(
+    "delete.burning",
+    "This video is being exported with burned-in subtitles. Cancel the export or wait until it "
+    "finishes, then delete the video.",
+)
+DELETE_CHANGED = _template(
+    "delete.changed",
+    "What this video holds changed after the question was shown, so nothing was deleted. Close "
+    "the question and ask again.",
+)
+DELETE_UNFINISHED = _template(
+    "delete.unfinished",
+    "The video is no longer in the library, but some of its data in {folder} could not be removed "
+    "yet. Another program may have a file open. It is removed the next time this app starts. "
+    "({error})",
+    folder="text",
+    error="text",
+)
 UNKNOWN_EXPORT = _template("player.unknownExport", "unknown export {id}", id="text")
 
 # A project's subtitles and the cue editor (`core/projects.py`, `api/projects.py`): what is not

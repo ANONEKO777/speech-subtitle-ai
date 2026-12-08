@@ -15,7 +15,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass, replace
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from backend.core import cue_edits, notices, project_folders
 from backend.core.cue_edits import CueProblem
@@ -124,12 +124,13 @@ class ProjectStore:
         anything in it is touched. A readable record with a finished translation of its own is
         found all the same, so that the person can open it: a run on it still refuses.
 
-        A swap that stopped with no live project is finished first."""
+        A swap that stopped with no live project is finished first, and so is a deletion of the
+        same video that stopped, so that nothing of the deleted project is taken up."""
         pid = project_id(video)
         folder = self.root / pid
         path = folder / PROJECT_JSON
         with project_folders.LOCK:
-            if not path.is_file():
+            if not path.is_file() or project_folders.is_being_deleted(folder):
                 self._settle(folder)
             damaged = path.is_file() and _is_damaged(path)
             created = damaged or not path.is_file()
@@ -172,7 +173,11 @@ class ProjectStore:
 
     def folder(self, pid: str) -> Path:
         folder = self.root / pid
-        if not _ID.fullmatch(pid) or not (folder / PROJECT_JSON).is_file():
+        if (
+            not _ID.fullmatch(pid)
+            or not (folder / PROJECT_JSON).is_file()
+            or project_folders.is_being_deleted(folder)
+        ):
             raise UnknownProject(pid)
         return folder
 
@@ -298,6 +303,16 @@ class ProjectStore:
             for lang, states in info.project.languages().items()
             if states[Step.TRANSLATE].status is StepStatus.DONE
         ]
+
+    def recorded_video(self, pid: str) -> str | None:
+        """The video path of a record, read as far as it can be: also from one that this version
+        cannot use. None when it names none."""
+        try:
+            raw = parse_json(read_text_file(self.folder(pid) / PROJECT_JSON))
+        except (OSError, ValueError):
+            return None
+        video = cast("dict[str, object]", raw).get("video_path") if isinstance(raw, dict) else None
+        return video if isinstance(video, str) and video else None
 
     def length_s(self, pid: str) -> float:
         """The video's length as the player last reported it, else where its last cue ends."""

@@ -1,8 +1,8 @@
-import { AudioLines, Clock, Film, ListPlus, ListX, Play, RotateCw, TriangleAlert } from "lucide-react";
+import { AudioLines, Clock, Film, ListPlus, ListX, Play, RotateCw, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import type { Backend } from "../api/client";
-import { type LibraryItem, type UnfinishedItem, fetchThumbnail } from "../api/library";
+import { type LibraryItem, type UnfinishedItem, type UnreadableItem, fetchThumbnail } from "../api/library";
 import { DEFAULT_SOURCE, sourceTag } from "../api/sourceLang";
 import { stepLabel } from "../progress/job";
 import type { Running } from "../rerun/useRerun";
@@ -22,6 +22,9 @@ interface Props {
   readonly backend: Backend;
   readonly items: readonly LibraryItem[];
   readonly unfinished: readonly UnfinishedItem[];
+  readonly unreadable?: readonly UnreadableItem[];
+  /** Asks about deleting a video from the library. */
+  readonly onDelete?: (item: { readonly id: string; readonly title: string }) => void;
   /** Goes on with a video that has no translation yet. */
   readonly onResume: (item: UnfinishedItem) => void;
   readonly queue: Queue;
@@ -65,6 +68,24 @@ function Thumb({ backend, id }: { backend: Backend; id: string }) {
     <div className="thumb" ref={box}>
       {src ? <img src={src} alt="" /> : <Film className="icon" aria-hidden />}
     </div>
+  );
+}
+
+function DeleteButton({ item, p, testid }: { item: { readonly id: string; readonly title: string }; p: Props; testid: string }) {
+  const { t } = useT();
+  const { onDelete } = p;
+  if (!onDelete) return null;
+  return (
+    <button
+      type="button"
+      className="ghost icon-button lib-delete"
+      data-testid={testid}
+      title={t("libraryDelete.action")}
+      aria-label={t("libraryDelete.action")}
+      onClick={() => onDelete({ id: item.id, title: item.title })}
+    >
+      <Trash2 className="icon" aria-hidden />
+    </button>
   );
 }
 
@@ -143,6 +164,7 @@ function Card({ item, p, queued, kind }: { item: LibraryItem; p: Props; queued: 
           <AudioLines className="icon" aria-hidden />
         </button>
       )}
+      <DeleteButton item={item} p={p} testid={`${kind}-delete-${item.id}`} />
     </li>
   );
 }
@@ -180,6 +202,30 @@ function UnfinishedCard({ item, p }: { item: UnfinishedItem; p: Props }) {
           )}
         </span>
       </button>
+      <DeleteButton item={item} p={p} testid={`unfinished-delete-${item.id}`} />
+    </li>
+  );
+}
+
+function UnreadableCard({ item, p }: { item: UnreadableItem; p: Props }) {
+  const { t } = useT();
+  return (
+    <li className="lib-card" data-testid={`unreadable-${item.id}`}>
+      <div className="lib-plain" title={item.videoPath ?? undefined}>
+        <div className="thumb">
+          <Film className="icon" aria-hidden />
+        </div>
+        <span className="lib-meta">
+          <span className="lib-title">{item.title}</span>
+          <span className="lib-sub">
+            <span className="lib-missing">
+              <TriangleAlert className="icon" aria-hidden />
+              {t("libraryDelete.unreadableChip")}
+            </span>
+          </span>
+        </span>
+      </div>
+      <DeleteButton item={item} p={p} testid={`unreadable-delete-${item.id}`} />
     </li>
   );
 }
@@ -189,7 +235,8 @@ export function Library(p: Props) {
   const recent = [...p.items].filter((i) => i.openedAtMs > 0).slice(0, 4);
   const byId = new Map(p.items.map((i) => [i.id, i]));
   const queued = new Set(p.queue.ids);
-  if (p.items.length === 0 && p.unfinished.length === 0) {
+  const unreadable = p.unreadable ?? [];
+  if (p.items.length === 0 && p.unfinished.length === 0 && unreadable.length === 0) {
     return (
       <p className="side-empty" data-testid="library-empty">
         {t("player.lib.empty")}
@@ -254,6 +301,16 @@ export function Library(p: Props) {
           <ul className="lib-grid" data-testid="library-list">
             {p.items.map((item) => (
               <Card key={item.id} item={item} p={p} queued={queued.has(item.id)} kind="lib" />
+            ))}
+          </ul>
+        </section>
+      )}
+      {unreadable.length > 0 && (
+        <section aria-label={t("libraryDelete.unreadableHeading")}>
+          <h3>{t("libraryDelete.unreadableHeading")}</h3>
+          <ul className="lib-grid" data-testid="unreadable-list">
+            {unreadable.map((item) => (
+              <UnreadableCard key={item.id} item={item} p={p} />
             ))}
           </ul>
         </section>

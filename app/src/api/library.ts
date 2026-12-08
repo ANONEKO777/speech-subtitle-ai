@@ -32,12 +32,21 @@ export interface UnfinishedItem {
   readonly step: Step;
 }
 
+/** A video whose record cannot be read. It cannot be opened, only deleted. */
+export interface UnreadableItem {
+  readonly id: string;
+  /** Null when the record does not say. */
+  readonly videoPath: string | null;
+  readonly title: string;
+}
+
 export interface Projects {
   readonly items: readonly LibraryItem[];
   readonly unfinished: readonly UnfinishedItem[];
+  readonly unreadable: readonly UnreadableItem[];
 }
 
-export const NO_PROJECTS: Projects = { items: [], unfinished: [] };
+export const NO_PROJECTS: Projects = { items: [], unfinished: [], unreadable: [] };
 
 export interface Playback {
   readonly positionS: number;
@@ -54,6 +63,7 @@ export async function fetchLibrary(b: Backend): Promise<Projects> {
   const list = body?.["projects"];
   if (!Array.isArray(list)) throw new ApiError(500, "unexpected library reply");
   const unfinished = Array.isArray(body?.["unfinished"]) ? (body["unfinished"] as unknown[]) : [];
+  const unreadable = Array.isArray(body?.["unreadable"]) ? (body["unreadable"] as unknown[]) : [];
   return {
     items: list.flatMap((item): LibraryItem[] => {
       const o = asRecord(item);
@@ -88,6 +98,17 @@ export async function fetchLibrary(b: Backend): Promise<Projects> {
           sourceLang: parseSourceCode(o["source_lang"]),
           target: o["target_lang"],
           step,
+        },
+      ];
+    }),
+    unreadable: unreadable.flatMap((item): UnreadableItem[] => {
+      const o = asRecord(item);
+      if (typeof o?.["id"] !== "string") return [];
+      return [
+        {
+          id: o["id"],
+          videoPath: typeof o["video_path"] === "string" ? o["video_path"] : null,
+          title: typeof o["title"] === "string" ? o["title"] : o["id"],
         },
       ];
     }),

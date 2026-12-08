@@ -1,0 +1,60 @@
+{
+  "delete.jobActive": {
+    "text": "A job on this video is running or waiting. Cancel it or wait until it finishes, then delete the video.",
+    "notices": [
+      {
+        "code": "delete.jobActive",
+        "params": {},
+        "message": "A job on this video is running or waiting. Cancel it or wait until it finishes, then delete the video."
+      }
+    ],
+    "zh": "這部影片有工作正在執行或等待中。請取消它或等它完成，再刪除影片。"
+  },
+  "delete.inBatch": {
+    "text": "The batch is processing this video or still has it waiting. Cancel those items or wait until they finish, then delete the video.",
+    "notices": [
+      {
+        "code": "delete.inBatch",
+        "params": {},
+        "message": "The batch is processing this video or still has it waiting. Cancel those items or wait until they finish, then delete the video."
+      }
+    ],
+    "zh": "佇列正在處理這部影片，或還有它的項目在等待。請取消那些項目或等它們完成，再刪除影片。"
+  },
+  "delete.burning": {
+    "text": "This video is being exported with burned-in subtitles. Cancel the export or wait until it finishes, then delete the video.",
+    "notices": [
+      {
+        "code": "delete.burning",
+        "params": {},
+        "message": "This video is being exported with burned-in subtitles. Cancel the export or wait until it finishes, then delete the video."
+      }
+    ],
+    "zh": "這部影片正在匯出燒入字幕的影片。請取消匯出或等它完成，再刪除影片。"
+  },
+  "delete.changed": {
+    "text": "What this video holds changed after the question was shown, so nothing was deleted. Close the question and ask again.",
+    "notices": [
+      {
+        "code": "delete.changed",
+        "params": {},
+        "message": "What this video holds changed after the question was shown, so nothing was deleted. Close the question and ask again."
+      }
+    ],
+    "zh": "顯示說明之後，這部影片的資料有了變化，所以什麼都沒有刪除。請關閉視窗後再試一次。"
+  },
+  "delete.unfinished": {
+    "text": "The video is no longer in the library, but some of its data in <tmp>/0123456789abcdef could not be removed yet. Another program may have a file open. It is removed the next time this app starts. (another program has it open)",
+    "notices": [
+      {
+        "code": "delete.unfinished",
+        "params": {
+          "folder": "<tmp>/0123456789abcdef",
+          "error": "another program has it open"
+        },
+        "message": "The video is no longer in the library, but some of its data in <tmp>/0123456789abcdef could not be removed yet. Another program may have a file open. It is removed the next time this app starts. (another program has it open)"
+      }
+    ],
+    "zh": "影片已從媒體庫移除，但 <tmp>/0123456789abcdef 裡的部分資料暫時刪不掉。可能是其他程式正開啟著某個檔案。下次啟動本軟體時會再刪除。（another program has it open）"
+  }
+}

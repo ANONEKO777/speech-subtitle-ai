@@ -2,6 +2,7 @@ import type { Key } from "../index";
 import { appicon } from "./appicon";
 import { autoUpdate } from "./autoUpdate";
 import { batch } from "./batch";
+import { deletion } from "./deletion";
 import { editor } from "./editor";
 import { errors } from "./errors";
 import { exports } from "./export";
@@ -22,4 +23,4 @@ import { summary } from "./summary";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const zhCN = { ...appicon, ...autoUpdate, ...batch, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } satisfies Record<Key, string>;
+export const zhCN = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } satisfies Record<Key, string>;

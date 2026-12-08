@@ -28,6 +28,8 @@ const AT_ONE: Record<PluralBase, Pin> = {
     ja: "原文が変わったため、修正 1 件は適用されませんでした。プロジェクトフォルダーの edits ファイルには残っています",
   },
   "queue.added": { "zh-CN": "已将 1 项加入队列", ja: "1 件をバッチに追加しました" },
+  "libraryDelete.lost.edits": { "zh-CN": "你手动修改过的 1 句字幕", ja: "手動で修正した 1 行" },
+  "libraryDelete.lost.batch": { "zh-CN": "队列里这个视频已结束的 1 个项目", ja: "バッチにあるこの動画の終了した項目 1 件" },
   "batch.countdown.sleepAfter": { "zh-CN": "秒后进入睡眠。", ja: "秒後にスリープします。" },
   "batch.countdown.shutdownAfter": { "zh-CN": "秒后关机。", ja: "秒後にシャットダウンします。" },
   "player.foot.edited": { "zh-CN": "已修改 1 条，重新翻译时会保留", ja: "1 件を編集済み。再翻訳しても保持されます" },

@@ -79,8 +79,30 @@ class ProblemLog:
         log.warning("%s", said.message)
         with self._lock:
             self._problems.append((said, *quoted))
-            payload = {"problems": [to_json(problem) for problem in self._problems]}
-            write_text_file(self._path, json.dumps(payload, indent=2))
+            self._save()
+
+    def forget(self, folder: Path) -> None:
+        """Drop the problems that are about `folder`, or about what lies in it or beside it under
+        its name."""
+        inside = tuple(f"{folder}{after}" for after in ("\\", "/", "."))
+
+        def about(value: object) -> bool:
+            return isinstance(value, str) and (value == str(folder) or value.startswith(inside))
+
+        with self._lock:
+            kept = [
+                problem
+                for problem in self._problems
+                if not any(about(value) for said in problem for value in said.params.values())
+            ]
+            if len(kept) == len(self._problems):
+                return
+            self._problems = kept
+            self._save()
+
+    def _save(self) -> None:
+        payload = {"problems": [to_json(problem) for problem in self._problems]}
+        write_text_file(self._path, json.dumps(payload, indent=2))
 
     def dismiss(self) -> None:
         with self._lock:

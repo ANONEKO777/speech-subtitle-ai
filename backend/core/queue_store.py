@@ -550,6 +550,14 @@ class QueueStore:
             self._tx([("DELETE FROM items WHERE id = ?", (i,)) for i in gone])
             return gone
 
+    def drop_project(self, project_id: str) -> list[str]:
+        """Delete every row of a project that is being deleted, rows that cannot be read included.
+        Returns the ids of the items deleted."""
+        with self._lock:
+            gone = [i.id for i in self.items() if i.project_id == project_id]
+            self._tx([("DELETE FROM items WHERE project_id = ?", (project_id,))])
+            return gone
+
     def settings(self) -> QueueSettings:
         raw = self._meta("settings")
         if raw is None:

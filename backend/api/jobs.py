@@ -178,9 +178,14 @@ def create_job(pid: str, body: ProjectJobBody, request: Request) -> dict[str, An
     except OptionsError as exc:
         raise HTTPException(422, str(exc)) from exc
     try:
-        job = jobs.submit(pid, video, info.folder, settings, ports, only)
+        job = jobs.submit(
+            pid, video, info.folder, settings, ports, only, partial(store.folder, pid)
+        )
     except ProjectBusy as exc:
         raise HTTPException(409, str(exc)) from exc
+    except UnknownProject:
+        said = UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
     return job.describe()
 
 
@@ -265,9 +270,16 @@ def rerecognize_project(
     warnings = unique(w for _, ports in parts for w in ports.warnings)
     job = Job(pid, warnings, kind=JobKind.RERECOGNIZE)
     try:
-        jobs_of(request).start(job, partial(rerecognize.run_again, video, info.folder, parts))
+        jobs_of(request).start(
+            job,
+            partial(rerecognize.run_again, video, info.folder, parts),
+            partial(store_of(request).folder, pid),
+        )
     except ProjectBusy as exc:
         raise HTTPException(409, str(exc)) from exc
+    except UnknownProject:
+        said = UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
     return job.describe()
 
 

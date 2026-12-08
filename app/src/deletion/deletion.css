@@ -1,0 +1,32 @@
+/* Deleting a video from the library. Every rule here applies only where this feature draws something. */
+
+/* the other buttons of a card sit at the top right, so the one that deletes is kept apart from them */
+.lib-card > .icon-button.lib-delete {
+  right: auto;
+  left: 6px;
+}
+
+.lib-card .lib-plain {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+}
+
+@container (max-width: 520px) {
+  .lib-card .lib-plain {
+    grid-template-columns: 104px 1fr;
+    align-items: center;
+  }
+}
+
+.delete-list {
+  margin: 0;
+  padding-left: 1.4em;
+  line-height: 1.7;
+}
+
+.delete-paths,
+.delete-stays {
+  overflow-wrap: anywhere;
+}

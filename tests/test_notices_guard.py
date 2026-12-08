@@ -22,6 +22,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1] / "backend"
 
 GUARDED = (
+    "api/deletion.py",
     "api/deps.py",
     "api/downloads.py",
     "api/inventory.py",
@@ -35,6 +36,7 @@ GUARDED = (
     "api/settings.py",
     "core/audio.py",
     "core/cue_edits.py",
+    "core/deletion.py",
     "core/pipeline.py",
     "core/projects.py",
     "core/queue_runner.py",
