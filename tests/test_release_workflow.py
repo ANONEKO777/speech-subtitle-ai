@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from minisign_support import Signer, pubkey, sign
 
-from scripts.check_release_files import problems
+from scripts.check_release_files import mac_names, problems
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
@@ -179,7 +179,7 @@ TESTED = (
     " && (needs.tests.result == 'success' || needs.tests.result == 'skipped')"
 )
 BUILD_IF = TESTED + " }}"
-SIGNING_IF = TESTED + " && needs.installer.result == 'success' }}"
+SIGNING_IF = TESTED + " && needs.installer.result == 'success' && needs.mac.result == 'success' }}"
 
 
 def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
@@ -189,9 +189,23 @@ def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
     for name, job in _reading_secrets().items():
         assert "tests" in re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or ""), name
         assert _value(job, JOB_KEY, "if") == SIGNING_IF, name
-    installer = _jobs()["installer"]
-    assert "tests" in re.findall(r"[\w-]+", _value(installer, JOB_KEY, "needs") or "")
-    assert _value(installer, JOB_KEY, "if") == BUILD_IF
+    for built in ("installer", "mac"):
+        job = _jobs()[built]
+        assert "tests" in re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or ""), built
+        assert _value(job, JOB_KEY, "if") == BUILD_IF, built
+
+
+def test_the_draft_holds_the_mac_app_built_from_clean() -> None:
+    jobs = _jobs()
+    assert _value(jobs["mac"], JOB_KEY, "uses") == "./.github/workflows/mac-bundle.yml"
+    assert "      fresh: ${{ github.event_name == 'push' }}" in jobs["mac"]
+    assert _value(jobs["sign"], JOB_KEY, "needs") == "[version, tests, installer, mac]"
+
+
+def test_the_mac_app_is_built_once_for_a_pull_request() -> None:
+    mac = (WORKFLOW.parent / "mac-bundle.yml").read_text(encoding="utf-8")
+    triggers = _blocks(_blocks(_lines(mac), 0)["on"][1:], 2)
+    assert set(triggers) == {"workflow_dispatch", "workflow_call"}
 
 
 def test_one_step_holds_the_key_and_its_job_builds_nothing() -> None:
@@ -223,7 +237,7 @@ def test_the_release_check_after_signing_uses_the_key_the_app_trusts() -> None:
     (step,) = [s for s in _steps(_jobs()["sign"]) if any(map(_reads_secrets, s))]
     checks = [c for c in _commands(step) if "check_release_files.py" in c]
     assert checks == [
-        'python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}"'
+        'python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}" --mac'
     ]
 
 
@@ -240,6 +254,16 @@ def test_the_workflow_installs_the_uv_that_knows_the_pinned_python() -> None:
     pin = json.loads((ROOT / "installer" / "python.json").read_text(encoding="utf-8"))
     (step,) = [s for s in _steps(_jobs()["installer"]) if any("setup-uv@" in x for x in s)]
     assert f'          version: "{pin["uv"]}"' in step
+    assert any(re.fullmatch(r"          checksum: [0-9a-f]{64}", line) for line in step)
+
+
+def test_the_mac_workflow_checks_the_uv_it_downloads() -> None:
+    text = (WORKFLOW.parent / "mac-bundle.yml").read_text(encoding="utf-8")
+    jobs = _blocks(_blocks(_lines(text), 0)["jobs"][1:], 2)
+    steps = [s for job in jobs.values() for s in _steps(job) if any("setup-uv@" in x for x in s)]
+    assert steps
+    for step in steps:
+        assert any(re.fullmatch(r"          checksum: [0-9a-f]{64}", line) for line in step)
 
 
 USES_KEY = r"""(?<![\w-])["']?uses["']?[ \t]*:[ \t]*([^\s,}]*)"""
@@ -294,9 +318,33 @@ def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:
     create = next(i for i, line in enumerate(run) if "gh release create" in line)
     assert check < create
     assert re.fullmatch(
-        r'[A-Z_]+=\$\(python3 scripts/check_release_files\.py dist "\$VERSION"\)', run[check]
+        r'[A-Z_]+=\$\(python3 scripts/check_release_files\.py dist "\$VERSION" --mac\)', run[check]
     ), "a plain assignment fails the step when the check fails; signed, so no --unsigned"
     assert not any(re.search(r"set \+e|\|\||trap ", line) for line in run[: create + 1])
+
+
+def test_the_release_notes_name_the_mac_files_the_release_holds() -> None:
+    # Only a tag runs this step, so a pull request run does not show a name that no file has.
+    run = [line.strip() for line in _jobs()["draft"]]
+    names = mac_names("${VERSION}")
+    assert f'DMG="{names.dmg}"' in run
+    assert f'SOURCES="{names.sources}"' in run
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        "README.zh-TW.md",
+        "installer/release-notes.md",
+        "docs/MAC-CHECK.zh-TW.md",
+        "docs/RELEASE-PLAN.zh-TW.md",
+    ],
+)
+def test_a_taiwan_reader_is_told_the_gatekeeper_button_macos_shows(page: str) -> None:
+    # https://support.apple.com/zh-tw/102445. It is not the zh-CN name in other characters.
+    text = (ROOT / page).read_text(encoding="utf-8")
+    assert "強制打開" in text
+    assert "仍要打開" not in text
 
 
 def test_the_workflow_runs_only_on_v_tags_and_pull_requests() -> None:
@@ -382,9 +430,8 @@ $block = $ast.Find({
 }, $true)
 $version = '1.2.3'
 $Notes = "first line`nsecond line"
-$signature = Join-Path $Dir "$Asset.sig"
 $release = $Dir
-$asset = $Asset
+$updates = [ordered]@{ 'windows-x86_64' = $Asset }
 $UpdateBaseUrl = 'https://github.com/o/r/releases/download/v1.2.3/'
 . ([scriptblock]::Create($block.Extent.Text))
 ([datetime]'2026-01-02T03:04:05').ToString('yyyy HH:mm')
@@ -455,8 +502,16 @@ ASSET = "Yimu_1.2.3_x64-setup.exe"
 FAKE_CLI = r"""
 const fs = require("fs");
 const args = process.argv.slice(2);
+const file = args[args.length - 1];
 fs.writeFileSync(process.env.FAKE_ARGS, JSON.stringify(args));
-fs.writeFileSync(args[args.length - 1] + ".sig", process.env.FAKE_SIGNATURE);
+if (process.env.FAKE_ENV) {
+  const held = ["", "_PASSWORD"].map((end) => process.env["TAURI_SIGNING_PRIVATE_KEY" + end]);
+  fs.writeFileSync(process.env.FAKE_ENV, JSON.stringify(held));
+}
+const each = process.env.FAKE_SIGNATURES;
+const name = require("path").basename(file);
+const signature = each ? JSON.parse(each)[name] : process.env.FAKE_SIGNATURE;
+fs.writeFileSync(file + ".sig", signature);
 """
 
 
@@ -469,7 +524,7 @@ def _checkout(tmp_path: Path, *scripts: str) -> Path:
     return tmp_path
 
 
-def _run_script(
+def run_script(
     script: Path, args: list[str], env: dict[str, str]
 ) -> subprocess.CompletedProcess[str]:
     assert POWERSHELL
@@ -495,7 +550,7 @@ def test_build_refuses_to_run_with_the_updater_key_in_its_environment(
     tmp_path: Path, variable: str
 ) -> None:
     root = _checkout(tmp_path, "build.ps1", "release-sums.ps1", "python.json", "ffmpeg.json")
-    result = _run_script(root / "installer" / "build.ps1", [], {variable: "not-a-real-key"})
+    result = run_script(root / "installer" / "build.ps1", [], {variable: "not-a-real-key"})
     assert result.returncode != 0
     assert "build.ps1 runs without the updater key" in result.stdout + result.stderr
     assert not (root / "installer" / "build").exists(), "it stopped before it did anything"
@@ -509,13 +564,23 @@ def test_build_names_an_uv_too_old_for_the_pinned_python(tmp_path: Path) -> None
     path = f"{tmp_path}{os.pathsep}{os.environ['PATH']}"
     # A home of its own: build.ps1 puts ~/.cargo/bin first on PATH.
     env = {"PATH": path, "USERPROFILE": str(tmp_path), "HOME": str(tmp_path)}
-    result = _run_script(root / "installer" / "build.ps1", [], env)
+    result = run_script(root / "installer" / "build.ps1", [], env)
     assert result.returncode != 0
     assert "uv self update" in result.stdout + result.stderr
     assert not (root / "installer" / "build").exists(), "it stopped before it did anything"
 
 
-def _signing_checkout(tmp_path: Path) -> tuple[Path, Path, dict[str, str], Signer]:
+@pytest.mark.skipif(POWERSHELL is None, reason="build.ps1 needs PowerShell")
+@pytest.mark.parametrize("switch", ["-Unsigned", "-Key"])
+def test_build_refuses_a_switch_it_does_not_have(tmp_path: Path, switch: str) -> None:
+    root = _checkout(tmp_path, "build.ps1", "release-sums.ps1", "python.json", "ffmpeg.json")
+    result = run_script(root / "installer" / "build.ps1", [switch], {})
+    assert result.returncode != 0
+    assert switch[1:] in result.stdout + result.stderr
+    assert not (root / "installer" / "build").exists(), "it stopped before it did anything"
+
+
+def signing_checkout(tmp_path: Path) -> tuple[Path, Path, dict[str, str], Signer]:
     root = _checkout(tmp_path, "sign.ps1", "release-sums.ps1")
     conf = root / "app" / "src-tauri" / "tauri.conf.json"
     conf.parent.mkdir(parents=True)
@@ -543,11 +608,11 @@ needs_signing_tools = pytest.mark.skipif(
 
 @needs_signing_tools
 def test_signing_turns_the_build_folder_into_a_release_the_check_accepts(tmp_path: Path) -> None:
-    root, release, env, signer = _signing_checkout(tmp_path)
+    root, release, env, signer = signing_checkout(tmp_path)
     args = ["-Release", str(release), "-UpdateBaseUrl", "https://x/v1.2.3/", "-Notes", "new"]
     said = ""
     for _ in range(2):  # signing again converges on the same four files
-        result = _run_script(root / "installer" / "sign.ps1", args, env)
+        result = run_script(root / "installer" / "sign.ps1", args, env)
         said += result.stdout + result.stderr
         assert result.returncode == 0, said
         assert sorted(p.name for p in release.iterdir()) == sorted(
@@ -562,9 +627,9 @@ def test_signing_turns_the_build_folder_into_a_release_the_check_accepts(tmp_pat
 
 @needs_signing_tools
 def test_signing_refuses_a_folder_that_holds_anything_else(tmp_path: Path) -> None:
-    root, release, env, _ = _signing_checkout(tmp_path)
+    root, release, env, _ = signing_checkout(tmp_path)
     (release / "extra.exe").write_bytes(b"x")
-    result = _run_script(root / "installer" / "sign.ps1", ["-Release", str(release)], env)
+    result = run_script(root / "installer" / "sign.ps1", ["-Release", str(release)], env)
     assert result.returncode != 0
     assert "extra.exe" in result.stdout + result.stderr
     assert not (root / "args.json").exists(), "nothing was signed"

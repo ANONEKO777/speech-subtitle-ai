@@ -45,6 +45,10 @@ const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
 );
 
+const ADDED_BY_R3B: Readonly<Record<string, string>> = {
+  "notice.shell.update.moveToApplications": "R3b: a Mac app run from a read-only place says to move it to Applications",
+};
+
 /** Sentences the audit follow-ups added. */
 const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.settings.keyNoAddress": "F2: a saved key with no recorded address is not said to have moved",
@@ -112,11 +116,12 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
     ...ADDED,
-    ...ADDED_BY_F5,
     ...ADDED_BY_F2,
+    ...ADDED_BY_R3B,
+    ...ADDED_BY_F5,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
-    "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
+    "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
@@ -136,8 +141,9 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
     ...ADDED,
-    ...ADDED_BY_F5,
     ...ADDED_BY_F2,
+    ...ADDED_BY_R3B,
+    ...ADDED_BY_F5,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",

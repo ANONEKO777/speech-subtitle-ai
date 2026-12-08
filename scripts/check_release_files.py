@@ -1,6 +1,6 @@
 """Checks the folder installer/build.ps1 fills with the files to upload, before they are uploaded.
 
-    python scripts/check_release_files.py <folder> <version> [--unsigned | --pubkey <file>]
+    python scripts/check_release_files.py <folder> <version> [--unsigned | --pubkey <file>] [--mac]
 
 Every file is listed in SHA256SUMS.txt with its hash. There is one installer for the version, with
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
@@ -8,6 +8,10 @@ version, the installer and that signature, in the shape installer/sign.ps1 write
 verifies against the updater public key in app/src-tauri/tauri.conf.json the way the app's updater
 checks it, which includes naming the version it was signed for; an unsigned build has neither file.
 --pubkey checks against the public key in that file instead, for a rehearsal with a throwaway key.
+--mac is for the folder of a whole release: it also holds the Mac disk image, one zip with the exact
+sources of the programs inside it, each archive as installer/mac-tools.json pins it, and the
+archive the Mac app updates itself from, which a signed build signs and names in latest.json as it
+does the installer (scripts/mac_release.py adds the files, installer/sign.ps1 signs them).
 Prints the installer's name. Standard library only.
 """
 
@@ -19,12 +23,17 @@ import hashlib
 import json
 import re
 import sys
+import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 SUMS = "SHA256SUMS.txt"
-TAURI_CONF = Path(__file__).resolve().parents[1] / "app" / "src-tauri" / "tauri.conf.json"
+ROOT = Path(__file__).resolve().parents[1]
+TAURI_CONF = ROOT / "app" / "src-tauri" / "tauri.conf.json"
+MAC_PINS = ROOT / "installer" / "mac-tools.json"
+# What scripts/mac/build_media_tools.py puts beside the archives.
+RECIPE = ("README.txt", "build_media_tools.py", "mac-tools.json")
 
 # Ed25519 verification as in RFC 8032 section 6, enough to check a minisign signature.
 _P = 2**255 - 19
@@ -185,6 +194,7 @@ def signature_problems(
 # address. It also looks up "windows-x86_64-nsis" before the platform the build writes.
 _LATEST_KEYS = ["notes", "platforms", "pub_date", "version"]
 _PLATFORM = "windows-x86_64"
+MAC_PLATFORM = "darwin-aarch64"
 _ENTRY_KEYS = ["signature", "url"]
 _RFC3339 = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII
@@ -229,17 +239,16 @@ def _is_time(value: object) -> bool:
     return True
 
 
-def _latest_problems(data: object, installer: str, signature: str, version: str) -> list[str]:
+def _latest_problems(data: object, assets: dict[str, tuple[str, str]], version: str) -> list[str]:
+    """`assets` is each platform's file and the text of that file's .sig."""
     top = _object(data)
     platforms = _object(top.get("platforms"))
-    windows = _object(platforms.get(_PLATFORM))
+    entries = {platform: _object(platforms.get(platform)) for platform in assets}
+    keys = [("", top, _LATEST_KEYS), (" platforms", platforms, sorted(assets))]
+    keys += [(f" platforms.{platform}", entry, _ENTRY_KEYS) for platform, entry in entries.items()]
     out = [
         f"latest.json{where} holds the keys {sorted(held)}, not {wanted}"
-        for where, held, wanted in (
-            ("", top, _LATEST_KEYS),
-            (" platforms", platforms, [_PLATFORM]),
-            (f" platforms.{_PLATFORM}", windows, _ENTRY_KEYS),
-        )
+        for where, held, wanted in keys
         if sorted(held) != wanted
     ]
     announced = top.get("version")
@@ -248,22 +257,85 @@ def _latest_problems(data: object, installer: str, signature: str, version: str)
     elif not _SEMVER.fullmatch(version):
         unread = "which the updater does not read as a version"
         out.append(f"latest.json names version {announced!r}, {unread}")
-    notes, pub_date, url = top.get("notes"), top.get("pub_date"), windows.get("url")
+    notes, pub_date = top.get("notes"), top.get("pub_date")
     if not _is_text(notes):
         out.append(f"latest.json notes are {notes!r}, not text")
     if not _is_time(pub_date):
         out.append(f"latest.json pub_date is {pub_date!r}, not an RFC 3339 time")
-    if not str(url).endswith(f"/{installer}"):
-        out.append(f"latest.json points at {url!r}, not at {installer}")
-    elif not isinstance(url, str) or not _PLAIN_HTTPS.fullmatch(url):
-        out.append(f"latest.json url {url!r} is not a plain https address")
-    if windows.get("signature") != signature:
-        out.append(f"latest.json holds a signature other than {installer}.sig")
+    for platform, (name, signature) in assets.items():
+        url = entries[platform].get("url")
+        if not str(url).endswith(f"/{name}"):
+            out.append(f"latest.json points at {url!r}, not at {name}")
+        elif not isinstance(url, str) or not _PLAIN_HTTPS.fullmatch(url):
+            out.append(f"latest.json url {url!r} is not a plain https address")
+        if entries[platform].get("signature") != signature:
+            out.append(f"latest.json holds a signature other than {name}.sig")
     return out
 
 
-def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str]:
-    """`trusted_key` is the updater pubkey a signed build must verify against; None for unsigned."""
+class MacNames(NamedTuple):
+    """The Mac files of a release, as it serves them."""
+
+    dmg: str
+    sources: str
+    update: str
+
+
+def mac_names(version: str) -> MacNames:
+    stem = f"Yimu_{version}"
+    return MacNames(
+        f"{stem}_aarch64.dmg", f"{stem}_macos-sources.zip", f"{stem}_aarch64.app.tar.gz"
+    )
+
+
+def pinned_sources() -> dict[str, str | None]:
+    """Each source archive of the Mac programs by file name, with its SHA-256 where one is pinned
+    (a source pinned by its commit has none), named as scripts/mac/build_media_tools.py names it."""
+    out: dict[str, str | None] = {}
+    for part in json.loads(MAC_PINS.read_text(encoding="utf-8"))["components"]:
+        if "commit" in part:
+            out[f"{part['name']}-{part['commit']}.tar.gz"] = None
+        else:
+            out[part["urls"][0].rsplit("/", 1)[-1]] = part["sha256"]
+    return out
+
+
+def _source_problems(archive: Path) -> list[str]:
+    try:
+        with zipfile.ZipFile(archive) as held:
+            names = set(held.namelist())
+            out = [
+                f"{archive.name} lacks {name}"
+                for name in [*pinned_sources(), *RECIPE]
+                if name not in names
+            ]
+            out += [
+                f"{archive.name}: {name} is not the archive installer/mac-tools.json pins"
+                for name, pin in pinned_sources().items()
+                if pin and name in names and hashlib.sha256(held.read(name)).hexdigest() != pin
+            ]
+    except (OSError, zipfile.BadZipFile) as error:
+        return [f"{archive.name} cannot be read: {error}"]
+    return out
+
+
+def _mac_problems(folder: Path, version: str, files: list[str]) -> list[str]:
+    dmg, sources, update = mac_names(version)
+    images = [n for n in files if n.endswith(".dmg")]
+    out = [] if images == [dmg] else [f"expected the one disk image {dmg}, found {images}"]
+    if update not in files:
+        out.append(f"{update} is missing: the Mac app could not update itself")
+    if sources not in files:
+        # The LGPL parts of the app may not be published without them.
+        return [*out, f"{sources} is missing: the Mac app is not released without its sources"]
+    return out + _source_problems(folder / sources)
+
+
+def problems(
+    folder: Path, version: str, *, trusted_key: str | None, mac: bool = False
+) -> list[str]:
+    """`trusted_key` is the updater pubkey a signed build must verify against; None for unsigned.
+    `mac` is for a release folder that also holds the Mac files."""
     out: list[str] = []
     files = sorted(p.name for p in folder.iterdir() if p.is_file())
     listed: dict[str, str] = {}
@@ -280,6 +352,8 @@ def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str
         if listed.get(name) != digest:
             out.append(f"{name}: its SHA-256 is not the one in {SUMS}")
     out += [f"{SUMS} lists {name}, which is not here" for name in listed.keys() - set(files)]
+    if mac:
+        out += _mac_problems(folder, version, files)
 
     installers = [n for n in files if n.endswith(f"_{version}_x64-setup.exe")]
     if len(installers) != 1:
@@ -288,28 +362,39 @@ def problems(folder: Path, version: str, *, trusted_key: str | None) -> list[str
     if " " in installer:
         out.append(f"{installer}: GitHub would rename a file with spaces")
 
-    signature = folder / f"{installer}.sig"
+    # What the updater of each platform downloads.
+    updates = {_PLATFORM: installer}
+    if mac:
+        updates[MAC_PLATFORM] = mac_names(version).update
+    signatures = [folder / f"{name}.sig" for name in updates.values()]
     latest = folder / "latest.json"
     if trusted_key is None:
-        out += [f"{p.name} is in an unsigned build" for p in (signature, latest) if p.exists()]
-        return out
-    if not signature.exists() or not latest.exists():
-        return [*out, f"a signed build needs {signature.name} and latest.json"]
-    sig_text = signature.read_text(encoding="utf-8").strip()
-    out += signature_problems(
-        (folder / installer).read_bytes(), sig_text, trusted_key, signature.name, version
-    )
+        signed = [*signatures, latest]
+        return out + [f"{p.name} is in an unsigned build" for p in signed if p.exists()]
+    if not all(p.exists() for p in [*signatures, latest]):
+        wanted = ", ".join(p.name for p in signatures)
+        return [*out, f"a signed build needs {wanted} and latest.json"]
+    assets: dict[str, tuple[str, str]] = {}
+    for (platform, name), signature in zip(updates.items(), signatures, strict=True):
+        if not (folder / name).exists():
+            return out
+        sig_text = signature.read_text(encoding="utf-8").strip()
+        assets[platform] = (name, sig_text)
+        out += signature_problems(
+            (folder / name).read_bytes(), sig_text, trusted_key, signature.name, version
+        )
     try:
         data = _json_without_repeats_or_nan(latest.read_text(encoding="utf-8"))
     except (ValueError, RecursionError) as error:
         return [*out, f"latest.json is not JSON the updater can read: {error}"]
-    return out + _latest_problems(data, installer, sig_text, version)
+    return out + _latest_problems(data, assets, version)
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("folder")
     parser.add_argument("version")
+    parser.add_argument("--mac", action="store_true")
     key = parser.add_mutually_exclusive_group()
     key.add_argument("--unsigned", action="store_true")
     key.add_argument("--pubkey", type=Path)
@@ -322,7 +407,7 @@ def main(argv: list[str]) -> int:
         trusted_key = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["plugins"]["updater"][
             "pubkey"
         ]
-    errors = problems(Path(folder), version, trusted_key=trusted_key)
+    errors = problems(Path(folder), version, trusted_key=trusted_key, mac=args.mac)
     for line in errors:
         print(line, file=sys.stderr)
     if errors:

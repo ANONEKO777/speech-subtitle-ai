@@ -1,7 +1,8 @@
 # Builds the Mac app on a GitHub Apple-silicon runner: FFmpeg and whisper-cli from the pinned
 # sources in installer/mac-tools.json, then the app and disk image that carry them, then proof that
-# the programs inside the app work. It uses no secret and publishes nothing; the app is signed ad
-# hoc. docs/MACOS.md says what a runner cannot prove.
+# the programs inside the app work. release.yml calls it, for a tag and for a pull request that
+# touches the release files or the app. It uses no secret and publishes nothing; the app is signed
+# ad hoc. docs/MACOS.md says what a runner cannot prove.
 name: mac bundle
 
 on:
@@ -12,16 +13,6 @@ on:
         description: Compile everything again instead of reusing programs built from the same pins.
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - .github/workflows/mac-bundle.yml
-      - installer/mac-tools.json
-      - installer/sidecar.spec
-      - installer/tauri.bundle.mac.conf.json
-      - installer/THIRD_PARTY-macos.md
-      - scripts/mac/**
-      - app/src-tauri/**
-      - backend/**
 
 permissions:
   contents: read
@@ -41,6 +32,8 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.8.3"
+          # The digest GitHub shows for uv-aarch64-apple-darwin.tar.gz of that release.
+          checksum: 9ebfe9f3b51187932ef97270b689da48261acacadd6ea7018d2cc62719c86ffe
           enable-cache: false
       - name: Tools of the runner
         run: |
@@ -90,9 +83,34 @@ jobs:
           path: app/src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-update
+          path: app/src-tauri/target/release/bundle/macos/*.app.tar.gz
+          if-no-files-found: error
+          retention-days: 14
       - name: Tests of the app shell on macOS
         working-directory: app/src-tauri
         run: cargo test --locked
+      # The updater library the app uses, driven by a test, on the archive just packed, signed with a
+      # key that exists only here. What it replaces is a stand-in folder, not a working app.
+      - name: The updater replaces a stand-in app folder with the update archive
+        run: |
+          work="$RUNNER_TEMP/vst-update"
+          mkdir -p "$work/installed"
+          cp app/src-tauri/target/release/bundle/macos/*.app.tar.gz "$work/update.app.tar.gz"
+          cli="$PWD/app/node_modules/@tauri-apps/cli/tauri.js"
+          password="$(openssl rand -hex 16)"
+          version="$(python3 scripts/version.py)"
+          node "$cli" signer generate --write-keys "$work/key" --password "$password" --ci >/dev/null
+          node "$cli" signer sign --private-key-path "$work/key" --password "$password" \
+            --app-version "$version" "$work/update.app.tar.gz" >/dev/null
+          export VST_UPDATE_ARCHIVE="$work/update.app.tar.gz" VST_UPDATE_PUBKEY="$work/key.pub"
+          export VST_UPDATE_VERSION="$version" VST_UPDATE_INSTALL_DIR="$work/installed"
+          (cd app/src-tauri && cargo test --locked --lib the_updater_replaces_an_installed_app -- --ignored) | tee "$work/test.log"
+          grep -q "test result: ok. 1 passed" "$work/test.log"
+          uv run --no-project --python 3.11 python scripts/mac/check_bundle.py \
+            --app "$work/installed/Yimu.app"
       - name: Test videos with speech, made by a Homebrew FFmpeg that is removed again
         run: |
           brew install ffmpeg
@@ -125,6 +143,7 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.8.3"
+          checksum: 9ebfe9f3b51187932ef97270b689da48261acacadd6ea7018d2cc62719c86ffe
           enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

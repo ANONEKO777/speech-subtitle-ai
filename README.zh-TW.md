@@ -77,7 +77,7 @@
 
 啟動時，如果目前設定檔需要的模型或執行檔還沒安裝齊全，設定精靈會偵測你的顯示卡、顯存、驅動程式、記憶體與可用磁碟，從三種設定檔（24 GB 顯示卡、8 GB 顯示卡、只用 CPU）裡推薦一個，列出每個要下載的項目與它的大小和授權，顯示下載進度並可以取消，最後做一次自我檢測。如果 GPU 檢測失敗，會退回 CPU 並說明原因。
 
-齒輪按鈕會開啟設定頁。你可以在那裡驗證、修復、重新下載或刪除每個模型與執行環境、檢查更新、搬移模型資料夾、隨時切換設定檔、選擇語言模型（內建、Ollama，或在你同意文字會離開電腦之後使用雲端模型），也能查看每個元件的授權。在 Windows 上，程式啟動時也會檢查有沒有新版，每天最多一次，有新版會在上方顯示提示。你按下按鈕之前不會安裝任何東西，這項檢查也可以在同一頁關閉。
+齒輪按鈕會開啟設定頁。你可以在那裡驗證、修復、重新下載或刪除每個模型與執行環境、檢查更新、搬移模型資料夾、隨時切換設定檔、選擇語言模型（內建、Ollama，或在你同意文字會離開電腦之後使用雲端模型），也能查看每個元件的授權。程式啟動時也會檢查有沒有新版，每天最多一次，有新版會在上方顯示提示。你按下按鈕之前不會安裝任何東西，這項檢查也可以在同一頁關閉。
 
 | 第一次使用精靈 | 下載中，附進度 |
 | --- | --- |
@@ -140,6 +140,10 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 - 預設設定檔要求至少 16 GB 顯存。後端另有 8 GB 設定檔（顯存 7 GB 以上）與純 CPU 設定檔，這兩個還沒有在對應的硬體上實際跑過。
 - 執行環境與模型的磁碟空間：預設設定檔約 12 GB（會多下載一個備援語音引擎），8 GB 設定檔約 8 GB。另外要預留專案資料夾的空間。
 - `PATH` 裡要有 ffmpeg，或把它的資料夾設在 `VST_FFMPEG_DIR`。
+
+### Mac
+
+另外有 Mac 版，需要 Apple 晶片（M1 以後）與 macOS 14 以上。發行版本會附上 `.dmg`。App 內附 FFmpeg 與 `whisper-cli`，不需要另外安裝其他程式。App 只做了 ad hoc 簽章，沒有經過 Apple 公證，所以第一次開啟會被 macOS 擋下：打開「**系統設定**」的「**隱私權與安全性**」，按「**強制打開**」。這個版本在 GitHub 的 macOS 機器上建置與試跑，還沒有在任何人自己的 Mac 上執行過。支援範圍見 [docs/MACOS.md](docs/MACOS.md)。
 
 ## 從原始碼安裝與執行
 
@@ -207,12 +211,12 @@ uv run python -m backend.cli talk.mp4 --source-lang ja+en
 - **傳給你自己指定的伺服器。** 從命令列或本機 API 把 `--llm`（API 裡是 `llm`）設成伺服器位址時，文字會直接傳過去，不會先詢問。從命令列執行時，如果環境變數 `VST_LLM_API_KEY` 裡有 API 金鑰（用 `--llm-key-env` 指定其他變數時則讀那一個），金鑰也會傳到這個位址，同樣不會先詢問；位址是另一台機器的 `http://` 時，命令列會顯示錯誤並停止，不會用未加密的連線送出金鑰。透過本機 API 指定位址的工作不會送出金鑰。
 - **按下「測試連線」時。** 程式向 Ollama 或雲端位址要它的模型清單。不會送出任何影片文字；雲端服務的測試會送出你的 API 金鑰。
 - **下載模型與執行環境時**（設定精靈或設定頁）。檔案來自 `huggingface.co` 與 `github.com`，它們可能轉到自己的下載伺服器。這些伺服器會看到你的 IP 位址、時間、你要的檔案，以及 User-Agent `video-subtitle-translator/0`。如果 `storage.json` 裡設了 `mirrors`（也能透過本機 API 設定），這些下載會改向那裡指定的主機要檔案；鏡像站可以是 `http://` 位址，此時請求不加密。
-- **程式檢查新版時。** 在 Windows 上，程式啟動時會檢查更新（每天最多一次）；你可以在設定頁「檢查更新」一節關閉「啟動時檢查更新」。檢查時會向 GitHub 要本專案最新版本的 `latest.json` 檔案；GitHub 會轉到它自己的下載伺服器，所以程式會再對那裡送一個請求。這兩個請求都不會送出影片、檔名、設定或程式版本。GitHub 會看到你的 IP 位址、時間，以及更新元件的名稱與版本（`tauri-plugin-updater`，放在 User-Agent 裡）。有新版時只會通知你，你按下安裝時才會從 GitHub 下載安裝檔。按那一節的「檢查更新」按鈕送出的也是同樣的請求。模型頁的「檢查更新」按鈕是和程式內附的清單比對，不會連線；只有當你在 `settings.json` 裡寫了 `registry_url` 時，它才會去抓那個網址。
+- **程式檢查新版時。** 程式啟動時會檢查更新（每天最多一次）；你可以在設定頁「檢查更新」一節關閉「啟動時檢查更新」。檢查時會向 GitHub 要本專案最新版本的 `latest.json` 檔案；GitHub 會轉到它自己的下載伺服器，所以程式會再對那裡送一個請求。這兩個請求都不會送出影片、檔名、設定或程式版本。GitHub 會看到你的 IP 位址、時間，以及更新元件的名稱與版本（`tauri-plugin-updater`，放在 User-Agent 裡）。有新版時只會通知你，你按下安裝時才會從 GitHub 下載新版的檔案。按那一節的「檢查更新」按鈕送出的也是同樣的請求。模型頁的「檢查更新」按鈕是和程式內附的清單比對，不會連線；只有當你在 `settings.json` 裡寫了 `registry_url` 時，它才會去抓那個網址。
 - **執行 Windows 安裝程式時**，如果電腦缺少 Microsoft 的 WebView2 執行階段，安裝程式會向 Microsoft 下載。
 
-**ONNX Runtime 的遙測。** 語音偵測使用 Microsoft 的 ONNX Runtime，它的官方版本預設開啟遙測。程式載入它時，會關掉 ONNX Runtime 允許應用程式關掉的部分。在 Windows 上，仍有幾個啟動事件會在能夠關閉之前寫入 Windows 事件追蹤。我們量測 1.31.1 版時，這些事件包含處理器名稱與邏輯處理器數、記憶體容量、顯示卡名稱與驅動程式版本，ONNX Runtime 的版本與處理器後端，以及幾個技術旗標，不含影片的任何內容。Windows 可能會收集這些事件，並依你的 Windows 診斷資料設定傳給 Microsoft。如果語音偵測進行中，有 Windows 追蹤工作階段重新啟用 ONNX Runtime 的事件提供者，或向它要求目前狀態，寫出的內容可能不只啟動事件：我們測試時多了語音偵測模型各次推論的紀錄、推論次數與總時間；要求目前狀態時，還有模型檔名（`silero_vad.onnx`）和模型的技術資訊。
+**ONNX Runtime 的遙測。** 語音偵測使用 Microsoft 的 ONNX Runtime，它的官方版本預設開啟遙測。程式載入它時，會關掉 ONNX Runtime 允許應用程式關掉的部分。在 Windows 上，仍有幾個啟動事件會在能夠關閉之前寫入 Windows 事件追蹤。我們量測 1.31.1 版時，這些事件包含處理器名稱與邏輯處理器數、記憶體容量、顯示卡名稱與驅動程式版本，ONNX Runtime 的版本與處理器後端，以及幾個技術旗標，不含影片的任何內容。Windows 可能會收集這些事件，並依你的 Windows 診斷資料設定傳給 Microsoft。如果語音偵測進行中，有 Windows 追蹤工作階段重新啟用 ONNX Runtime 的事件提供者，或向它要求目前狀態，寫出的內容可能不只啟動事件：我們測試時多了語音偵測模型各次推論的紀錄、推論次數與總時間；要求目前狀態時，還有模型檔名（`silero_vad.onnx`）和模型的技術資訊。在 Mac 上，ONNX Runtime 套件裡有 Microsoft 遙測伺服器的位址，因此我們推斷它能傳送遙測。程式在載入套件之前會設定 `ORT_DISABLE_TELEMETRY=1`；依 ONNX Runtime 的隱私權說明，這樣會關掉這種傳送。我們沒有在 Mac 上量測實際傳出了什麼。
 
-**WebView2。** 視窗本身由 Microsoft 的 WebView2 執行階段繪製，程式開著的時候它會自行連到 Microsoft。我們讓視窗閒置做測試時，它向 `config.edge.skype.com` 抓取設定、向 `edge.microsoft.com` 查詢元件更新，並從 `msedge.b.tlu.dl.delivery.mp.microsoft.com` 下載一個檔案。本程式無法控制這些連線，我們也沒有檢查它們傳送的內容。WebView2 的診斷資料依你的 Windows 設定而定，詳見 [Microsoft 的說明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy)。
+**視窗元件。** 在 Mac 上，視窗由系統內建的 WebKit 繪製，我們沒有檢查它會連到哪裡。在 Windows 上，視窗由 Microsoft 的 WebView2 執行階段繪製，程式開著的時候它會自行連到 Microsoft。我們讓視窗閒置做測試時，它向 `config.edge.skype.com` 抓取設定、向 `edge.microsoft.com` 查詢元件更新，並從 `msedge.b.tlu.dl.delivery.mp.microsoft.com` 下載一個檔案。本程式無法控制這些連線，我們也沒有檢查它們傳送的內容。WebView2 的診斷資料依你的 Windows 設定而定，詳見 [Microsoft 的說明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy)。
 
 ## 支援的目標語言
 

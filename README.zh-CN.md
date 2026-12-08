@@ -77,7 +77,7 @@
 
 启动时，如果当前配置方案需要的模型或运行环境还没安装齐全，设置向导会检测你的显卡、显存、驱动、内存和可用磁盘，从三种配置方案（24 GB 显卡、8 GB 显卡、只用 CPU）里推荐一个，列出每个要下载的组件及其大小和许可证，显示下载进度并可以取消，最后做一次自检。如果 GPU 自检失败，会退回 CPU 并说明原因。
 
-齿轮按钮会打开设置页。你可以在那里校验、修复、重新下载或删除每个模型和运行环境、检查更新、移动模型文件夹、随时切换配置方案、选择语言模型（内置、Ollama，或在你同意文本会离开电脑之后使用云端模型），也能查看每个组件的许可证。在 Windows 上，程序启动时也会检查是否有新版本，每天最多一次，有新版本会在上方显示提示。你点击按钮之前不会安装任何东西，这项检查也可以在同一页关闭。
+齿轮按钮会打开设置页。你可以在那里校验、修复、重新下载或删除每个模型和运行环境、检查更新、移动模型文件夹、随时切换配置方案、选择语言模型（内置、Ollama，或在你同意文本会离开电脑之后使用云端模型），也能查看每个组件的许可证。程序启动时也会检查是否有新版本，每天最多一次，有新版本会在上方显示提示。你点击按钮之前不会安装任何东西，这项检查也可以在同一页关闭。
 
 | 首次使用向导 | 下载中，附进度 |
 | --- | --- |
@@ -140,6 +140,10 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 - 默认配置方案要求至少 16 GB 显存。后端另有 8 GB 配置方案（显存 7 GB 以上）和纯 CPU 配置方案，这两个还没有在对应的硬件上实际跑过。
 - 运行环境和模型的磁盘空间：默认配置方案约 12 GB（会多下载一个备用语音引擎），8 GB 配置方案约 8 GB。另外要给项目文件夹留出空间。
 - `PATH` 里要有 ffmpeg，或者把它所在的文件夹设置到 `VST_FFMPEG_DIR`。
+
+### Mac
+
+另有 Mac 版，需要 Apple 芯片（M1 及以后）和 macOS 14 或更高版本。发布版本会附带 `.dmg`。软件内置 FFmpeg 和 `whisper-cli`，不需要另外安装其他程序。软件只做了 ad hoc 签名，没有经过 Apple 公证，所以第一次打开会被 macOS 拦下：打开“**系统设置**”中的“**隐私与安全性**”，点击“**仍要打开**”。这个版本在 GitHub 的 macOS 机器上构建和试运行，还没有在任何人自己的 Mac 上运行过。支持范围见 [docs/MACOS.md](docs/MACOS.md)。
 
 ## 从源码安装与运行
 
@@ -207,12 +211,12 @@ uv run python -m backend.cli talk.mp4 --source-lang ja+en
 - **发给你自己指定的服务器。** 从命令行或本机 API 把 `--llm`（API 里是 `llm`）设成服务器地址时，文本会直接发过去，不会先询问。从命令行运行时，如果环境变量 `VST_LLM_API_KEY` 里有 API 密钥（用 `--llm-key-env` 指定其他变量时则读取那一个），密钥也会发到这个地址，同样不会先询问；地址是另一台机器的 `http://` 时，命令行会报错并停止，不会通过未加密的连接发送密钥。通过本机 API 指定地址的任务不会发送密钥。
 - **点击“测试连接”时。** 程序向 Ollama 或云端地址请求它的模型列表。不会发送任何视频文本；云端服务的测试会发送你的 API 密钥。
 - **下载模型和运行环境时**（设置向导或设置页）。文件来自 `huggingface.co` 和 `github.com`，它们可能重定向到自己的下载服务器。这些服务器会看到你的 IP 地址、时间、你请求的文件，以及 User-Agent `video-subtitle-translator/0`。如果 `storage.json` 里设置了 `mirrors`（也可以通过本机 API 设置），这些下载会改向那里指定的主机请求文件；镜像可以是 `http://` 地址，此时请求不加密。
-- **程序检查新版本时。** 在 Windows 上，程序启动时会检查更新（每天最多一次）；你可以在设置页“检查更新”一节关闭“启动时检查更新”。检查时会向 GitHub 请求本项目最新版本的 `latest.json` 文件；GitHub 会重定向到它自己的下载服务器，所以程序会再向那里发送一个请求。这两个请求都不会发送视频、文件名、设置或程序版本。GitHub 会看到你的 IP 地址、时间，以及更新组件的名称和版本（`tauri-plugin-updater`，放在 User-Agent 里）。有新版本时只会通知你，你点击安装时才会从 GitHub 下载安装包。点击那一节的“检查更新”按钮发送的也是同样的请求。模型页的“检查更新”按钮是和程序自带的清单比对，不会联网；只有当你在 `settings.json` 里写了 `registry_url` 时，它才会去请求那个网址。
+- **程序检查新版本时。** 程序启动时会检查更新（每天最多一次）；你可以在设置页“检查更新”一节关闭“启动时检查更新”。检查时会向 GitHub 请求本项目最新版本的 `latest.json` 文件；GitHub 会重定向到它自己的下载服务器，所以程序会再向那里发送一个请求。这两个请求都不会发送视频、文件名、设置或程序版本。GitHub 会看到你的 IP 地址、时间，以及更新组件的名称和版本（`tauri-plugin-updater`，放在 User-Agent 里）。有新版本时只会通知你，你点击安装时才会从 GitHub 下载新版本的文件。点击那一节的“检查更新”按钮发送的也是同样的请求。模型页的“检查更新”按钮是和程序自带的清单比对，不会联网；只有当你在 `settings.json` 里写了 `registry_url` 时，它才会去请求那个网址。
 - **运行 Windows 安装程序时**，如果电脑缺少 Microsoft 的 WebView2 运行时，安装程序会向 Microsoft 下载。
 
-**ONNX Runtime 的遥测。** 语音检测使用 Microsoft 的 ONNX Runtime，它的官方版本默认开启遥测。程序加载它时，会关掉 ONNX Runtime 允许应用程序关掉的部分。在 Windows 上，仍有几个启动事件会在能够关闭之前写入 Windows 事件跟踪。我们测量 1.31.1 版时，这些事件包含处理器名称和逻辑处理器数、内存容量、显卡名称和驱动版本，ONNX Runtime 的版本和处理器后端，以及几个技术标志，不含视频的任何内容。Windows 可能会收集这些事件，并根据你的 Windows 诊断数据设置发送给 Microsoft。如果语音检测进行中，有 Windows 跟踪会话重新启用 ONNX Runtime 的事件提供程序，或向它请求当前状态，写出的内容可能不只启动事件：我们测试时多出了语音检测模型各次推理的记录、推理次数和总时间；请求当前状态时，还有模型文件名（`silero_vad.onnx`）和模型的技术信息。
+**ONNX Runtime 的遥测。** 语音检测使用 Microsoft 的 ONNX Runtime，它的官方版本默认开启遥测。程序加载它时，会关掉 ONNX Runtime 允许应用程序关掉的部分。在 Windows 上，仍有几个启动事件会在能够关闭之前写入 Windows 事件跟踪。我们测量 1.31.1 版时，这些事件包含处理器名称和逻辑处理器数、内存容量、显卡名称和驱动版本，ONNX Runtime 的版本和处理器后端，以及几个技术标志，不含视频的任何内容。Windows 可能会收集这些事件，并根据你的 Windows 诊断数据设置发送给 Microsoft。如果语音检测进行中，有 Windows 跟踪会话重新启用 ONNX Runtime 的事件提供程序，或向它请求当前状态，写出的内容可能不只启动事件：我们测试时多出了语音检测模型各次推理的记录、推理次数和总时间；请求当前状态时，还有模型文件名（`silero_vad.onnx`）和模型的技术信息。在 Mac 上，ONNX Runtime 软件包里有 Microsoft 遥测服务器的地址，因此我们推断它能发送遥测。程序在加载这个软件包之前会设置 `ORT_DISABLE_TELEMETRY=1`；按照 ONNX Runtime 的隐私说明，这样会关闭这种发送。我们没有在 Mac 上测量实际发出了什么。
 
-**WebView2。** 窗口本身由 Microsoft 的 WebView2 运行时绘制，程序打开时它会自行连接 Microsoft。我们让窗口闲置做测试时，它向 `config.edge.skype.com` 获取配置、向 `edge.microsoft.com` 查询组件更新，并从 `msedge.b.tlu.dl.delivery.mp.microsoft.com` 下载一个文件。本程序无法控制这些连接，我们也没有检查它们传送的内容。WebView2 的诊断数据取决于你的 Windows 设置，详见 [Microsoft 的说明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy)。
+**窗口组件。** 在 Mac 上，窗口由系统自带的 WebKit 绘制，我们没有检查它会连接哪里。在 Windows 上，窗口由 Microsoft 的 WebView2 运行时绘制，程序打开时它会自行连接 Microsoft。我们让窗口闲置做测试时，它向 `config.edge.skype.com` 获取配置、向 `edge.microsoft.com` 查询组件更新，并从 `msedge.b.tlu.dl.delivery.mp.microsoft.com` 下载一个文件。本程序无法控制这些连接，我们也没有检查它们传送的内容。WebView2 的诊断数据取决于你的 Windows 设置，详见 [Microsoft 的说明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy)。
 
 ## 支持的目标语言
 
