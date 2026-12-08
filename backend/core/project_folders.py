@@ -456,6 +456,11 @@ def _set_apart(folder: Path) -> None:
     rename_with_retry(folder, apart)
 
 
+def unfinished(live: Path, exc: Exception) -> FilesInUse:
+    """Why something of a deleted project waits for the next start."""
+    return noticed(FilesInUse, notices.DELETE_UNFINISHED(folder=str(live), error=str(exc)))
+
+
 def finish_deletion(live: Path) -> None:
     """Remove the app's own files of a project that `mark_deleted` deleted, and then the marker.
     No link is followed. Raises `FilesInUse` when a file stays that should go, with the marker
@@ -470,13 +475,12 @@ def finish_deletion(live: Path) -> None:
                     _set_apart(folder)
             _remove_file(folders.deletion)
         except OSError as exc:
-            said = notices.DELETE_UNFINISHED(folder=str(live), error=str(exc))
-            raise noticed(FilesInUse, said) from exc
+            raise unfinished(live, exc) from exc
 
 
-def recover(root: Path) -> list[FilesInUse]:
+def recover(root: Path, leave: frozenset[str] = frozenset()) -> list[FilesInUse]:
     """`settle` every project under `root` that has a folder beside it or a deletion to finish,
-    and return what could not be finished."""
+    except those in `leave`, and return what could not be finished."""
     if not root.is_dir():
         return []
     found = (
@@ -485,7 +489,7 @@ def recover(root: Path) -> list[FilesInUse]:
         if path.is_dir() or _MARKER.fullmatch(path.name)
     )
     failed: list[FilesInUse] = []
-    for pid in sorted({match.group(1) for match in found if match}):
+    for pid in sorted({match.group(1) for match in found if match} - leave):
         try:
             settle(root / pid)
         except FilesInUse as exc:

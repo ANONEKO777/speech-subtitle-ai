@@ -101,8 +101,13 @@ class ProblemLog:
             self._save()
 
     def _save(self) -> None:
+        """Write the list as far as the system allows. A full disk must neither stop a start nor
+        fail the work that a problem is only about."""
         payload = {"problems": [to_json(problem) for problem in self._problems]}
-        write_text_file(self._path, json.dumps(payload, indent=2))
+        try:
+            write_text_file(self._path, json.dumps(payload, indent=2))
+        except OSError:
+            log.warning("%s was not written", self._path, exc_info=True)
 
     def dismiss(self) -> None:
         with self._lock:

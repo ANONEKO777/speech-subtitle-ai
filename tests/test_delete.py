@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -16,9 +18,10 @@ import pytest
 from rerun_support import Engines, Studio, codes, studio
 from test_api import GUARD, Client, open_client
 
-from backend.core import project_folders
+from backend.core import damaged, notices, project_folders
 from backend.core.deletion import Library
 from backend.core.jobs import Job, JobBook
+from backend.core.queue_store import QueueStore
 from backend.core.render import BurnBook, BurnJob
 from backend.main import AppConfig, create_app
 
@@ -552,6 +555,49 @@ def test_a_held_file_leaves_the_video_gone_and_is_removed_later(
 
 def studio_service(tmp_path: Path) -> Client:
     return open_client(create_app(AppConfig(tmp_path / "data", GUARD, Engines().resolve)))
+
+
+def _disk_full(*_: object) -> None:
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def _database_full(*_: object) -> list[str]:
+    raise sqlite3.OperationalError("database or disk is full")
+
+
+@pytest.mark.parametrize(
+    ("owner", "name", "fails"),
+    [(damaged, "write_text_file", _disk_full), (QueueStore, "drop_project", _database_full)],
+    ids=["problem-log", "queue"],
+)
+def test_a_full_disk_after_the_video_is_gone_fails_neither_the_delete_nor_a_start(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    owner: object,
+    name: str,
+    fails: Callable[..., object],
+) -> None:
+    with studio(tmp_path) as made:
+        worked_on(made)
+        state = made.client.app.state
+        state.problems.add(
+            notices.PROJECT_SET_ASIDE(file=str(made.live / "project.json"), moved="x")
+        )
+        token = ask(made.client, made.pid)["token"]
+        monkeypatch.setattr(owner, name, fails)
+
+        response = delete(made.client, made.pid, token)
+
+        assert response.status_code == 200, response.text
+        assert listed(made.client) == NOTHING
+
+    with studio_service(tmp_path) as client:
+        assert listed(client) == NOTHING
+
+    monkeypatch.undo()
+    with studio_service(tmp_path) as client:
+        assert client.get("/api/queue").json()["items"] == []
+    assert list((tmp_path / "data" / "projects").iterdir()) == []
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to remove an open file")

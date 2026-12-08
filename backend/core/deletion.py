@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import os
+import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -233,11 +234,15 @@ class Library:
             if found.token != token:
                 raise noticed(Refused, notices.DELETE_CHANGED())
             project_folders.mark_deleted(folder, found.video_path)
-            self.queue.forget_project(pid)
-            self.problems.forget(folder)
+            # The video is gone from here on, so a failure below is never "nothing was done".
             try:
+                self.queue.forget_project(pid)
+                self.problems.forget(folder)
                 project_folders.finish_deletion(folder)
             except FilesInUse as exc:
                 log.warning("%s", exc)
                 return exc
+            except (OSError, sqlite3.Error) as exc:
+                log.warning("the deletion of %s waits for the next start", folder, exc_info=True)
+                return project_folders.unfinished(folder, exc)
         return None

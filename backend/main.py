@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import logging
 import os
 import socket
 import sqlite3
@@ -68,6 +69,8 @@ from backend.manager.profiles import QWEN3_8B
 from backend.manager.secrets import SecretError, default_secret_store, read_llm_key
 from backend.manager.settings import LlmSource, load_settings
 from backend.manager.storage import StorageError, default_user_data, set_aside_unreadable_config
+
+log = logging.getLogger(__name__)
 
 GRACEFUL_SHUTDOWN_S = 5
 
@@ -153,10 +156,15 @@ def create_app(config: AppConfig) -> FastAPI:
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)
     queue_store = open_queue(config.user_data / "queue.db", problems)
     # Before `recover`, which finishes these deletions and then no longer says which they were.
+    rows_stay: set[str] = set()
     for pid in project_folders.being_deleted(projects_store.root):
-        queue_store.drop_project(pid)
         problems.forget(projects_store.root / pid)
-    for stuck in project_folders.recover(projects_store.root):
+        try:
+            queue_store.drop_project(pid)
+        except sqlite3.Error:
+            log.warning("the batch rows of the deleted %s stay", pid, exc_info=True)
+            rows_stay.add(pid)
+    for stuck in project_folders.recover(projects_store.root, frozenset(rows_stay)):
         problems.add(*notices_of(stuck))
     set_aside_unreadable_config(config.user_data, problems)
     burns = BurnBook(config.user_data / "unfinished-burns")
