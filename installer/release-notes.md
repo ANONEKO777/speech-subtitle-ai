@@ -44,7 +44,7 @@ Source code: https://github.com/ANONEKO777/speech-subtitle-ai (AGPL-3.0-or-later
 ## 在 Mac 上安裝（繁體中文，Apple 晶片，macOS 14 以上）
 
 1. 下載下方的 `${DMG}`，打開後把 **Yimu** 拖到「**應用程式**」。
-2. 打開 App。macOS 會說無法驗證：按「**完成**」，到「**系統設定**」的「**隱私權與安全性**」，按「**仍要打開**」。
+2. 打開 App。macOS 會說無法驗證：按「**完成**」，到「**系統設定**」的「**隱私權與安全性**」，按「**強制打開**」。
 
 Mac 版只做了 ad hoc 簽章，沒有經過 Apple 公證，是在 GitHub 的 macOS 機器上建置與試跑的。要核對下載的檔案，在「終端機」執行 `shasum -a 256 <檔名>`，和 `SHA256SUMS.txt` 比對。`${SOURCES}` 是 App 內 FFmpeg、它的函式庫與 whisper.cpp 的確切原始碼。
 

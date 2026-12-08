@@ -143,7 +143,7 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 
 ### Mac
 
-另外有 Mac 版，需要 Apple 晶片（M1 以後）與 macOS 14 以上。發行版本會附上 `.dmg`。App 內附 FFmpeg 與 `whisper-cli`，不需要另外安裝其他程式。App 只做了 ad hoc 簽章，沒有經過 Apple 公證，所以第一次開啟會被 macOS 擋下：打開「**系統設定**」的「**隱私權與安全性**」，按「**仍要打開**」。這個版本在 GitHub 的 macOS 機器上建置與試跑，還沒有在任何人自己的 Mac 上執行過。支援範圍見 [docs/MACOS.md](docs/MACOS.md)。
+另外有 Mac 版，需要 Apple 晶片（M1 以後）與 macOS 14 以上。發行版本會附上 `.dmg`。App 內附 FFmpeg 與 `whisper-cli`，不需要另外安裝其他程式。App 只做了 ad hoc 簽章，沒有經過 Apple 公證，所以第一次開啟會被 macOS 擋下：打開「**系統設定**」的「**隱私權與安全性**」，按「**強制打開**」。這個版本在 GitHub 的 macOS 機器上建置與試跑，還沒有在任何人自己的 Mac 上執行過。支援範圍見 [docs/MACOS.md](docs/MACOS.md)。
 
 ## 從原始碼安裝與執行
 
