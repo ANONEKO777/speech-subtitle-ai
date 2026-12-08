@@ -816,9 +816,9 @@ RUN_SOURCE_SUBS_MISSING = _template(
 )
 RERUN_FILES_IN_USE = _template(
     "rerun.filesInUse",
-    "The subtitles were not replaced, because a file in {folder} is open in another program or "
-    "cannot be moved. The current subtitles are as they were. Close that program, then try again. "
-    "({error})",
+    "A file in {folder} could not be moved or replaced, so the change was not made and the current "
+    "subtitles are as they were. Another program may have the file open, or the file may be "
+    "read-only. Close that program or turn off read-only, then try again. ({error})",
     folder="text",
     error="text",
 )

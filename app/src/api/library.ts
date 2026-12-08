@@ -10,6 +10,10 @@ export interface LibraryItem {
   readonly exists: boolean;
   readonly langs: readonly string[];
   readonly sourceLang: string;
+  /** An earlier speech recognition made the subtitles, and the person has not dismissed saying so. */
+  readonly olderRecognition: boolean;
+  /** The job that is running recognition again on it, or null. */
+  readonly rerunJob: string | null;
   readonly durationS: number;
   readonly positionS: number;
   readonly openedAtMs: number;
@@ -63,6 +67,8 @@ export async function fetchLibrary(b: Backend): Promise<Projects> {
           exists: o["exists"] === true,
           langs,
           sourceLang: parseSourceCode(o["source_lang"]),
+          olderRecognition: o["older_recognition"] === true,
+          rerunJob: typeof o["rerun_job"] === "string" ? o["rerun_job"] : null,
           durationS: num(o["duration_s"]),
           positionS: num(o["position_s"]),
           openedAtMs: num(o["opened_at_ms"]),
@@ -108,6 +114,8 @@ export interface PlaybackChange {
   readonly durationS?: number;
   readonly offsetMs?: number;
   readonly opened?: boolean;
+  /** Stop saying that an earlier speech recognition made the subtitles, until there is a newer one. */
+  readonly dismissRecognition?: boolean;
 }
 
 export async function putPlayback(b: Backend, projectId: string, c: PlaybackChange, keepalive = false): Promise<Playback> {
@@ -116,6 +124,7 @@ export async function putPlayback(b: Backend, projectId: string, c: PlaybackChan
     duration_s: c.durationS,
     offset_ms: c.offsetMs,
     opened: c.opened ?? false,
+    dismiss_recognition: c.dismissRecognition,
   });
   const res = await fetch(`${base(b)}/api/projects/${projectId}/playback`, {
     method: "PUT",

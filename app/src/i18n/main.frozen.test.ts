@@ -156,6 +156,12 @@ const ADDED_BY_PL1: Readonly<Record<string, string>> = Object.fromEntries(
   ].map((key) => [key, "PL1: new, the batch report's missing summaries and the Mac's update wording"]),
 );
 
+const ADDED_BY_RR4: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("rerun."))
+    .map((key) => [key, "RR4: the window of running speech recognition again"]),
+);
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...ADDED_BY_FU1,
@@ -170,6 +176,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_Z2,
     ...ADDED_BY_RR1,
     ...ADDED_BY_RR3,
+    ...ADDED_BY_RR4,
     ...ADDED,
     ...ADDED_BY_F2,
     ...ADDED_BY_R3B,
@@ -207,6 +214,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_Z2,
     ...ADDED_BY_RR1,
     ...ADDED_BY_RR3,
+    ...ADDED_BY_RR4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
