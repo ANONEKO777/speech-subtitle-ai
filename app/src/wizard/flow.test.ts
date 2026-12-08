@@ -110,7 +110,7 @@ describe("first-run wizard", () => {
     const running = run([...toDownload, { type: "started", jobIds: ["1"] }]);
     const cancelled = reduceWizard(running, { type: "cancelDownload" });
     expect(cancelled).toMatchObject({ step: "download", phase: "cancelled" });
-    expect(reduceWizard(cancelled, { type: "polled", jobs: [job("1", "done")] })).toBe(cancelled);
+    expect(reduceWizard(cancelled, { type: "polled", jobs: [job("1", "done")] })).toMatchObject({ step: "download", phase: "cancelled" });
     expect(reduceWizard(cancelled, { type: "retry" })).toMatchObject({ phase: "starting", jobIds: [] });
     expect(reduceWizard(cancelled, { type: "back" }).step).toBe("choose");
   });

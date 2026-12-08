@@ -61,7 +61,7 @@ export const hardware = {
   "hw.cloudAdvice": "建議改用雲端 LLM：翻譯快、品質好，差別是影片的逐字稿與字幕內容會傳送到雲端服務，離開這台電腦。內建與 Ollama 全程在本機，不會外傳。",
   "hw.cpuNotice.apple": "這個設定檔只用處理器，不用 GPU（Metal），本機內建的 LLM 會慢很多。{advice}",
   "hw.cpuNotice.cpu": "CPU 設定檔沒有 GPU 加速，本機內建的 LLM 會慢很多。{advice}",
-  "hw.cpuMeasured": "只量過一次：在 8 核心的桌上型處理器（AMD Ryzen 7 9700X）上，用只用 CPU 的設定檔處理 45 秒的英文影片，語音辨識約 80 秒，開始後 2 分 20 秒翻譯仍未完成。你的電腦和影片可能不同。",
+  "hw.cpuMeasured": "只量過一次：在 8 核心的桌上型處理器（AMD Ryzen 7 9700X）上，使用「只用 CPU」設定檔處理 45 秒的英文影片，語音辨識約 80 秒，開始後 2 分 20 秒翻譯仍未完成。你的電腦和影片可能不同。",
   "localBuild.text": "在這台 Mac 上自行建置（{script}，步驟見 docs/MACOS.md）",
   "localBuild.elsewhere": "不是 App 建置的，是在 PATH 或 Homebrew 的資料夾找到的。App 不會刪它，要移除請自己處理。",
   "localBuild.noUpdate": "自行建置的程式沒有更新檢查，要換新版請重新執行 {script}",
