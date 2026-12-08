@@ -519,6 +519,9 @@ describe("while recognition runs again", () => {
     expect(there("cue-list")).toBe(false);
     click("error-close");
     await find("lib-play-p1");
+    await act(async () => undefined);
+    /* the list still names the job, and a stream that keeps failing must not be opened again by itself */
+    expect(there("lib-rerunning-p1")).toBe(false);
     click("lib-play-p1");
     await find("rerun-progress");
   });
@@ -619,16 +622,48 @@ describe("a question left open while the project changes", () => {
     await waitFor(() => expect(there("rerun-has-backup")).toBe(true));
   });
 
-  it("warns about it too when the dialog first opened while the video was still being processed", async () => {
+  it("offers no confirm while a job it does not know of holds the video, and warns once that job has ended", async () => {
     await player();
+    await asked();
     fake.job = { id: "j9", kind: "rerecognize" };
-    click("rerecognize");
+    choose("zh");
     expect((await find("rerun-refusal")).textContent).toBe(tZhTW("errors.jobRunning"));
     expect(get("rerun-dialog-confirm").disabled).toBe(true);
     fake = { ...fake, job: null, previous: BACKUP };
-    choose("zh");
-    await find("rerun-dropped");
+    choose("ja");
+    await waitFor(() => expect(there("rerun-has-backup")).toBe(true));
+  });
+
+  it("warns about a backup that appears between the read of the plan and the read of the project", async () => {
+    await player();
+    const release = hold(asksFor("GET", "/api/projects/p1/rerecognize"));
+    click("rerecognize");
+    await act(async () => undefined);
+    fake.previous = BACKUP;
+    await release();
+    await find("rerun-facts");
     expect(there("rerun-has-backup")).toBe(true);
+  });
+
+  it("offers no confirm when a job takes the video between the two reads", async () => {
+    await player();
+    const release = hold(asksFor("GET", "/api/projects/p1/rerecognize"));
+    click("rerecognize");
+    await act(async () => undefined);
+    fake.job = { id: "j9", kind: "rerecognize" };
+    await release();
+    expect((await find("rerun-refusal")).textContent).toBe(tZhTW("errors.jobRunning"));
+    expect(there("rerun-facts")).toBe(false);
+    expect(get("rerun-dialog-confirm").disabled).toBe(true);
+  });
+
+  it("offers no put back while a job holds the video", async () => {
+    fake.previous = BACKUP;
+    await player();
+    fake.job = { id: "j9", kind: "translate" };
+    click("put-back");
+    expect((await find("put-back-refusal")).textContent).toBe(tZhTW("errors.jobRunning"));
+    expect(get("put-back-dialog-confirm").disabled).toBe(true);
   });
 
   it("sends nothing when what it said no longer holds at the confirm, and asks again", async () => {

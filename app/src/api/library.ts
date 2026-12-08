@@ -12,6 +12,8 @@ export interface LibraryItem {
   readonly sourceLang: string;
   /** An earlier speech recognition made the subtitles, and the person has not dismissed saying so. */
   readonly olderRecognition: boolean;
+  /** The job that is running recognition again on it, or null. */
+  readonly rerunJob: string | null;
   readonly durationS: number;
   readonly positionS: number;
   readonly openedAtMs: number;
@@ -66,6 +68,7 @@ export async function fetchLibrary(b: Backend): Promise<Projects> {
           langs,
           sourceLang: parseSourceCode(o["source_lang"]),
           olderRecognition: o["older_recognition"] === true,
+          rerunJob: typeof o["rerun_job"] === "string" ? o["rerun_job"] : null,
           durationS: num(o["duration_s"]),
           positionS: num(o["position_s"]),
           openedAtMs: num(o["opened_at_ms"]),

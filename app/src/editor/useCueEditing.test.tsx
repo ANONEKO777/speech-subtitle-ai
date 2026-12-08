@@ -73,6 +73,6 @@ describe("a save that the files refuse", () => {
     const hook = renderHook(() => useCueEditing(backend, "p1", "zh-TW", before));
     act(() => hook.result.current.begin(1));
     await act(async () => void (await hook.result.current.commit(1, draft("手改", 1))));
-    expect(hook.result.current.refusal).toBe(tZhTW(`notice.${code}`, params));
+    expect(hook.result.current.refusal).toBe(tZhTW(`notice.${code}`, { folder: "C:/p", ...params }));
   });
 });

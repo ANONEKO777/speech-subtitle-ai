@@ -30,7 +30,6 @@ import { notifyWindows } from "./batch/notify";
 import { classifyPath } from "./batch/paths";
 import { useBatch } from "./batch/useBatch";
 import { type LibraryItem, NO_PLAYBACK, NO_PROJECTS, type Playback, type Projects, type UnfinishedItem, fetchLibrary, fetchPlayback, putPlayback } from "./api/library";
-import type { Backup } from "./api/rerun";
 import type { Loaded } from "./editor/useCueEditing";
 import type { Translate } from "./i18n";
 import { type Explained, explain } from "./i18n/explain";
@@ -58,6 +57,7 @@ import { RerunDialog } from "./rerun/RerunDialog";
 import { RerunFollower } from "./rerun/RerunFollower";
 import { type RecognitionState, SideRecognition } from "./rerun/SideRecognition";
 import { type Running, hasEnded, useRerun } from "./rerun/useRerun";
+import { whyFailed } from "./rerun/words";
 import { fetchSetup } from "./manage/api";
 import { SetupCard } from "./manage/SetupCard";
 import type { Setup, ProfileId } from "./manage/types";
@@ -118,9 +118,11 @@ type Screen =
     };
 
 /** The question on screen before subtitles are replaced. */
-type Asking =
-  | { readonly kind: "rerun"; readonly projectId: string; readonly videoPath: string }
-  | { readonly kind: "putBack"; readonly projectId: string; readonly videoPath: string; readonly backup: Backup; readonly source: ProjectSource; readonly shown: readonly LanguageInfo[] };
+interface Asking {
+  readonly kind: "rerun" | "putBack";
+  readonly projectId: string;
+  readonly videoPath: string;
+}
 
 const recognitionOf = (project: ProjectView): RecognitionState => ({
   older: project.olderRecognition && project.translatedLangs.length > 0,
@@ -287,7 +289,7 @@ export function App() {
     setFirstRun("done");
   }, []);
   const batch = useBatch(backend);
-  const { running, ended, follow, report, cancelling, forget } = useRerun();
+  const { running, ended, lost, follow, find, report, cancelling, forget } = useRerun();
   const [asking, setAsking] = useState<Asking | null>(null);
   /** Counts up when something the library shows has changed. */
   const [libraryTick, setLibraryTick] = useState(0);
@@ -377,25 +379,37 @@ export function App() {
         );
       } catch (e) {
         /* cues that may have been replaced must not stay where they can be saved */
-        setScreen((s) => (on(s) ? failedImport(e) : s));
+        setScreen((s) => (on(s) ? { kind: "idle", error: { processing: false, reason: whyFailed(e, t) } } : s));
       }
     },
-    [load],
+    [load, t],
+  );
+
+  /**
+   * Says why a request of the player failed. The answer can come late, over another video or over
+   * subtitles read since the request, so it changes only the notice of the player that is there.
+   */
+  const sayFailed = useCallback(
+    (projectId: string, key: "app.switchLanguageFailed" | "app.addTargetFailed" | "app.summaryFailed" | "rerun.dismissFailed", e: unknown) => {
+      const notice = t(key, { reason: word(whyFailed(e, t), locale) });
+      setScreen((s) => (s.kind === "playing" && s.projectId === projectId ? { ...s, notice } : s));
+    },
+    [t, locale],
   );
 
   const showLang = useCallback(
     async (code: string) => {
       if (!backend || screen.kind !== "playing") return;
+      const seen = cuesReplaced.current;
       try {
-        const seen = cuesReplaced.current;
         const loaded = await load(backend, screen.projectId, code);
         if (cuesReplaced.current !== seen) return;
         setScreen((s) => (s.kind === "playing" && s.projectId === screen.projectId ? { ...s, lang: code, loaded, notice: null } : s));
       } catch (e) {
-        setScreen({ ...screen, notice: t("app.switchLanguageFailed", { reason: word(said(e), locale) }) });
+        if (cuesReplaced.current === seen) sayFailed(screen.projectId, "app.switchLanguageFailed", e);
       }
     },
-    [backend, screen, load, t, locale],
+    [backend, screen, load, sayFailed],
   );
 
   const startImport = useCallback(
@@ -433,10 +447,10 @@ export function App() {
         const jobId = await startJob(backend, screen.projectId, screen.source, code, t);
         setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, source: screen.source, target: code, run: "target" });
       } catch (e) {
-        setScreen({ ...screen, notice: t("app.addTargetFailed", { reason: word(said(e), locale) }) });
+        sayFailed(screen.projectId, "app.addTargetFailed", e);
       }
     },
-    [backend, screen, t, locale],
+    [backend, screen, t, sayFailed],
   );
 
   const makeSummary = useCallback(async () => {
@@ -445,9 +459,9 @@ export function App() {
       const jobId = await startSummary(backend, screen.projectId, screen.lang, t);
       setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, source: screen.source, target: screen.lang, run: "summary" });
     } catch (e) {
-      setScreen({ ...screen, notice: t("app.summaryFailed", { reason: word(said(e), locale) }) });
+      sayFailed(screen.projectId, "app.summaryFailed", e);
     }
-  }, [backend, screen, t, locale]);
+  }, [backend, screen, t, sayFailed]);
 
   const chooseSource = useCallback((code: SourceLang) => {
     pickedByHand.current = true;
@@ -486,13 +500,14 @@ export function App() {
         setSourceLang((picked) => usableSource(picked, set.unavailable));
         setLanguageNames(new Map(set.languages.map((l) => [l.code, languageName(locale, l)])));
         setQueue((q) => pruned(q, new Set(found.items.map((i) => i.id))));
+        for (const item of found.items) if (item.rerunJob !== null) find(item.id, item.videoPath, item.rerunJob);
       },
       () => undefined,
     );
     return () => {
       alive = false;
     };
-  }, [backend, screenKind, playingId, queueStates, libraryTick, running?.jobId, t, locale]);
+  }, [backend, screenKind, playingId, queueStates, libraryTick, running?.jobId, find, t, locale]);
 
   useDrops(
     backend !== null,
@@ -509,21 +524,24 @@ export function App() {
   /** The end of a rerun: the player reads the project again, or a message says what happened. */
   const settle = useCallback(
     async (b: Backend, { jobId, projectId, videoPath, view }: Running) => {
-      const lost = view.kind === "failed" && view.disconnected === true;
+      const disconnected = view.kind === "failed" && view.disconnected === true;
       const message =
         view.kind === "done"
           ? t("rerun.done")
           : view.kind === "failed"
-            ? lost
+            ? disconnected
               ? t("errors.backendLost")
               : t("rerun.failed", { reason: explain(view.error, locale).message })
             : t("rerun.cancelled");
       /* a lost connection does not say that the job ended, so opening the video again follows it again */
-      if (lost) ended.delete(jobId);
+      if (disconnected) {
+        ended.delete(jobId);
+        lost.add(jobId);
+      }
       const now = screenRef.current;
       if (now.kind === "playing" && now.projectId === projectId) {
         /* nothing is known about the files then, so no cue stays where it can be saved */
-        if (lost) setScreen({ kind: "idle", error: { processing: true, reason: null } });
+        if (disconnected) setScreen({ kind: "idle", error: { processing: true, reason: null } });
         else await reload(b, videoPath, projectId, message);
       } else {
         const open = now.kind === "importing" ? undefined : { label: t("rerun.open"), run: () => void startImport(videoPath) };
@@ -532,7 +550,7 @@ export function App() {
       forget(jobId);
       setLibraryTick((n) => n + 1);
     },
-    [reload, startImport, showToast, forget, ended, t, locale],
+    [reload, startImport, showToast, forget, ended, lost, t, locale],
   );
   useEffect(() => {
     if (!backend || !running || !hasEnded(running.view) || ended.has(running.jobId)) return;
@@ -543,14 +561,14 @@ export function App() {
   const batchRuns = useCallback((projectId: string) => batch.items.some((i) => i.projectId === projectId && i.state === "running"), [batch.items]);
   /** Why nothing may replace the subtitles of a project now, or null. */
   const replaceBlocked = (projectId: string): string | null => {
-    if (running) return running.projectId === projectId ? t("rerun.busyThis") : null;
+    if (running?.projectId === projectId) return t("rerun.busyThis");
     return batchRuns(projectId) ? t("rerun.busyBatch") : null;
   };
   /** One rerun at a time, so another video's rerun blocks a new one too. */
   const rerunBlocked = (projectId: string): string | null =>
     running && running.projectId !== projectId ? t("rerun.busyElsewhere") : replaceBlocked(projectId);
 
-  const startedRerun = (asked: Extract<Asking, { kind: "rerun" }>, jobId: string) => {
+  const startedRerun = (asked: Asking, jobId: string) => {
     follow(asked.projectId, asked.videoPath, jobId);
     setAsking(null);
     /* the screen may have moved on while the request was out */
@@ -574,7 +592,7 @@ export function App() {
       setScreen((s) => (mine(s) ? { ...s, recognition: { ...s.recognition, older: false } } : s));
       setLibraryTick((n) => n + 1);
     } catch (e) {
-      setScreen((s) => (mine(s) ? { ...s, notice: t("rerun.dismissFailed", { reason: word(said(e), locale) }) } : s));
+      sayFailed(projectId, "rerun.dismissFailed", e);
     }
   };
 
@@ -628,15 +646,10 @@ export function App() {
   const batchRunsThis = playingScreen !== null && batchRuns(playingScreen.projectId);
   const runningHere = playingScreen !== null && running?.projectId === playingScreen.projectId ? running : null;
   const addBlocked = runningHere ? t("rerun.busyThis") : batchRunsThis ? t("app.addTargetBlocked") : null;
-  const askRerun = () => {
-    if (playingScreen) setAsking({ kind: "rerun", projectId: playingScreen.projectId, videoPath: playingScreen.videoPath });
+  const ask = (kind: Asking["kind"]) => {
+    if (playingScreen) setAsking({ kind, projectId: playingScreen.projectId, videoPath: playingScreen.videoPath });
   };
-  const askPutBack = () => {
-    const backup = playingScreen?.recognition.previous;
-    if (!playingScreen || !backup) return;
-    const { projectId, videoPath, source, languages: shown } = playingScreen;
-    setAsking({ kind: "putBack", projectId, videoPath, backup, source, shown });
-  };
+  const askRerun = () => ask("rerun");
   const experimental = new Set(
     playingScreen?.languages.filter((l) => isExperimentalTarget(languageSet, playingScreen.source.lang, l.code)).map((l) => l.code),
   );
@@ -898,7 +911,7 @@ export function App() {
                 rerunBlocked={rerunBlocked(screen.projectId)}
                 putBackBlocked={replaceBlocked(screen.projectId)}
                 onRerun={askRerun}
-                onPutBack={askPutBack}
+                onPutBack={() => ask("putBack")}
                 onDismiss={() => void dismissOlder(screen.projectId)}
                 onCancel={cancelRerun}
               />
@@ -956,9 +969,6 @@ export function App() {
         <PutBackDialog
           backend={backend}
           projectId={asking.projectId}
-          backup={asking.backup}
-          source={asking.source}
-          shown={asking.shown}
           languages={languageSet}
           onClose={closePutBack}
           onDone={async () => {

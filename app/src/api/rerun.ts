@@ -46,9 +46,10 @@ export function parsePending(value: unknown): PendingRerun | null {
   return { state, step: STEPS.find((s) => s === o["step"]) ?? null, source: sourceOf(o) };
 }
 
-/** A 409 with no notice is the backend's "job <id> is already running", which a person should not have to read. */
+/** The backend says that a job holds the video by the job's id, which a person should not have to read. */
 const busyInWords = (t: Translate) => (e: unknown): never => {
-  if (e instanceof ApiError && e.status === 409 && e.notices.length === 0) throw new ApiError(409, t("errors.jobRunning"));
+  const held = e instanceof ApiError && e.status === 409 && (e.notices.length === 0 || e.notices.some((n) => n.code === "cues.jobUsing"));
+  if (held) throw new ApiError(409, t("errors.jobRunning"));
   throw e;
 };
 
@@ -68,6 +69,7 @@ export async function startRerun(b: Backend, projectId: string, choice: ProjectS
 }
 
 /** Swaps the backup named by `madeAtMs` back in. A second request for the same one is refused. */
-export async function putBack(b: Backend, projectId: string, madeAtMs: number): Promise<void> {
-  await call(b, `/api/projects/${projectId}/previous/restore`, { method: "POST", body: JSON.stringify({ made_at_ms: madeAtMs }) });
+export async function putBack(b: Backend, projectId: string, madeAtMs: number, t: Translate = tZhTW): Promise<void> {
+  const body = JSON.stringify({ made_at_ms: madeAtMs });
+  await call(b, `/api/projects/${projectId}/previous/restore`, { method: "POST", body }).catch(busyInWords(t));
 }
