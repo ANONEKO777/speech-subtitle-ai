@@ -15,4 +15,5 @@ export const update = {
   "update.downloaded": "{version} をダウンロードし、署名を確認しました。インストール時にアプリはいったん閉じて、再び開きます。",
   "update.install": "インストールして再起動",
   "update.installing": "インストーラーを起動しています…",
+  "update.installingMac": "更新をインストールしています…",
 } satisfies Record<keyof typeof en, string>;

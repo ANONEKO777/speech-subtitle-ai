@@ -135,7 +135,11 @@ const ADDED_BY_IP: Readonly<Record<string, string>> = Object.fromEntries(
 const ADDED_BY_PL1: Readonly<Record<string, string>> = Object.fromEntries(
   [
     "queue.finishedNoSummary",
-  ].map((key) => [key, "PL1: new, the batch report's missing summaries"]),
+    "update.installingMac",
+    "notice.shell.update.badSignatureMac",
+    "notice.shell.update.incompleteMac",
+    "notice.shell.update.notUpdateInfoMac",
+  ].map((key) => [key, "PL1: new, the batch report's missing summaries and the Mac's update wording"]),
 );
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {

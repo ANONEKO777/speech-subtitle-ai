@@ -107,6 +107,10 @@
     "english": "The signature of the downloaded update doesn't match, so the app discarded it and won't install it. Download the installer again from the project page.",
     "params": {}
   },
+  "shell.update.badSignatureMac": {
+    "english": "The signature of the downloaded update doesn't match, so the app discarded it and won't install it. Download the disk image (.dmg) again from the project page, and drag the app into the Applications folder to replace the old one.",
+    "params": {}
+  },
   "shell.update.badUrl": {
     "english": "VST_UPDATE_URL isn't a valid address.",
     "params": {}
@@ -117,6 +121,10 @@
   },
   "shell.update.incomplete": {
     "english": "The update didn't finish. Try again later, or download the installer again from the project page.",
+    "params": {}
+  },
+  "shell.update.incompleteMac": {
+    "english": "The update didn't finish. Try again later, or download the disk image (.dmg) from the project page and drag the app into the Applications folder to replace the old one.",
     "params": {}
   },
   "shell.update.moveToApplications": {
@@ -133,6 +141,10 @@
   },
   "shell.update.notUpdateInfo": {
     "english": "The update source didn't return update information (the address may no longer work, or you may need to sign in first). Try again later, or download the installer again from the project page.",
+    "params": {}
+  },
+  "shell.update.notUpdateInfoMac": {
+    "english": "The update source didn't return update information (the address may no longer work, or you may need to sign in first). Try again later, or download the disk image (.dmg) from the project page and drag the app into the Applications folder to replace the old one.",
     "params": {}
   },
   "shell.update.stalled": {
