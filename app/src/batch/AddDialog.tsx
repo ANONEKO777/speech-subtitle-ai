@@ -9,6 +9,7 @@ import { useT } from "../i18n/I18nProvider";
 import { SourceOptions } from "../import/ImportPanel";
 import { KeepScript } from "../import/KeepScript";
 import { heardOf, useDetections } from "../import/useDetections";
+import { useHold } from "../rerun/useHold";
 import { type AddEntry, type Skipped, addToQueue } from "./api";
 import { baseName, classifyPath } from "./paths";
 import { TargetChoice } from "./TargetChoice";
@@ -57,17 +58,18 @@ interface Props {
   readonly onAdded: (count: number) => void;
 }
 
-function SourceSelect({ value, unavailable, onChange, label, testid, disabled }: {
+function SourceSelect({ value, unavailable, onChange, label, testid, disabled, invalid }: {
   value: SourceLang | null;
   unavailable: Unavailable;
   onChange: (code: SourceLang | null) => void;
   label: string;
   testid: string;
   disabled?: boolean;
+  invalid?: boolean;
 }) {
   const { t } = useT();
   return (
-    <select className="lang-select" data-testid={testid} aria-label={label} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(offered(e.target.value))}>
+    <select className="lang-select" data-testid={testid} aria-label={label} aria-invalid={invalid || undefined} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(offered(e.target.value))}>
       <option value="">{t("source.auto")}</option>
       <SourceOptions unavailable={unavailable} />
     </select>
@@ -117,6 +119,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
   const [skipped, setSkipped] = useState<readonly Skipped[]>([]);
   /** The person was told once that a pick differs from what was heard. */
   const [warned, setWarned] = useState(false);
+  const { hold, held } = useHold();
 
   const earlier = (row: Row): SourceLang | null => (row.folder ? null : offered(processed.get(pathKey(row.path))));
   const book = useDetections(
@@ -164,8 +167,10 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
     if (path) append([{ path, langs: defaultLangs, source: defaultSource, folder: { recursive: true } }]);
   }
   async function submit() {
+    if (held()) return;
     if (differing && !warned) {
       setWarned(true);
+      hold();
       return;
     }
     const entries = standings.flatMap(({ row, source }): AddEntry[] =>
@@ -279,6 +284,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
                   label={t("import.source")}
                   testid="add-row-source"
                   disabled={standing.processed}
+                  invalid={standing.verdict.kind === "ask"}
                 />
                 <TargetChoice
                   targets={targetsOf(languages, source ?? "")}

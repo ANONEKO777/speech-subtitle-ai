@@ -1,0 +1,9 @@
+/* The rows of the add dialog that the line under the list asks about. */
+.add-list li[data-language="ask"] {
+  border-color: var(--accent-ring);
+  background: var(--accent-soft);
+}
+
+.modal select.lang-select[aria-invalid="true"] {
+  border-color: var(--accent);
+}

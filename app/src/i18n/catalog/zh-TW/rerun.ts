@@ -61,6 +61,6 @@ export const rerun = {
   "rerun.cancelled": "已取消重新辨識，目前的字幕沒有變動。",
   "rerun.toast": "{video}：{message}",
   "rerun.open": "開啟",
-  "rerun.noConnection": "無法連線到後端。請再試一次；如果一直發生，請重新啟動程式。",
+  "rerun.noConnection": "無法連線到本軟體的背景服務。請再試一次；如果一直發生，請重新啟動本軟體。",
   "rerun.dismissFailed": "無法關閉提醒：{reason}",
 } satisfies Record<keyof typeof en, string>;

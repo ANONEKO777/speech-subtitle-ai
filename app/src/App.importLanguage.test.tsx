@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BATCH, type Batch } from "./batch/model";
+import { tZhTW } from "./i18n";
 
 /**
  * No new video is processed in a language that the person did not pick and that was not heard
@@ -83,12 +84,23 @@ const guess = (code: string | null, over: object = {}) => ({
 });
 
 let jobs: unknown[] = [];
+/** Videos whose project the backend is slow to open, by path, each with how to answer at last: a failure unless it opens. */
+let slow: Map<string, (opens?: boolean) => void>;
+let holdProjects: string[];
+/** What the project of `NEW` says about a job that is already on it. */
+let running: object;
+/** The video that the library says a job is working on. */
+let listedRunning: string | undefined;
 let detections: { path: string; answer: (body: unknown, status?: number) => void; signal: AbortSignal }[] = [];
 
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   jobs = [];
+  slow = new Map();
+  holdProjects = [];
+  running = {};
+  listedRunning = undefined;
   detections = [];
   vi.stubGlobal(
     "IntersectionObserver",
@@ -119,8 +131,16 @@ beforeEach(() => {
         jobs.push(JSON.parse(String(init?.body)));
         return reply({ id: "j1" });
       }
-      if (path === "/api/projects" && method === "POST") return reply(project(JSON.parse(String(init?.body)).video_path));
-      if (path === "/api/projects") return reply({ projects: [], unfinished: [] });
+      if (path === "/api/projects" && method === "POST") {
+        const video = JSON.parse(String(init?.body)).video_path;
+        if (!holdProjects.includes(video)) return reply({ ...project(video), ...(video === NEW ? running : {}) });
+        return new Promise<Response>((resolve) =>
+          slow.set(video, (opens) =>
+            resolve(opens ? new Response(JSON.stringify({ ...project(video), ...running })) : new Response(JSON.stringify({ detail: "cannot open it" }), { status: 409 })),
+          ),
+        );
+      }
+      if (path === "/api/projects") return reply({ projects: [], unfinished: [], running: listedRunning });
       if (/\/subtitles/.test(path)) return reply({ cues: [] });
       if (/\/edits/.test(path)) return reply({ ids: [] });
       if (/\/playback/.test(path)) return reply({ position_s: 0, duration_s: 10, offset_ms: 0 });
@@ -414,6 +434,44 @@ describe("a language the person picked by hand", () => {
   });
 });
 
+describe("a run that was started before this window asked", () => {
+  const job = { active_job: "j7", active_job_kind: "run", active_job_source: "ja", active_job_target: "en" };
+
+  it("is followed when the window loads while it runs", async () => {
+    [listedRunning, running] = [NEW, job];
+
+    render(<App />);
+
+    expect((await screen.findByTestId("importing-source")).textContent).toBe("影片語言：日文，字幕：English");
+    expect(jobs).toEqual([]);
+  });
+
+  it("is not followed once the person has asked for something else", async () => {
+    [listedRunning, running] = [NEW, job];
+    holdProjects = [NEW];
+    await home();
+
+    await waitFor(() => expect(slow.has(NEW)).toBe(true));
+    act(() => drop(["C:/invented/another.mp4"]));
+    await screen.findByTestId("language-gate");
+
+    await act(async () => slow.get(NEW)!(true));
+    await settled();
+
+    expect(screen.queryByTestId("importing-source")).toBeNull();
+  });
+
+  it("names the languages of the job, not the ones the project still records", async () => {
+    running = { active_job: "j7", active_job_kind: "run", active_job_source: "ja", active_job_target: "en" };
+    await home();
+
+    importPath(NEW);
+
+    expect((await screen.findByTestId("importing-source")).textContent).toBe("影片語言：日文，字幕：English");
+    expect(jobs).toEqual([]);
+  });
+});
+
 describe("a video that is already processed", () => {
   it.each([
     ["typed into the toolbar", () => importPath(DONE)],
@@ -473,5 +531,96 @@ describe("the language a new import will use", () => {
     fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/another.mp4" } });
 
     expect(picker().value).toBe("");
+  });
+});
+
+const gate = () => screen.queryByTestId("language-gate");
+const tab = (shiftKey: boolean) => fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey });
+
+describe("the question about the language", () => {
+  async function asked() {
+    await home();
+    importPath(NEW);
+    await answer({}, 503);
+    await screen.findByTestId("gate-lang-ja");
+  }
+
+  it.each([
+    ["no language chosen yet", () => undefined],
+    ["one chosen", () => press("gate-lang-ja")],
+  ])("keeps Shift+Tab inside from any of its choices, with %s", async (_what, choose) => {
+    await asked();
+    choose();
+    screen.getByTestId("gate-lang-ja").focus();
+
+    const moved = !tab(true);
+
+    expect(moved).toBe(true);
+    expect(gate()!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).toBe("BUTTON");
+  });
+
+  it("goes from the last button to the chosen language, not the first one", async () => {
+    await asked();
+    press("gate-lang-ja");
+    screen.getByTestId("language-gate-confirm").focus();
+
+    tab(false);
+
+    expect(document.activeElement).toBe(screen.getByTestId("gate-lang-ja"));
+  });
+
+  it("stays when an import it replaced fails afterwards", async () => {
+    holdProjects = [DONE];
+    await home();
+    act(() => drop([DONE]));
+    await waitFor(() => expect(slow.has(DONE)).toBe(true));
+    act(() => drop([NEW]));
+    await screen.findByTestId("language-gate");
+
+    await act(async () => slow.get(DONE)!());
+    await settled();
+
+    expect(gate()).not.toBeNull();
+    expect(screen.queryByText(/cannot open it/)).toBeNull();
+  });
+
+  it("says that the video it was about is not imported when another takes its place", async () => {
+    await home();
+    act(() => drop([NEW]));
+    await screen.findByTestId("language-gate");
+
+    act(() => drop(["C:/invented/another.mp4"]));
+
+    expect(await screen.findByText(tZhTW("gate.replaced", { video: "new.mp4" }))).toBeTruthy();
+  });
+});
+
+describe("the switch that keeps the characters", () => {
+  it("does not apply to a video when it was out of sight", async () => {
+    await home();
+    pick("zh");
+    press("keep-script");
+    pick("");
+    importPath(NEW);
+
+    await answer(guess("zh"));
+
+    await screen.findByTestId("importing");
+    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en" }]);
+  });
+
+  it("is offered when the question can change the video to Chinese", async () => {
+    await home();
+    pick("en");
+    importPath(NEW);
+    await answer(guess("zh"));
+    expect(gate()!.getAttribute("data-phase")).toBe("differs");
+
+    press("keep-script");
+    press("language-gate-confirm");
+
+    await screen.findByTestId("importing");
+    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en", keep_script: true }]);
   });
 });

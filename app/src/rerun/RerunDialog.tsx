@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ApiError, type Backend, type LanguageSet, type ProjectView, fetchProject } from "../api/client";
 import { type RerunPlan, fetchRerunPlan, startRerun } from "../api/rerun";
 import { CHINESE, type ProjectSource, SOURCE_LANGS, offered, sourceLabel } from "../api/sourceLang";
@@ -18,7 +18,8 @@ interface Props {
   readonly projectId: string;
   readonly videoName: string;
   readonly languages: LanguageSet;
-  readonly onClose: () => void;
+  /** `unsure` when a start was asked for and no job came back, so one may be running all the same. */
+  readonly onClose: (unsure: boolean) => void;
   readonly onStarted: (jobId: string) => void;
 }
 
@@ -73,14 +74,19 @@ export function RerunDialog({ backend, projectId, videoName, languages, onClose,
   const onlyInBackup = project?.previous?.langs.filter((code) => !project.translatedLangs.includes(code)) ?? [];
   const address = facts ? sentTo(facts.llm) : null;
 
-  const start = () => confirm(async (now) => onStarted(await startRerun(backend, projectId, now.choice, t)));
+  const unsure = useRef(false);
+  const start = () =>
+    confirm(async (now) => {
+      unsure.current = true;
+      onStarted(await startRerun(backend, projectId, now.choice, t));
+    });
 
   return (
     <Dialog
       title={t("rerun.dialog.title")}
       testid="rerun-dialog"
       busy={busy}
-      onClose={onClose}
+      onClose={() => onClose(unsure.current)}
       confirm={t("rerun.dialog.confirm")}
       canConfirm={facts !== null && unavailable === undefined}
       onConfirm={() => void start()}
@@ -132,10 +138,14 @@ export function RerunDialog({ backend, projectId, videoName, languages, onClose,
           )}
           {project.previous && (
             <p className="note warn" data-testid="rerun-has-backup">
-              {t("rerun.dialog.backup", { date: dateTime(project.previous.madeAtMs, locale) })}
-              {onlyInBackup.length > 0 && (
-                <span data-testid="rerun-backup-only">{t("rerun.dialog.backupOnly", { langs: targetNames(languages, project.previous.source.lang, onlyInBackup, locale, t) })}</span>
-              )}
+              <span>
+                {t("rerun.dialog.backup", { date: dateTime(project.previous.madeAtMs, locale) })}
+                {onlyInBackup.length > 0 && (
+                  <span className="rerun-backup-only" data-testid="rerun-backup-only">
+                    {t("rerun.dialog.backupOnly", { langs: targetNames(languages, project.previous.source.lang, onlyInBackup, locale, t) })}
+                  </span>
+                )}
+              </span>
             </p>
           )}
           {pending && (

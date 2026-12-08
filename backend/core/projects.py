@@ -27,7 +27,7 @@ from backend.core.model import Cue, FormatError, Project, Step, StepStatus
 from backend.core.notices import noticed, notices_of
 from backend.core.pipeline import PROJECT_JSON, File, lost_record_refusal, save_edited_cues
 from backend.core.playback import Playback, read_playback, shift_cues, write_playback
-from backend.core.project_folders import FilesInUse
+from backend.core.project_folders import THUMB, FilesInUse
 from backend.core.source_langs import SOURCES, get_source
 from backend.core.subtitle_io import (
     RenderLang,
@@ -39,6 +39,7 @@ from backend.core.subtitle_io import (
     render_project,
     render_srt,
     render_vtt,
+    write_bytes_file,
     write_text_file,
 )
 from backend.core.summarize import ENGLISH_SUMMARY_FILE, Lang
@@ -295,6 +296,12 @@ class ProjectStore:
     def save_playback(self, pid: str, state: Playback) -> None:
         with project_folders.LOCK:
             write_playback(self.folder(pid), state)
+
+    def save_thumbnail(self, pid: str, picture: bytes) -> None:
+        """Raises `UnknownProject` for a project deleted while the picture was being made, so that
+        nothing is written where it was."""
+        with project_folders.LOCK:
+            write_bytes_file(self.folder(pid) / THUMB, picture)
 
     def translated_langs(self, pid: str) -> list[str]:
         info = self.info(pid)

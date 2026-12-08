@@ -164,7 +164,11 @@ class Backup:
 
 
 def previous(live: Path) -> Backup | None:
-    folder = Folders(live).previous
+    return backup_in(Folders(live).previous)
+
+
+def backup_in(folder: Path) -> Backup | None:
+    """The backup that `folder` holds, or None when it holds no record that can be used."""
     with project_folders.LOCK:
         project = _project_in(folder)
         if project is None:

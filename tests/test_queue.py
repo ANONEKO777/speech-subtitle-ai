@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import threading
 import time
 from collections.abc import Callable, Generator, Sequence
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -415,6 +417,22 @@ def test_the_queue_file_keeps_items_order_settings_and_pause_across_a_restart(
     with pytest.raises(QueueError, match="already in the batch"):
         again.add("a.mp4", "1" * 16, options_for("ja"), 3.0, 3)
     again.add("a.mp4", "1" * 16, options_for("zh-TW"), 3.0, 3)
+
+
+@pytest.mark.parametrize("position", [2**53 + 1, 2**63 - 1])
+def test_a_position_no_queue_can_reach_does_not_spoil_new_rows(
+    tmp_path: Path, position: int
+) -> None:
+    path = tmp_path / "queue.db"
+    store = QueueStore(path)
+    damaged = store.add("a.mp4", "1" * 16, options_for("ja"), None, 1)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE items SET position = ?", (position,))
+
+    new = store.add("b.mp4", "2" * 16, options_for("ja"), None, 2)
+    later = store.add("c.mp4", "3" * 16, options_for("ja"), None, 3)
+
+    assert [i.id for i in store.items()] == [new.id, later.id, damaged.id]
 
 
 def test_sleep_and_shutdown_need_an_explicit_opt_in(client: Client) -> None:

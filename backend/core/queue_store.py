@@ -207,6 +207,9 @@ def _stored_notices(text: str | None) -> tuple[Notice, ...]:
         return ()
 
 
+_NO_QUEUE_REACHES = 2**31
+
+
 def _item(row: Sequence[Any]) -> QueueItem:
     def text(name: str, value: object) -> str:
         return _checked(name, value, (str,))
@@ -391,9 +394,13 @@ class QueueStore:
         return next(iter(self._readable(rows)), None)
 
     def _end(self) -> int:
-        """The position behind every item. A row whose position is no number has no say."""
-        sql = "SELECT COALESCE(MAX(position), -1) + 1 FROM items WHERE typeof(position) = 'integer'"
-        return self._rows(sql)[0][0]
+        """The position behind every item. A row whose position is no number, or one that no queue
+        reaches, has no say: counting on from it would give a position that cannot be read."""
+        sql = (
+            "SELECT COALESCE(MAX(position), -1) + 1 FROM items "
+            "WHERE typeof(position) = 'integer' AND position < ?"
+        )
+        return self._rows(sql, (_NO_QUEUE_REACHES,))[0][0]
 
     def add(
         self,

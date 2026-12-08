@@ -27,6 +27,8 @@ export function LanguageGate({ videoName, verdict, picked, unavailable, keepScri
   const [keep, setKeep] = useState(keepScript);
   const phase = verdict === null || verdict.kind === "ask" ? "asking" : verdict.kind === "differs" ? "differs" : "detecting";
   const start = (lang: SourceLang, detected = false) => onStart(lang, detected, keep);
+  /* the switch is shown wherever a button of this phase can start a Chinese run */
+  const mayStartChinese = phase === "asking" ? chosen === CHINESE : verdict?.kind === "differs" && [verdict.picked, verdict.hint.switchTo].includes(CHINESE);
 
   const ways = {
     detecting: {
@@ -93,9 +95,9 @@ export function LanguageGate({ videoName, verdict, picked, unavailable, keepScri
               );
             })}
           </fieldset>
-          {chosen === CHINESE && <KeepScript checked={keep} onChange={setKeep} />}
         </>
       )}
+      {mayStartChinese && <KeepScript checked={keep} onChange={setKeep} />}
     </Dialog>
   );
 }

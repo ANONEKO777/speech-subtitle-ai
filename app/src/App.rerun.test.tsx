@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Batch, type BatchItem, EMPTY_BATCH } from "./batch/model";
 import { tZhTW } from "./i18n";
+import { QUEUE_KEY } from "./player/queue";
 
 /**
  * Running speech recognition again, putting the previous subtitles back and the notice about an earlier
@@ -114,6 +115,11 @@ const plan = (query: URLSearchParams) =>
     : { targets: ["zh-TW"], dropped: [], added: [] };
 
 function answer(method: string, url: URL, body: unknown): { status: number; body: unknown } {
+  const opensSecond = method === "POST" && url.pathname === "/api/projects" && (body as { video_path?: string } | null)?.video_path === "C:/invented/other.mp4";
+  if (opensSecond || url.pathname.startsWith("/api/projects/p2")) {
+    const reply = answer(method === "POST" && opensSecond ? "GET" : method, new URL(opensSecond ? "/api/projects/p1" : url.pathname.replace("/p2", "/p1") + url.search, url), body);
+    return url.pathname === "/api/projects/p2" || opensSecond ? { ...reply, body: { ...(reply.body as object), id: "p2", video_path: "C:/invented/other.mp4" } } : reply;
+  }
   const path = url.pathname;
   const refused = refuse[`${method} ${path}`];
   if (refused) return refused;
@@ -234,6 +240,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Long enough after a question changed for a click to count as an answer to the new one. */
+const readIt = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
 const find = (id: string) => screen.findByTestId(id);
 const get = (id: string) => screen.getByTestId(id) as HTMLButtonElement;
 const there = (id: string) => screen.queryByTestId(id) !== null;
@@ -346,6 +354,8 @@ describe("asking before recognition runs again", () => {
     await player();
     await asked();
     expect(get("rerun-backup-only").textContent).toBe(tZhTW("rerun.dialog.backupOnly", { langs: "English" }));
+    /* the note lays its children side by side, so both sentences belong to one of them */
+    expect(get("rerun-has-backup").childNodes).toHaveLength(1);
   });
 
   it.each([
@@ -674,6 +684,7 @@ describe("a question left open while the project changes", () => {
     expect((await find("rerun-changed")).textContent).toBe(tZhTW("rerun.dialog.changed"));
     expect(there("rerun-has-backup")).toBe(true);
     expect(sent).toEqual([]);
+    await readIt();
     click("rerun-dialog-confirm");
     await find("rerun-progress");
     expect(rerunSent()).toHaveLength(1);
@@ -751,6 +762,7 @@ describe("a question left open while the project changes", () => {
     expect((await find("put-back-changed")).textContent).toBe(tZhTW("rerun.dialog.changed"));
     expect(get("put-back-lost").textContent).toContain("English");
     expect(sent).toEqual([]);
+    await readIt();
     click("put-back-dialog-confirm");
     await waitFor(() => expect(there("put-back-dialog")).toBe(false));
     expect(sent).toHaveLength(1);
@@ -789,6 +801,7 @@ describe("a question left open while the project changes", () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     await release("unreachable");
     expect((await find("put-back-refusal")).textContent).toBe(tZhTW("rerun.noConnection"));
+    expect(tZhTW("rerun.noConnection")).not.toMatch(/後端|程式/);
   });
 
   it("shows what is there now behind a put back that was refused", async () => {
@@ -896,5 +909,54 @@ describe("one rerun at a time, found again after the window reloads", () => {
     await find("put-back");
     expect(get("put-back").disabled).toBe(true);
     expect(get("put-back").title).toBe(tZhTW("rerun.busyBatch"));
+  });
+});
+
+describe("a question that cannot be answered by accident", () => {
+  it.each([
+    ["rerun-dialog", "rerun-changed", asked],
+    ["put-back-dialog", "put-back-changed", askedPutBack],
+  ])("takes no click that comes right after %s changed", async (dialog, changed, ask) => {
+    fake.previous = BACKUP;
+    await player();
+    await ask();
+    fake.previous = { ...BACKUP, made_at_ms: BACKUP.made_at_ms + 1000 };
+    click(`${dialog}-confirm`);
+    await find(changed);
+
+    await act(async () => void click(`${dialog}-confirm`));
+
+    expect(there(dialog)).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it("follows a rerun whose start got no answer, once the dialog is closed", async () => {
+    await player();
+    await asked();
+    const release = hold(asksFor("POST", "/api/projects/p1/rerecognize"));
+    click("rerun-dialog-confirm");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await release("unreachable");
+    await find("rerun-refusal");
+    fake.line = "新的字幕";
+
+    click("rerun-dialog-cancel");
+
+    await find("rerun-progress");
+    await waitFor(() => expect(line()).toContain("新的字幕"));
+  });
+
+  it("names the video of a put back, and closes it when the play queue moves on", async () => {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify({ ids: ["p1", "p2"], current: null }));
+    fake.previous = BACKUP;
+    fake.second = { job: null };
+    await player();
+    await askedPutBack();
+    expect(get("put-back-dialog").textContent).toContain("talk.mp4");
+
+    fireEvent.ended(get("video"));
+
+    await waitFor(() => expect(there("put-back-dialog")).toBe(false));
+    expect(sent).toEqual([]);
   });
 });

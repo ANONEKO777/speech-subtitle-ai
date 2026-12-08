@@ -196,8 +196,13 @@ const ADDED_BY_DEL: Readonly<Record<string, string>> = Object.fromEntries(
     .map((key) => [key, "DEL: new, deleting a video from the library"]),
 );
 
+const ADDED_BY_PL3: Readonly<Record<string, string>> = {
+  "gate.replaced": "PL3: new, an import that another one replaced says so",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
     ...ADDED_BY_LD,
     ...ADDED_BY_FU1,
@@ -232,6 +237,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
+    ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
     ...ADDED_BY_LD,
     ...ADDED_BY_FU1,

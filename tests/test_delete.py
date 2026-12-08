@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -16,9 +19,10 @@ import pytest
 from rerun_support import Engines, Studio, codes, studio
 from test_api import GUARD, Client, open_client
 
-from backend.core import project_folders
+from backend.core import damaged, notices, project_folders, render
 from backend.core.deletion import Library
 from backend.core.jobs import Job, JobBook
+from backend.core.queue_store import QueueStore
 from backend.core.render import BurnBook, BurnJob
 from backend.main import AppConfig, create_app
 
@@ -126,6 +130,77 @@ def test_the_same_video_imports_again_as_a_new_one(tmp_path: Path) -> None:
         assert again.json()["previous"] is None
         assert again.json()["files"] == {}
         assert ask(made.client, made.pid)["edited_lines"] == 0
+
+
+def test_the_question_counts_the_hand_edits_that_only_the_backup_has(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        made.edit_first_cue("人工校對過的第一句。")
+        made.engines.hears_new_words()
+        assert made.rerun_to_end()[0] == "done"
+
+        found = ask(made.client, made.pid)
+
+        assert found["edited_lines"] == 0
+        assert found["backup"]["edited_lines"] == 1
+        assert found["backup"]["unreadable_edits"] is False
+
+        (made.beside("previous") / "edits.zh-TW.json").write_bytes(b"[1]")
+
+        assert ask(made.client, made.pid)["backup"]["unreadable_edits"] is True
+
+
+def test_the_question_has_the_backup_of_a_put_back_that_stopped(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        made.edit_first_cue("人工校對過的第一句。")
+        made.engines.hears_new_words()
+        assert made.rerun_to_end()[0] == "done"
+        whole = ask(made.client, made.pid)["backup"]
+        made.beside("previous").rename(made.beside("restore"))
+
+        assert ask(made.client, made.pid)["backup"] == whole
+
+
+def test_the_question_names_unfinished_translations_and_set_aside_copies(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        assert ask(made.client, made.pid)["unfinished_langs"] == []
+        assert ask(made.client, made.pid)["set_aside"] == 0
+        subs = (made.live / "subs.zh-TW.json").read_bytes()
+        (made.live / "subs.ko.draft.json").write_bytes(subs)
+        (made.live / "edits.zh-TW.json.damaged-20261209-101010").write_bytes(b"x")
+        (made.live / "mine.damaged-20261209-101010").write_bytes(b"the person's")
+
+        found = ask(made.client, made.pid)
+
+        assert found["unfinished_langs"] == ["ko"]
+        assert found["subtitle_langs"] == ["zh-TW"]
+        assert found["set_aside"] == 1
+
+
+def test_the_question_of_a_linked_folder_lists_nothing_that_stays(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        made.edit_first_cue("人工校對過的第一句。")
+        (made.live / "subs.ko.draft.json").write_bytes(b"x")
+        (made.live / "edits.zh-TW.json.damaged-20261209-101010").write_bytes(b"x")
+        moved = tmp_path / "moved"
+        made.live.rename(moved)
+        link_to(made.live, moved)
+
+        found = ask(made.client, made.pid)
+
+        assert found["linked_to"] is not None
+        assert found["subtitle_langs"] == []
+        assert found["summary_langs"] == []
+        assert found["unfinished_langs"] == []
+        assert found["transcript"] is False
+        assert found["edited_lines"] == 0
+        assert found["set_aside"] == 0
+        before = tree(moved)
+        assert delete(made.client, made.pid, found["token"]).json() == {"unfinished": None}
+        assert tree(moved) == before
 
 
 def _edit_a_line(made: Studio) -> None:
@@ -483,6 +558,49 @@ def studio_service(tmp_path: Path) -> Client:
     return open_client(create_app(AppConfig(tmp_path / "data", GUARD, Engines().resolve)))
 
 
+def _disk_full(*_: object) -> None:
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def _database_full(*_: object) -> list[str]:
+    raise sqlite3.OperationalError("database or disk is full")
+
+
+@pytest.mark.parametrize(
+    ("owner", "name", "fails"),
+    [(damaged, "write_text_file", _disk_full), (QueueStore, "drop_project", _database_full)],
+    ids=["problem-log", "queue"],
+)
+def test_a_full_disk_after_the_video_is_gone_fails_neither_the_delete_nor_a_start(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    owner: object,
+    name: str,
+    fails: Callable[..., object],
+) -> None:
+    with studio(tmp_path) as made:
+        worked_on(made)
+        state = made.client.app.state
+        state.problems.add(
+            notices.PROJECT_SET_ASIDE(file=str(made.live / "project.json"), moved="x")
+        )
+        token = ask(made.client, made.pid)["token"]
+        monkeypatch.setattr(owner, name, fails)
+
+        response = delete(made.client, made.pid, token)
+
+        assert response.status_code == 200, response.text
+        assert listed(made.client) == NOTHING
+
+    with studio_service(tmp_path) as client:
+        assert listed(client) == NOTHING
+
+    monkeypatch.undo()
+    with studio_service(tmp_path) as client:
+        assert client.get("/api/queue").json()["items"] == []
+    assert list((tmp_path / "data" / "projects").iterdir()) == []
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to remove an open file")
 def test_a_file_another_program_holds_open_is_removed_once_it_is_closed(tmp_path: Path) -> None:
     with studio(tmp_path) as made:
@@ -669,6 +787,92 @@ def test_a_job_asked_for_before_a_deletion_does_not_start_after_it() -> None:
 
     assert not book.busy()
     book.shutdown()
+
+
+def test_a_cue_save_that_loses_to_a_delete_is_told_the_video_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        url = f"/api/projects/{made.pid}/subtitles?target_lang=zh-TW"
+        cues = made.client.get(f"{url}&format=json").json()["cues"]
+        cues[0]["zh"] = "太晚的修改。"
+        book = made.client.app.state.jobs
+        real = book.exclusive
+        deleted: list[int] = []
+
+        @contextmanager
+        def after_the_delete(pid: str) -> Generator[str | None]:
+            if not deleted:
+                deleted.append(0)
+                deleted[0] = delete(made.client, made.pid).status_code
+            with real(pid) as busy:
+                yield busy
+
+        monkeypatch.setattr(book, "exclusive", after_the_delete)
+
+        response = made.client.put(url, json={"cues": cues})
+
+        assert deleted == [200]
+        assert (response.status_code, codes(response)) == (404, ["player.unknownProject"])
+        assert list(made.root.iterdir()) == []
+
+
+def test_a_thumbnail_still_being_made_leaves_nothing_of_a_deleted_video(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        answers: list[Any] = []
+
+        def slow(video: Path, at_s: float, out: Path) -> None:
+            with out.open("wb") as writing:
+                answers.append(delete(made.client, made.pid).json())
+                writing.write(b"a late picture")
+
+        monkeypatch.setattr(render, "thumbnail", slow)
+
+        response = made.client.get(f"/api/projects/{made.pid}/thumbnail")
+
+        assert answers == [{"unfinished": None}]
+        assert response.status_code == 404, response.text
+        assert list(made.root.iterdir()) == []
+
+
+def test_a_video_is_never_looked_at_while_the_folders_are_locked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A video on a share that is gone answers after a long time, and nothing may wait with it."""
+    real = os.stat
+    free: list[bool] = []
+
+    def can_lock() -> None:
+        got = project_folders.LOCK.acquire(timeout=0.2)
+        if got:
+            project_folders.LOCK.release()
+        free.append(got)
+
+    def stat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        if str(path) == str(tmp_path / "talk.mp4"):
+            other = threading.Thread(target=can_lock)
+            other.start()
+            other.join()
+        return real(path, *args, **kwargs)
+
+    with studio(tmp_path) as made:
+        worked_on(made)
+        monkeypatch.setattr(os, "stat", stat)
+        found = ask(made.client, made.pid)
+        _held(monkeypatch, "segments.json")
+        assert delete(made.client, made.pid, found["token"]).status_code == 200
+    monkeypatch.undo()
+    monkeypatch.setattr(os, "stat", stat)
+    with studio_service(tmp_path):
+        pass
+
+    assert free
+    assert all(free), free
+    assert list((tmp_path / "data" / "projects").iterdir()) == []
 
 
 def test_a_problem_about_a_deleted_video_goes_with_it(tmp_path: Path) -> None:

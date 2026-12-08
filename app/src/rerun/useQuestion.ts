@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import type { Said } from "../i18n/notice";
+import { useHold } from "./useHold";
 import { whyFailed } from "./words";
 
 /**
@@ -16,6 +17,7 @@ export function useQuestion<T>(read: () => Promise<T>, told: (facts: T) => unkno
   const [refusal, setRefusal] = useState<Said | null>(null);
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { hold, held } = useHold();
 
   useEffect(() => {
     let alive = true;
@@ -33,7 +35,7 @@ export function useQuestion<T>(read: () => Promise<T>, told: (facts: T) => unkno
   const facts = answer?.read === read ? answer.facts : null;
 
   const confirm = async (act: (facts: T) => Promise<void>, onRefused?: () => Promise<void>) => {
-    if (facts === null) return;
+    if (facts === null || held()) return;
     setBusy(true);
     setRefusal(null);
     setChanged(false);
@@ -45,6 +47,7 @@ export function useQuestion<T>(read: () => Promise<T>, told: (facts: T) => unkno
       }
       setAnswer({ read, facts: now });
       setChanged(true);
+      hold();
     } catch (e) {
       setRefusal(whyFailed(e, t));
       await onRefused?.();

@@ -14,8 +14,12 @@ export interface DeletionFacts {
   readonly editedLines: number;
   readonly unreadableEdits: boolean;
   readonly summaryLangs: readonly string[];
+  /** Languages with a translation that did not finish. */
+  readonly unfinishedLangs: readonly string[];
+  /** Copies of damaged files that the app put aside. */
+  readonly setAside: number;
   /** The previous version that running recognition again kept. A date of 0 is not known. */
-  readonly backup: { readonly madeAtMs: number } | null;
+  readonly backup: { readonly madeAtMs: number; readonly langs: readonly string[]; readonly editedLines: number; readonly unreadableEdits: boolean } | null;
   /** Results of running recognition again that are not in place. */
   readonly pendingRerun: boolean;
   /** Finished rows of this video in the batch. */
@@ -45,7 +49,11 @@ export async function fetchDeletion(b: Backend, projectId: string): Promise<Dele
     editedLines: count(o["edited_lines"]),
     unreadableEdits: o["unreadable_edits"] === true,
     summaryLangs: strings(o["summary_langs"]),
-    backup: backup ? { madeAtMs: count(backup["made_at_ms"]) } : null,
+    unfinishedLangs: strings(o["unfinished_langs"]),
+    setAside: count(o["set_aside"]),
+    backup: backup
+      ? { madeAtMs: count(backup["made_at_ms"]), langs: strings(backup["langs"]), editedLines: count(backup["edited_lines"]), unreadableEdits: backup["unreadable_edits"] === true }
+      : null,
     pendingRerun: o["pending_rerun"] === true,
     batchRows: count(o["batch_rows"]),
     kept: strings(o["kept"]),

@@ -35,13 +35,18 @@ function useLost(facts: DeletionFacts, languages: LanguageSet): string[] {
   if (facts.editedLines > 0) lines.push(plural("libraryDelete.lost.edits", facts.editedLines));
   if (facts.unreadableEdits) lines.push(t("libraryDelete.lost.editsUnreadable"));
   if (facts.summaryLangs.length > 0) lines.push(t("libraryDelete.lost.summary", { langs: names(facts.summaryLangs) }));
-  if (facts.backup) {
-    lines.push(
-      facts.backup.madeAtMs > 0 ? t("libraryDelete.lost.backup", { date: dateTime(facts.backup.madeAtMs, locale) }) : t("libraryDelete.lost.backupUndated"),
-    );
+  if (facts.unfinishedLangs.length > 0) lines.push(t("libraryDelete.lost.unfinished", { langs: names(facts.unfinishedLangs) }));
+  const { backup } = facts;
+  if (backup) {
+    lines.push(backup.madeAtMs > 0 ? t("libraryDelete.lost.backup", { date: dateTime(backup.madeAtMs, locale) }) : t("libraryDelete.lost.backupUndated"));
+    const only = backup.langs.filter((code) => !facts.subtitleLangs.includes(code));
+    if (only.length > 0) lines.push(t("libraryDelete.lost.backupOnly", { langs: names(only) }));
+    if (backup.editedLines > 0) lines.push(plural("libraryDelete.lost.backupEdits", backup.editedLines));
+    if (backup.unreadableEdits) lines.push(t("libraryDelete.lost.backupEditsUnreadable"));
   }
   if (facts.pendingRerun) lines.push(t("libraryDelete.lost.pending"));
-  lines.push(t("libraryDelete.lost.playback"));
+  if (facts.setAside > 0) lines.push(plural("libraryDelete.lost.setAside", facts.setAside));
+  if (facts.linkedTo === null) lines.push(t("libraryDelete.lost.playback"));
   if (facts.batchRows > 0) lines.push(plural("libraryDelete.lost.batch", facts.batchRows));
   return lines;
 }
@@ -56,12 +61,16 @@ function Facts({ facts, languages }: { facts: DeletionFacts; languages: Language
           {t("libraryDelete.unreadable")}
         </p>
       )}
-      <p>{t("libraryDelete.lostHeading")}</p>
-      <ul className="delete-list" data-testid="delete-lost">
-        {lost.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      {lost.length > 0 && (
+        <>
+          <p>{t("libraryDelete.lostHeading")}</p>
+          <ul className="delete-list" data-testid="delete-lost">
+            {lost.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      )}
       <p className="delete-stays" data-testid="delete-video">
         {facts.videoPath === null
           ? t("libraryDelete.videoUnknown")

@@ -16,6 +16,7 @@ from rerun_support import Engines, Studio, codes, contents, studio
 from test_queue import make_link
 
 from backend.core import project_folders
+from backend.core.subtitle_io import rename_with_retry
 
 
 @pytest.fixture(autouse=True)
@@ -148,7 +149,7 @@ def test_a_project_folder_moved_by_hand_stays_whole_through_later_reruns(tmp_pat
     with studio(tmp_path, engines) as made:
         made.translate()
     moved = tmp_path / "moved"
-    made.live.rename(moved)
+    rename_with_retry(made.live, moved)
     (moved / "llama-server.log").write_bytes(b"log")
     make_link(made.live, moved)
     before = contents(moved)
@@ -170,7 +171,7 @@ def test_putting_back_a_project_that_was_moved_by_hand_uses_the_moved_folder(
     with studio(tmp_path, engines) as made:
         made.translate()
     moved = tmp_path / "moved"
-    made.live.rename(moved)
+    rename_with_retry(made.live, moved)
     make_link(made.live, moved)
 
     with studio(tmp_path, engines) as again:
@@ -193,9 +194,9 @@ def test_a_backup_moved_by_hand_to_a_place_that_is_gone_does_not_stop_reruns(
         made.translate()
         rerun_times(made, 1)
     away = tmp_path / "away"
-    made.beside("previous").rename(away)
+    rename_with_retry(made.beside("previous"), away)
     make_link(made.beside("previous"), away)
-    away.rename(tmp_path / "unplugged")
+    rename_with_retry(away, tmp_path / "unplugged")
     kept = contents(tmp_path / "unplugged")
 
     with studio(tmp_path, engines) as again:
@@ -213,7 +214,7 @@ def test_the_free_space_of_a_moved_project_is_that_of_the_projects_drive(
     with studio(tmp_path, engines) as made:
         made.translate()
     moved = tmp_path / "moved"
-    made.live.rename(moved)
+    rename_with_retry(made.live, moved)
     make_link(made.live, moved)
     real = shutil.disk_usage(tmp_path)
 
@@ -330,3 +331,20 @@ def test_a_full_disk_while_putting_back_is_said_as_such(
     assert (answer.status_code, codes(answer)) == (409, ["rerun.swapNoSpace"])
     assert contents(made.live) == old
     assert made.folders() == ["live", "previous"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to remove an open file")
+def test_one_file_in_use_does_not_keep_the_rest_of_an_old_backup(tmp_path: Path) -> None:
+    live = tmp_path / "p"
+    folders = project_folders.Folders(live)
+    for folder in (live, folders.previous, folders.discard, folders.discard / "b-folder"):
+        folder.mkdir()
+    for name in ("a-open.bin", "b-folder/c.txt", "d.wav"):
+        (folders.discard / name).write_bytes(b"old")
+
+    with (folders.discard / "a-open.bin").open("rb"):
+        project_folders.settle(live)
+
+        assert [p.name for p in folders.discard.iterdir()] == ["a-open.bin"]
+    project_folders.settle(live)
+    assert not folders.discard.exists()

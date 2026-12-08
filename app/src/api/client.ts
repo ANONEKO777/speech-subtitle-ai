@@ -17,6 +17,8 @@ export interface ProjectView {
   readonly activeJob: string | null;
   /** What `activeJob` does. A rerun of recognition is followed in the player, the others on their own screen. */
   readonly activeJobKind: JobKind | null;
+  /** The languages `activeJob` takes, which the project records only once the job has started. */
+  readonly activeJobLangs?: { readonly source: string; readonly target: string } | null;
   /** An earlier speech recognition made the words, and the person has not dismissed saying so. */
   readonly olderRecognition: boolean;
   readonly previous: Backup | null;
@@ -35,6 +37,8 @@ export interface ProjectView {
 export type JobKind = "run" | "summary" | "rerecognize";
 
 const jobKind = (value: unknown): JobKind | null => (value === "run" || value === "summary" || value === "rerecognize" ? value : null);
+
+const jobLangs = (source: unknown, target: unknown) => (typeof source === "string" && typeof target === "string" ? { source, target } : null);
 
 /** The backend sends the revisions; the notice is due while words are older and not dismissed since. */
 function noticeDue(value: unknown): boolean {
@@ -142,6 +146,7 @@ function projectView(body: unknown): ProjectView {
     translated: translate?.["status"] === "done",
     activeJob: typeof job === "string" ? job : null,
     activeJobKind: jobKind(o["active_job_kind"]),
+    activeJobLangs: jobLangs(o["active_job_source"], o["active_job_target"]),
     olderRecognition: noticeDue(o["recognition"]),
     previous: parseBackup(o["previous"]),
     pendingRerun: parsePending(o["rerun"]),

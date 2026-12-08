@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider";
 import type { UiLanguage } from "../i18n/locale";
@@ -225,6 +225,7 @@ describe("the add dialog and the video language", () => {
       expect(rowSource()).toBe("");
       expect(submit().disabled).toBe(true);
       expect(screen.getByTestId("add-language-status").textContent).toBe("請先為標示的項目選擇影片語言");
+      expect(screen.getByTestId("add-row-source").getAttribute("aria-invalid")).toBe("true");
       fireEvent.change(screen.getByTestId("add-row-source"), { target: { value: "ja" } });
       expect(submit().disabled).toBe(false);
       fireEvent.click(submit());
@@ -262,7 +263,11 @@ describe("the add dialog and the video language", () => {
       expect(added()).toBe(0);
       expect(screen.getByTestId("add-language-status").textContent).toBe("有影片聽起來和你選的語言不一樣。再按一次，就照你選的語言加入。");
       expect(submit().textContent).toBe("照所選語言加入");
+      /* the second click of a double click is no answer to what has just been said */
+      fireEvent.click(submit());
+      expect(added()).toBe(0);
 
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
       fireEvent.click(submit());
       await waitFor(() => expect(added()).toBe(1));
       expect(queued(fetchImpl)).toEqual([{ path: "D:/a.mp4", target_lang: "zh-TW", source_lang: "en" }]);

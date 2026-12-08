@@ -35,7 +35,7 @@ def _held_file(tmp: Path) -> Entry:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(project_folders, "_remove_file", held)
-        return _raised(lambda: project_folders.finish_deletion(live), tmp)
+        return _raised(lambda: project_folders.finish_deletion(live, project_folders.Video()), tmp)
 
 
 def collect(tmp: Path) -> dict[str, Entry]:

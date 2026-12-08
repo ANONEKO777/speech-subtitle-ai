@@ -44,7 +44,9 @@ const FACTS = {
   edited_lines: 3,
   unreadable_edits: false,
   summary_langs: ["zh-TW"],
-  backup: { made_at_ms: 1_800_000_000_000, langs: ["zh-TW"] },
+  unfinished_langs: [] as string[],
+  set_aside: 0,
+  backup: { made_at_ms: 1_800_000_000_000, langs: ["zh-TW"], edited_lines: 0, unreadable_edits: false },
   pending_rerun: false,
   batch_rows: 0,
   kept: [] as string[],
@@ -166,6 +168,33 @@ describe("deleting a video from the library", () => {
     expect(screen.getByTestId("lib-p1")).toBeTruthy();
   });
 
+  it("names the subtitles and hand edits that only the backup has, and what else goes", async () => {
+    facts = {
+      ...FACTS,
+      edited_lines: 0,
+      unfinished_langs: ["ko"],
+      set_aside: 2,
+      backup: { made_at_ms: 1_800_000_000_000, langs: ["zh-TW", "ja"], edited_lines: 5, unreadable_edits: true },
+    };
+    await askAbout("lib-delete-p1");
+
+    const lost = screen.getByTestId("delete-lost").textContent;
+    expect(lost).toContain(tZhTW("libraryDelete.lost.backupOnly", { langs: "日本語" }));
+    expect(lost).toContain("備份裡你手動修改過的 5 句字幕");
+    expect(lost).toContain(tZhTW("libraryDelete.lost.backupEditsUnreadable"));
+    expect(lost).toContain(tZhTW("libraryDelete.lost.unfinished", { langs: "한국어" }));
+    expect(lost).toContain("本軟體另外移開保存的 2 個損壞檔案");
+  });
+
+  it("lists nothing as deleted that stays where a linked folder leads", async () => {
+    facts = { ...FACTS, subtitle_langs: [], transcript: false, edited_lines: 0, summary_langs: [], backup: null as never, linked_to: "D:/moved" };
+    await askAbout("lib-delete-p1");
+
+    expect(screen.queryByTestId("delete-lost")).toBeNull();
+    expect(screen.queryByText(tZhTW("libraryDelete.lostHeading"))).toBeNull();
+    expect(screen.getByTestId("delete-linked").textContent).toBe(tZhTW("libraryDelete.linked", { path: "D:/moved" }));
+  });
+
   it.each(["lib-delete-p1", "recent-delete-p1"])("deletes from either list (%s) and takes the video out of the play queue", async (from) => {
     localStorage.setItem(QUEUE_KEY, JSON.stringify({ ids: ["p1", "p2"], current: null }));
     await askAbout(from);
@@ -188,7 +217,10 @@ describe("deleting a video from the library", () => {
     expect(sent).toEqual([]);
     expect(screen.getByTestId("delete-changed")).toBeTruthy();
     expect(screen.getByTestId("delete-lost").textContent).toContain("你手動修改過的 4 句字幕");
+    await press("delete-dialog-confirm");
+    expect(sent).toEqual([]);
 
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
     await press("delete-dialog-confirm");
 
     expect(sent.map((s) => s.url)).toEqual(["/api/projects/p1?seen=two"]);

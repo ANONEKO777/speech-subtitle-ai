@@ -36,6 +36,8 @@ const PINS: Record<PluralBase, Pin> = {
   },
   "queue.added": { args: {}, one: "1 item added to the batch", other: "2 items added to the batch" },
   "libraryDelete.lost.edits": { args: {}, one: "1 line that you edited by hand", other: "2 lines that you edited by hand" },
+  "libraryDelete.lost.backupEdits": { args: {}, one: "1 line that you edited by hand in the previous version", other: "2 lines that you edited by hand in the previous version" },
+  "libraryDelete.lost.setAside": { args: {}, one: "1 copy of a damaged file that this app set aside", other: "2 copies of damaged files that this app set aside" },
   "libraryDelete.lost.batch": { args: {}, one: "1 finished item of this video in the batch", other: "2 finished items of this video in the batch" },
   "batch.countdown.sleepAfter": { args: {}, one: "second.", other: "seconds." },
   "batch.countdown.shutdownAfter": { args: {}, one: "second.", other: "seconds." },
