@@ -457,7 +457,7 @@
     }
   },
   "job.scriptLocked": {
-    "english": "This video's Chinese subtitles were made with the other setting for Chinese characters. Changing it would replace them, so the job wasn't started.",
+    "english": "This video's Chinese subtitles were made with the other setting for Chinese characters. Changing it would replace them, so the job wasn't started. To go on, switch “Keep the characters as recognized” the other way, then import or add the video again.",
     "params": {}
   },
   "job.sourceLocked": {

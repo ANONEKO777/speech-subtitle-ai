@@ -1187,7 +1187,8 @@ JOB_SOURCE_LOCKED = _template(
 JOB_SCRIPT_LOCKED = _template(
     "job.scriptLocked",
     "This video's Chinese subtitles were made with the other setting for Chinese characters. "
-    "Changing it would replace them, so the job wasn't started.",
+    "Changing it would replace them, so the job wasn't started. To go on, switch "
+    "“Keep the characters as recognized” the other way, then import or add the video again.",
 )
 PROJECT_NOT_A_FILE = _template(
     "project.notAFile",

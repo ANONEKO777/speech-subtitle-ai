@@ -26,7 +26,7 @@ export const importer = {
   "source.tag.unknown": "{code}视频",
   "source.note.ja": "日语视频可以同时有多种字幕语言。之后再添加一种时只会重新翻译，不会重新进行语音识别。",
   "source.note.mixed": "日英混合视频目前只输出繁体中文字幕，需要 Qwen3 模型文件（随 24 GB 模型组一起安装）。",
-  "source.note.zh": "中文视频按普通话识别。中文字幕一律以繁体字显示，只转换字形，不改用词。",
+  "source.note.zh": "中文视频按普通话识别。未勾选“保留识别出的字形”时，中文字幕会转换为繁体字，只转换字形，不改用词。",
   "source.keepScript": "保留识别出的字形",
   "source.keepScriptTitle": "关闭时，中文字幕会转换为繁体字；开启时，保留语音识别写出的字，可能是简体字。",
   "source.unavailable.missingFiles": "这台电脑没有安装混合语言视频所需的模型",
