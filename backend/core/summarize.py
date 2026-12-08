@@ -346,7 +346,8 @@ def parse_map(text: str, window: Window, source: SourceLanguage = ENGLISH_SOURCE
             raise ReplyError(f"point {position} {problem}")
         points.append(Point(snapped, note))
     points.sort(key=lambda point: point.at_ms)
-    return MapResult(window.start_ms, window.end_ms, topic, thin(points, max_points(window)))
+    limit = max_points(window, source if source.caps_notes_as_asked else ENGLISH_SOURCE)
+    return MapResult(window.start_ms, window.end_ms, topic, thin(points, limit))
 
 
 def thin(points: Sequence[Point], limit: int) -> tuple[Point, ...]:

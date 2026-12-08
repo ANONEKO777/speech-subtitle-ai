@@ -146,6 +146,10 @@ class SourceLanguage:
     None to send back any. A model that is shown a runaway reply writes it again."""
     screen: Screen | None = None
     """How the translated subtitles go on screen, for a route that cuts them into screens."""
+    caps_notes_as_asked: bool = True
+    """Whether the notes on a part are capped at the number the request asked for. False caps them
+    by the spaces in the lines, which is how Japanese summaries have been made so far and keeps
+    them as they were, although speech with no spaces then loses notes it was asked for."""
 
     @property
     def mixed(self) -> bool:
@@ -363,6 +367,7 @@ JAPANESE_SOURCE = SourceLanguage(
     terms=JA_TERMS,
     fix_from_source=fix_from_source,
     routes=ROUTES,
+    caps_notes_as_asked=False,
 )
 
 _CHINESE_SENTENCE_END = re.compile(r"[。！？!?…][」』）)\"”]*\Z")
