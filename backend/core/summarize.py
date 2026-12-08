@@ -6,6 +6,7 @@ import logging
 import math
 import re
 import time
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from importlib.resources import files
@@ -14,7 +15,7 @@ from typing import Literal, cast
 
 from backend.core import notices
 from backend.core.language_prompts import EN_SUMMARY, SummaryText
-from backend.core.languages import DEFAULT_CODE, ENGLISH, get
+from backend.core.languages import CHARACTER_NUMBER, DEFAULT_CODE, ENGLISH, get
 from backend.core.model import Cue, FormatError
 from backend.core.notices import noticed
 from backend.core.source_langs import ENGLISH_SOURCE, SourceLanguage
@@ -36,6 +37,8 @@ log = logging.getLogger(__name__)
 Lang = str
 """A language code from `backend.core.languages`, or "en" for the English summary."""
 Stage = Literal["map", "reduce"]
+Mend = Callable[[str, int, bool], str | None]
+"""(text, most characters, is a title) -> the text translated so that it passes, or None."""
 
 WINDOW_TOKENS = 3000
 OVERLAP_TOKENS = 200
@@ -43,6 +46,7 @@ CONTEXT_TOKENS = 8192
 MAX_REQUEST_FRACTION = 0.75
 REPLY_MAX_TOKENS = 2048
 _ECHO_CHARS = 1800
+REPAIR_RETRIES = 1
 CHARS_PER_TOKEN = 3.5
 ASCII_CHARS_PER_TOKEN = 3
 WORDS_PER_POINT = 25
@@ -61,6 +65,7 @@ _MAX_TAKEAWAYS = 5
 _STATE_VERSION = 1
 _GLOSSARY_MARK = "<<GLOSSARY>>"
 _LANGUAGE_MARK = "<<LANGUAGE>>"
+_DIGITS = re.compile(r"\d+")
 _CLOCK = re.compile(r"\[?(?:(\d+):)?(\d{1,2}):(\d{2})\]?")
 CHAPTER_LINK = re.compile(r"\[(?:\d+:)?\d{2}:\d{2}\]\(#t=(\d+)\)")
 
@@ -118,7 +123,7 @@ class MapResult:
     topic: str
     points: tuple[Point, ...]
     degraded: bool = False
-    """True when every reply broke the language check and the last was kept anyway."""
+    """True when a note that broke the language check was kept as written."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -334,13 +339,14 @@ def _list(value: object, name: str) -> list[object]:
     return cast("list[object]", value)
 
 
-def parse_map(text: str, window: Window, source: SourceLanguage = ENGLISH_SOURCE) -> MapResult:
-    """The notes of one window. The notes are in the language of the summary, so a source whose
-    text must not show in it (Japanese kana) rejects a note that copies the speaker's words."""
+def _read_map(
+    text: str, window: Window, problem: Callable[[str], str | None]
+) -> tuple[str, list[Point]]:
+    """The topic and the notes of a reply, in time order. `problem` judges the language of each."""
     doc = _object(parse_json_reply(text), '"topic" and "points"')
     topic = _text(doc.get("topic"), "topic", _MAX_TITLE_CHARS)
-    if problem := source.problem(topic):
-        raise ReplyError(f'"topic" {problem}')
+    if wrong := problem(topic):
+        raise ReplyError(f'"topic" {wrong}')
     raw = _list(doc.get("points"), "points")
     if not raw:
         raise ReplyError('"points" must hold at least 1 point, but holds none')
@@ -357,12 +363,23 @@ def parse_map(text: str, window: Window, source: SourceLanguage = ENGLISH_SOURCE
             )
         snapped = max((start for start in starts if start <= at_ms), default=starts[0])
         note = _text(entry.get("text"), "text", _MAX_POINT_CHARS)
-        if problem := source.problem(note):
-            raise ReplyError(f"point {position} {problem}")
+        if wrong := problem(note):
+            raise ReplyError(f"point {position} {wrong}")
         points.append(Point(snapped, note))
     points.sort(key=lambda point: point.at_ms)
+    return topic, points
+
+
+def parse_map(text: str, window: Window, source: SourceLanguage = ENGLISH_SOURCE) -> MapResult:
+    """The notes of one window. The notes are in the language of the summary, so a source whose
+    text must not show in it (Japanese kana) rejects a note that copies the speaker's words."""
+    topic, points = _read_map(text, window, source.problem)
     limit = max_points(window, source)
     return MapResult(window.start_ms, window.end_ms, topic, thin(points, limit))
+
+
+def _unchecked(text: str) -> str | None:
+    return None
 
 
 def thin(points: Sequence[Point], limit: int) -> tuple[Point, ...]:
@@ -394,6 +411,9 @@ class ReduceInput:
     check_language: bool = True
     snap_last: bool = False
     """Move a last chapter that starts too early to the first note that is late enough."""
+    mend: Mend | None = None
+    """Translates a line of the reply that broke the language check. A key point or takeaway it
+    cannot translate is left out."""
 
     @property
     def note_times(self) -> list[int]:
@@ -453,19 +473,65 @@ def reduce_messages(job: ReduceInput) -> tuple[Message, ...]:
     return (Message(role="system", content=system), Message(role="user", content="\n".join(body)))
 
 
+def _worded(lang: Lang, source: SourceLanguage, text: str) -> str:
+    return source.clean(get(lang).terms_from(source.code, text))
+
+
+def _language_problem(lang: Lang, source: SourceLanguage, text: str, title: bool) -> str | None:
+    language = get(lang)
+    found = language.title_problem(text) if title else language.prose_problem(text)
+    return found or source.problem(text)
+
+
+def _digits(text: str) -> set[str]:
+    return set(_DIGITS.findall(unicodedata.normalize("NFKC", text).replace(",", "")))
+
+
+def _same_numbers(before: str, after: str) -> bool:
+    """Whether `after` holds the numbers `before` writes in digits, and no others. A `before` that
+    writes a number in characters (4万) may rightly come back in other digits and is not judged."""
+    if CHARACTER_NUMBER.search(before):
+        return True
+    had, has = _digits(before), _digits(after)
+    return has <= had and (had <= has or CHARACTER_NUMBER.search(after) is not None)
+
+
+def repair_messages(text: str, lang: Lang) -> tuple[Message, ...]:
+    language = get(lang)
+    system = _template("summarize_repair.md").replace(_LANGUAGE_MARK, _summary_text(lang).rule)
+    note = json.dumps({"text": text}, ensure_ascii=False)
+    user = f"Translate into {language.name} ({language.native}).\n{note}"
+    return (Message(role="system", content=system), Message(role="user", content=user))
+
+
+def parse_repair(
+    reply: str, original: str, lang: Lang, source: SourceLanguage, limit: int, title: bool
+) -> str:
+    """The translation of `original`. The source judges the model's own text before any clean-up:
+    the clean-up rewrites Japanese kanji forms, so an untranslated word would pass after it."""
+    new = _text(_object(parse_json_reply(reply), '"text"').get("text"), "text", limit)
+    if problem := source.problem(new):
+        raise ReplyError(f'"text" {problem}')
+    new = _worded(lang, source, new)
+    if problem := _language_problem(lang, source, new, title):
+        raise ReplyError(f'"text" {problem}')
+    if not _same_numbers(original, new):
+        raise ReplyError('"text" must keep every number as it is written')
+    return new
+
+
 def _localised(
     job: ReduceInput, value: object, name: str, limit: int, *, prose: bool = True
 ) -> str:
-    text = _text(value, name, limit)
+    written = _text(value, name, limit)
     if job.lang == ENGLISH:
-        return text
-    language = get(job.lang)
-    text = job.source.clean(language.terms_from(job.source.code, text))
+        return written
+    text = _worded(job.lang, job.source, written)
     if not job.check_language:
         return text
-    if problem := language.prose_problem(text) if prose else language.title_problem(text):
-        raise ReplyError(f'"{name}" {problem}')
-    if problem := job.source.problem(text):
+    if problem := _language_problem(job.lang, job.source, text, title=not prose):
+        if job.mend and (mended := job.mend(written, limit, not prose)):
+            return mended
         raise ReplyError(f'"{name}" {problem}')
     return text
 
@@ -474,7 +540,16 @@ def _strings(job: ReduceInput, value: object, name: str, low: int, high: int) ->
     items = _list(value, name)
     if not low <= len(items) <= high:
         raise ReplyError(f'"{name}" must hold {low} to {high} entries, but holds {len(items)}')
-    return tuple(_localised(job, item, name, _MAX_LINE_CHARS) for item in items)
+    lines: list[str] = []
+    for item in items:
+        try:
+            lines.append(_localised(job, item, name, _MAX_LINE_CHARS))
+        except ReplyError:
+            if job.mend is None:
+                raise
+    if len(lines) < low:
+        raise ReplyError(f'"{name}" has no usable entry')
+    return tuple(lines)
 
 
 def parse_reduce(text: str, job: ReduceInput) -> ReduceResult:
@@ -688,11 +763,17 @@ class _Run:
         label = f"map {window.index + 1}/{total}"
         self.check_size(messages, label)
         started = time.monotonic()
+        replies: list[str] = []
+
+        def parse(text: str) -> MapResult:
+            replies.append(text)
+            return parse_map(text, window, self.source)
+
         try:
             part, _ = ask(
                 self.chat,
                 messages,
-                lambda text: parse_map(text, window, self.source),
+                parse,
                 reprompt=reprompt,
                 label=label,
                 retries=self.max_retries,
@@ -701,9 +782,8 @@ class _Run:
             )
         except RepliesRejected as exc:
             log.warning("%s gave up after %d attempts: %s", label, exc.attempts, exc.reason)
-            if (kept := self.kept_notes(window, exc.reply)) is None:
+            if (kept := self.salvaged(window, replies, label)) is None:
                 return None
-            log.warning("%s: keeping the notes of the last reply", label)
             part = kept
         self.parts.maps[key] = part
         if self.checkpoint:
@@ -713,21 +793,91 @@ class _Run:
             self.on_progress(Progress("map", done, total, time.monotonic() - started))
         return part
 
-    def kept_notes(self, window: Window, reply: str) -> MapResult | None:
-        """The notes of a reply that broke the language check, where the source says such notes
-        are still in the language of the summary. None leaves a gap."""
-        if (kept := self.source.kept_note) is None:
-            return None
-        normal = self.source.problem
+    def salvaged(self, window: Window, replies: Sequence[str], label: str) -> MapResult | None:
+        """What is kept of a part when no reply passed the check of its language, from the reply
+        with the most notes to keep. Only a note that broke the check is translated, or left out
+        when no translation passes. A note the source's `kept_note` accepts stays as written and
+        marks the part `degraded`. None leaves a gap: no reply could be read that broke this check,
+        or no note is left."""
+        source = self.source
 
-        def problem(text: str) -> str | None:
-            return kept(text) if normal(text) else None
+        def refused(text: str) -> bool:
+            if not source.problem(text):
+                return False
+            return source.kept_note is None or source.kept_note(text) is not None
+
+        broken: list[tuple[str, list[Point]]] = []
+        for reply in replies:
+            try:
+                topic, points = _read_map(reply, window, _unchecked)
+            except ReplyError:
+                continue
+            if any(source.problem(text) for text in (topic, *(point.text for point in points))):
+                broken.append((topic, points))
+        if not broken:
+            return None
+        topic, points = max(
+            reversed(broken), key=lambda read: sum(not refused(point.text) for point in read[1])
+        )
+        degraded = False
+
+        def mended(text: str, limit: int, title: bool) -> str | None:
+            nonlocal degraded
+            if refused(text):
+                lang = source.notes_lang
+                return self.translated(text, lang, limit, title, f"{label} repair")
+            degraded = degraded or source.problem(text) is not None
+            return text
+
+        kept = [
+            replace(point, text=new)
+            for point in points
+            if (new := mended(point.text, _MAX_POINT_CHARS, False))
+        ]
+        if not kept:
+            return None
+        log.warning("%s: kept %d of %d notes", label, len(kept), len(points))
+        return MapResult(
+            window.start_ms,
+            window.end_ms,
+            mended(topic, _MAX_TITLE_CHARS, True) or "",
+            thin(kept, max_points(window, source)),
+            degraded,
+        )
+
+    def translated(self, text: str, lang: Lang, limit: int, title: bool, label: str) -> str | None:
+        """`text` in `lang`, asked for on its own, or None when no answer passes."""
+        try:
+            new, _ = ask(
+                self.chat,
+                repair_messages(text, lang),
+                lambda reply: parse_repair(reply, text, lang, self.source, limit, title),
+                reprompt=reprompt,
+                label=label,
+                retries=min(self.max_retries, REPAIR_RETRIES),
+                echo_limit=_ECHO_CHARS,
+                sleep=self.sleep,
+            )
+        except RepliesRejected as exc:
+            log.warning("%s: no usable translation: %s", label, exc.reason)
+            return None
+        return new
+
+    def mended_reduce(self, job: ReduceInput, reply: str, label: str) -> ReduceResult | None:
+        """`reply` with only the lines that broke the language check translated, or left out of the
+        key points and takeaways. A talk whose notes are never checked is left as it was."""
+        if not self.source.checks_notes:
+            return None
+
+        def mend(text: str, limit: int, title: bool) -> str | None:
+            return self.translated(text, job.lang, limit, title, f"{label} repair")
 
         try:
-            part = parse_map(reply, window, replace(self.source, problem=problem))
+            result = parse_reduce(reply, replace(job, snap_last=True, mend=mend))
         except ReplyError:
             return None
-        return replace(part, degraded=True)
+        log.warning("%s: repaired the last reply line by line", label)
+        return result
 
     def ask_reduce(self, job: ReduceInput, messages: Sequence[Message], label: str) -> ReduceResult:
         result, _ = ask(
@@ -747,11 +897,12 @@ class _Run:
     ) -> ReduceResult:
         """Ask for the summary; when no reply passes, give up chapters before giving up the
         summary. First the last reply with its last chapter moved to the first late enough note,
-        for a model that keeps starting it a few seconds early. Then one chapter, which needs no
-        placement. Then the last reply as it is, with
-        its language checks waived: a summary with one wrong glyph in a transliterated name serves
-        the reader better than none, and the model repeats such a glyph however it is told. That
-        result is marked `degraded`, and never passes for a normal one."""
+        for a model that keeps starting it a few seconds early. Then that reply with only its
+        lines in the wrong language repaired. Then one chapter, which needs no placement, repaired
+        the same way. Then the last reply as it is, with its language checks waived: a summary
+        with one wrong glyph in a transliterated name serves the reader better than none, and the
+        model repeats such a glyph however it is told. That result is marked `degraded`, and never
+        passes for a normal one."""
         try:
             return self.ask_reduce(job, messages, label)
         except RepliesRejected as exc:
@@ -765,12 +916,17 @@ class _Run:
             else:
                 log.warning("%s: moved the last chapter to a late enough note", label)
                 return result
+        if mended := self.mended_reduce(job, failure.reply, label):
+            return mended
+        if job.bounds != (1, 1):
             job = replace(job, single_chapter=True)
             try:
                 return self.ask_reduce(job, reduce_messages(job), f"{label} (1 chapter)")
             except RepliesRejected as exc:
                 failure = exc
             log.warning("%s (1 chapter) gave up: %s", label, failure.reason)
+            if mended := self.mended_reduce(job, failure.reply, f"{label} (1 chapter)"):
+                return mended
         try:
             result = parse_reduce(failure.reply, replace(job, check_language=False))
         except ReplyError as exc:
@@ -834,9 +990,10 @@ def run(
 ) -> SummaryDoc:
     """Summarise `lines` in `lang`: a map call per window, then one reduce call over the notes.
 
-    A window whose notes keep failing validation is listed as a gap in the document. A server
-    that stays down raises its `LlmError`. Every finished call is in `parts` and was passed to
-    `checkpoint`, and a call whose request is unchanged is not asked again.
+    A note that keeps failing the check of its language is translated or left out. A window with
+    no usable note is listed as a gap in the document. A server that stays down raises its
+    `LlmError`. Every finished call is in `parts` and was passed to `checkpoint`, and a call
+    whose request is unchanged is not asked again.
     """
     if not lines:
         raise noticed(SummaryError, notices.SUMMARY_NO_TEXT())

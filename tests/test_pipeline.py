@@ -151,8 +151,11 @@ class Fakes:
         return translation_reply(messages, self.mark)
 
     def summarize(self, messages: Sequence[Message], temperature: float) -> str:
-        if messages[1]["content"].startswith("Part "):
+        asked = messages[1]["content"]
+        if asked.startswith("Part "):
             return good_map(messages)
+        if asked.startswith("Translate into "):
+            return asked.split(chr(10), 1)[1]
         return good_reduce(messages, "zh-TW")
 
 

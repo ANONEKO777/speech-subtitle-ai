@@ -161,6 +161,8 @@ _THAI = re.compile("[฀-๿]")
 _CYRILLIC = re.compile("[Ѐ-ӿ]")
 _IDEOGRAPH = re.compile("[㐀-䶿一-鿿豈-﫿]")
 _ASIAN_PUNCT = re.compile("[　-〿＀-￯]")
+CHARACTER_NUMBER = re.compile("[〇零一二三四五六七八九十百千万萬億亿兆兩两]")
+"""A number, or the unit of one, written in a Chinese character."""
 _SCRIPTS: Mapping[str, re.Pattern[str]] = MappingProxyType(
     {
         "Japanese kana": _KANA,

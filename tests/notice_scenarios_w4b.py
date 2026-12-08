@@ -684,7 +684,7 @@ def _text_failures(found: dict[str, Entry]) -> None:
     def rejected(*_args: object) -> object:
         raise RepliesRejected("the topic is empty", 1, "no")
 
-    asker: Any = SimpleNamespace(ask_reduce=rejected)
+    asker: Any = SimpleNamespace(ask_reduce=rejected, mended_reduce=lambda *_: None)
     found["summary.notWritten"] = _raised(
         lambda: summarize._Run.ask_reduce_or_fall_back(asker, job, [], "reduce zh-TW")
     )
@@ -700,6 +700,7 @@ def _text_failures(found: dict[str, Entry]) -> None:
         return "no" if next(calls) % 2 == 0 else client.chat(config, messages)
 
     flaky: Any = SimpleNamespace(chat=rejected_then_busy, max_retries=1, sleep=lambda _s: None)
+    flaky.mended_reduce = lambda *_: None
     flaky.ask_reduce = lambda *args: summarize._Run.ask_reduce(flaky, *args)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(client, "_opener", lambda _c: SimpleNamespace(open=busy))
