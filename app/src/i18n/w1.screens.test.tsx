@@ -481,8 +481,7 @@ const APP_SCREENS: Record<string, Screen> = {
     shot("home", container);
     await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
     typeInto("video-path", "C:/invented/talk.mp4");
-    await waitFor(() => expect(screen.getByTestId("source-note")).toBeTruthy(), { timeout: 3000 });
-    expect(screen.getByTestId("detect-note")).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("detect-note").dataset["state"]).toBe("done"), { timeout: 3000 });
     expect(screen.queryByTestId("detect-hint")).toBeNull();
     shot("home with a detected language", container);
     mocks.batch = { ...(mocks.batch as Batch), items: [queueItem({ etaS: null })], finished: { n: 1, counts: { done: 2, failed: 1, cancelled: 1, noSummary: 0 } } };
@@ -556,6 +555,7 @@ const APP_SCREENS: Record<string, Screen> = {
     mocks.batch = { ...EMPTY_BATCH, loaded: true, items: [queueItem({})] };
     const { container } = render(wrap(locale, <App />));
     await screen.findByTestId("ready");
+    typeInto("source-lang", "en");
     typeInto("video-path", "C:/invented/p1.mp4");
     click("import");
     await screen.findByTestId("player-stub");

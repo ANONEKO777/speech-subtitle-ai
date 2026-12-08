@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Detection, detectLine, hintFor, parseDetection, preselect } from "./detect";
+import { type Detection, detectLine, hintFor, judge, parseDetection, sureLanguage } from "./detect";
 
 const one = (code: "en" | "ja", confidence = 1, extra: Partial<Detection> = {}): Detection => ({
   detected: code,
@@ -51,10 +51,10 @@ describe("the line that says what was heard", () => {
     expect(detectLine(mixed())).toBe("偵測到：日文與英文混合（日文 57%、英文 43%）");
   });
 
-  it("says mixed is not available here and which language was picked instead", () => {
+  it("says mixed is not available here and that a language has to be chosen", () => {
     const line = detectLine(cannotMix) ?? "";
     expect(line).toContain("日文與英文混合");
-    expect(line).toContain("這台電腦無法處理混合語言，先選日文");
+    expect(line).toContain("這台電腦無法處理混合語言，請選一種影片語言");
   });
 
   it("says nothing when nothing was heard", () => {
@@ -62,20 +62,40 @@ describe("the line that says what was heard", () => {
   });
 });
 
-describe("preselect", () => {
-  it("returns the guess when the person has not chosen and the guess is clear", () => {
-    expect(preselect(one("ja"), false, {})).toBe("ja");
-    expect(preselect(mixed(), false, {})).toBe("ja+en");
-    expect(preselect(cannotMix, false, { "ja+en": "x" })).toBe("ja");
+describe("the language a guess settles by itself", () => {
+  it("is the language heard when the guess is clear", () => {
+    expect(sureLanguage(one("ja"), {})).toBe("ja");
+    expect(sureLanguage(mixed(), {})).toBe("ja+en");
   });
 
-  it("never replaces what the person chose", () => {
-    expect(preselect(one("ja"), true, {})).toBeNull();
+  it("is none when the guess is not clear, or this machine cannot process it", () => {
+    expect(sureLanguage(one("ja", 0.8), {})).toBeNull();
+    expect(sureLanguage(mixed(), { "ja+en": "x" })).toBeNull();
+    expect(sureLanguage(cannotMix, { "ja+en": "x" })).toBeNull();
+  });
+});
+
+describe("what the import of a new video does about its language", () => {
+  it("waits while the guess is not there", () => {
+    expect(judge(null, undefined, {})).toEqual({ kind: "wait" });
+    expect(judge("en", "running", {})).toEqual({ kind: "wait" });
   });
 
-  it("leaves a guess that is not clear, or that this machine cannot process", () => {
-    expect(preselect(one("ja", 0.8), false, {})).toBeNull();
-    expect(preselect(mixed(), false, { "ja+en": "x" })).toBeNull();
+  it("goes with a clear guess when nothing was picked, and says it was heard", () => {
+    expect(judge(null, one("ja"), {})).toEqual({ kind: "go", lang: "ja", detected: true });
+  });
+
+  it("asks, and never takes English, when nothing was picked and nothing settles it", () => {
+    expect(judge(null, "failed", {})).toEqual({ kind: "ask", found: null });
+    expect(judge(null, one("en", 0.8), {})).toMatchObject({ kind: "ask" });
+    expect(judge(null, cannotMix, { "ja+en": "x" })).toMatchObject({ kind: "ask" });
+  });
+
+  it("goes with the pick when the guess agrees, is unclear or failed, and asks when it clearly differs", () => {
+    for (const found of [one("en"), one("ja", 0.8), "failed"] as const) {
+      expect(judge("en", found, {})).toEqual({ kind: "go", lang: "en", detected: false });
+    }
+    expect(judge("en", one("ja"), {})).toMatchObject({ kind: "differs", picked: "en", hint: { switchTo: "ja" } });
   });
 });
 

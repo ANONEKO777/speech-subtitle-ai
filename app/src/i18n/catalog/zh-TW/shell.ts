@@ -16,6 +16,8 @@ export const shell = {
   "app.importHint": "貼上影片路徑、按「選擇檔案」，或把檔案拖到視窗上，再按「匯入」。",
   "app.dropHint": "放開滑鼠，匯入這個檔案",
   "app.processing": "正在處理",
+  "app.runSource": "影片語言：{source}，字幕：{target}",
+  "app.runSourceDetected": "影片語言：{source}（自動偵測），字幕：{target}",
   "app.cpuRun": "這台電腦的語音辨識與內建翻譯模型用處理器執行，不用 GPU，所以會慢很多。",
   "app.processingFailed": "處理失敗：{reason}",
   "app.libraryTitle": "回到媒體庫",

@@ -1,6 +1,6 @@
 // P24c live check of the automatic video language in the real window, driven over CDP only.
 // node e2e/p24c-lanes.mjs <phase> <projects-dir> <clips-dir> <shots-dir> [port]
-// phase: player (only the English player after an import: nothing is asked, no band) | pick (a path typed into the import box: the suggestion, the kept choice, the hint, a failed guess, the
+// phase: player (only the English player: nothing is asked after an import, a typed path is) | pick (a path typed into the import box: the suggestion, the kept choice, the hint, a failed guess, the
 //   queue add dialog, and the toolbar with the note shown) | unavailable (a user data folder without the Qwen3 files)
 // Env: VST_USER_DATA, WEBVIEW2_USER_DATA_FOLDER (disposable folders), P24C_JA_TALK (a long Japanese talk),
 //   P24C_MIXED_TALK (a long talk in Japanese and English, a speaker and an interpreter), P24C_EN_TALK (a long
@@ -146,7 +146,7 @@ const measure = () =>
     return { header: Number(h.getBoundingClientRect().height.toFixed(1)), spread: Math.max(...mids) - Math.min(...mids), box: w(q("video-path")) };
   });
 
-/** The English player after an import, with the box still holding the imported path: nothing is asked and no band opens under the toolbar. */
+/** The English player after an import: nothing is asked about the imported path, and a path typed there is asked about in the band under the toolbar. */
 async function englishPlayer() {
   await clear();
   await p.selectOption(tid("source-lang"), "en");
@@ -161,7 +161,7 @@ async function englishPlayer() {
     note: document.querySelectorAll('[data-testid="detect-note"]').length,
     picker: document.querySelectorAll('[data-testid="source-lang"]').length,
   }));
-  check("English player after an import: nothing is asked and no band appears under the toolbar", detectCalls.length === askedBeforeImport && inPlayer.bar === 0 && inPlayer.note === 0 && inPlayer.picker === 0, `${detectCalls.length - askedBeforeImport} requests in 7 s, ${JSON.stringify(inPlayer)}`);
+  check("English player after an import: nothing is asked, and the band holds the picker only", detectCalls.length === askedBeforeImport && inPlayer.bar === 1 && inPlayer.note === 0 && inPlayer.picker === 1, `${detectCalls.length - askedBeforeImport} requests in 7 s, ${JSON.stringify(inPlayer)}`);
   for (const [w, h, wantBox] of [[1280, 720, 130.6], [960, 600, 67.2]]) {
     await resize(w, h);
     const bare = await measure();
@@ -170,7 +170,7 @@ async function englishPlayer() {
     await sleep(7000);
     const noted = await measure();
     const band = await p.locator(".source-bar").count();
-    check(`English player ${w}: a path typed in the box asks nothing, and file box and header are as on main`, detectCalls.length === asked && band === 0 && Math.abs(noted.box - wantBox) <= 0.5 && bare.header === noted.header && noted.spread <= 3, `${detectCalls.length - asked} requests, band ${band}, box ${bare.box} -> ${noted.box} (main ${wantBox}), header ${bare.header} -> ${noted.header}, spread ${noted.spread}`);
+    check(`English player ${w}: a path typed in the box is asked about, and file box and header are as on main`, detectCalls.length <= asked + 1 && band === 1 && Math.abs(noted.box - wantBox) <= 0.5 && bare.header === noted.header && noted.spread <= 3, `${detectCalls.length - asked} requests, band ${band}, box ${bare.box} -> ${noted.box} (main ${wantBox}), header ${bare.header} -> ${noted.header}, spread ${noted.spread}`);
     if (w === 1280) await shot(shots, "p24c-en-player-typed-1280.png");
     await p.fill(tid("video-path"), "");
     await sleep(300);
@@ -181,7 +181,7 @@ try {
   if (phase === "pick") {
     const SEC = 20;
     await resize(1280, 720);
-    check("the picker starts on English and no note shows", (await read(null)).picker === "en" && (await p.locator(tid("detect-note")).count()) === 0, "idle home screen");
+    check("the picker starts on 自動 and no note shows", (await read(null)).picker === "" && (await p.locator(tid("detect-note")).count()) === 0, "idle home screen");
 
     await caption("英文剪輯：貼上路徑，約 4 秒後出現偵測結果");
     const en = await pick(VIDEO.en);
@@ -342,9 +342,9 @@ try {
     check("mixed is disabled in the picker on this machine", optionDisabled, `disabled ${optionDisabled}`);
     const mixed = await pick(VIDEO.mixedClip);
     row("mixed clip (90 s), no Qwen3 files", "ja+en", mixed);
-    check("mixed heard, main language preselected, mixed said to be unavailable", mixed.detected === "ja+en" && mixed.picker !== "ja+en" && /這台電腦無法處理混合語言/.test(mixed.note ?? ""), `picker ${mixed.picker}, "${mixed.note}"`);
+    check("mixed heard, nothing preselected, mixed said to be unavailable", mixed.detected === "ja+en" && mixed.picker === "" && /這台電腦無法處理混合語言/.test(mixed.note ?? ""), `picker ${mixed.picker}, "${mixed.note}"`);
     await shot(media, `${prefix}-12-mixed-unavailable-1280.png`);
-    await p.selectOption(tid("source-lang"), mixed.picker === "ja" ? "en" : "ja");
+    await p.selectOption(tid("source-lang"), detectCalls.at(-1)?.body?.suggested === "ja" ? "en" : "ja");
     await sleep(400);
     const hint = await read(null);
     check("a different choice gets a hint to the main language, never to mixed", /大部分是/.test(hint.hint ?? "") && hint.switchLabel !== "改成日文與英文混合", `hint "${hint.hint}", button "${hint.switchLabel}"`);

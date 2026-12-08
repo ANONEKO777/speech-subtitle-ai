@@ -1,7 +1,7 @@
 import { ArrowDownToLine, FileVideo, FolderOpen } from "lucide-react";
 import { type Ref, useEffect, useState } from "react";
 import { pickVideo } from "../api/backend";
-import { SOURCE_LANGS, type SourceLang, type Unavailable, parseSourceLang } from "../api/sourceLang";
+import { SOURCE_LANGS, type SourceLang, type Unavailable, offered } from "../api/sourceLang";
 import type { Target } from "../api/targets";
 import type { Translate } from "../i18n";
 import { useT } from "../i18n/I18nProvider";
@@ -11,9 +11,10 @@ import { isMacShell } from "../platform";
 
 interface PickProps {
   readonly busy: boolean;
-  readonly sourceLang: SourceLang;
+  /** Null shows 自動: nothing is picked and nothing is heard yet. */
+  readonly sourceLang: SourceLang | null;
   readonly unavailable: Unavailable;
-  readonly onSourceLang: (code: SourceLang) => void;
+  readonly onSourceLang: (code: SourceLang | null) => void;
 }
 
 interface TargetProps {
@@ -84,19 +85,21 @@ export function SourceOptions({ unavailable }: { readonly unavailable: Unavailab
   });
 }
 
-export function SourcePick({ busy, sourceLang, unavailable, onSourceLang }: PickProps) {
+/** `label` stands in place of 影片語言 and is shown at every width. */
+export function SourcePick({ busy, sourceLang, unavailable, onSourceLang, label }: PickProps & { readonly label?: string }) {
   const { t } = useT();
   return (
     <label className="source-pick" title={t("import.sourceTitle")}>
-      <span className="collapsible">{t("import.source")}</span>
+      <span className={label === undefined ? "collapsible" : undefined}>{label ?? t("import.source")}</span>
       <select
         data-testid="source-lang"
-        data-source={sourceLang}
-        aria-label={t("import.source")}
-        value={sourceLang}
+        data-source={sourceLang ?? "auto"}
+        aria-label={label ?? t("import.source")}
+        value={sourceLang ?? ""}
         disabled={busy}
-        onChange={(e) => onSourceLang(parseSourceLang(e.target.value))}
+        onChange={(e) => onSourceLang(offered(e.target.value))}
       >
+        <option value="">{t("source.auto")}</option>
         <SourceOptions unavailable={unavailable} />
       </select>
     </label>

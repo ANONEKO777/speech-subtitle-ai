@@ -1,26 +1,46 @@
 import { FileVideo, Folder, FolderOpen, ListPlus, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { pickFolder, pickVideos } from "../api/backend";
 import type { Backend, LanguageSet } from "../api/client";
-import { type Detected, detectLine, hintFor, isDetection, preselect, switchLabel } from "../api/detect";
-import { CHINESE, type SourceLang, type Unavailable, parseSourceLang, sourceNote } from "../api/sourceLang";
+import { type Detected, type Verdict, askReason, detectLine, isDetection, judge, switchLabel } from "../api/detect";
+import { CHINESE, type SourceLang, type Unavailable, offered, sourceNote } from "../api/sourceLang";
 import { isExperimentalTarget, targetsFor, targetsOf } from "../api/targets";
 import { useT } from "../i18n/I18nProvider";
 import { SourceOptions } from "../import/ImportPanel";
 import { KeepScript } from "../import/KeepScript";
-import { useDetections } from "../import/useDetections";
+import { heardOf, useDetections } from "../import/useDetections";
 import { type AddEntry, type Skipped, addToQueue } from "./api";
 import { baseName, classifyPath } from "./paths";
 import { TargetChoice } from "./TargetChoice";
 import { type Said, said, word } from "../i18n/notice";
 
-interface Row extends AddEntry {
-  readonly key: string;
-  /** The person chose this row's language, so a guess does not replace it. */
-  readonly touched?: boolean;
+/** A video or a folder waiting to be queued. */
+export interface Draft {
+  readonly path: string;
+  readonly langs: readonly string[];
+  /** The video language picked by hand, or null. */
+  readonly source: SourceLang | null;
+  readonly folder?: { readonly recursive: boolean };
 }
 
-export const rowsFor = (paths: readonly string[], langs: readonly string[], source: SourceLang): AddEntry[] =>
+interface Row extends Draft {
+  readonly key: string;
+}
+
+/** Where a row stands: what its video language is, or why it has none yet. */
+interface Standing {
+  readonly row: Row;
+  /** The video was processed before and keeps its language. */
+  readonly processed: boolean;
+  readonly found: Detected | undefined;
+  readonly verdict: Verdict;
+  readonly source: SourceLang | null;
+}
+
+/** Two spellings of one file give one key: the file systems of Windows and the Mac ignore case. */
+export const pathKey = (path: string): string => path.replace(/\\/g, "/").toLowerCase();
+
+export const rowsFor = (paths: readonly string[], langs: readonly string[], source: SourceLang | null): Draft[] =>
   paths.map((path) =>
     classifyPath(path) === "folder" ? { path, langs, source, folder: { recursive: true } } : { path, langs, source },
   );
@@ -28,42 +48,45 @@ export const rowsFor = (paths: readonly string[], langs: readonly string[], sour
 interface Props {
   readonly backend: Backend;
   readonly languages: LanguageSet;
-  readonly initial: readonly AddEntry[];
+  readonly initial: readonly Draft[];
+  /** The videos that already have subtitles, by `pathKey`, each with its video language. */
+  readonly processed?: ReadonlyMap<string, string>;
   /** The character switch as it stands under the toolbar. */
   readonly initialKeepScript?: boolean;
   readonly onClose: () => void;
   readonly onAdded: (count: number) => void;
 }
 
-function SourceSelect({ value, unavailable, onChange, label, testid }: {
-  value: SourceLang;
+function SourceSelect({ value, unavailable, onChange, label, testid, disabled }: {
+  value: SourceLang | null;
   unavailable: Unavailable;
-  onChange: (code: SourceLang) => void;
+  onChange: (code: SourceLang | null) => void;
   label: string;
   testid: string;
+  disabled?: boolean;
 }) {
+  const { t } = useT();
   return (
-    <select className="lang-select" data-testid={testid} aria-label={label} value={value} onChange={(e) => onChange(parseSourceLang(e.target.value))}>
+    <select className="lang-select" data-testid={testid} aria-label={label} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(offered(e.target.value))}>
+      <option value="">{t("source.auto")}</option>
       <SourceOptions unavailable={unavailable} />
     </select>
   );
 }
 
-function RowDetect({ found, row, unavailable, onSwitch }: {
-  found: Detected | undefined;
-  row: Row;
-  unavailable: Unavailable;
-  onSwitch: (code: SourceLang) => void;
-}) {
+function RowDetect({ standing, onSwitch }: { standing: Standing; onSwitch: (code: SourceLang) => void }) {
   const { t } = useT();
+  const { row, found, verdict, processed } = standing;
+  if (processed) return <span className="add-detect">{t("batch.keepsLanguage")}</span>;
   if (found === "running") return <span className="add-detect" data-testid="add-row-detect" data-state="running">{t("detect.running")}</span>;
-  if (!isDetection(found)) return null;
-  const line = detectLine(found, t);
-  if (line === null) return null;
-  const hint = hintFor(found, row.source, unavailable, t);
+  const heard = isDetection(found) ? found : null;
+  const asked = verdict.kind === "ask" ? (row.folder ? t("detect.folder") : askReason(verdict.found, t)) : null;
+  const line = asked ?? (heard && detectLine(heard, t));
+  if (!line) return null;
+  const hint = verdict.kind === "differs" ? verdict.hint : null;
   return (
     <span className="add-detect">
-      <span data-testid="add-row-detect" data-state="done" data-detected={found.detected ?? ""}>
+      <span data-testid="add-row-detect" data-state="done" data-detected={heard?.detected ?? ""}>
         {line}
       </span>
       {hint && (
@@ -78,11 +101,13 @@ function RowDetect({ found, row, unavailable, onSwitch }: {
   );
 }
 
-export function AddDialog({ backend, languages, initial, initialKeepScript = false, onClose, onAdded }: Props) {
+const NOTHING: ReadonlyMap<string, string> = new Map();
+
+export function AddDialog({ backend, languages, initial, processed = NOTHING, initialKeepScript = false, onClose, onAdded }: Props) {
   const { t, locale } = useT();
-  const [defaultSource, setDefaultSource] = useState<SourceLang>(initial[0]?.source ?? "en");
+  const [defaultSource, setDefaultSource] = useState<SourceLang | null>(initial[0]?.source ?? null);
   const [defaultLangs, setDefaultLangs] = useState<readonly string[]>(() =>
-    targetsFor(languages, initial[0]?.source ?? "en", initial[0]?.langs ?? [languages.defaultCode]),
+    targetsFor(languages, initial[0]?.source ?? "", initial[0]?.langs ?? [languages.defaultCode]),
   );
   const [seq, setSeq] = useState(initial.length);
   const [keepScript, setKeepScript] = useState(initialKeepScript);
@@ -90,16 +115,37 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Said | null>(null);
   const [skipped, setSkipped] = useState<readonly Skipped[]>([]);
+  /** The person was told once that a pick differs from what was heard. */
+  const [warned, setWarned] = useState(false);
 
-  const hasChinese = [defaultSource, ...rows.map((r) => r.source)].includes(CHINESE);
+  const earlier = (row: Row): SourceLang | null => (row.folder ? null : offered(processed.get(pathKey(row.path))));
+  const book = useDetections(
+    backend,
+    rows.filter((r) => !r.folder && earlier(r) === null).map((r) => r.path),
+  );
+  const standings = rows.map((row): Standing => {
+    const kept = earlier(row);
+    if (kept !== null) return { row, processed: true, found: undefined, verdict: { kind: "go", lang: kept, detected: false }, source: kept };
+    const found = row.folder ? "failed" : heardOf(book, row.path);
+    const verdict = judge(row.source, found, languages.unavailable, t);
+    return { row, processed: false, found, verdict, source: row.source ?? (verdict.kind === "go" ? verdict.lang : null) };
+  });
+  const asking = standings.some((s) => s.verdict.kind === "ask");
+  const waiting = standings.filter((s) => s.verdict.kind === "wait");
+  const differing = standings.some((s) => s.verdict.kind === "differs");
+  /* a row with a pick of its own need not wait to hear whether the video disagrees */
+  const ready = rows.length > 0 && !asking && waiting.every((s) => s.row.source !== null);
+
+  const spoken = [defaultSource, ...standings.map((s) => s.source)].flatMap((code) => code ?? []);
+  const hasChinese = spoken.includes(CHINESE);
   const notes = [
-    ...new Set([defaultSource, ...rows.map((r) => r.source)].flatMap((code) => sourceNote(code, t) ?? [])),
-    ...(rows.some((r) => r.langs.some((code) => isExperimentalTarget(languages, r.source, code)))
+    ...new Set(spoken.flatMap((code) => sourceNote(code, t) ?? [])),
+    ...(standings.some((s) => s.row.langs.some((code) => isExperimentalTarget(languages, s.source ?? "", code)))
       ? [t("targets.experimentalHint")]
       : []),
   ];
 
-  const append = (entries: readonly AddEntry[]) => {
+  const append = (entries: readonly Draft[]) => {
     setRows((r) => {
       const have = new Set(r.map((x) => x.path));
       const fresh = entries.filter((e) => !have.has(e.path));
@@ -108,28 +154,7 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
     setSeq((n) => n + entries.length);
   };
   const patch = (key: string, p: Partial<Row>) => setRows((r) => r.map((x) => (x.key === key ? { ...x, ...p } : x)));
-  const setSource = (row: Row, source: SourceLang) => patch(row.key, { source, langs: targetsFor(languages, source, row.langs), touched: true });
-
-  const found = useDetections(
-    backend,
-    rows.filter((r) => !r.folder).map((r) => r.path),
-  );
-  const preselected = useRef(new Set<string>());
-  useEffect(() => {
-    setRows((current) => {
-      let changed = false;
-      const next = current.map((row) => {
-        const guess = found.get(row.path);
-        if (row.folder || !isDetection(guess) || preselected.current.has(row.path)) return row;
-        preselected.current.add(row.path);
-        const code = preselect(guess, row.touched === true, languages.unavailable);
-        if (code === null || code === row.source) return row;
-        changed = true;
-        return { ...row, source: code, langs: targetsFor(languages, code, row.langs) };
-      });
-      return changed ? next : current;
-    });
-  }, [found, languages]);
+  const setSource = (row: Row, source: SourceLang | null) => patch(row.key, { source });
 
   async function addFiles() {
     append((await pickVideos(t("shell.mediaFilter"))).map((path) => ({ path, langs: defaultLangs, source: defaultSource })));
@@ -139,10 +164,17 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
     if (path) append([{ path, langs: defaultLangs, source: defaultSource, folder: { recursive: true } }]);
   }
   async function submit() {
+    if (differing && !warned) {
+      setWarned(true);
+      return;
+    }
+    const entries = standings.flatMap(({ row, source }): AddEntry[] =>
+      source === null ? [] : [{ path: row.path, langs: targetsFor(languages, source, row.langs), source, ...(row.folder ? { folder: row.folder } : {}) }],
+    );
     setBusy(true);
     setError(null);
     try {
-      const result = await addToQueue(backend, rows, keepScript);
+      const result = await addToQueue(backend, entries, keepScript);
       if (result.skipped.length === 0) {
         onAdded(result.added);
         onClose();
@@ -185,7 +217,7 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
               unavailable={languages.unavailable}
               onChange={(source) => {
                 setDefaultSource(source);
-                setDefaultLangs((l) => targetsFor(languages, source, l));
+                setDefaultLangs((l) => targetsFor(languages, source ?? "", l));
               }}
               label={t("batch.defaultSource")}
               testid="add-default-source"
@@ -194,7 +226,7 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
           <label className="add-lang">
             <span>{t("import.targetAria")}</span>
             <TargetChoice
-              targets={targetsOf(languages, defaultSource)}
+              targets={targetsOf(languages, defaultSource ?? "")}
               value={defaultLangs}
               onChange={setDefaultLangs}
               label={t("batch.defaultTarget")}
@@ -205,7 +237,7 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
             type="button"
             data-testid="add-apply-all"
             disabled={rows.length === 0}
-            onClick={() => setRows((r) => r.map((x) => ({ ...x, langs: defaultLangs, source: defaultSource, touched: true })))}
+            onClick={() => setRows((r) => r.map((x) => ({ ...x, langs: defaultLangs, source: defaultSource })))}
           >
             {t("batch.applyAll")}
           </button>
@@ -220,13 +252,15 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
           <p className="add-empty">{t("batch.addEmpty")}</p>
         ) : (
           <ul className="add-list" data-testid="add-list">
-            {rows.map((row) => (
-              <li key={row.key} data-testid="add-row">
+            {standings.map((standing) => {
+              const { row, source } = standing;
+              return (
+              <li key={row.key} data-testid="add-row" data-language={standing.verdict.kind}>
                 {row.folder ? <Folder className="icon" aria-hidden /> : <FileVideo className="icon" aria-hidden />}
                 <span className="add-name" title={row.path}>
                   <b>{baseName(row.path) || row.path}</b>
                   <small>{row.path}</small>
-                  {!row.folder && <RowDetect found={found.get(row.path)} row={row} unavailable={languages.unavailable} onSwitch={(code) => setSource(row, code)} />}
+                  <RowDetect standing={standing} onSwitch={(code) => setSource(row, code)} />
                 </span>
                 {row.folder && (
                   <label className="add-sub">
@@ -239,15 +273,16 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
                   </label>
                 )}
                 <SourceSelect
-                  value={row.source}
+                  value={source}
                   unavailable={languages.unavailable}
-                  onChange={(source) => setSource(row, source)}
+                  onChange={(made) => setSource(row, made)}
                   label={t("import.source")}
                   testid="add-row-source"
+                  disabled={standing.processed}
                 />
                 <TargetChoice
-                  targets={targetsOf(languages, row.source)}
-                  value={row.langs}
+                  targets={targetsOf(languages, source ?? "")}
+                  value={targetsFor(languages, source ?? "", row.langs)}
                   onChange={(langs) => patch(row.key, { langs })}
                   label={t("import.targetAria")}
                   testid="add-row-lang"
@@ -261,8 +296,14 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
                   <X className="icon" aria-hidden />
                 </button>
               </li>
-            ))}
+              );
+            })}
           </ul>
+        )}
+        {rows.length > 0 && (asking || waiting.length > 0 || (warned && differing)) && (
+          <p className="add-note" role="status" data-testid="add-language-status">
+            {t(asking ? "batch.needsLanguage" : waiting.length > 0 ? "batch.detecting" : "batch.differs")}
+          </p>
         )}
         {skipped.length > 0 && (
           <ul className="add-skipped" data-testid="add-skipped">
@@ -284,9 +325,15 @@ export function AddDialog({ backend, languages, initial, initialKeepScript = fal
           <button type="button" className="ghost" onClick={onClose}>
             {skipped.length > 0 ? t("common.close") : t("common.cancel")}
           </button>
-          <button type="button" className="primary" data-testid="add-submit" disabled={busy || rows.length === 0} onClick={() => void submit()}>
+          <button type="button" className="primary" data-testid="add-submit" disabled={busy || !ready} onClick={() => void submit()}>
             <ListPlus className="icon" aria-hidden />
-            {rows.length > 0 ? t("batch.addSubmitCount", { n: rows.length }) : t("batch.addTitle")}
+            {rows.length === 0
+              ? t("batch.addTitle")
+              : warned && differing
+                ? t("batch.addAnyway")
+                : ready && waiting.length > 0
+                  ? t("batch.addNoWait")
+                  : t("batch.addSubmitCount", { n: rows.length })}
           </button>
         </div>
       </div>

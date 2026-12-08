@@ -343,6 +343,7 @@ describe("a video whose summary alone failed", () => {
     summaryNow = { text: null, degraded: false, failed: true };
     render(<App />);
     await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    pick("source-lang", "en");
     fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
     fireEvent.click(screen.getByTestId("import"));
   }
@@ -438,6 +439,7 @@ describe("a background service that died during a run", () => {
     jobView = { kind: "failed", error: { text: "connection lost", notices: [] }, disconnected: true };
     render(<App />);
     await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    pick("source-lang", "en");
     fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
     fireEvent.click(screen.getByTestId("import"));
     return screen.findByTestId("error");

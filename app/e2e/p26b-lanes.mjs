@@ -375,7 +375,7 @@ try {
       const options = await optionsOf(tid("target-lang"));
       return options.length > 1 ? { source: await p.inputValue(tid("source-lang")), target: await p.inputValue(tid("target-lang")), options: options.length } : false;
     }, 10000, 50);
-    note("English speech is the default and Traditional Chinese the default target", defaults.source === "en" && defaults.target === "zh-TW", `${defaults.source} / ${defaults.target} (${defaults.options} target options)`);
+    note("the video language is 自動 and Traditional Chinese the default target", defaults.source === "" && defaults.target === "zh-TW", `${defaults.source || "auto"} / ${defaults.target} (${defaults.options} target options)`);
     await importPath(en);
     await p.waitForSelector(tid("importing"), { timeout: 20000 });
     await until("translate step", async () => (await p.textContent(tid("step-name")))?.includes("翻譯成繁體中文"), 600000, 300);

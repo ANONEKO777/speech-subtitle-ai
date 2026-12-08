@@ -8,19 +8,26 @@ interface Props {
   /** The work is under way, so the dialog cannot be left. */
   readonly busy: boolean;
   readonly onClose: () => void;
-  readonly confirm: string;
+  /** Null while there is nothing to confirm yet. */
+  readonly confirm: string | null;
   readonly canConfirm: boolean;
   readonly onConfirm: () => void;
   readonly children: ReactNode;
+  /** In place of the warning sign, for a question that replaces nothing. */
+  readonly icon?: ReactNode;
+  /** A second way on, between Cancel and the confirm button. */
+  readonly extra?: { readonly label: string; readonly run: () => void };
+  /** Set by a dialog that asks different things in turn. */
+  readonly phase?: string;
 }
 
 const FOCUSABLE = "button:not(:disabled), select:not(:disabled), input:not(:disabled)";
 
 /**
- * A question before something replaces subtitles. The focus starts on Cancel, stays inside, and goes back
+ * A question before something is done. The focus starts on Cancel, stays inside, and goes back
  * where it was. Its keys never reach the player behind it.
  */
-export function Dialog({ title, testid, busy, onClose, confirm, canConfirm, onConfirm, children }: Props) {
+export function Dialog({ title, testid, busy, onClose, confirm, canConfirm, onConfirm, children, icon, extra, phase }: Props) {
   const { t } = useT();
   const root = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -31,10 +38,13 @@ export function Dialog({ title, testid, busy, onClose, confirm, canConfirm, onCo
       if (opener instanceof HTMLElement) opener.focus();
     };
   }, []);
-  /* a button that becomes disabled drops the focus to the page, where the player's shortcuts listen */
+  /* a button that becomes disabled or goes away drops the focus to the page, where the player's shortcuts listen */
   useEffect(() => {
     if (busy) root.current?.focus();
   }, [busy]);
+  useEffect(() => {
+    if (phase !== undefined && !root.current?.contains(document.activeElement)) cancel.current?.focus();
+  }, [phase]);
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.key === "Escape" && !busy) {
@@ -57,6 +67,7 @@ export function Dialog({ title, testid, busy, onClose, confirm, canConfirm, onCo
       aria-modal="true"
       aria-label={title}
       data-testid={testid}
+      data-phase={phase}
       ref={root}
       tabIndex={-1}
       onKeyDown={onKeyDown}
@@ -64,7 +75,7 @@ export function Dialog({ title, testid, busy, onClose, confirm, canConfirm, onCo
     >
       <div className="modal-card manage-dialog rerun-dialog">
         <div className="dialog-head">
-          <TriangleAlert className="icon warn" aria-hidden />
+          {icon ?? <TriangleAlert className="icon warn" aria-hidden />}
           <h2>{title}</h2>
         </div>
         {children}
@@ -72,9 +83,16 @@ export function Dialog({ title, testid, busy, onClose, confirm, canConfirm, onCo
           <button type="button" className="ghost" data-testid={`${testid}-cancel`} ref={cancel} disabled={busy} onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button type="button" className="primary" data-testid={`${testid}-confirm`} disabled={busy || !canConfirm} onClick={onConfirm}>
-            {confirm}
-          </button>
+          {extra && (
+            <button type="button" data-testid={`${testid}-extra`} disabled={busy} onClick={extra.run}>
+              {extra.label}
+            </button>
+          )}
+          {confirm !== null && (
+            <button type="button" className="primary" data-testid={`${testid}-confirm`} disabled={busy || !canConfirm} onClick={onConfirm}>
+              {confirm}
+            </button>
+          )}
         </div>
       </div>
     </div>

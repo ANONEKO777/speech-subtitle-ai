@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider";
 import type { UiLanguage } from "../i18n/locale";
-import { AddDialog, rowsFor } from "./AddDialog";
+import { AddDialog, pathKey, rowsFor } from "./AddDialog";
 
 const target = (code: string, nativeName: string, experimental = false) => ({ code, name: code, nativeName, experimental });
 const languages = {
@@ -164,8 +164,9 @@ describe("the add dialog and the video language", () => {
     });
     const open = (paths: string[]) =>
       render(
-        <AddDialog backend={backend} languages={languages} initial={rowsFor(paths, ["zh-TW"], "en")} onClose={() => undefined} onAdded={() => undefined} />,
+        <AddDialog backend={backend} languages={languages} initial={rowsFor(paths, ["zh-TW"], null)} onClose={() => undefined} onAdded={() => undefined} />,
       );
+    const submit = () => screen.getByTestId("add-submit") as HTMLButtonElement;
     const rowSource = () => (screen.getByTestId("add-row-source") as HTMLSelectElement).value;
 
     it("preselects the language heard and says so on the row", async () => {
@@ -213,17 +214,87 @@ describe("the add dialog and the video language", () => {
       expect(screen.queryByTestId("add-row-hint")).toBeNull();
     });
 
-    it("leaves the row alone when the guess fails, and when it is not clear", async () => {
+    it.each([
+      ["the guess fails", undefined, "無法自動偵測這部影片的語言，請選擇影片語言"],
+      ["the guess is not clear", guess("ja", { sure: false, confidence: 0.75 }), "可能是日文（信心 75%），請確認影片語言"],
+      ["no speech is heard", guess("ja", { detected: null, suggested: null, sure: false }), "聽不出影片裡說的是什麼語言，請選擇影片語言"],
+    ])("takes no language and asks for one when %s", async (_when, detected, said) => {
+      const fetchImpl = stubFetch(detected);
+      open(["D:/a.mp4"]);
+      await waitFor(() => expect(screen.getByTestId("add-row-detect").textContent).toBe(said));
+      expect(rowSource()).toBe("");
+      expect(submit().disabled).toBe(true);
+      expect(screen.getByTestId("add-language-status").textContent).toBe("請先為標示的項目選擇影片語言");
+      fireEvent.change(screen.getByTestId("add-row-source"), { target: { value: "ja" } });
+      expect(submit().disabled).toBe(false);
+      fireEvent.click(submit());
+      await waitFor(() => expect(fetchImpl.mock.calls.some(([url]) => url.includes("/api/queue/items"))).toBe(true));
+      expect(queued(fetchImpl)).toEqual([{ path: "D:/a.mp4", target_lang: "zh-TW", source_lang: "ja" }]);
+    });
+
+    it("waits for the guess before a row with no language can be added", async () => {
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+      open(["D:/a.mp4"]);
+      expect(submit().disabled).toBe(true);
+      expect(screen.getByTestId("add-language-status").textContent).toBe("正在偵測影片語言，也可以直接在清單中選擇");
+    });
+
+    it("lets a picked row be added without waiting for its guess", async () => {
+      const fetchImpl = vi.fn((url: string) =>
+        url.includes("/api/languages/detect") ? new Promise<Response>(() => undefined) : Promise.resolve(new Response(JSON.stringify({ added: [], skipped: [] }), { status: 201 })),
+      );
+      vi.stubGlobal("fetch", fetchImpl);
+      open(["D:/a.mp4"]);
+      fireEvent.change(screen.getByTestId("add-row-source"), { target: { value: "en" } });
+      expect(submit().textContent).toBe("不等偵測，直接加入");
+      fireEvent.click(submit());
+      await waitFor(() => expect(fetchImpl.mock.calls.some(([url]) => url.includes("/api/queue/items"))).toBe(true));
+      expect(queued(fetchImpl)).toEqual([{ path: "D:/a.mp4", target_lang: "zh-TW", source_lang: "en" }]);
+    });
+
+    it("asks once before it adds a pick that differs from what was heard", async () => {
+      const fetchImpl = stubFetch(guess("ja"));
+      render(<AddDialog backend={backend} languages={languages} initial={rowsFor(["D:/a.mp4"], ["zh-TW"], "en")} onClose={() => undefined} onAdded={() => undefined} />);
+      await screen.findByTestId("add-row-hint");
+      const added = () => fetchImpl.mock.calls.filter(([url]) => url.includes("/api/queue/items")).length;
+
+      fireEvent.click(submit());
+      expect(added()).toBe(0);
+      expect(screen.getByTestId("add-language-status").textContent).toBe("有影片聽起來和你選的語言不一樣。再按一次，就照你選的語言加入。");
+      expect(submit().textContent).toBe("照所選語言加入");
+
+      fireEvent.click(submit());
+      await waitFor(() => expect(added()).toBe(1));
+      expect(queued(fetchImpl)).toEqual([{ path: "D:/a.mp4", target_lang: "zh-TW", source_lang: "en" }]);
+    });
+
+    it("needs a language for a folder, whose videos it cannot hear", () => {
       stubFetch();
-      open(["D:/a.mp4"]);
-      await waitFor(() => expect(screen.queryByTestId("add-row-detect")).toBeNull());
-      expect(rowSource()).toBe("en");
-      cleanup();
-      stubFetch(guess("ja", { sure: false, confidence: 0.75 }));
-      open(["D:/a.mp4"]);
-      await waitFor(() => expect(screen.getByTestId("add-row-detect").textContent).toBe("可能是日文（信心 75%），請確認影片語言"));
-      expect(rowSource()).toBe("en");
-      expect(screen.queryByTestId("add-row-hint")).toBeNull();
+      open(["D:/clips"]);
+      expect(screen.getByTestId("add-row-detect").textContent).toBe("資料夾裡的影片不會自動偵測，請選擇影片語言");
+      expect(submit().disabled).toBe(true);
+      fireEvent.change(screen.getByTestId("add-row-source"), { target: { value: "ja" } });
+      expect(submit().disabled).toBe(false);
+    });
+
+    it("neither asks nor waits for a video that was processed before, and keeps its language", async () => {
+      const fetchImpl = stubFetch();
+      render(
+        <AddDialog
+          backend={backend}
+          languages={languages}
+          initial={rowsFor(["D:\\Talks\\A.mp4"], ["zh-TW"], null)}
+          processed={new Map([[pathKey("d:/talks/a.mp4"), "ja"]])}
+          onClose={() => undefined}
+          onAdded={() => undefined}
+        />,
+      );
+      expect(rowSource()).toBe("ja");
+      expect((screen.getByTestId("add-row-source") as HTMLSelectElement).disabled).toBe(true);
+      fireEvent.click(submit());
+      await waitFor(() => expect(fetchImpl.mock.calls.some(([url]) => url.includes("/api/queue/items"))).toBe(true));
+      expect(queued(fetchImpl)).toEqual([{ path: "D:\\Talks\\A.mp4", target_lang: "zh-TW", source_lang: "ja" }]);
+      expect(fetchImpl.mock.calls.some(([url]) => url.includes("/api/languages/detect"))).toBe(false);
     });
 
     it("does not ask about a folder", () => {

@@ -5,7 +5,8 @@ import { useT } from "../i18n/I18nProvider";
 
 interface Props {
   readonly found: Detected | undefined;
-  readonly picked: SourceLang;
+  /** The language the picker shows, or null when it shows none. */
+  readonly picked: SourceLang | null;
   readonly unavailable: Unavailable;
   readonly onSwitch: (code: SourceLang) => void;
 }
@@ -28,7 +29,7 @@ export function DetectNote({ found, picked, unavailable, onSwitch }: Props) {
   if (!isDetection(found)) return null;
   const line = detectLine(found, t);
   if (line === null) return null;
-  const hint = hintFor(found, picked, unavailable, t);
+  const hint = picked === null ? null : hintFor(found, picked, unavailable, t);
   return (
     <>
       <p className="detect-note" data-testid="detect-note" data-state="done" data-detected={found.detected ?? ""}>

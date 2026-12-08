@@ -1,8 +1,8 @@
-import { AudioLines, Captions, Cpu, Film, Home, Layers, ListPlus, LoaderCircle, Settings, X } from "lucide-react";
+import { AudioLines, Captions, Cpu, Film, Home, Languages, Layers, ListPlus, LoaderCircle, Settings, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isDetection, preselect } from "./api/detect";
+import { isDetection, judge, sureLanguage } from "./api/detect";
 import { planImport } from "./api/importPlan";
-import { DEFAULT_SOURCE, type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
+import { type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
 import { isExperimentalTarget, targetFor, targetLanguage, targetsOf } from "./api/targets";
 import { type BackendStatus, allowVideo, watchBackend } from "./api/backend";
 import {
@@ -21,8 +21,8 @@ import {
   startJob,
   startSummary,
 } from "./api/client";
-import { AddDialog, rowsFor } from "./batch/AddDialog";
-import { type AddEntry, cancelPower } from "./batch/api";
+import { AddDialog, type Draft, pathKey, rowsFor } from "./batch/AddDialog";
+import { cancelPower } from "./batch/api";
 import { BatchPanel } from "./batch/BatchPanel";
 import { CountdownModal } from "./batch/CountdownModal";
 import { type BatchItem, finishedText, formatEta, overall } from "./batch/model";
@@ -39,8 +39,9 @@ import { languageName } from "./i18n/languageName";
 import type { Locale } from "./i18n/locale";
 import { ImportErrorBox } from "./import/ImportErrorBox";
 import { ImportPanel } from "./import/ImportPanel";
+import { LanguageGate } from "./import/LanguageGate";
 import { SourceBar } from "./import/SourceBar";
-import { useDetections, useSettledPath } from "./import/useDetections";
+import { heardOf, useDetections, useSettledPath } from "./import/useDetections";
 import { useDrops } from "./import/useDrops";
 import { Library } from "./player/Library";
 import { Toast } from "./player/Overlays";
@@ -99,6 +100,8 @@ type Screen =
       /** The language the run translates into, or null for the one the project already had. */
       readonly target: string | null;
       readonly run: RunKind;
+      /** The video language was heard, not picked. */
+      readonly detected: boolean;
     }
   | {
       readonly kind: "playing";
@@ -116,6 +119,23 @@ type Screen =
       readonly openTab: Tab;
       readonly recognition: RecognitionState;
     };
+
+/** What an import says about the video language. A null one (the library, the queue, a resume) leaves the project its own. */
+type Spoken =
+  /** The toolbar or a drop: a new video's language is still to be settled. `lang` is the pick made by hand, if any. */
+  | { readonly kind: "pick"; readonly lang: SourceLang | null; readonly keepScript: boolean }
+  | { readonly kind: "settled"; readonly source: ProjectSource; readonly detected: boolean };
+
+/** A video whose import waits for its language. */
+interface Gate {
+  readonly videoPath: string;
+  readonly prefer: string | null;
+  readonly wanted: string | null;
+  readonly picked: SourceLang | null;
+  readonly keepScript: boolean;
+  /** `looking`: not yet known whether the video is new. `choosing`: the person will not wait for the guess. */
+  readonly stage: "looking" | "detecting" | "choosing";
+}
 
 /** The question on screen before subtitles are replaced. */
 interface Asking {
@@ -201,6 +221,12 @@ function Importing({
             <span className="path">{screen.videoPath}</span>
           </div>
         </div>
+        {screen.run === "full" && (
+          <p className="note" data-testid="importing-source">
+            <Languages className="icon" aria-hidden />
+            {t(screen.detected ? "app.runSourceDetected" : "app.runSource", { source: sourceLabel(screen.source.lang, t), target: targetLabel })}
+          </p>
+        )}
         <ProgressBar view={view} target={targetLabel} run={screen.run} />
         {behindRerun && view.kind === "waiting" && (
           <p className="note" data-testid="behind-rerun">
@@ -234,16 +260,16 @@ export function App() {
   const library = projects.items;
   const [languageNames, setLanguageNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [dropping, setDropping] = useState(false);
-  const [sourceLang, setSourceLang] = useState<SourceLang>(DEFAULT_SOURCE);
+  /** The video language the person picked by hand for the next new video, or null. */
+  const [picked, setPicked] = useState<SourceLang | null>(null);
   const [wantedTarget, setWantedTarget] = useState("zh-TW");
   const [typedPath, setTypedPath] = useState("");
-  const pickedByHand = useRef(false);
-  const preselectedFor = useRef("");
   const [languageSet, setLanguageSet] = useState<LanguageSet>({ defaultCode: "zh-TW", languages: [], unavailable: {}, targets: {} });
-  const target = targetFor(languageSet, sourceLang, wantedTarget);
   const [keepScript, setKeepScript] = useState(false);
-  const picked = pickedSource(sourceLang, keepScript);
-  const [adding, setAdding] = useState<readonly AddEntry[] | null>(null);
+  const [gate, setGate] = useState<Gate | null>(null);
+  /** Counts the imports asked for, so that one that was replaced or cancelled asks nothing. */
+  const importTurn = useRef(0);
+  const [adding, setAdding] = useState<readonly Draft[] | null>(null);
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
   const [firstRun, setFirstRun] = useState<"checking" | "wizard" | "done">("checking");
@@ -413,27 +439,40 @@ export function App() {
   );
 
   const startImport = useCallback(
-    async (videoPath: string, prefer: string | null = null, chosen: ProjectSource | null = null, wanted: string | null = null) => {
+    async (videoPath: string, prefer: string | null = null, spoken: Spoken | null = null, wanted: string | null = null) => {
       if (!backend) return;
-      pickedByHand.current = false;
+      const turn = ++importTurn.current;
+      setGate(spoken?.kind === "pick" ? { videoPath, prefer, wanted, picked: spoken.lang, keepScript: spoken.keepScript, stage: "looking" } : null);
       try {
         await allowVideo(videoPath);
         const project = await createProject(backend, videoPath);
         // A language list that has not arrived yet would let a pick through that the video language cannot be translated into.
         const known = languageSet.languages.length > 0 ? languageSet : await fetchLanguageSet(backend, t).catch(() => languageSet);
+        if (spoken?.kind === "pick" && turn !== importTurn.current) return;
+        const chosen = spoken === null ? null : spoken.kind === "settled" ? spoken.source : spoken.lang === null ? null : pickedSource(spoken.lang, spoken.keepScript);
         const plan = planImport(project, chosen, wanted, known);
         /* a batch row names a language the video has, which opens whatever another language of it lacks */
         const has = prefer !== null && project.activeJob === null && project.translatedLangs.includes(prefer);
         if (has || plan.kind === "play") {
+          setGate(null);
           const differs = chosen !== null && chosen.lang !== project.source.lang;
           const lacks = project.activeJobKind === "rerecognize" && plan.kind === "play" && plan.prefer !== null && !project.translatedLangs.includes(plan.prefer);
           const notice = lacks ? t("rerun.addAfter") : differs ? t("app.playedDirectly", { source: sourceLabel(project.source.lang, t) }) : null;
           await show(backend, videoPath, project.id, notice, prefer ?? (plan.kind === "play" ? plan.prefer : null));
           return;
         }
-        const jobId = project.activeJob ?? (await startJob(backend, project.id, plan.source, plan.target, t));
-        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, source: plan.source, target: plan.target, run: plan.addsTarget ? "target" : "full" });
+        if (spoken?.kind === "pick" && project.activeJob === null && project.translatedLangs.length === 0) {
+          setGate((g) => g && { ...g, stage: "detecting" });
+          return;
+        }
+        setGate(null);
+        const source = project.activeJob === null ? plan.source : project.source;
+        const jobId = project.activeJob ?? (await startJob(backend, project.id, source, plan.target, t));
+        const detected = project.activeJob === null && spoken?.kind === "settled" && spoken.detected;
+        if (spoken?.kind === "settled") setPicked(null);
+        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, source, target: plan.target, run: plan.addsTarget ? "target" : "full", detected });
       } catch (e) {
+        setGate(null);
         setScreen(failedImport(e));
       }
     },
@@ -445,7 +484,7 @@ export function App() {
       if (!backend || screen.kind !== "playing") return;
       try {
         const jobId = await startJob(backend, screen.projectId, screen.source, code, t);
-        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, source: screen.source, target: code, run: "target" });
+        setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, source: screen.source, target: code, run: "target", detected: false });
       } catch (e) {
         sayFailed(screen.projectId, "app.addTargetFailed", e);
       }
@@ -457,25 +496,35 @@ export function App() {
     if (!backend || screen.kind !== "playing") return;
     try {
       const jobId = await startSummary(backend, screen.projectId, screen.lang, t);
-      setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, source: screen.source, target: screen.lang, run: "summary" });
+      setScreen({ kind: "importing", videoPath: screen.videoPath, projectId: screen.projectId, jobId, source: screen.source, target: screen.lang, run: "summary", detected: false });
     } catch (e) {
       sayFailed(screen.projectId, "app.summaryFailed", e);
     }
   }, [backend, screen, t, sayFailed]);
 
-  const chooseSource = useCallback((code: SourceLang) => {
-    pickedByHand.current = true;
-    setSourceLang(code);
-  }, []);
-  const importPath = useSettledPath(typedPath, screen.kind === "idle" || screen.kind === "settings");
-  const detections = useDetections(backend, importPath === "" ? [] : [importPath]);
+  const importPath = useSettledPath(typedPath, screen.kind !== "importing");
+  const waitingPath = gate?.stage === "detecting" ? gate.videoPath : null;
+  const heldPath = gate?.stage === "looking" ? gate.videoPath : null;
+  const detections = useDetections(backend, waitingPath !== null ? [waitingPath] : importPath === "" ? [] : [importPath], heldPath);
   const found = importPath === "" ? undefined : detections.get(importPath);
+  /* what the picker shows: the pick made by hand, else what was clearly heard in the typed video */
+  const shownSource = picked ?? (isDetection(found) ? sureLanguage(found, languageSet.unavailable) : null);
+  /* with no video language every subtitle language is offered */
+  const target = targetFor(languageSet, shownSource ?? "", wantedTarget);
+
+  const verdict = gate !== null && waitingPath !== null ? judge(gate.picked, heardOf(detections, waitingPath), languageSet.unavailable, t) : null;
+  const settleGate = useCallback(
+    (waited: Gate, lang: SourceLang, detected: boolean, keep: boolean) =>
+      void startImport(waited.videoPath, waited.prefer, { kind: "settled", source: pickedSource(lang, keep), detected }, waited.wanted),
+    [startImport],
+  );
+  const cancelGate = () => {
+    importTurn.current += 1;
+    setGate(null);
+  };
   useEffect(() => {
-    if (!isDetection(found) || preselectedFor.current === importPath) return;
-    preselectedFor.current = importPath;
-    const code = preselect(found, pickedByHand.current, languageSet.unavailable);
-    if (code !== null) setSourceLang(code);
-  }, [found, importPath, languageSet.unavailable]);
+    if (gate !== null && verdict?.kind === "go") settleGate(gate, verdict.lang, verdict.detected, gate.keepScript);
+  }, [gate, verdict, settleGate]);
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
@@ -497,7 +546,7 @@ export function App() {
         if (!alive) return;
         setProjects(found);
         setLanguageSet(set);
-        setSourceLang((picked) => usableSource(picked, set.unavailable));
+        setPicked((made) => usableSource(made, set.unavailable));
         setLanguageNames(new Map(set.languages.map((l) => [l.code, languageName(locale, l)])));
         setQueue((q) => pruned(q, new Set(found.items.map((i) => i.id))));
         for (const item of found.items) if (item.rerunJob !== null) find(item.id, item.videoPath, item.rerunJob);
@@ -513,8 +562,10 @@ export function App() {
     backend !== null,
     (paths) => {
       const [first] = paths;
-      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, picked, target);
-      else if (paths.length > 0) setAdding(rowsFor(paths, [target], sourceLang));
+      /* the guess about a typed path says nothing about a dropped one */
+      const into = targetFor(languageSet, picked ?? "", wantedTarget);
+      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, { kind: "pick", lang: picked, keepScript }, into);
+      else if (paths.length > 0) setAdding(rowsFor(paths, [into], picked));
     },
     setDropping,
   );
@@ -641,7 +692,7 @@ export function App() {
     />
   );
 
-  const experimentalPick = screen.kind !== "playing" && isExperimentalTarget(languageSet, sourceLang, target);
+  const experimentalPick = screen.kind !== "playing" && isExperimentalTarget(languageSet, shownSource ?? "", target);
   const playingScreen = screen.kind === "playing" ? screen : null;
   const batchRunsThis = playingScreen !== null && batchRuns(playingScreen.projectId);
   const runningHere = playingScreen !== null && running?.projectId === playingScreen.projectId ? running : null;
@@ -793,14 +844,14 @@ export function App() {
           )}
           <ImportPanel
             busy={!backend || screen.kind === "importing"}
-            sourceLang={sourceLang}
+            sourceLang={shownSource}
             unavailable={languageSet.unavailable}
-            onSourceLang={chooseSource}
-            targets={targetsOf(languageSet, sourceLang)}
+            onSourceLang={setPicked}
+            targets={targetsOf(languageSet, shownSource ?? "")}
             target={target}
             onTarget={setWantedTarget}
             withPicker={screen.kind !== "playing"}
-            onImport={(p) => void startImport(p, null, picked, target)}
+            onImport={(p) => void startImport(p, null, { kind: "pick", lang: picked, keepScript }, target)}
             onPath={setTypedPath}
             pathBox={pathBox}
           />
@@ -811,9 +862,9 @@ export function App() {
         <SourceBar
           playing={screen.kind === "playing"}
           busy={!backend}
-          sourceLang={sourceLang}
+          sourceLang={shownSource}
           unavailable={languageSet.unavailable}
-          onSourceLang={chooseSource}
+          onSourceLang={setPicked}
           keepScript={keepScript}
           onKeepScript={setKeepScript}
           found={found}
@@ -950,8 +1001,26 @@ export function App() {
           languages={languageSet}
           initial={adding}
           initialKeepScript={keepScript}
+          processed={new Map(library.map((i) => [pathKey(i.videoPath), i.sourceLang]))}
           onClose={() => setAdding(null)}
-          onAdded={(n) => n > 0 && showToast({ text: plural("queue.added", n), action: { label: t("queue.view"), run: showQueue } })}
+          onAdded={(n) => {
+            if (n === 0) return;
+            if (adding.some((row) => row.source !== null)) setPicked(null);
+            showToast({ text: plural("queue.added", n), action: { label: t("queue.view"), run: showQueue } });
+          }}
+        />
+      )}
+      {gate !== null && (gate.stage === "choosing" || (verdict !== null && verdict.kind !== "go")) && (
+        <LanguageGate
+          key={gate.videoPath}
+          videoName={fileName(gate.videoPath)}
+          verdict={verdict?.kind === "go" ? null : verdict}
+          picked={gate.picked}
+          unavailable={languageSet.unavailable}
+          keepScript={gate.keepScript}
+          onCancel={cancelGate}
+          onChoose={() => setGate({ ...gate, stage: "choosing" })}
+          onStart={(lang, detected, keep) => settleGate(gate, lang, detected, keep)}
         />
       )}
       {backend && running && <RerunFollower key={running.jobId} backend={backend} jobId={running.jobId} onView={report} />}
