@@ -241,6 +241,8 @@ def put_subtitles(
     with jobs.exclusive(pid) as busy:
         if busy:
             raise refused(409, notices.CUES_JOB_USING(job=busy))
+        # A deletion holds the same thing, so one that came first is seen here.
+        _known(store, pid)
         try:
             store.save_cues(pid, cues, target_lang)
         except NotReady as exc:
@@ -249,7 +251,7 @@ def put_subtitles(
             raise _bad_cues(str(exc), exc.problems) from exc
         except UnknownLanguage as exc:
             raise HTTPException(422, str(exc)) from exc
-    return project_json(store.info(pid), jobs)
+    return project_json(_known(store, pid), jobs)
 
 
 @router.get("/{pid}/edits")

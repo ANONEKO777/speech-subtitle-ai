@@ -10,7 +10,8 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -786,6 +787,35 @@ def test_a_job_asked_for_before_a_deletion_does_not_start_after_it() -> None:
 
     assert not book.busy()
     book.shutdown()
+
+
+def test_a_cue_save_that_loses_to_a_delete_is_told_the_video_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        url = f"/api/projects/{made.pid}/subtitles?target_lang=zh-TW"
+        cues = made.client.get(f"{url}&format=json").json()["cues"]
+        cues[0]["zh"] = "太晚的修改。"
+        book = made.client.app.state.jobs
+        real = book.exclusive
+        deleted: list[int] = []
+
+        @contextmanager
+        def after_the_delete(pid: str) -> Generator[str | None]:
+            if not deleted:
+                deleted.append(0)
+                deleted[0] = delete(made.client, made.pid).status_code
+            with real(pid) as busy:
+                yield busy
+
+        monkeypatch.setattr(book, "exclusive", after_the_delete)
+
+        response = made.client.put(url, json={"cues": cues})
+
+        assert deleted == [200]
+        assert (response.status_code, codes(response)) == (404, ["player.unknownProject"])
+        assert list(made.root.iterdir()) == []
 
 
 def test_a_problem_about_a_deleted_video_goes_with_it(tmp_path: Path) -> None:
