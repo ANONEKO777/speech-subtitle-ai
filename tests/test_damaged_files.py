@@ -20,7 +20,7 @@ from test_queue import QueueRig, add, options_for, video
 from backend import main as app_main
 from backend.core import damaged
 from backend.core.damaged import ProblemLog
-from backend.core.queue_store import QueueStore, open_queue
+from backend.core.queue_store import QueueStore, open_queue, options_json
 from backend.core.source_langs import SOURCES
 from backend.main import AppConfig, create_app
 from backend.manager import storage
@@ -92,30 +92,164 @@ def test_a_damaged_queue_is_moved_aside_and_the_app_starts_with_an_empty_one(
 _NO_GLOSSARY = '{"engine": "whispercpp"}'
 
 
-@pytest.mark.parametrize(
-    ("column", "value"),
-    [
-        ("options", _NO_GLOSSARY),
-        ("options", "{ not json"),
-        ("options", '"text"'),
-        ("options", '{"glossary": [], "a_later_field": 1}'),
-        ("state", "a_later_state"),
-    ],
-    ids=["no-glossary", "not-json", "not-an-object", "unknown-field", "unknown-state"],
-)
+def _options(**changed: object) -> str:
+    return json.dumps({**json.loads(options_json(options_for("zh-TW"))), **changed})
+
+
+_NOT_UTF8 = b"\xff\xfeA"
+"""Stored as the text of a column, not as a blob."""
+_DEEP = "[" * 100_000 + "]" * 100_000
+
+_UNREADABLE: dict[str, tuple[str, object]] = {
+    "no-glossary": ("options", _NO_GLOSSARY),
+    "not-json": ("options", "{ not json"),
+    "not-an-object": ("options", '"text"'),
+    "unknown-field": ("options", '{"glossary": [], "a_later_field": 1}'),
+    "unknown-state": ("state", "a_later_state"),
+    "path-not-utf8": ("video_path", _NOT_UTF8),
+    "options-not-utf8": ("options", _NOT_UTF8),
+    "id-not-utf8": ("id", _NOT_UTF8),
+    "project-not-utf8": ("project_id", _NOT_UTF8),
+    "state-not-utf8": ("state", _NOT_UTF8),
+    "list-as-target": ("options", _options(target_lang=["zh-TW"])),
+    "list-as-source": ("options", _options(source_lang=["en"])),
+    "list-as-engine": ("options", _options(engine=["whispercpp"])),
+    "list-as-term": ("options", _options(glossary=[{"term": ["a"], "zh": ""}])),
+    "text-as-switch": ("options", _options(cpu="no")),
+    "half-a-character": ("options", _options(llm="\ud800")),
+    "deep-options": ("options", _DEEP),
+    "deep-glossary": ("options", '{"glossary": ' + _DEEP + "}"),
+    "text-as-position": ("position", "first"),
+    "text-as-time": ("created_at_ms", "today"),
+}
+
+
+def _damage_row(queue: Path, column: str, value: object, version: int = 1) -> None:
+    """Put `value` in `column` of the first row added."""
+    mark = "CAST(? AS TEXT)" if isinstance(value, bytes) else "?"
+    with closing(sqlite3.connect(queue)) as db, db:
+        db.execute(f"UPDATE items SET {column} = {mark} WHERE rowid = 1", (value,))
+        db.execute(f"PRAGMA user_version = {version}")
+
+
+def _stored(queue: Path, column: str) -> bytes:
+    with closing(sqlite3.connect(queue)) as db:
+        sql = f"SELECT CAST({column} AS BLOB) FROM items WHERE rowid = 1"
+        return db.execute(sql).fetchone()[0]
+
+
+def _bad_and_good(data: Path) -> str:
+    """A queue of two items, and the id of the second."""
+    store = QueueStore(data / "queue.db")
+    store.add("bad.mp4", "p-bad", options_for("zh-TW"), None, 1)
+    good = store.add("good.mp4", "p-good", options_for("zh-TW"), None, 2)
+    store.close()
+    return good.id
+
+
+def _after_the_queue_ran(client: Any) -> list[dict[str, Any]]:
+    """The items once all have failed, as they do when their videos are not there."""
+    deadline = time.monotonic() + 10
+    while True:
+        reply = client.get("/api/queue")
+        assert reply.status_code == 200, reply.text
+        items = reply.json()["items"]
+        if items and all(i["state"] == "failed" for i in items):
+            return items
+        assert time.monotonic() < deadline, items
+        time.sleep(0.02)
+
+
+def _told(client: Any) -> list[tuple[str, str]]:
+    return [
+        (p["message_notices"][0]["code"], p["message_notices"][0]["params"]["count"])
+        for p in problems(client)
+    ]
+
+
+@pytest.mark.parametrize(("column", "value"), _UNREADABLE.values(), ids=_UNREADABLE)
 @pytest.mark.parametrize("version", [0, 1])
 def test_one_unreadable_row_stays_in_the_file_and_the_rest_of_the_queue_runs(
-    tmp_path: Path, column: str, value: str, version: int
+    tmp_path: Path, column: str, value: object, version: int
 ) -> None:
     data = tmp_path / "data"
     queue = data / "queue.db"
-    store = QueueStore(queue)
-    bad = store.add("bad.mp4", "p-bad", options_for("zh-TW"), None, 1)
-    good = store.add("good.mp4", "p-good", options_for("zh-TW"), None, 2)
-    store.close()
+    good = _bad_and_good(data)
+    _damage_row(queue, column, value, version)
+    before = _stored(queue, column)
+
+    with start(data) as client:
+        items = _after_the_queue_ran(client)
+        assert [i["id"] for i in items] == [good]
+        assert _told(client) == [("queue.rowsUnreadable", "1")]
+        assert str(queue) in problems(client)[0]["message"]
+
+    assert _stored(queue, column) == before
+    assert not list(data.glob("*.damaged-*"))
+
+
+def test_an_unreadable_row_is_told_once_and_a_new_one_again(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    queue = data / "queue.db"
+    _bad_and_good(data)
+    _damage_row(queue, "options", "{ not json")
+
+    with start(data) as client:
+        _after_the_queue_ran(client)
+    with start(data) as client:
+        assert _told(client) == [("queue.rowsUnreadable", "1")]
+        client.post("/api/problems/dismiss")
+    with start(data) as client:
+        assert _told(client) == []
     with closing(sqlite3.connect(queue)) as db, db:
-        db.execute(f"UPDATE items SET {column} = ? WHERE id = ?", (value, bad.id))
-        db.execute(f"PRAGMA user_version = {version}")
+        db.execute("UPDATE items SET options = '[]' WHERE rowid = 2")
+    with start(data) as client:
+        assert _told(client) == [("queue.rowsUnreadable", "1")]
+
+
+_BAD_NOTICES: dict[str, object] = {
+    "deep": _DEEP,
+    "deep-params": '[{"code": "a", "message": "b", "params": {"x": ' + _DEEP + "}}]",
+    "nested-params": '[{"code": "a", "message": "b", "params": {"x": '
+    + "[" * 600
+    + "]" * 600
+    + "}}]",
+    "list-as-message": '[{"code": "a", "message": ["b"], "params": {}}]',
+    "half-a-character": '[{"code": "a", "message": "\\ud800", "params": {}}]',
+    "not-utf8": _NOT_UTF8,
+}
+
+
+@pytest.mark.parametrize("value", _BAD_NOTICES.values(), ids=_BAD_NOTICES)
+def test_notices_of_a_row_that_cannot_be_read_are_left_out(tmp_path: Path, value: object) -> None:
+    data = tmp_path / "data"
+    queue = data / "queue.db"
+    good = _bad_and_good(data)
+    _damage_row(queue, "last_error_notices", value)
+    with closing(sqlite3.connect(queue)) as db, db:
+        db.execute("UPDATE items SET state = 'failed' WHERE rowid = 1")
+
+    with start(data) as client:
+        items = _after_the_queue_ran(client)
+        assert items[0]["last_error_notices"] == []
+        assert [i["id"] for i in items][1] == good
+        assert problems(client) == []
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [("last_error", _NOT_UTF8), ("audio_s", float("inf")), ("audio_s", "long")],
+    ids=["error-not-utf8", "endless-length", "text-as-length"],
+)
+def test_a_report_that_cannot_be_read_does_not_hide_its_item(
+    tmp_path: Path, column: str, value: object
+) -> None:
+    data = tmp_path / "data"
+    queue = data / "queue.db"
+    _bad_and_good(data)
+    _damage_row(queue, column, value)
+    with closing(sqlite3.connect(queue)) as db, db:
+        db.execute("UPDATE items SET state = 'cancelled' WHERE rowid = 1")
 
     with start(data) as client:
         deadline = time.monotonic() + 10
@@ -123,18 +257,54 @@ def test_one_unreadable_row_stays_in_the_file_and_the_rest_of_the_queue_runs(
             reply = client.get("/api/queue")
             assert reply.status_code == 200, reply.text
             items = reply.json()["items"]
-            # the video of the readable item is not there, so running it ends in "failed"
-            if [i["state"] for i in items] == ["failed"]:
+            if [i["state"] for i in items] == ["cancelled", "failed"]:
                 break
             assert time.monotonic() < deadline, items
             time.sleep(0.02)
-        assert [i["id"] for i in items] == [good.id]
+        assert items[0][column] is None
         assert problems(client) == []
 
-    with closing(sqlite3.connect(queue)) as db:
-        kept = db.execute(f"SELECT {column} FROM items WHERE id = ?", (bad.id,)).fetchone()
-    assert kept == (value,)
-    assert not list(data.glob("*.damaged-*"))
+
+_BAD_ELSEWHERE = {
+    "settings": "INSERT OR REPLACE INTO meta VALUES ('settings', CAST(x'ff' AS TEXT))",
+    "deep-settings": f"INSERT OR REPLACE INTO meta VALUES ('settings', '{_DEEP}')",
+    "pause": "INSERT OR REPLACE INTO meta VALUES ('paused', CAST(x'ff' AS TEXT))",
+    "step": "INSERT INTO timings (step, audio_s, seconds) VALUES ('later', 60, 1)",
+    "step-not-utf8": "INSERT INTO timings (step, audio_s, seconds) "
+    "VALUES (CAST(x'ff' AS TEXT), 60, 1)",
+    "length": "INSERT INTO timings (step, audio_s, seconds) VALUES ('asr', 'long', 1)",
+}
+
+
+@pytest.mark.parametrize("sql", _BAD_ELSEWHERE.values(), ids=_BAD_ELSEWHERE)
+def test_the_rest_of_the_queue_file_never_stops_the_service(tmp_path: Path, sql: str) -> None:
+    data = tmp_path / "data"
+    _bad_and_good(data)
+    with closing(sqlite3.connect(data / "queue.db")) as db, db:
+        db.execute(sql)
+
+    with start(data) as client:
+        assert len(_after_the_queue_ran(client)) == 2
+        assert client.get("/api/queue/settings").status_code == 200
+
+
+def test_an_unreadable_position_does_not_change_the_order_of_later_items(tmp_path: Path) -> None:
+    queue = tmp_path / "queue.db"
+    store = QueueStore(queue)
+    store.add("a.mp4", "p-a", options_for("zh-TW"), None, 1)
+    store.add("b.mp4", "p-b", options_for("zh-TW"), None, 2)
+    store.close()
+    _damage_row(queue, "position", "first")
+
+    store = QueueStore(queue)
+    store.add("c.mp4", "p-c", options_for("zh-TW"), None, 3)
+    d = store.add("d.mp4", "p-d", options_for("zh-TW"), None, 4)
+    store.reorder([d.id])
+    store.add("e.mp4", "p-e", options_for("zh-TW"), None, 5)
+    order = [item.video_path for item in store.items()]
+    store.close()
+
+    assert order == ["d.mp4", "b.mp4", "c.mp4", "e.mp4"]
 
 
 def test_an_unreadable_row_does_not_stop_the_engine_correction_of_the_others(
