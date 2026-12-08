@@ -134,11 +134,10 @@ def add_items(body: AddBody, request: Request) -> dict[str, Any]:
     back under `skipped` with the reason, and the rest is queued."""
     if not body.items and not body.folders:
         raise refused(422, BATCH_NOTHING_GIVEN())
-    base: JobOptions = body.options.options()
     entries: list[tuple[Path, JobOptions]] = []
     skipped: list[dict[str, Any]] = []
     for entry in body.items:
-        entries.extend((Path(entry.path), options) for options in _with_langs(base, entry, body))
+        entries.extend((Path(entry.path), options) for options in _with_langs(entry, body))
     for folder in body.folders:
         try:
             scan = scan_folder(Path(folder.path), folder.recursive)
@@ -152,7 +151,7 @@ def add_items(body: AddBody, request: Request) -> dict[str, Any]:
             skipped.append(_skipped(folder.path, str(exc), notices_of(exc)))
             continue
         skipped.extend(_skipped(str(path), *_unreadable(exc)) for path, exc in scan.unreadable)
-        per_target = _with_langs(base, folder, body)
+        per_target = _with_langs(folder, body)
         entries.extend((video, options) for video in scan.media for options in per_target)
     queue = queue_of(request)
     added = queue.add(entries)
@@ -175,11 +174,16 @@ def _skipped(path: str, reason: str, notices: Sequence[Notice]) -> dict[str, Any
     return {"path": path, "reason": reason, "reason_notices": to_json(notices)}
 
 
-def _with_langs(options: JobOptions, entry: QueuePath, body: AddBody) -> list[JobOptions]:
+def _with_langs(entry: QueuePath, body: AddBody) -> list[JobOptions]:
     """The options of each target of `entry`, in order: its own, else the request's, else the one
-    in `options`. A pair the source does not support refuses the whole request."""
+    in `body.options`. A pair the source does not support refuses the whole request.
+
+    The options are built for the video's own source, so that what the request leaves out is that
+    source's default and not the default of the request's."""
+    asked = body.options
     if entry.source_lang is not None:
-        options = replace(options, source_lang=entry.source_lang)
+        asked = asked.model_copy(update={"source_lang": entry.source_lang})
+    options = asked.options()
     if entry.target_langs is not None:
         targets = entry.target_langs
     elif entry.target_lang is not None:

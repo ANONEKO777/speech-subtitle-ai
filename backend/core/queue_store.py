@@ -14,7 +14,7 @@ import sqlite3
 import threading
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -32,6 +32,7 @@ from backend.core.notices import (
     noticed,
     to_json,
 )
+from backend.core.source_langs import SOURCES
 from backend.core.translate import GlossaryEntry
 
 log = logging.getLogger(__name__)
@@ -138,6 +139,8 @@ _COLUMNS = (
 )
 _ADDED_COLUMNS = {"last_error_notices": "TEXT"}
 """Columns that a `queue.db` of an earlier version lacks. Each is added when the file opens."""
+_OWN_ENGINES = 1
+"""The `user_version` of a queue file whose items hold the speech engine of their own source."""
 
 
 def options_json(options: JobOptions) -> str:
@@ -207,6 +210,7 @@ class QueueStore:
             self._check()
             self._db.executescript(_SCHEMA)
             self._add_columns()
+            self._give_items_their_own_engine()
         except BaseException:
             self._db.close()
             raise
@@ -223,6 +227,23 @@ class QueueStore:
         for name, kind in _ADDED_COLUMNS.items():
             if name not in have:
                 self._db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
+
+    def _give_items_their_own_engine(self) -> None:
+        """An earlier version queued a video with the default engine of the request's source when
+        it named another source for the video, and running that item would recognise the video
+        again with the wrong engine. This runs once per file, so that an engine a request names
+        from now on stays."""
+        if self._db.execute("PRAGMA user_version").fetchone()[0] >= _OWN_ENGINES:
+            return
+        defaults = {source.engine for source in SOURCES.values()}
+        changes: list[tuple[str, Sequence[Any]]] = []
+        for item_id, text in self._rows("SELECT id, options FROM items"):
+            options = options_from_json(text)
+            source = SOURCES.get(options.source_lang)
+            if source and options.engine in defaults and options.engine != source.engine:
+                right = options_json(replace(options, engine=source.engine))
+                changes.append(("UPDATE items SET options = ? WHERE id = ?", (right, item_id)))
+        self._tx([*changes, (f"PRAGMA user_version = {_OWN_ENGINES}", ())])
 
     def close(self) -> None:
         with self._lock:
