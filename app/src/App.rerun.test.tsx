@@ -53,6 +53,12 @@ interface Fake {
   /** The translated line the project holds now. */
   line: string;
   llm: Record<string, unknown>;
+  /** The languages with finished subtitles. */
+  langs: string[];
+  /** Video languages this computer cannot process now. */
+  unavailable: string[];
+  /** A second video in the library, with the job that recognizes it again, if any. */
+  second: { job: string | null } | null;
 }
 let fake: Fake;
 /** The requests that change something. */
@@ -62,6 +68,25 @@ let refuse: Record<string, { status: number; body: unknown }>;
 let failOnce: Map<string, { status: number; body: unknown }>;
 /** Requests that never get an answer. */
 let unanswered: Set<string>;
+type Reply = { status: number; body: unknown } | "unreachable";
+interface Hold {
+  readonly match: (method: string, url: URL) => boolean;
+  readonly parked: ((instead?: Reply) => void)[];
+}
+let holds: Hold[];
+
+/** Keeps the answers to some requests back. The answer each one would have had is sent on release, or `instead`. */
+function hold(match: Hold["match"]) {
+  const held: Hold = { match, parked: [] };
+  holds.push(held);
+  return (instead?: Reply) =>
+    act(async () => {
+      holds = holds.filter((h) => h !== held);
+      held.parked.splice(0).forEach((go) => go(instead));
+    });
+}
+const asksFor = (method: string, path: string) => (m: string, url: URL) => m === method && url.pathname === path;
+const asksForEnglishCues = (m: string, url: URL) => m === "GET" && url.pathname.endsWith("/subtitles") && url.searchParams.get("target_lang") === "en";
 
 const BACKUP = { made_at_ms: 1_800_000_000_000, langs: ["zh-TW"], source_lang: "ja", keep_script: false };
 const llm = (over: Record<string, unknown> = {}) => ({ source: "builtin", ollama_url: "http://127.0.0.1:11434", ollama_model: "", cloud_url: "", cloud_model: "", cloud_consent: false, api_key_set: false, api_key_address: "", ...over });
@@ -76,7 +101,7 @@ const project = () => ({
   source_lang: "ja",
   keep_script: false,
   steps: done,
-  languages: { "zh-TW": done },
+  languages: Object.fromEntries(fake.langs.map((code) => [code, done])),
   failed_cues: {},
   recognition: fake.recognition,
   previous: fake.previous,
@@ -93,14 +118,17 @@ function answer(method: string, url: URL, body: unknown): { status: number; body
   const refused = refuse[`${method} ${path}`];
   if (refused) return refused;
   const ok = (value: unknown) => ({ status: 200, body: value });
-  if (path === "/api/languages") return ok(languages);
+  if (path === "/api/languages")
+    return ok({ ...languages, sources: languages.sources.map((s) => (fake.unavailable.includes(s.code) ? { ...s, available: false, reason: "model_missing" } : s)) });
   if (path === "/api/problems") return ok({ problems: [] });
   if (path === "/api/settings") return ok({ ui_language: "zh-TW", llm: fake.llm, cloud_consent_text: "", problem: null, storage: { user_data: "u", models_dir: "m", custom_models_dir: null } });
   if (path === "/api/projects" && method === "POST") return ok(project());
   if (path === "/api/projects") {
     const older = fake.recognition.older && fake.recognition.dismissed < fake.recognition.current;
-    const item = { id: "p1", video_path: "C:/invented/talk.mp4", title: "talk", exists: fake.exists, langs: ["zh-TW"], source_lang: "ja", older_recognition: older, duration_s: 60, position_s: 0, opened_at_ms: 0 };
-    return ok({ projects: [item], unfinished: [] });
+    const rerunJob = fake.job?.kind === "rerecognize" ? fake.job.id : null;
+    const item = { id: "p1", video_path: "C:/invented/talk.mp4", title: "talk", exists: fake.exists, langs: fake.langs, source_lang: "ja", older_recognition: older, duration_s: 60, position_s: 0, opened_at_ms: 0, rerun_job: rerunJob };
+    const other = fake.second && { ...item, id: "p2", video_path: "C:/invented/other.mp4", title: "other", rerun_job: fake.second.job };
+    return ok({ projects: other ? [item, other] : [item], unfinished: [] });
   }
   if (path === "/api/projects/p1") return ok(project());
   if (path === "/api/projects/p1/subtitles" && method === "PUT") {
@@ -115,7 +143,8 @@ function answer(method: string, url: URL, body: unknown): { status: number; body
     if ((body as { dismiss_recognition?: boolean } | null)?.dismiss_recognition) fake.recognition = { ...fake.recognition, dismissed: fake.recognition.current };
     return ok({ position_s: 0, duration_s: 60, offset_ms: 0 });
   }
-  if (path === "/api/projects/p1/rerecognize" && method === "GET") return ok(plan(url.searchParams));
+  if (path === "/api/projects/p1/rerecognize" && method === "GET")
+    return fake.job ? { status: 409, body: { detail: `job ${fake.job.id} is already running on this project` } } : ok(plan(url.searchParams));
   if (path === "/api/projects/p1/rerecognize") {
     fake.job = { id: "j1", kind: "rerecognize" };
     return ok({ id: "j1" });
@@ -161,8 +190,9 @@ beforeEach(() => {
   refuse = {};
   unanswered = new Set();
   failOnce = new Map();
+  holds = [];
   Events.all = [];
-  fake = { exists: true, job: null, recognition: { revision: 0, current: 1, older: true, dismissed: 0 }, previous: null, rerun: null, line: "你好。", llm: llm() };
+  fake = { exists: true, job: null, recognition: { revision: 0, current: 1, older: true, dismissed: 0 }, previous: null, rerun: null, line: "你好。", llm: llm(), langs: ["zh-TW"], unavailable: [], second: null };
   vi.stubGlobal("EventSource", Events);
   vi.stubGlobal(
     "IntersectionObserver",
@@ -183,8 +213,14 @@ beforeEach(() => {
       const key = `${method} ${at.pathname}`;
       const failed = failOnce.get(key);
       failOnce.delete(key);
-      const reply = failed ?? answer(method, at, body);
-      return Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status }));
+      const reply: Reply = failed ?? answer(method, at, body);
+      const response = (r: Reply) => {
+        if (r === "unreachable") throw new TypeError("Failed to fetch");
+        return new Response(JSON.stringify(r.body), { status: r.status });
+      };
+      const held = holds.find((h) => h.match(method, at));
+      if (held) return new Promise<Response>((resolve) => held.parked.push((instead) => resolve(Promise.resolve().then(() => response(instead ?? reply)))));
+      return Promise.resolve().then(() => response(reply));
     }),
   );
   Object.defineProperty(HTMLVideoElement.prototype, "requestVideoFrameCallback", { configurable: true, value: () => 1 });
@@ -216,6 +252,10 @@ async function player() {
 async function asked(from = "rerecognize") {
   click(from);
   await find("rerun-facts");
+}
+async function askedPutBack() {
+  click("put-back");
+  await find("put-back-langs");
 }
 async function started() {
   await player();
@@ -517,7 +557,7 @@ describe("putting the previous subtitles back", () => {
     await player();
     click("put-back");
     expect(document.activeElement).toBe(get("put-back-dialog-cancel"));
-    expect(get("put-back-langs").textContent).toBe(tZhTW("rerun.putBack.langs", { langs: "繁體中文" }));
+    expect((await find("put-back-langs")).textContent).toBe(tZhTW("rerun.putBack.langs", { langs: "繁體中文" }));
     click("put-back-dialog-cancel");
     expect(there("put-back-dialog")).toBe(false);
     expect(sent).toEqual([]);
@@ -525,7 +565,7 @@ describe("putting the previous subtitles back", () => {
 
   it("names the backup it saw, then shows what came back", async () => {
     await player();
-    click("put-back");
+    await askedPutBack();
     click("put-back-dialog-confirm");
     await waitFor(() => expect(there("put-back-dialog")).toBe(false));
     expect(sent).toEqual([{ method: "POST", path: "/api/projects/p1/previous/restore", body: { made_at_ms: BACKUP.made_at_ms } }]);
@@ -536,7 +576,7 @@ describe("putting the previous subtitles back", () => {
   it("holds the focus while it works, so no shortcut reaches the player behind it", async () => {
     unanswered.add("POST /api/projects/p1/previous/restore");
     await player();
-    click("put-back");
+    await askedPutBack();
     click("put-back-dialog-confirm");
     await waitFor(() => expect(document.activeElement).toBe(get("put-back-dialog")));
     expect(get("put-back-dialog-cancel").disabled).toBe(true);
@@ -550,7 +590,7 @@ describe("putting the previous subtitles back", () => {
       body: { detail: "changed", notices: [{ code: "rerun.backupChanged", params: {}, message: "changed" }] },
     };
     await player();
-    click("put-back");
+    await askedPutBack();
     click("put-back-dialog-confirm");
     expect((await find("put-back-refusal")).textContent).toBe(tZhTW("notice.rerun.backupChanged"));
     expect(get("put-back-dialog-confirm").disabled).toBe(true);
@@ -561,5 +601,265 @@ describe("putting the previous subtitles back", () => {
     batch = { ...EMPTY_BATCH, items: [batchWorkingOnIt] };
     await player();
     expect(get("put-back").disabled).toBe(true);
+  });
+});
+
+const rerunSent = () => sent.filter((r) => r.path.endsWith("/rerecognize"));
+const choose = (lang: string) => fireEvent.change(get("rerun-source"), { target: { value: lang } });
+
+describe("a question left open while the project changes", () => {
+  it("warns about a backup made after the dialog opened, once the choice is read again", async () => {
+    await player();
+    await asked();
+    expect(there("rerun-has-backup")).toBe(false);
+    fake.previous = BACKUP;
+    choose("zh");
+    await find("rerun-dropped");
+    choose("ja");
+    await waitFor(() => expect(there("rerun-has-backup")).toBe(true));
+  });
+
+  it("warns about it too when the dialog first opened while the video was still being processed", async () => {
+    await player();
+    fake.job = { id: "j9", kind: "rerecognize" };
+    click("rerecognize");
+    expect((await find("rerun-refusal")).textContent).toBe(tZhTW("errors.jobRunning"));
+    expect(get("rerun-dialog-confirm").disabled).toBe(true);
+    fake = { ...fake, job: null, previous: BACKUP };
+    choose("zh");
+    await find("rerun-dropped");
+    expect(there("rerun-has-backup")).toBe(true);
+  });
+
+  it("sends nothing when what it said no longer holds at the confirm, and asks again", async () => {
+    await player();
+    await asked();
+    fake.previous = BACKUP;
+    click("rerun-dialog-confirm");
+    expect((await find("rerun-changed")).textContent).toBe(tZhTW("rerun.dialog.changed"));
+    expect(there("rerun-has-backup")).toBe(true);
+    expect(sent).toEqual([]);
+    click("rerun-dialog-confirm");
+    await find("rerun-progress");
+    expect(rerunSent()).toHaveLength(1);
+  });
+
+  it("sends nothing when the translation now goes to another computer", async () => {
+    await player();
+    await asked();
+    fake.llm = llm({ source: "cloud", cloud_url: "https://api.example.com/v1" });
+    click("rerun-dialog-confirm");
+    await find("rerun-changed");
+    expect(there("rerun-cloud")).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it("offers no confirm while the plan is not in", async () => {
+    await player();
+    const release = hold(asksFor("GET", "/api/projects/p1/rerecognize"));
+    click("rerecognize");
+    await find("rerun-loading");
+    await act(async () => undefined);
+    expect(get("rerun-dialog-confirm").disabled).toBe(true);
+    await release();
+    await find("rerun-facts");
+    expect(get("rerun-dialog-confirm").disabled).toBe(false);
+  });
+
+  it("offers no confirm for a new choice until its plan and the project are both read", async () => {
+    await player();
+    await asked();
+    const release = hold(asksFor("GET", "/api/projects/p1"));
+    choose("zh");
+    await act(async () => undefined);
+    expect(there("rerun-facts")).toBe(false);
+    expect(get("rerun-dialog-confirm").disabled).toBe(true);
+    await release();
+    await find("rerun-dropped");
+    expect(get("rerun-dialog-confirm").disabled).toBe(false);
+  });
+
+  it("shows nothing of the earlier choice while the next plan is on its way", async () => {
+    await player();
+    await asked();
+    const release = hold(asksFor("GET", "/api/projects/p1/rerecognize"));
+    choose("zh");
+    await act(async () => undefined);
+    expect(there("rerun-facts")).toBe(false);
+    expect(get("rerun-dialog-confirm").disabled).toBe(true);
+    await release();
+  });
+
+  it("cannot confirm a video language that this computer cannot process now", async () => {
+    fake.unavailable = ["zh"];
+    fake.rerun = { state: "stopped", step: "translate", source_lang: "zh", keep_script: false };
+    await player();
+    await asked("rerun-continue");
+    expect(get("rerun-dialog-confirm").disabled).toBe(true);
+  });
+
+  it("names the subtitle languages a put back hides as they are when it asks, not as they were when the video was opened", async () => {
+    fake.previous = BACKUP;
+    await player();
+    fake.langs = ["zh-TW", "en"];
+    await askedPutBack();
+    expect(get("put-back-lost").textContent).toBe(tZhTW("rerun.putBack.lost", { langs: "English" }));
+  });
+
+  it("sends no put back when a language appeared after it asked, and asks again", async () => {
+    fake.previous = BACKUP;
+    await player();
+    await askedPutBack();
+    expect(there("put-back-lost")).toBe(false);
+    fake.langs = ["zh-TW", "en"];
+    click("put-back-dialog-confirm");
+    expect((await find("put-back-changed")).textContent).toBe(tZhTW("rerun.dialog.changed"));
+    expect(get("put-back-lost").textContent).toContain("English");
+    expect(sent).toEqual([]);
+    click("put-back-dialog-confirm");
+    await waitFor(() => expect(there("put-back-dialog")).toBe(false));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("offers no put back while the project is not read, or when the backup is gone", async () => {
+    fake.previous = BACKUP;
+    await player();
+    const release = hold(asksFor("GET", "/api/projects/p1"));
+    click("put-back");
+    expect(get("put-back-dialog-confirm").disabled).toBe(true);
+    fake.previous = null;
+    await release({ status: 200, body: project() });
+    expect((await find("put-back-refusal")).textContent).toBe(tZhTW("notice.rerun.noBackup"));
+    expect(get("put-back-dialog-confirm").disabled).toBe(true);
+  });
+
+  it("words a put back that the backend refuses because a job holds the video, without the job id", async () => {
+    fake.previous = BACKUP;
+    refuse["POST /api/projects/p1/previous/restore"] = {
+      status: 409,
+      body: { detail: "job f10b5edc is using this project", notices: [{ code: "cues.jobUsing", params: { job: "f10b5edc" }, message: "job f10b5edc is using this project" }] },
+    };
+    await player();
+    await askedPutBack();
+    click("put-back-dialog-confirm");
+    expect((await find("put-back-refusal")).textContent).toBe(tZhTW("errors.jobRunning"));
+  });
+
+  it("words a request that never reached the backend", async () => {
+    fake.previous = BACKUP;
+    await player();
+    await askedPutBack();
+    const release = hold(asksFor("POST", "/api/projects/p1/previous/restore"));
+    click("put-back-dialog-confirm");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await release("unreachable");
+    expect((await find("put-back-refusal")).textContent).toBe(tZhTW("rerun.noConnection"));
+  });
+
+  it("shows what is there now behind a put back that was refused", async () => {
+    fake.previous = BACKUP;
+    refuse["POST /api/projects/p1/previous/restore"] = { status: 409, body: { detail: "changed", notices: [{ code: "rerun.backupChanged", params: {}, message: "changed" }] } };
+    await player();
+    await askedPutBack();
+    fake.line = "別處換過的字幕";
+    click("put-back-dialog-confirm");
+    await find("put-back-refusal");
+    await waitFor(() => expect(line()).toContain("別處換過的字幕"));
+  });
+});
+
+describe("late answers and subtitles that were replaced", () => {
+  const replaced = () => (fake = { ...fake, job: null, line: "新的字幕", previous: BACKUP });
+  const shownLang = () => (get("lang-select") as unknown as HTMLSelectElement).value;
+
+  it.each([
+    ["fails", { status: 500, body: { detail: "gone" } }],
+    ["succeeds", undefined],
+  ] as const)("keeps the new subtitles when an earlier language switch %s late", async (_, instead) => {
+    fake.langs = ["zh-TW", "en"];
+    await started();
+    const release = hold(asksForEnglishCues);
+    fireEvent.change(get("lang-select"), { target: { value: "en" } });
+    replaced();
+    await emit("done", { report: {} });
+    await waitFor(() => expect(line()).toContain("新的字幕"));
+    await release(instead);
+    expect(line()).toContain("新的字幕");
+    expect(shownLang()).toBe("zh-TW");
+    expect(get("side-status").textContent).toBe(tZhTW("rerun.done"));
+  });
+
+  it("keeps what a put back brought when an earlier request to add a language fails late", async () => {
+    fake.previous = BACKUP;
+    fake.line = "新的字幕";
+    await player();
+    const release = hold(asksFor("POST", "/api/projects/p1/jobs"));
+    click("add-target");
+    click("add-target-en");
+    await askedPutBack();
+    click("put-back-dialog-confirm");
+    await waitFor(() => expect(line()).toContain("舊的字幕"));
+    await release({ status: 500, body: { detail: "gone" } });
+    expect(line()).toContain("舊的字幕");
+  });
+
+  it("reads the project once more when the rerun ends while the video is being opened", async () => {
+    await started();
+    click("home");
+    await find("lib-rerunning-p1");
+    const release = hold(asksFor("GET", "/api/projects/p1/subtitles"));
+    const before = { status: 200, body: { cues: [{ id: 1, start_ms: 0, end_ms: 1000, src: "こんにちは。", lang: "ja", zh: fake.line }] } };
+    click("lib-play-p1");
+    await act(async () => undefined);
+    replaced();
+    await emit("done", { report: {} });
+    await release(before);
+    await waitFor(() => expect(line()).toContain("新的字幕"));
+    expect(there("rerun-progress")).toBe(false);
+  });
+
+  it("leaves no old cue editable when the new subtitles cannot be read", async () => {
+    await started();
+    refuse["GET /api/projects/p1/subtitles"] = { status: 500, body: { detail: "gone" } };
+    replaced();
+    await emit("done", { report: {} });
+    await find("error");
+    expect(there("cue-list")).toBe(false);
+  });
+});
+
+describe("one rerun at a time, found again after the window reloads", () => {
+  it("follows a rerun that is under way when the window starts, and offers no second one", async () => {
+    fake.job = { id: "j1", kind: "rerecognize" };
+    await home();
+    await find("lib-rerunning-p1");
+    expect(get("lib-rerecognize-p1").disabled).toBe(true);
+    await emit("progress", { step: "asr", fraction: 1, overall: 0.4 });
+    expect(get("lib-rerunning-p1").textContent).toBe(tZhTW("rerun.chipRunning", { percent: 40 }));
+    fake.job = null;
+    await emit("done", { report: {} });
+    expect((await find("toast-text")).textContent).toBe(tZhTW("rerun.toast", { video: "talk.mp4", message: tZhTW("rerun.done") }));
+    await waitFor(() => expect(there("lib-rerunning-p1")).toBe(false));
+  });
+
+  it("offers no rerun of another video while one runs", async () => {
+    fake.second = { job: null };
+    await started();
+    click("home");
+    await find("lib-rerecognize-p2");
+    expect(get("lib-rerecognize-p2").disabled).toBe(true);
+    expect(get("lib-rerecognize-p2").title).toBe(tZhTW("rerun.busyElsewhere"));
+  });
+
+  it("keeps put back off while the batch holds the video and another video is recognized again", async () => {
+    fake.previous = BACKUP;
+    fake.second = { job: "j2" };
+    batch = { ...EMPTY_BATCH, items: [batchWorkingOnIt] };
+    await home();
+    await find("lib-rerunning-p2");
+    click("lib-play-p1");
+    await find("put-back");
+    expect(get("put-back").disabled).toBe(true);
+    expect(get("put-back").title).toBe(tZhTW("rerun.busyBatch"));
   });
 });

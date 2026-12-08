@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cue } from "../player/cues";
 import { type Loaded, useCueEditing } from "./useCueEditing";
+import { tZhTW } from "../i18n";
 
 /** A save that is still out when the cues are replaced, as by a rerun of recognition or a put back. */
 
@@ -57,5 +58,21 @@ describe("a save answered after the cues were read afresh", () => {
     expect(saved).toEqual([["手改", "舊二"]]);
     act(() => void hook.result.current.commit(2, draft("改二", 2)));
     expect(saved.at(-1)).toEqual(["新一", "改二"]);
+  });
+});
+
+describe("a save that the files refuse", () => {
+  it.each([
+    ["rerun.filesInUse", { folder: "C:/p", error: "held" }],
+    ["rerun.swapNoSpace", { error: "disk full" }],
+  ] as const)("says %s in its own words, not that the video is busy", async (code, params) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ detail: "refused", notices: [{ code, params, message: "refused" }] }), { status: 409 }))),
+    );
+    const hook = renderHook(() => useCueEditing(backend, "p1", "zh-TW", before));
+    act(() => hook.result.current.begin(1));
+    await act(async () => void (await hook.result.current.commit(1, draft("手改", 1))));
+    expect(hook.result.current.refusal).toBe(tZhTW(`notice.${code}`, params));
   });
 });
