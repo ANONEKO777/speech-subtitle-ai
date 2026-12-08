@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.api.deps import refused
 from backend.core import cue_failures, notices, recognition, rerecognize
 from backend.core.cue_edits import CueProblem
-from backend.core.jobs import JobBook
+from backend.core.jobs import Job, JobBook
 from backend.core.languages import UnknownLanguage
 from backend.core.languages import get as get_language
 from backend.core.media import accepted_extensions, is_media
@@ -111,6 +111,14 @@ def _rerun_json(info: ProjectInfo, busy: bool) -> dict[str, Any] | None:
     return None if left is None else asdict(left)
 
 
+def _job_languages_json(job: Job | None) -> dict[str, str]:
+    """The languages a running or waiting run takes. The project records them once it starts."""
+    if job is None or job.languages is None:
+        return {}
+    source, target = job.languages
+    return {"active_job_source": source, "active_job_target": target}
+
+
 def project_json(info: ProjectInfo, jobs: JobBook) -> dict[str, Any]:
     """`steps` is every step as it stands for `active_lang`, the language last worked on.
     `languages` has the translate, export and summarize steps of every language the project
@@ -130,6 +138,7 @@ def project_json(info: ProjectInfo, jobs: JobBook) -> dict[str, Any]:
         "files": {name: str(path) for name, path in info.files.items()},
         "active_job": active.id if active else None,
         "active_job_kind": active.kind.value if active else None,
+        **_job_languages_json(active),
         "previous": _previous_json(info),
         "rerun": _rerun_json(info, active is not None),
         "failed_cues": _failed_cues_json(info),

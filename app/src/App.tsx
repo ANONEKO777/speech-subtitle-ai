@@ -474,11 +474,14 @@ export function App() {
           return;
         }
         setGate(null);
-        const source = project.activeJob === null ? plan.source : project.source;
+        const theirs = project.activeJob === null ? null : (project.activeJobLangs ?? null);
+        const source = project.activeJob === null ? plan.source : { ...project.source, lang: theirs?.source ?? project.source.lang };
+        const goal = theirs?.target ?? plan.target;
         const jobId = project.activeJob ?? (await startJob(backend, project.id, source, plan.target, t));
         const detected = project.activeJob === null && spoken?.kind === "settled" && spoken.detected;
         if (spoken?.kind === "settled") setPicked(null);
-        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, source, target: plan.target, run: plan.addsTarget ? "target" : "full", detected });
+        const run: RunKind = project.activeJobKind === "summary" ? "summary" : plan.addsTarget ? "target" : "full";
+        setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, source, target: goal, run, detected });
       } catch (e) {
         if (turn !== importTurn.current) return;
         setGate(null);

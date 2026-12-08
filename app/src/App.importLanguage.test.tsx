@@ -87,6 +87,8 @@ let jobs: unknown[] = [];
 /** Videos whose project the backend is slow to open, by path, each with how to make it fail. */
 let slow: Map<string, () => void>;
 let holdProjects: string[];
+/** What the project of `NEW` says about a job that is already on it. */
+let running: object;
 let detections: { path: string; answer: (body: unknown, status?: number) => void; signal: AbortSignal }[] = [];
 
 beforeEach(() => {
@@ -95,6 +97,7 @@ beforeEach(() => {
   jobs = [];
   slow = new Map();
   holdProjects = [];
+  running = {};
   detections = [];
   vi.stubGlobal(
     "IntersectionObserver",
@@ -127,7 +130,7 @@ beforeEach(() => {
       }
       if (path === "/api/projects" && method === "POST") {
         const video = JSON.parse(String(init?.body)).video_path;
-        if (!holdProjects.includes(video)) return reply(project(video));
+        if (!holdProjects.includes(video)) return reply({ ...project(video), ...(video === NEW ? running : {}) });
         return new Promise<Response>((resolve) => slow.set(video, () => resolve(new Response(JSON.stringify({ detail: "cannot open it" }), { status: 409 }))));
       }
       if (path === "/api/projects") return reply({ projects: [], unfinished: [] });
@@ -421,6 +424,18 @@ describe("a language the person picked by hand", () => {
 
     expect(screen.getByTestId("language-gate").getAttribute("data-phase")).toBe("asking");
     expect(jobs).toHaveLength(1);
+  });
+});
+
+describe("a run that was started before this window asked", () => {
+  it("names the languages of the job, not the ones the project still records", async () => {
+    running = { active_job: "j7", active_job_kind: "run", active_job_source: "ja", active_job_target: "en" };
+    await home();
+
+    importPath(NEW);
+
+    expect((await screen.findByTestId("importing-source")).textContent).toBe("影片語言：日文，字幕：English");
+    expect(jobs).toEqual([]);
   });
 });
 

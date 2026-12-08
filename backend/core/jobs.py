@@ -212,6 +212,8 @@ class Job:
         self.warnings = warnings
         self.only = only
         """The one step this job runs, or None for a whole run."""
+        self.languages: tuple[str, str] | None = None
+        """The video language and the subtitle language of a run, before the project says so."""
         self.kind = kind or (JobKind.RUN if only is None else JobKind.SUMMARY)
         self.interrupted = False
         """Set when the service closes on a job nobody cancelled, so what it built is kept."""
@@ -379,6 +381,7 @@ class JobBook:
         admit: Admit | None = None,
     ) -> Job:
         job = Job(project_id, ports.warnings, only)
+        job.languages = (settings.source_lang, settings.target_lang)
         return self.start(job, partial(_pipeline, video, folder, settings, ports), admit)
 
     def start(self, job: Job, body: Callable[[Job], RunReport], admit: Admit | None = None) -> Job:
