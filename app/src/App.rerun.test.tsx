@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Batch, type BatchItem, EMPTY_BATCH } from "./batch/model";
 import { tZhTW } from "./i18n";
+import { QUEUE_KEY } from "./player/queue";
 
 /**
  * Running speech recognition again, putting the previous subtitles back and the notice about an earlier
@@ -114,6 +115,11 @@ const plan = (query: URLSearchParams) =>
     : { targets: ["zh-TW"], dropped: [], added: [] };
 
 function answer(method: string, url: URL, body: unknown): { status: number; body: unknown } {
+  const opensSecond = method === "POST" && url.pathname === "/api/projects" && (body as { video_path?: string } | null)?.video_path === "C:/invented/other.mp4";
+  if (opensSecond || url.pathname.startsWith("/api/projects/p2")) {
+    const reply = answer(method === "POST" && opensSecond ? "GET" : method, new URL(opensSecond ? "/api/projects/p1" : url.pathname.replace("/p2", "/p1") + url.search, url), body);
+    return url.pathname === "/api/projects/p2" || opensSecond ? { ...reply, body: { ...(reply.body as object), id: "p2", video_path: "C:/invented/other.mp4" } } : reply;
+  }
   const path = url.pathname;
   const refused = refuse[`${method} ${path}`];
   if (refused) return refused;
@@ -921,4 +927,33 @@ describe("a question that cannot be answered by accident", () => {
     expect(sent).toEqual([]);
   });
 
+  it("follows a rerun whose start got no answer, once the dialog is closed", async () => {
+    await player();
+    await asked();
+    const release = hold(asksFor("POST", "/api/projects/p1/rerecognize"));
+    click("rerun-dialog-confirm");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await release("unreachable");
+    await find("rerun-refusal");
+    fake.line = "新的字幕";
+
+    click("rerun-dialog-cancel");
+
+    await find("rerun-progress");
+    await waitFor(() => expect(line()).toContain("新的字幕"));
+  });
+
+  it("names the video of a put back, and closes it when the play queue moves on", async () => {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify({ ids: ["p1", "p2"], current: null }));
+    fake.previous = BACKUP;
+    fake.second = { job: null };
+    await player();
+    await askedPutBack();
+    expect(get("put-back-dialog").textContent).toContain("talk.mp4");
+
+    fireEvent.ended(get("video"));
+
+    await waitFor(() => expect(there("put-back-dialog")).toBe(false));
+    expect(sent).toEqual([]);
+  });
 });

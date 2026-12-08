@@ -11,6 +11,7 @@ import { dateTime, targetNames } from "./words";
 interface Props {
   readonly backend: Backend;
   readonly projectId: string;
+  readonly videoName: string;
   readonly languages: LanguageSet;
   readonly onClose: () => void;
   /** The backup is in place. */
@@ -28,7 +29,7 @@ interface Facts {
 
 const told = ({ backup, source, langs }: Facts) => [backup, source, [...langs].sort()];
 
-export function PutBackDialog({ backend, projectId, languages, onClose, onDone, onRefused }: Props) {
+export function PutBackDialog({ backend, projectId, videoName, languages, onClose, onDone, onRefused }: Props) {
   const { t, locale } = useT();
   const read = useCallback(async (): Promise<Facts> => {
     const project = await fetchProject(backend, projectId);
@@ -55,6 +56,7 @@ export function PutBackDialog({ backend, projectId, languages, onClose, onDone, 
       canConfirm={facts !== null && refusal === null}
       onConfirm={() => void run()}
     >
+      <p className="rerun-video">{videoName}</p>
       {changed && (
         <p className="note warn" role="alert" data-testid="put-back-changed">
           {t("rerun.dialog.changed")}

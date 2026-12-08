@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isDetection, judge, sureLanguage } from "./api/detect";
 import { planImport } from "./api/importPlan";
-import { type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
+import { CHINESE, type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
 import { isExperimentalTarget, targetFor, targetLanguage, targetsOf } from "./api/targets";
 import { type BackendStatus, allowVideo, watchBackend } from "./api/backend";
 import {
@@ -271,6 +271,8 @@ export function App() {
   const [gate, setGate] = useState<Gate | null>(null);
   /** Counts the imports asked for, so that one that was replaced or cancelled asks nothing. */
   const importTurn = useRef(0);
+  const gateRef = useRef(gate);
+  gateRef.current = gate;
   const [adding, setAdding] = useState<readonly Draft[] | null>(null);
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
@@ -446,6 +448,8 @@ export function App() {
     async (videoPath: string, prefer: string | null = null, spoken: Spoken | null = null, wanted: string | null = null) => {
       if (!backend) return;
       const turn = ++importTurn.current;
+      const waiting = gateRef.current;
+      if (waiting !== null && waiting.videoPath !== videoPath) showToast({ text: t("gate.replaced", { video: fileName(waiting.videoPath) }), error: true });
       setGate(spoken?.kind === "pick" ? { videoPath, prefer, wanted, picked: spoken.lang, keepScript: spoken.keepScript, stage: "looking" } : null);
       try {
         await allowVideo(videoPath);
@@ -476,11 +480,12 @@ export function App() {
         if (spoken?.kind === "settled") setPicked(null);
         setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, source, target: plan.target, run: plan.addsTarget ? "target" : "full", detected });
       } catch (e) {
+        if (turn !== importTurn.current) return;
         setGate(null);
         setScreen(failedImport(e));
       }
     },
-    [backend, show, languageSet, t],
+    [backend, show, languageSet, t, showToast],
   );
 
   const addTarget = useCallback(
@@ -532,6 +537,10 @@ export function App() {
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
+  /* a put back asked from the player is about the video on screen, so it goes when the play queue moves on */
+  useEffect(() => {
+    if (playingId !== null) setAsking((a) => (a?.kind === "putBack" && a.projectId !== playingId ? null : a));
+  }, [playingId]);
   /* settings can delete, download or switch the profile, and the wizard downloads: ask again on the way back home,
      and when a run starts straight from the settings, because its screen says whether the processor does the work */
   useEffect(() => {
@@ -568,7 +577,7 @@ export function App() {
       const [first] = paths;
       /* the guess about a typed path says nothing about a dropped one */
       const into = targetFor(languageSet, picked ?? "", wantedTarget);
-      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, { kind: "pick", lang: picked, keepScript }, into);
+      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, { kind: "pick", lang: picked, keepScript: keepScript && picked === CHINESE }, into);
       else if (paths.length > 0) setAdding(rowsFor(paths, [into], picked));
     },
     setDropping,
@@ -661,7 +670,8 @@ export function App() {
     );
   }, [backend, waitingId]);
 
-  const closePutBack = () => {
+  /* the library read after it finds a rerun that the dialog did not learn of */
+  const closeAsking = () => {
     setAsking(null);
     setLibraryTick((n) => n + 1);
   };
@@ -871,7 +881,7 @@ export function App() {
             target={target}
             onTarget={setWantedTarget}
             withPicker={screen.kind !== "playing"}
-            onImport={(p) => void startImport(p, null, { kind: "pick", lang: picked, keepScript }, target)}
+            onImport={(p) => void startImport(p, null, { kind: "pick", lang: picked, keepScript: keepScript && shownSource === CHINESE }, target)}
             onPath={setTypedPath}
             pathBox={pathBox}
           />
@@ -1050,7 +1060,10 @@ export function App() {
           projectId={asking.projectId}
           videoName={fileName(asking.videoPath)}
           languages={languageSet}
-          onClose={() => setAsking(null)}
+          onClose={(unsure) => {
+            closeAsking();
+            if (unsure) void reload(backend, asking.videoPath, asking.projectId, null);
+          }}
           onStarted={(jobId) => startedRerun(asking, jobId)}
         />
       )}
@@ -1058,11 +1071,12 @@ export function App() {
         <PutBackDialog
           backend={backend}
           projectId={asking.projectId}
+          videoName={fileName(asking.videoPath)}
           languages={languageSet}
-          onClose={closePutBack}
+          onClose={closeAsking}
           onDone={async () => {
             await reload(backend, asking.videoPath, asking.projectId, t("rerun.putBack.done"));
-            closePutBack();
+            closeAsking();
           }}
           onRefused={() => reload(backend, asking.videoPath, asking.projectId, null)}
         />
