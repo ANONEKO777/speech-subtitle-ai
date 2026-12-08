@@ -22,4 +22,5 @@ export const appicon = {
   "notice.shell.icon.notSaved": "無法儲存圖示顏色：{error}",
   "notice.shell.icon.notShown": "無法更換 App 圖示：{error}",
   "notice.shell.icon.shortcut": "無法更換捷徑 {path} 的圖示：{error}",
+  "notice.shell.icon.shortcutUnread": "無法讀取捷徑 {path}，圖示維持原樣：{error}",
 } satisfies Record<keyof typeof en, string>;

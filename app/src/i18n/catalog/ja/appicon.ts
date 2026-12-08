@@ -23,4 +23,5 @@ export const appicon = {
   "notice.shell.icon.notSaved": "アイコンの色を保存できませんでした：{error}",
   "notice.shell.icon.notShown": "アプリのアイコンを変更できませんでした：{error}",
   "notice.shell.icon.shortcut": "ショートカット {path} のアイコンを変更できませんでした：{error}",
+  "notice.shell.icon.shortcutUnread": "ショートカット {path} を読み取れないため、アイコンはそのままです：{error}",
 } satisfies Record<keyof typeof en, string>;

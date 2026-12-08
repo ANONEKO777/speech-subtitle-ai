@@ -55,6 +55,8 @@ templates! {
     ICON_NOT_SHOWN: "shell.icon.notShown", ["error"], "Couldn't change the app icon: {error}";
     #[cfg_attr(not(windows), allow(dead_code))]
     ICON_SHORTCUT: "shell.icon.shortcut", ["path", "error"], "Couldn't change the icon of the shortcut {path}: {error}";
+    #[cfg_attr(not(windows), allow(dead_code))]
+    ICON_SHORTCUT_UNREAD: "shell.icon.shortcutUnread", ["path", "error"], "Couldn't read the shortcut {path}, so its icon was left as it is: {error}";
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

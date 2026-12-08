@@ -23,4 +23,5 @@ export const appicon = {
   "notice.shell.icon.notSaved": "无法保存图标颜色：{error}",
   "notice.shell.icon.notShown": "无法更换软件图标：{error}",
   "notice.shell.icon.shortcut": "无法更换快捷方式 {path} 的图标：{error}",
+  "notice.shell.icon.shortcutUnread": "无法读取快捷方式 {path}，图标保持原样：{error}",
 } satisfies Record<keyof typeof en, string>;

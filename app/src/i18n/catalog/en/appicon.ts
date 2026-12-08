@@ -20,4 +20,5 @@ export const appicon = {
   "notice.shell.icon.notSaved": "Couldn't save the icon color: {error}",
   "notice.shell.icon.notShown": "Couldn't change the app icon: {error}",
   "notice.shell.icon.shortcut": "Couldn't change the icon of the shortcut {path}: {error}",
+  "notice.shell.icon.shortcutUnread": "Couldn't read the shortcut {path}, so its icon was left as it is: {error}",
 } as const;

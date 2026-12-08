@@ -103,6 +103,7 @@ const SHELL_ZH: Readonly<Record<string, string>> = {
   "shell.icon.notSaved": "無法儲存圖示顏色：The system cannot find the file specified. (os error 2)",
   "shell.icon.notShown": "無法更換 App 圖示：The system cannot find the file specified. (os error 2)",
   "shell.icon.shortcut": "無法更換捷徑 C:\videos\talk.mp4 的圖示：The system cannot find the file specified. (os error 2)",
+  "shell.icon.shortcutUnread": "無法讀取捷徑 C:\videos\talk.mp4，圖示維持原樣：The system cannot find the file specified. (os error 2)",
 };
 
 /** A shell rejection as `notice.rs` makes it: the template filled, and itself as the one notice. */

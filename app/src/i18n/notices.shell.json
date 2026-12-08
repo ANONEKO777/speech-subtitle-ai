@@ -84,6 +84,13 @@
       "error": "text"
     }
   },
+  "shell.icon.shortcutUnread": {
+    "english": "Couldn't read the shortcut {path}, so its icon was left as it is: {error}",
+    "params": {
+      "path": "text",
+      "error": "text"
+    }
+  },
   "shell.link.hostNotAllowed": {
     "english": "{host} is not a host this app opens links to",
     "params": {
