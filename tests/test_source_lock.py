@@ -15,6 +15,7 @@ from test_pipeline import SETTINGS, Fakes
 from test_queue import QueueRig, make_app, wait_for
 
 from backend import cli
+from backend.core.jobs import JobOptions
 from backend.core.model import Project, Step, StepStatus
 from backend.core.notices import notices_of
 from backend.core.pipeline import STEPS, PipelineError, Ports, Settings, derive_key, run
@@ -192,6 +193,53 @@ def test_a_queue_item_whose_video_was_locked_while_it_waited_fails_and_says_why(
 
     assert failed["last_error_notices"][0]["code"] == "job.sourceLocked"
     assert hashes(folder) == before
+
+
+class AsAsked(QueueRig):
+    """Settings that follow the item's choices, as the real resolver's do."""
+
+    def resolve(self, options: JobOptions, folder: Path) -> tuple[Settings, Ports]:
+        _, ports = super().resolve(options, folder)
+        settings = replace(
+            SETTINGS,
+            source_lang=options.source_lang,
+            target_lang=options.target_lang,
+            keep_script=options.keep_script,
+            cues=None,
+        )
+        return settings, ports
+
+
+@pytest.mark.parametrize(
+    ("source", "chosen", "code"),
+    [
+        ("ja", {}, "job.sourceLocked"),
+        ("zh", {"keep_script": True}, "job.scriptLocked"),
+        ("zh", {"engine": "nope"}, None),
+    ],
+)
+def test_an_item_that_did_nothing_fails_even_when_the_video_already_has_its_language(
+    tmp_path: Path, source: str, chosen: dict[str, Any], code: str | None
+) -> None:
+    video = tmp_path / "talk.mp4"
+    video.write_bytes(b"video")
+    with open_client(make_app(tmp_path, AsAsked(), None)) as client:
+        client.post("/api/queue/pause")
+        body = {
+            "items": [{"path": str(video), "source_lang": source, "target_lang": "en"}],
+            "options": chosen,
+        }
+        [item] = client.post("/api/queue/items", json=body).json()["added"]
+        folder = Path(client.get(f"/api/projects/{item['project_id']}").json()["folder"])
+        translate_in_chinese(video, folder)
+
+        client.post("/api/queue/resume")
+        wait_for(client, {"talk": "failed"})
+        [failed] = client.get("/api/queue").json()["items"]
+
+    assert failed["subtitles_summary"] is None
+    assert failed["last_error"]
+    assert [n["code"] for n in failed["last_error_notices"]][:1] == ([code] if code else [])
 
 
 def test_a_command_that_names_other_speech_exits_1_and_leaves_the_folder(

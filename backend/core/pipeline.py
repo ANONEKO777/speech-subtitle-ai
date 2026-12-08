@@ -89,6 +89,11 @@ class PipelineError(Exception):
         super().__init__(f"{step.value}: {message}")
         self.step = step
 
+    @staticmethod
+    def raised_by(step: Step, text: str | None) -> bool:
+        """Whether `text` says that `step` failed, for a caller that kept only the text."""
+        return text is not None and text.startswith(f"{step.value}: ")
+
 
 class Cancelled(Exception):
     """The cancel event was set. The running step is recorded as failed and a rerun resumes it."""

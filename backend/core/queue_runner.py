@@ -51,7 +51,7 @@ from backend.core.notices import (
     notices_of,
     to_json,
 )
-from backend.core.pipeline import Ports, Settings, source_refusal
+from backend.core.pipeline import PipelineError, Ports, Settings, source_refusal
 from backend.core.power import COUNTDOWN_S, Countdown, PowerAction, PowerExecutor
 from backend.core.projects import ProjectStore, UnknownProject
 from backend.core.queue_eta import Live, etas, live_from_overall, step_rates
@@ -326,9 +326,11 @@ class QueueRunner:
                 self._emit_item(item.id)
 
     def _subtitles_summary(self, item: QueueItem) -> str | None:
-        """For a failed item whose subtitles are finished all the same: `missing` or `done`,
-        as its summary stands now. None for every other item."""
-        if item.state is not ItemState.FAILED:
+        """For an item whose summary step failed, so that its subtitles are finished all the
+        same: `missing` or `done`, as its summary stands now. None for every other item. An item
+        that failed earlier did not make the subtitles the project has in its language."""
+        failed = item.state is ItemState.FAILED
+        if not failed or not PipelineError.raised_by(Step.SUMMARIZE, item.last_error):
             return None
         try:
             project = self._projects.info(item.project_id).project
