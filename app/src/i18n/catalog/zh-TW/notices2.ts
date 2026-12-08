@@ -118,6 +118,8 @@ export const notices2 = {
   "notice.rerun.noSpace": "可用空間不足，無法重新辨識語音：存放專案的磁碟大約需要 {needed} MB，目前只剩 {free} MB。什麼都沒有變動。請清出一些空間後再試一次。",
   "notice.rerun.noBackup": "這部影片沒有可以還原的先前字幕。什麼都沒有變動。",
   "notice.rerun.backupChanged": "先前的字幕和畫面上顯示的不是同一份，例如已經還原過了。什麼都沒有變動。請重新開啟這部影片，查看目前的字幕。",
+  "notice.rerun.swapNoSpace": "存放專案的磁碟已滿，所以變更沒有完成，目前的字幕維持原狀。請清出一些空間後再試一次。（{error}）",
+  "notice.queue.rowsUnreadable": "處理佇列 {file} 中有無法讀取的項目，共 {count} 個。這些項目不會列出，也不會執行。它們仍原樣保留在檔案裡，專案和字幕沒有受影響。如果佇列中少了某部影片，請重新加入。",
   "notice.run.inputIsOutput": "{input} 是這次執行會在 {folder} 裡寫入的檔案之一，所以沒有做任何事。請選擇其他專案資料夾。",
   "notice.refuse.keyForOtherAddress": "已儲存的雲端 API 金鑰不是為 {url} 輸入的，所以不會送到那裡；請到「設定」為這個網址重新輸入金鑰",
   "notice.settings.keyNoAddress": "已儲存的 API 金鑰沒有記錄是為哪個網址輸入的，因此不會送出，請重新輸入 API 金鑰",
