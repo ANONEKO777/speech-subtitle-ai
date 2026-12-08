@@ -102,7 +102,9 @@ fn show(app: &AppHandle, user_data: &Path, palette: &'static Palette, shown: &mu
     #[cfg(target_os = "macos")]
     {
         let _ = (user_data, shown);
-        let art = changed.map(|p| p.art);
+        // `None` asks for the bundle's icon. A developer run has no bundle, so there it would put a
+        // plain program's icon over the one Tauri set, and the default is drawn like any other.
+        let art = (changed.is_some() || cfg!(dev)).then_some(palette.art);
         match app.run_on_main_thread(move || dock::set(art)) {
             Ok(()) => Vec::new(),
             Err(error) => vec![notice::ICON_NOT_SHOWN.with(&[("error", &error.to_string())])],

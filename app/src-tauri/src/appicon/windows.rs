@@ -5,10 +5,12 @@ use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::fs::{FileTimesExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use windows::core::{Interface, PCWSTR};
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{E_ACCESSDENIED, HWND, LPARAM, WPARAM};
+use windows::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_FLAGS_AND_ATTRIBUTES};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile, CLSCTX_INPROC_SERVER,
     COINIT_APARTMENTTHREADED, STGM_READ,
@@ -25,10 +27,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::Palette;
 use crate::folders;
-use crate::notice::{self, Said};
+use crate::notice::{self, Said, Template};
 
 /// Where the shortcuts' icon files go, below the app data folder.
 const ICONS_DIR: &str = "app-icons";
+/// How the name starts under which a shortcut is written, beside it, before it takes its place.
+const PART: &str = ".vst-icon-";
 
 pub fn show(app: &AppHandle, user_data: &Path, palette: &Palette, changed: bool, held: &mut WindowIcons) -> Vec<Said> {
     let not_shown = |error: String| notice::ICON_NOT_SHOWN.with(&[("error", &error)]);
@@ -46,9 +50,7 @@ pub fn show(app: &AppHandle, user_data: &Path, palette: &Palette, changed: bool,
         Ok(exe) => {
             let dirs = shortcut_dirs(cfg!(ships_backend), std::env::var_os("VST_SHORTCUT_DIRS"), known_dirs);
             let wanted = changed.then_some(file.as_path());
-            problems.extend(follow(&dirs, &exe, wanted, &icons).into_iter().map(|(path, error)| {
-                notice::ICON_SHORTCUT.with(&[("path", &path.display().to_string()), ("error", &error)])
-            }));
+            problems.extend(follow(&dirs, &exe, wanted, &icons).into_iter().map(|(_, problem)| problem));
         }
         Err(error) => problems.push(not_shown(error.to_string())),
     }
@@ -168,23 +170,36 @@ fn from_wide(buffer: &[u16]) -> PathBuf {
 }
 
 /// Gives every shortcut directly in `dirs` that opens `exe` the icon `wanted`, or its own icon back.
-/// A shortcut that opens something else, or cannot be read, is not written. Returns the ones that
-/// should have changed and could not.
-fn follow(dirs: &[PathBuf], exe: &Path, wanted: Option<&Path>, icons: &Path) -> Vec<(PathBuf, String)> {
+/// A shortcut that opens something else, or is not one, is not written. Returns the ones that could
+/// not be read or changed, and removes what a process that died while writing left in `dirs`.
+fn follow(dirs: &[PathBuf], exe: &Path, wanted: Option<&Path>, icons: &Path) -> Vec<(PathBuf, Said)> {
     let _com = Com::new();
     // A shortcut keeps the long name of its target, and a program may be started under a short one.
     // Only this program's path is looked up: a shortcut's target is compared as it is written.
     let this = [exe.to_path_buf(), exe.canonicalize().unwrap_or_else(|_| exe.to_path_buf())];
-    dirs.iter()
-        .filter_map(|dir| fs::read_dir(dir).ok())
-        .flatten()
-        .filter_map(|entry| Some(entry.ok()?.path()))
-        .filter(|path| path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) && path.is_file())
-        .filter_map(|path| one(&path, &this, wanted, icons).err().map(|e| (path, e.message())))
-        .collect()
+    let mut left = Vec::new();
+    let entries = dirs.iter().filter_map(|dir| fs::read_dir(dir).ok()).flatten();
+    for path in entries.filter_map(|entry| Some(entry.ok()?.path())) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if name.starts_with(PART) && name.ends_with(".tmp") {
+            let _ = fs::remove_file(&path);
+        } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) && path.is_file() {
+            if let Err((why, error)) = one(&path, &this, wanted, icons) {
+                let problem = why.with(&[("path", &path.display().to_string()), ("error", &error)]);
+                left.push((path, problem));
+            }
+        }
+    }
+    left
 }
 
-fn one(shortcut: &Path, this: &[PathBuf], wanted: Option<&Path>, icons: &Path) -> windows::core::Result<()> {
+fn one(shortcut: &Path, this: &[PathBuf], wanted: Option<&Path>, icons: &Path) -> Result<(), (&'static Template, String)> {
+    // When another program holds the file, or a part of it, Windows can load it as an empty shortcut.
+    fs::read(shortcut).map_err(|e| (&notice::ICON_SHORTCUT_UNREAD, e.to_string()))?;
+    relocate(shortcut, this, wanted, icons).map_err(|e| (&notice::ICON_SHORTCUT, e.message()))
+}
+
+fn relocate(shortcut: &Path, this: &[PathBuf], wanted: Option<&Path>, icons: &Path) -> windows::core::Result<()> {
     let name = wide(shortcut.as_os_str());
     // SAFETY: COM calls on this thread, with buffers that outlive them. Nothing here calls
     // `Resolve`, so a shortcut's target is never searched for.
@@ -206,15 +221,55 @@ fn one(shortcut: &Path, this: &[PathBuf], wanted: Option<&Path>, icons: &Path) -
         };
         let next = wide(next.as_os_str());
         link.SetIconLocation(PCWSTR(next.as_ptr()), 0)?;
-        file.Save(PCWSTR(name.as_ptr()), true)?;
+        replace(&file, shortcut)?;
         SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, Some(name.as_ptr() as *const _), None);
     }
     Ok(())
 }
 
+/// Saves `link` beside `shortcut` and renames that file over it, so a death or a failed write leaves
+/// the old shortcut. `IPersistFile::Save` over the shortcut itself empties it first.
+fn replace(link: &IPersistFile, shortcut: &Path) -> windows::core::Result<()> {
+    let was = fs::symlink_metadata(shortcut)?;
+    // The rename would put a plain file where a symbolic link was.
+    if was.is_symlink() {
+        return Err(E_ACCESSDENIED.into());
+    }
+    let part = shortcut.with_file_name(format!("{PART}{}.tmp", std::process::id()));
+    let done = save_as(link, &part, &was).and_then(|()| Ok(fs::rename(&part, shortcut)?));
+    if done.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    done
+}
+
+/// Writes `link` to `part`, on the disk, with the attributes and the creation time of `was`.
+fn save_as(link: &IPersistFile, part: &Path, was: &fs::Metadata) -> windows::core::Result<()> {
+    let name = wide(part.as_os_str());
+    // SAFETY: `name` ends in a zero and outlives the call. `false` leaves the link's own name alone.
+    unsafe { link.Save(PCWSTR(name.as_ptr()), false) }?;
+    let file = fs::OpenOptions::new().write(true).open(part)?;
+    file.set_times(fs::FileTimes::new().set_created(was.created()?))?;
+    file.sync_all()?;
+    drop(file);
+    // SAFETY: as above.
+    unsafe { SetFileAttributesW(PCWSTR(name.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(was.file_attributes())) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Com::STGM_READWRITE;
+    use windows::Win32::Storage::FileSystem::{
+        LockFileEx, FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        LOCKFILE_EXCLUSIVE_LOCK,
+    };
+    use windows::Win32::System::IO::OVERLAPPED;
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
@@ -369,10 +424,191 @@ mod tests {
 
         let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&data.0.join("a.ico")), &data.0);
 
+        assert_eq!(names(&desktop.0), ["Yimu.lnk"]);
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
         fs::set_permissions(&shortcut, permissions).unwrap();
         assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+    }
+
+    #[test]
+    fn a_shortcut_that_another_program_holds_to_itself_is_named() {
+        let (desktop, data) = (Place::new("held-desktop"), Place::new("held-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(&shortcut).unwrap();
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&data.0.join("a.ico")), &data.0);
+
+        drop(held);
+        assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+    }
+
+    #[test]
+    fn a_write_that_fails_part_way_leaves_the_old_shortcut() {
+        let (desktop, data) = (Place::new("cut-desktop"), Place::new("cut-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let padding = (3900 - fs::metadata(&shortcut).unwrap().len() as usize) / 2;
+        unsafe {
+            let _com = Com::new();
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            let file: IPersistFile = link.cast().unwrap();
+            file.Load(PCWSTR(wide(shortcut.as_os_str()).as_ptr()), STGM_READWRITE).unwrap();
+            link.SetArguments(PCWSTR(wide("a".repeat(padding).as_ref()).as_ptr())).unwrap();
+            file.Save(PCWSTR(wide(shortcut.as_os_str()).as_ptr()), true).unwrap();
+        }
+        let before = fs::read(&shortcut).unwrap();
+        assert!(before.len() < 4096, "{}", before.len());
+        // Another program may read and write the file but has locked it from 4096 bytes on, so a
+        // write that grows it in place stops there.
+        let held = fs::OpenOptions::new().read(true).write(true).share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0).open(&shortcut).unwrap();
+        let mut from = OVERLAPPED::default();
+        from.Anonymous.Anonymous.Offset = 4096;
+        unsafe {
+            LockFileEx(HANDLE(held.as_raw_handle()), LOCKFILE_EXCLUSIVE_LOCK, None, 1 << 20, 0, &mut from).unwrap();
+        }
+        let long = data.0.join(format!("{}.ico", "a".repeat(120)));
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&long), &data.0);
+
+        drop(held);
+        assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+        assert_eq!(fs::read(&shortcut).unwrap(), before);
+        assert_eq!(names(&desktop.0), ["Yimu.lnk"]);
+    }
+
+    fn names(dir: &Path) -> Vec<OsString> {
+        let mut names: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        names
+    }
+
+    const WRITER: &str = "VST_TEST_SHORTCUT_WRITER";
+
+    /// The test below runs this one in a process of its own, to kill it while it writes.
+    #[test]
+    fn writer_to_be_killed() {
+        let Some(root) = std::env::var_os(WRITER).map(PathBuf::from) else { return };
+        let (desktop, icons) = ([root.join("desk")], root.join("icons"));
+        for wanted in [Some(icons.join("sky-yellow.ico")), None].iter().cycle() {
+            follow(&desktop, &root.join("yimu.exe"), wanted.as_deref(), &icons);
+        }
+    }
+
+    #[test]
+    fn a_process_killed_while_it_writes_leaves_every_shortcut_whole() {
+        let root = Place::new("killed");
+        let desktop = Place(root.0.join("desk"));
+        fs::create_dir_all(&desktop.0).unwrap();
+        let exe = program(&root, "yimu.exe");
+        let shortcuts: Vec<_> = (0..4).map(|i| desktop.shortcut(&format!("{i}.lnk"), &exe, None)).collect();
+        let before = read(&shortcuts[0]);
+        let icons = root.0.join("icons");
+        let coloured = icons.join("sky-yellow.ico");
+        let written = || shortcuts.iter().map(|p| fs::metadata(p).and_then(|m| m.modified()).ok()).collect::<Vec<_>>();
+
+        for round in 0..100 {
+            let untouched = written();
+            let mut writer = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "appicon::windows::tests::writer_to_be_killed"])
+                .env(WRITER, &root.0)
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let started = Instant::now();
+            while written() == untouched {
+                assert!(started.elapsed() < Duration::from_secs(30), "the writer never wrote");
+                std::thread::yield_now();
+            }
+            let somewhere = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().subsec_nanos() % 20_000;
+            std::thread::sleep(Duration::from_micros(somewhere.into()));
+            writer.kill().unwrap();
+            writer.wait().unwrap();
+
+            for shortcut in &shortcuts {
+                let length = fs::metadata(shortcut).map(|m| m.len()).ok();
+                assert!(length.is_some_and(|l| l > 0), "round {round}: {} has length {length:?}", shortcut.display());
+                let now = read(shortcut);
+                assert!(now.icon == PathBuf::new() || now.icon == coloured, "round {round}: {now:?}");
+                assert_eq!(Read { icon: before.icon.clone(), ..now }, before, "round {round}");
+            }
+        }
+
+        follow(std::slice::from_ref(&desktop.0), &exe, None, &icons);
+        assert_eq!(names(&desktop.0), ["0.lnk", "1.lnk", "2.lnk", "3.lnk"]);
+    }
+
+    #[test]
+    fn the_new_file_keeps_the_attributes_and_the_creation_time_of_the_old_one() {
+        let (desktop, data) = (Place::new("kept-desktop"), Place::new("kept-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let created = SystemTime::now() - Duration::from_secs(400 * 24 * 3600);
+        let file = fs::OpenOptions::new().write(true).open(&shortcut).unwrap();
+        file.set_times(fs::FileTimes::new().set_created(created)).unwrap();
+        drop(file);
+        let created = fs::metadata(&shortcut).unwrap().created().unwrap();
+        let hidden = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_ARCHIVE;
+        unsafe { SetFileAttributesW(PCWSTR(wide(shortcut.as_os_str()).as_ptr()), hidden).unwrap() };
+        let wanted = data.0.join("icons").join("sky-yellow.ico");
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&wanted), &data.0.join("icons"));
+
+        assert_eq!(failed, []);
+        assert_eq!(read(&shortcut).icon, wanted);
+        let now = fs::metadata(&shortcut).unwrap();
+        assert_eq!(now.file_attributes(), hidden.0);
+        assert_eq!(now.created().unwrap(), created);
+        assert_eq!(names(&desktop.0), ["Yimu.lnk"]);
+    }
+
+    #[test]
+    fn what_a_dead_writer_left_is_removed_and_nothing_else() {
+        let (desktop, data) = (Place::new("stray-desktop"), Place::new("stray-data"));
+        let exe = program(&data, "yimu.exe");
+        for name in [".vst-icon-4242.tmp", ".vst-icon-notes.txt", "mine.tmp"] {
+            fs::write(desktop.0.join(name), b"x").unwrap();
+        }
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, None, &data.0);
+
+        assert_eq!(failed, []);
+        assert_eq!(names(&desktop.0), [".vst-icon-notes.txt", "mine.tmp"]);
+    }
+
+    #[test]
+    fn a_shortcut_stays_when_the_file_beside_it_cannot_be_written() {
+        let (desktop, data) = (Place::new("full-desktop"), Place::new("full-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let before = fs::read(&shortcut).unwrap();
+        // A folder under the name the new file would take.
+        fs::create_dir(desktop.0.join(format!(".vst-icon-{}.tmp", std::process::id()))).unwrap();
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&data.0.join("a.ico")), &data.0);
+
+        assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+        assert_eq!(fs::read(&shortcut).unwrap(), before);
+    }
+
+    #[test]
+    fn a_shortcut_that_is_a_symbolic_link_stays_one() {
+        let (desktop, data) = (Place::new("symlink-desktop"), Place::new("symlink-data"));
+        let exe = program(&data, "yimu.exe");
+        let real = data.0.join("elsewhere.lnk");
+        fs::copy(desktop.shortcut("made.lnk", &exe, None), &real).unwrap();
+        fs::remove_file(desktop.0.join("made.lnk")).unwrap();
+        let link = desktop.0.join("Yimu.lnk");
+        // Windows lets only an administrator or developer mode make one. CI can, a desk often cannot.
+        if std::os::windows::fs::symlink_file(&real, &link).is_err() {
+            return;
+        }
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&data.0.join("a.ico")), &data.0);
+
+        assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&link]);
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
     }
 
     #[test]

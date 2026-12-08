@@ -7,7 +7,7 @@ export const appicon = {
   "appicon.hint": "选择本软件图标的颜色。选择后立即生效，重新启动或更新后保持不变。",
   "appicon.label": "图标颜色",
   "appicon.default": "默认",
-  "appicon.noteWindows": "窗口、任务栏按钮，以及安装程序创建的“开始”菜单快捷方式和桌面快捷方式使用这个颜色。固定到任务栏的图标和程序文件本身保持默认颜色。",
+  "appicon.noteWindows": "窗口、任务栏按钮，以及安装程序创建的“开始”菜单快捷方式和桌面快捷方式使用这个颜色。你固定到任务栏的图标不会跟着改，即使本软件开着，也可能显示别的颜色。程序文件本身保持默认颜色。",
   "appicon.noteMac": "本软件打开时，程序坞显示这个颜色。访达中的本软件，以及软件关闭后留在程序坞的图标，保持默认颜色。",
   "appicon.saved": "已应用。",
   "appicon.partly": "颜色已保存，但有些地方没有改成：",
@@ -23,4 +23,5 @@ export const appicon = {
   "notice.shell.icon.notSaved": "无法保存图标颜色：{error}",
   "notice.shell.icon.notShown": "无法更换软件图标：{error}",
   "notice.shell.icon.shortcut": "无法更换快捷方式 {path} 的图标：{error}",
+  "notice.shell.icon.shortcutUnread": "无法读取快捷方式 {path}，图标保持原样：{error}",
 } satisfies Record<keyof typeof en, string>;
