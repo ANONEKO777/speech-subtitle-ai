@@ -113,7 +113,7 @@ export const notices2 = {
   "notice.queue.setAside": "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: {error}",
   "notice.run.folderNotAProject": "{folder} has no project.json and already holds {files}, which a run would replace, so nothing was done. Choose an empty folder or a project folder.",
   "notice.run.sourceSubsMissing": "{file} is missing. This video already has a translation, so speech recognition was not run again and nothing was changed. Put the file back, or run speech recognition again on this video.",
-  "notice.rerun.filesInUse": "The subtitles were not replaced, because a file in {folder} is open in another program or cannot be moved. The current subtitles are as they were. Close that program, then try again. ({error})",
+  "notice.rerun.filesInUse": "A file in {folder} could not be moved or replaced, so the change was not made and the current subtitles are as they were. Another program may have the file open, or the file may be read-only. Close that program or turn off read-only, then try again. ({error})",
   "notice.rerun.noSpace": "There is not enough free space to run speech recognition again: about {needed} MB are needed on the disk that holds your projects, and {free} MB are free. Nothing was changed. Free some space, then try again.",
   "notice.rerun.noBackup": "There are no earlier subtitles to put back for this video. Nothing was changed.",
   "notice.rerun.backupChanged": "The earlier subtitles are not the ones that were shown, for example because they were already put back. Nothing was changed. Open the video again to see what it has now.",
