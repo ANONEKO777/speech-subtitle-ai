@@ -24,7 +24,7 @@ from importlib.resources import files as package_files
 from pathlib import Path
 from typing import NoReturn
 
-from backend.core import cue_edits, cue_failures, notices, summarize, translate
+from backend.core import cue_edits, cue_failures, notices, recognition, summarize, translate
 from backend.core.artifacts import parse_chunks, parse_words, render_chunks, render_words
 from backend.core.audio import partial_name
 from backend.core.damaged import was_set_aside
@@ -641,6 +641,11 @@ class _Store:
             self.project = replace(self.project, source_lang=code, keep_script=keep_script)
             write_text_file(self.path, render_project(self.project))
 
+    def stamp(self, revision: int) -> None:
+        """Record which revision of recognition made the words just written."""
+        self.project = replace(self.project, recognition=revision)
+        write_text_file(self.path, render_project(self.project))
+
     def reset(self, step: Step) -> None:
         self.project = self.project.with_step(step, StepState())
         write_text_file(self.path, render_project(self.project))
@@ -937,6 +942,9 @@ def run(
                 raise
             seconds = time.perf_counter() - step_started
             degraded = bool(notes.pop("summary_degraded", 0))
+            if spec.step is Step.ASR:
+                # Before the step is done: a run killed in between recognizes and stamps again.
+                store.stamp(recognition.REVISION)
             store.mark(spec.step, StepStatus.DONE, key, degraded=degraded)
             if spec.step is Step.SUMMARIZE:
                 _drop_old_english_summary(store.project, folder, settings)

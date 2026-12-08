@@ -1,6 +1,6 @@
-"""What watching leaves in a project: where the person stopped and how far the subtitles are
-shifted. It lives in `playback.json` beside the pipeline files, which no step reads or writes, so
-saving it never touches a job's outputs."""
+"""What watching leaves in a project: where the person stopped, how far the subtitles are
+shifted and which notice about them was dismissed. It lives in `playback.json` beside the pipeline
+files, which no step reads or writes, so saving it never touches a job's outputs."""
 
 from __future__ import annotations
 
@@ -23,6 +23,9 @@ class Playback:
     duration_s: float = 0.0
     offset_ms: int = 0
     opened_at_ms: int = 0
+    recognition_dismissed: int = 0
+    """The revision of speech recognition that was current when the person dismissed the notice
+    about older recognition (`recognition.notice_due`), 0 for never."""
 
 
 def _number(raw: object, low: float, high: float, default: float) -> float:
@@ -43,6 +46,7 @@ def read_playback(folder: Path) -> Playback:
         duration_s=_number(o.get("duration_s"), 0, 1e7, 0),
         offset_ms=int(_number(o.get("offset_ms"), -MAX_OFFSET_MS, MAX_OFFSET_MS, 0)),
         opened_at_ms=int(_number(o.get("opened_at_ms"), 0, 1e16, 0)),
+        recognition_dismissed=int(_number(o.get("recognition_dismissed"), 0, 1e9, 0)),
     )
 
 
@@ -53,6 +57,8 @@ def write_playback(folder: Path, state: Playback) -> None:
         "offset_ms": state.offset_ms,
         "opened_at_ms": state.opened_at_ms,
     }
+    if state.recognition_dismissed:
+        body["recognition_dismissed"] = state.recognition_dismissed
     write_text_file(folder / PLAYBACK_JSON, json.dumps(body, indent=2) + "\n")
 
 
