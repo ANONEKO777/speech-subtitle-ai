@@ -77,6 +77,9 @@ jobs:
         run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
       - name: Build the app and the disk image
         run: bash scripts/mac/build_app.sh
+      - name: The disk image opens on a laid out window
+        run: |
+          uv run --no-project --python 3.11 python scripts/mac/disk_image.py check             --dmg "$(ls app/src-tauri/target/release/bundle/dmg/*.dmg)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-app
