@@ -3,6 +3,8 @@ import type { ProjectView } from "./client";
 import { planImport } from "./importPlan";
 import { parseSourceTargets } from "./targets";
 
+const of = (lang: string, keepScript = false) => ({ lang, keepScript });
+
 const known = {
   languages: [],
   targets: parseSourceTargets([
@@ -20,7 +22,7 @@ const project = (over: Partial<ProjectView>): ProjectView => ({
   activeJob: null,
   activeLang: "zh-TW",
   translatedLangs: ["zh-TW"],
-  sourceLang: "ja",
+  source: { lang: "ja", keepScript: false },
   failedCues: {},
   summaryFailed: [],
   ...over,
@@ -28,7 +30,7 @@ const project = (over: Partial<ProjectView>): ProjectView => ({
 
 describe("what an import does with the project of the video", () => {
   it("plays a project that has the language asked for", () => {
-    expect(planImport(project({}), "ja", "zh-TW", known)).toEqual({ kind: "play", prefer: "zh-TW" });
+    expect(planImport(project({}), of("ja"), "zh-TW", known)).toEqual({ kind: "play", prefer: "zh-TW" });
   });
 
   it("plays a project as it stands when the import names no language", () => {
@@ -36,23 +38,23 @@ describe("what an import does with the project of the video", () => {
   });
 
   it("translates the same video again into a language it does not have, and says only the translation reruns", () => {
-    expect(planImport(project({}), "ja", "en", known)).toEqual({ kind: "run", source: "ja", target: "en", addsTarget: true });
+    expect(planImport(project({}), of("ja"), "en", known)).toEqual({ kind: "run", source: of("ja"), target: "en", addsTarget: true });
   });
 
   it("uses the video language the project was made with, not the one now picked", () => {
-    expect(planImport(project({}), "en", "ko", known)).toEqual({ kind: "run", source: "ja", target: "ko", addsTarget: true });
+    expect(planImport(project({}), of("en"), "ko", known)).toEqual({ kind: "run", source: of("ja"), target: "ko", addsTarget: true });
   });
 
   it("asks for the first language a project of a mixed talk has when the one wanted is not its own", () => {
-    expect(planImport(project({ sourceLang: "ja+en" }), "ja+en", "ko", known)).toEqual({ kind: "play", prefer: "zh-TW" });
+    expect(planImport(project({ source: of("ja+en") }), of("ja+en"), "ko", known)).toEqual({ kind: "play", prefer: "zh-TW" });
   });
 
   it("runs a new project from the start, in the video language picked", () => {
-    const fresh = project({ translated: false, translatedLangs: [], sourceLang: "en" });
-    expect(planImport(fresh, "ja", "ko", known)).toEqual({ kind: "run", source: "ja", target: "ko", addsTarget: false });
+    const fresh = project({ translated: false, translatedLangs: [], source: of("en") });
+    expect(planImport(fresh, of("ja"), "ko", known)).toEqual({ kind: "run", source: of("ja"), target: "ko", addsTarget: false });
   });
 
   it("follows a job that is running instead of playing", () => {
-    expect(planImport(project({ activeJob: "j1" }), "ja", "zh-TW", known).kind).toBe("run");
+    expect(planImport(project({ activeJob: "j1" }), of("ja"), "zh-TW", known).kind).toBe("run");
   });
 });

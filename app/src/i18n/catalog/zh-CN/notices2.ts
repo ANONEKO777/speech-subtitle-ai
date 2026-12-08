@@ -15,6 +15,8 @@ export const notices2 = {
   "notice.batch.nothingGiven": "请至少加入一个文件或文件夹",
   "notice.batch.removeFinishedOnly": "只能移除已结束的队列项，请先取消它",
   "notice.cues.jobUsing": "任务 {job} 正在使用这个项目",
+  "notice.job.scriptLocked": "这个视频的中文字幕是用另一种字形设置生成的，更改设置会覆盖它们，所以没有开始。请把“保留识别出的字形”改成相反的勾选状态，然后重新导入或添加这个视频。",
+  "notice.job.sourceLocked": "这个视频已经有以{held}生成的字幕，改用{wanted}处理会覆盖它们，所以没有开始。请把视频语言选为{held}。",
   "notice.cues.noSubtitles": "还没有字幕：断句步骤还没完成",
   "notice.cues.noTranslation": "还没有{lang}字幕：翻译步骤还没完成",
   "notice.cues.nothingToCorrect": "还没有可以修改的字幕：翻译步骤还没完成",

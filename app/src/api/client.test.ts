@@ -93,7 +93,7 @@ describe("startJob", () => {
   it("sends the video language in the job body", async () => {
     const fetchImpl = answer({ id: "j1" });
     vi.stubGlobal("fetch", fetchImpl);
-    expect(await startJob(backend, "p", "ja")).toBe("j1");
+    expect(await startJob(backend, "p", { lang: "ja", keepScript: false })).toBe("j1");
     const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(JSON.parse(String(init.body))).toEqual({ source_lang: "ja" });
   });
@@ -111,7 +111,7 @@ describe("startJob with a target language", () => {
   it("sends the target next to the video language, and nothing about a target when none is asked", async () => {
     const fetchImpl = answer({ id: "j3" });
     vi.stubGlobal("fetch", fetchImpl);
-    await startJob(backend, "p", "ja", "ko");
+    await startJob(backend, "p", { lang: "ja", keepScript: false }, "ko");
     const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(JSON.parse(String(init.body))).toEqual({ source_lang: "ja", target_lang: "ko" });
   });
@@ -123,7 +123,7 @@ describe("a job refused because one already runs", () => {
       "fetch",
       vi.fn(() => Promise.resolve(new Response(JSON.stringify({ detail: "job bb44ca76c6ee4186 is already running on this project" }), { status: 409 }))),
     );
-    const error = await startJob(backend, "p", "ja", "ko").catch((e: unknown) => e);
+    const error = await startJob(backend, "p", { lang: "ja", keepScript: false }, "ko").catch((e: unknown) => e);
     expect(error).toMatchObject({ status: 409, message: tZhTW("errors.jobRunning") });
     expect(tZhTW("errors.jobRunning")).not.toMatch(/[A-Za-z0-9]/);
   });

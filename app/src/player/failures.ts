@@ -1,4 +1,5 @@
 import type { CueFailures } from "../api/client";
+import { CHINESE, DEFAULT_SOURCE } from "../api/sourceLang";
 import { type PluralTranslate, type Translate, pluralZhTW, tZhTW } from "../i18n";
 import type { Cue } from "./cues";
 
@@ -47,15 +48,15 @@ export interface Speech {
 }
 const ZH_TW: Speech = { t: tZhTW, plural: pluralZhTW };
 
-/** The line above the cue list: how many cues failed, what is shown instead and why. */
-export function failureSummary(open: ReadonlyMap<number, FailedKind>, target: string, say: Speech = ZH_TW): string {
+/** The line above the cue list: how many cues failed, what is shown instead and why. A Chinese video (`source`) fails in its own way. */
+export function failureSummary(open: ReadonlyMap<number, FailedKind>, target: string, say: Speech = ZH_TW, source = DEFAULT_SOURCE as string): string {
   const empty = countKind(open, "empty");
   const english = countKind(open, "english");
   const parts = [
     empty > 0 ? say.t("player.failedEmpty", { n: empty, target }) : "",
     english > 0 ? say.t("player.failedEnglish", { n: english }) : "",
   ].filter(Boolean);
-  return say.plural("player.failedNote", open.size, { parts: parts.join(say.t("player.failedJoin")) });
+  return say.plural(source === CHINESE ? "player.failedNoteZh" : "player.failedNote", open.size, { parts: parts.join(say.t("player.failedJoin")) });
 }
 
 /** What the mark on one cue says. */

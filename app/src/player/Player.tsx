@@ -2,7 +2,8 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openFolder, pickFolder } from "../api/backend";
 import type { Backend, CueFailures, LanguageInfo } from "../api/client";
-import { MIXED, type SourceLang } from "../api/sourceLang";
+import { MIXED, type ProjectSource, sourceHtmlLang } from "../api/sourceLang";
+import { SpokenLang } from "./spokenLang";
 import type { Target } from "../api/targets";
 import { type Look, type Playback, takeStill } from "../api/library";
 import { type Loaded, useCueEditing } from "../editor/useCueEditing";
@@ -31,7 +32,7 @@ interface Props {
   readonly projectId: string;
   readonly videoPath: string;
   /** The language spoken in the video. */
-  readonly sourceLang: SourceLang;
+  readonly source: ProjectSource;
   readonly settings: Settings;
   readonly onSettings: (patch: Partial<Settings>) => void;
   readonly languages: readonly LanguageInfo[];
@@ -86,7 +87,7 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
 
 export function Player(props: Props) {
   const { t: translate, locale } = useT();
-  const { backend, projectId, videoPath, sourceLang, settings, onSettings, languages, lang, onLang, loaded, notice, playback } = props;
+  const { backend, projectId, videoPath, source, settings, onSettings, languages, lang, onLang, loaded, notice, playback } = props;
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [unplayable, setUnplayable] = useState(false);
@@ -327,6 +328,7 @@ export function Player(props: Props) {
   if (cue && settings.mode !== "zh") lines.push({ side: "src", lang: cue.lang, text: cue.src });
   if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.screens?.[screen]?.zh ?? cue.zh, screens: cue.screens && true });
   if (settings.zhFirst) lines.reverse();
+  const spoken = useCallback((code: string) => sourceHtmlLang(code, source.keepScript), [source.keepScript]);
 
   const subtitleStyle = {
     "--sub-size": `${settings.fontSize}px`,
@@ -335,6 +337,7 @@ export function Player(props: Props) {
   } as CSSProperties;
 
   return (
+    <SpokenLang.Provider value={spoken}>
     <div className="player">
       <div
         className="stage"
@@ -409,7 +412,7 @@ export function Player(props: Props) {
         )}
         <div className="subtitle" data-testid="subtitle" style={subtitleStyle}>
           {lines.map((line) => (
-            <p key={line.side} data-lang={line.side} data-cue-lang={line.side === "src" ? line.lang : undefined} data-screens={line.screens} lang={line.lang}>
+            <p key={line.side} data-lang={line.side} data-cue-lang={line.side === "src" ? line.lang : undefined} data-screens={line.screens} lang={spoken(line.lang)}>
               {line.text}
             </p>
           ))}
@@ -423,7 +426,8 @@ export function Player(props: Props) {
         editing={editing}
         active={active}
         mode={settings.mode}
-        marks={sourceLang === MIXED}
+        marks={source.lang === MIXED}
+        spokenIn={source.lang}
         languages={languages}
         lang={lang}
         onLang={onLang}
@@ -437,7 +441,7 @@ export function Player(props: Props) {
         summary={summary?.text}
         summaryDegraded={summary?.degraded ?? false}
         summaryFailed={summary?.failed ?? false}
-        exports={exportItems(videoPath, lang, label, sourceLang)}
+        exports={exportItems(videoPath, lang, label, source.lang)}
         actions={[
           { id: "burn-full", label: translate("player.burn.full"), run: () => startBurn(false), disabled: burn.view?.state === "running" },
           { id: "burn-clip", label: translate("player.burn.clip", { seconds: CLIP_S }), run: () => startBurn(true), disabled: burn.view?.state === "running" },
@@ -451,5 +455,6 @@ export function Player(props: Props) {
         batchBadge={props.batchBadge}
       />
     </div>
+    </SpokenLang.Provider>
   );
 }

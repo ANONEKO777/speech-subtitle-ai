@@ -105,6 +105,8 @@ export const player = {
   "player.cue.none": "（翻訳なし）",
   "player.failedNote.one": "{n} 件の字幕の翻訳に失敗しました：{parts}。モデルの回答が何度もチェックに通らなかったためです（例：日本語が混ざる、文字数が合わない）。",
   "player.failedNote.other": "{n} 件の字幕の翻訳に失敗しました：{parts}。モデルの回答が何度もチェックに通らなかったためです（例：日本語が混ざる、文字数が合わない）。",
+  "player.failedNoteZh.one": "{n} 件の字幕の翻訳に失敗しました：{parts}。モデルの回答が何度もチェックに通らなかったためです（例：中国語が混ざる、文字数が合わない）。",
+  "player.failedNoteZh.other": "{n} 件の字幕の翻訳に失敗しました：{parts}。モデルの回答が何度もチェックに通らなかったためです（例：中国語が混ざる、文字数が合わない）。",
   "player.failedEmpty": "{n} 件は{target}の翻訳がなく、空欄のままです",
   "player.failedEnglish": "{n} 件は英語を表示しています",
   "player.failedEmptyTitle": "この字幕には{target}の翻訳がありません（モデルの回答が何度もチェックに通りませんでした）。二言語の字幕ファイルでは、この字幕は原文だけが表示されます。ダブルクリックして自分で入力できます。",

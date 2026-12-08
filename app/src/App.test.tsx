@@ -58,17 +58,22 @@ const languages = {
       available: true,
       targets: [target("zh-TW", "Traditional Chinese", "繁體中文（台灣）"), target("en", "English", "English"), target("ko", "Korean", "한국어", true)],
     },
+    { code: "zh", available: true, default_target: "en", targets: [target("ko", "Korean", "한국어", true), target("en", "English", "English")] },
   ],
 };
+/** The video language of the project the fake backend holds. */
+let spoken = "ja";
+let keptScript = false;
 const steps = (lang: string) => ({ [lang]: { translate: { status: "done" } } });
 const project = (id: string) => ({
   id,
   video_path: `C:/invented/${id}.mp4`,
   active_job: null,
-  active_lang: "zh-TW",
-  source_lang: "ja",
+  active_lang: spoken === "zh" ? "en" : "zh-TW",
+  source_lang: spoken,
+  keep_script: keptScript,
   steps: { translate: { status: "done" } },
-  languages: { ...steps("zh-TW"), ...steps("en") },
+  languages: spoken === "zh" ? steps("en") : { ...steps("zh-TW"), ...steps("en") },
   failed_cues: {},
 });
 const cue = { id: 1, start_ms: 0, end_ms: 1000, src: "こんにちは。", lang: "ja", zh: "你好。", en: "こんにちは。" };
@@ -89,6 +94,8 @@ const reply = (path: string, method: string): unknown => {
 };
 
 beforeEach(() => {
+  spoken = "ja";
+  keptScript = false;
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   batch = EMPTY_BATCH;
@@ -252,6 +259,44 @@ describe("adding a subtitle language to the open project", () => {
   });
 });
 
+describe("a translated Chinese project", () => {
+  const jobs = () => vi.mocked(fetch).mock.calls.filter(([url, init]) => String(url).endsWith("/jobs") && init?.method === "POST");
+
+  it("plays when imported with English picked, and adds a language as Chinese", async () => {
+    spoken = "zh";
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+    const add = await screen.findByTestId("add-target");
+    expect(jobs()).toEqual([]);
+
+    fireEvent.click(add);
+    fireEvent.click(screen.getByTestId("add-target-ko"));
+
+    await waitFor(() => expect(jobs()).toHaveLength(1));
+    expect(jobs()[0]?.[1]?.body).toBe('{"source_lang":"zh","target_lang":"ko"}');
+  });
+
+  it("plays when imported before the language list has arrived", async () => {
+    spoken = "zh";
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let held = false;
+    vi.mocked(fetch).mockImplementation((url, init) => {
+      if (held || !String(url).endsWith("/api/languages")) return answer(url, init);
+      held = true;
+      return new Promise<Response>(() => undefined);
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    pick("source-lang", "zh");
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+    await screen.findByTestId("add-target");
+    expect(jobs()).toEqual([]);
+  });
+});
+
 describe("a video whose summary never finished", () => {
   async function openSummary() {
     summaryNow = { text: null, degraded: false, failed: false };
@@ -362,6 +407,19 @@ describe("a video whose processing never reached a translation", () => {
     await screen.findByTestId("importing");
     expect(card.isConnected).toBe(false);
     expect(jobBodies).toEqual([{ source_lang: "ja", target_lang: "ko" }]);
+  });
+
+  it("goes on as Chinese, with the project's character setting", async () => {
+    spoken = "zh";
+    keptScript = true;
+    unfinished = [{ ...stopped, source_lang: "zh", target_lang: "en" }];
+    translated = false;
+    render(<App />);
+
+    fireEvent.click(await screen.findByTestId("unfinished-resume-p1"));
+
+    await screen.findByTestId("importing");
+    expect(jobBodies).toEqual([{ source_lang: "zh", keep_script: true, target_lang: "en" }]);
   });
 
   it("cannot be resumed once its video file is gone, and says that", async () => {

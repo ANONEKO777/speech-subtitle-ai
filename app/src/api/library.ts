@@ -1,5 +1,5 @@
 import { ApiError, type Backend, asRecord, base, call } from "./client";
-import { type SourceLang, parseSourceLang } from "./sourceLang";
+import { parseSourceCode } from "./sourceLang";
 import { type Said, saidField } from "../i18n/said";
 import { STEPS, type Step } from "../progress/job";
 
@@ -9,7 +9,7 @@ export interface LibraryItem {
   readonly title: string;
   readonly exists: boolean;
   readonly langs: readonly string[];
-  readonly sourceLang: SourceLang;
+  readonly sourceLang: string;
   readonly durationS: number;
   readonly positionS: number;
   readonly openedAtMs: number;
@@ -21,7 +21,7 @@ export interface UnfinishedItem {
   readonly videoPath: string;
   readonly title: string;
   readonly exists: boolean;
-  readonly sourceLang: SourceLang;
+  readonly sourceLang: string;
   /** The language the run was translating into. */
   readonly target: string;
   /** The first step that did not finish. */
@@ -62,7 +62,7 @@ export async function fetchLibrary(b: Backend): Promise<Projects> {
           title: typeof o["title"] === "string" ? o["title"] : o["id"],
           exists: o["exists"] === true,
           langs,
-          sourceLang: parseSourceLang(o["source_lang"]),
+          sourceLang: parseSourceCode(o["source_lang"]),
           durationS: num(o["duration_s"]),
           positionS: num(o["position_s"]),
           openedAtMs: num(o["opened_at_ms"]),
@@ -79,7 +79,7 @@ export async function fetchLibrary(b: Backend): Promise<Projects> {
           videoPath: o["video_path"],
           title: typeof o["title"] === "string" ? o["title"] : o["id"],
           exists: o["exists"] === true,
-          sourceLang: parseSourceLang(o["source_lang"]),
+          sourceLang: parseSourceCode(o["source_lang"]),
           target: o["target_lang"],
           step,
         },

@@ -1,7 +1,8 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useContext, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import type { Cue } from "../player/cues";
 import { LangMark } from "../player/LangMark";
+import { SpokenLang } from "../player/spokenLang";
 import { type Draft, formatClock, normalizeText, parseClock } from "./validate";
 
 export interface EditorHooks {
@@ -16,6 +17,7 @@ export interface EditorHooks {
 /** Inline editor for one cue: the target language text and the two times. The source line is shown for reference and cannot be changed. */
 export function CueEditor({ cue, hooks, marks, targetLang }: { readonly cue: Cue; readonly hooks: EditorHooks; readonly marks: boolean; readonly targetLang: string }) {
   const { t } = useT();
+  const spoken = useContext(SpokenLang);
   const [zh, setZh] = useState(cue.zh);
   const [start, setStart] = useState(formatClock(cue.startMs));
   const [end, setEnd] = useState(formatClock(cue.endMs));
@@ -108,7 +110,7 @@ export function CueEditor({ cue, hooks, marks, targetLang }: { readonly cue: Cue
       <p
         className="editor-src"
         data-testid="edit-source"
-        lang={cue.lang}
+        lang={spoken(cue.lang)}
         data-cue-lang={cue.lang}
         tabIndex={0}
         title={t("editor.sourceTitle")}

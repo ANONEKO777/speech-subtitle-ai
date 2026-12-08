@@ -105,6 +105,8 @@ export const player = {
   "player.cue.none": "（没有翻译）",
   "player.failedNote.one": "{n} 条字幕翻译失败：{parts}。原因是模型多次给出的回答都没有通过检查，例如夹杂日文、字数不符。",
   "player.failedNote.other": "{n} 条字幕翻译失败：{parts}。原因是模型多次给出的回答都没有通过检查，例如夹杂日文、字数不符。",
+  "player.failedNoteZh.one": "{n} 条字幕翻译失败：{parts}。原因是模型多次给出的回答都没有通过检查，例如夹杂中文、字数不符。",
+  "player.failedNoteZh.other": "{n} 条字幕翻译失败：{parts}。原因是模型多次给出的回答都没有通过检查，例如夹杂中文、字数不符。",
   "player.failedEmpty": "{n} 条没有{target}译文，已留空",
   "player.failedEnglish": "{n} 条改用英文显示",
   "player.failedEmptyTitle": "这一条没有{target}译文（模型多次给出的回答都没有通过检查）。双语字幕只显示原文，可以双击自行补充。",

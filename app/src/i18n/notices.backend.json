@@ -456,6 +456,17 @@
       "fonts": "list"
     }
   },
+  "job.scriptLocked": {
+    "english": "This video's Chinese subtitles were made with the other setting for Chinese characters. Changing it would replace them, so the job wasn't started. To go on, switch “Keep the characters as recognized” the other way, then import or add the video again.",
+    "params": {}
+  },
+  "job.sourceLocked": {
+    "english": "This project's subtitles were made with video language {held}. A job with video language {wanted} would replace them, so it wasn't started. Choose {held} as the video language.",
+    "params": {
+      "held": "source",
+      "wanted": "source"
+    }
+  },
   "llm.http": {
     "english": "{url} answered HTTP {status}: {detail}",
     "params": {

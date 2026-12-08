@@ -4,7 +4,8 @@
  * `{ code, params, message }`. The window replaces each notice's English `message` inside the text
  * with the catalog's `notice.<code>`, and leaves a code it cannot word as it came.
  */
-import { type Key, t } from "./index";
+import { sourceLabel } from "../api/sourceLang";
+import { type Key, type PlainKey, t, type Translate } from "./index";
 import { CATALOGS } from "./catalog";
 import { languageName } from "./languageName";
 import type { Locale } from "./locale";
@@ -15,7 +16,7 @@ import shell from "./notices.shell.json";
 export type { Notice, Said } from "./said";
 export { parseNotices, plainText, said, saidField, saidList, saidOrNull } from "./said";
 
-type ParamKind = "text" | "list" | "language" | "clauses" | "word";
+type ParamKind = "text" | "list" | "language" | "source" | "clauses" | "word";
 
 /** Every code a sender has, with the kind of each parameter. */
 export const SENT: Readonly<Record<string, { readonly english: string; readonly params: Readonly<Record<string, string>> }>> = {
@@ -29,6 +30,7 @@ function shownParam(kind: ParamKind, value: string | readonly string[], locale: 
   if (kind === "list" || kind === "clauses") return Array.isArray(value) ? value.join(t(locale, SEPARATOR[kind])) : null;
   if (typeof value !== "string") return null;
   if (kind === "language") return languageName(locale, { code: value });
+  if (kind === "source") return sourceLabel(value, ((key: PlainKey) => t(locale, key)) as Translate);
   if (kind !== "word") return value;
   return Object.hasOwn(CATALOGS[locale], `noticeWord.${value}`) ? backendWord(value, locale) : null;
 }

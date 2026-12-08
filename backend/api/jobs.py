@@ -23,6 +23,7 @@ from backend.core.jobs import (
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Step, StepStatus
 from backend.core.notices import CUES_NO_TRANSLATION, UNKNOWN_PROJECT, VIDEO_GONE, noticed
+from backend.core.pipeline import source_refusal
 from backend.core.projects import UnknownProject
 from backend.core.source_langs import default_engine, default_target, get_source
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
@@ -138,8 +139,14 @@ def create_job(pid: str, body: ProjectJobBody, request: Request) -> dict[str, An
         translated = info.project.state(Step.TRANSLATE, lang)
         if translated.status is not StepStatus.DONE:
             raise refused(409, CUES_NO_TRANSLATION(lang=get_language(lang)))
-        own = {"source_lang": info.project.source_lang, "target_lang": lang}
+        own = {
+            "source_lang": info.project.source_lang,
+            "keep_script": info.project.keep_script,
+            "target_lang": lang,
+        }
         asked, only = body.model_copy(update=own), Step.SUMMARIZE
+    if said := source_refusal(info.project, info.folder, asked.source_lang, asked.keep_script):
+        raise refused(409, said)
     try:
         settings, ports = resolver_of(request)(asked.options(), info.folder)
     except OptionsError as exc:

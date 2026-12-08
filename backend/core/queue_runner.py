@@ -51,7 +51,7 @@ from backend.core.notices import (
     notices_of,
     to_json,
 )
-from backend.core.pipeline import Ports, Settings
+from backend.core.pipeline import PipelineError, Ports, Settings, source_refusal
 from backend.core.power import COUNTDOWN_S, Countdown, PowerAction, PowerExecutor
 from backend.core.projects import ProjectStore, UnknownProject
 from backend.core.queue_eta import Live, etas, live_from_overall, step_rates
@@ -326,9 +326,11 @@ class QueueRunner:
                 self._emit_item(item.id)
 
     def _subtitles_summary(self, item: QueueItem) -> str | None:
-        """For a failed item whose subtitles are finished all the same: `missing` or `done`,
-        as its summary stands now. None for every other item."""
-        if item.state is not ItemState.FAILED:
+        """For an item whose summary step failed, so that its subtitles are finished all the
+        same: `missing` or `done`, as its summary stands now. None for every other item. An item
+        that failed earlier did not make the subtitles the project has in its language."""
+        failed = item.state is ItemState.FAILED
+        if not failed or not PipelineError.raised_by(Step.SUMMARIZE, item.last_error):
             return None
         try:
             project = self._projects.info(item.project_id).project
@@ -532,7 +534,8 @@ class QueueRunner:
 
     def add(self, entries: Sequence[tuple[Path, JobOptions]]) -> Added:
         """Queue each media file with its options. A path that is not a file with a media extension,
-        or is already queued for that language, is skipped with the reason. A file that is not
+        is already queued for that language, or is a video whose finished translation was made
+        from other speech (`source_refusal`), is skipped with the reason. A file that is not
         really a video is queued, and fails alone when it runs. The length of each video is
         probed for the ETA until `PROBE_BUDGET_S` is used up. The rest are probed in the
         background, so a big folder does not hold the request."""
@@ -555,6 +558,12 @@ class QueueRunner:
                 info, _ = self._projects.create(path)
             except (UnknownProject, OSError) as exc:
                 skipped.append((str(path), str(exc), notices_of(exc)))
+                continue
+            locked = source_refusal(
+                info.project, info.folder, options.source_lang, options.keep_script
+            )
+            if locked:
+                skipped.append((str(path), *_said(locked)))
                 continue
             probe_now = time.monotonic() < deadline
             try:

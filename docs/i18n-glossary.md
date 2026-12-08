@@ -286,6 +286,15 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | --- | --- | --- | --- | --- | --- |
 | reload the window | 重新載入視窗 | 重新加载窗口 | ウィンドウを再読み込み | Reload the window | The way back when a screen fails. The button reads 重新載入, 重新加载, 再読み込み, Reload. |
 
+## Z2 (Chinese as a video language)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| Chinese, as a video language | 中文 | 中文 | 中国語 | Chinese | The picker's word. The note under the toolbar says it is Mandarin. |
+| Mandarin | 華語 | 普通话 | 標準中国語 | Mandarin | |
+| characters (the forms of Han characters) | 字形 | 字形 | 字体 | characters | 保留辨識出的字形 is the switch. |
+| Traditional characters | 繁體字 | 繁体字 | 繁体字 | Traditional characters | |
+
 ## IP (app icon color)
 
 | Concept | zh-TW | zh-CN | ja | English |

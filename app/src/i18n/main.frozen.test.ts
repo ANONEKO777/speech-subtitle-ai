@@ -67,6 +67,19 @@ const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.batch.badName": "F2: a name that cannot be stored is skipped",
 };
 
+/** Sentences and names added with Chinese as a video language. */
+const ADDED_BY_Z2: Readonly<Record<string, string>> = {
+  "notice.job.sourceLocked": "Z2: a job may not change the video language of a translated project",
+  "notice.job.scriptLocked": "Z2: the same for the Chinese character setting",
+  "source.label.zh": "Z2: the name of Chinese as a video language",
+  "source.tag.zh": "Z2: the tag of a Chinese video",
+  "source.note.zh": "Z2: what a person is told after picking Chinese",
+  "source.keepScript": "Z2: the switch that keeps the recognised characters",
+  "source.keepScriptTitle": "Z2: what the switch does",
+  "player.failedNoteZh.one": "Z2: why a cue of a Chinese video fails",
+  "player.failedNoteZh.other": "Z2: the same for several",
+};
+
 /** F4 replaced a refusal that most of its causes no longer reach with one that says what to do. */
 const CHANGED_BY_F4: Readonly<Record<string, string>> = {
   "notice.engine.nonAsciiPath": "F4: removed, a data folder in any script now works",
@@ -122,6 +135,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
+    ...ADDED_BY_Z2,
     ...ADDED,
     ...ADDED_BY_F2,
     ...ADDED_BY_R3B,
@@ -154,6 +168,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F5,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
+    ...ADDED_BY_Z2,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",

@@ -13,6 +13,8 @@ export const notices2 = {
   "notice.batch.nothingGiven": "give at least one item or folder",
   "notice.batch.removeFinishedOnly": "only a finished item can be removed; cancel it first",
   "notice.cues.jobUsing": "job {job} is using this project",
+  "notice.job.scriptLocked": "This video's Chinese subtitles were made with the other setting for Chinese characters. Changing it would replace them, so the job wasn't started. To go on, switch “Keep the characters as recognized” the other way, then import or add the video again.",
+  "notice.job.sourceLocked": "This project's subtitles were made with video language {held}. A job with video language {wanted} would replace them, so it wasn't started. Choose {held} as the video language.",
   "notice.cues.noSubtitles": "no subtitles yet: the segment step has not finished",
   "notice.cues.noTranslation": "no {lang} subtitles yet: the translate step has not finished",
   "notice.cues.nothingToCorrect": "nothing to correct yet: the translate step has not finished",
