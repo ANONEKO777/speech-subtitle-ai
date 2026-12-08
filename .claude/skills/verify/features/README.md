@@ -1,6 +1,6 @@
 # Desktop app verification map
 
-This directory is the maintained source for verifying what a user does in the Video Subtitle Translator window. Read this index, then use the matching feature file as the recipe.
+This directory is the maintained source for verifying what a user does in the Yimu window. Read this index, then use the matching feature file as the recipe.
 
 ## Baseline preconditions
 

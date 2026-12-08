@@ -113,7 +113,7 @@ W5 read every entry of both catalogs and added the `zh-CN` and `ja` columns to e
 | Concept | zh-TW | zh-CN | ja | English | Note |
 | --- | --- | --- | --- | --- | --- |
 | language names | the native name (繁體中文, 日本語, 한국어, Español) | 英语, 日语, 繁体中文 | 日本語, 英語, 繁体字中国語, 簡体字中国語 | the English name (Traditional Chinese, Japanese, Korean, Spanish) | A language is named in the language of the window, from `lang.<code>` in the catalog. Only the interface-language picker shows each language in its own script. zh-CN: lang.* names. The video-language picker names a spoken language 英语, 日语 too (T1); zh-TW writes 英文, 日文. ja: Named in Japanese. |
-| product name | 字幕翻譯 | 字幕翻译 | 字幕翻訳 | Video Subtitle Translator | The window title, the page title and the queue notification. |
+| product name | 譯幕 | 译幕 | Yimu | Yimu | Renamed in NM; see the NM section at the end. |
 | current profile | 使用中 | 使用中 | 使用中 | Current profile | The disabled button of the profile in use. The chip beside it says "In use" (目前使用). zh-CN: The chip beside it is 当前使用. ja: The disabled button and the chip both say 使用中. |
 
 ## W2: the first-run wizard and the models page
@@ -272,3 +272,10 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | --- | --- | --- | --- | --- | --- |
 | a setup that did not finish | 尚未完成設定 | 尚未完成设置 | セットアップが終わっていません | Setup is not finished | The home screen's card. It lists the missing items with the words of the hardware page. |
 | waiting to move the files | 等待移入檔案 | 等待移动文件 | ファイルの移動を待機中 | Waiting to move the files | A download whose unpacked files another program still reads. |
+
+## NM (the product name, 2026-12-08)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| product name | 譯幕 | 译幕 | Yimu | Yimu | The window title, the page title and the queue notification. ja docs write 「Yimu（訳幕）」 at the first mention and 「Yimu」 after it; the interface writes 「Yimu」. A string that must serve every language before the catalog loads (`index.html`, the native window title, the installer, the Start menu, the macOS bundle `Yimu.app`) is `Yimu`. The old name stays only where a note describes the past. |
+| short description | 影片字幕翻譯 | 视频字幕翻译 | 動画字幕翻訳 | video subtitle translator | After the name where a reader needs to know what it is, as in the README titles. |

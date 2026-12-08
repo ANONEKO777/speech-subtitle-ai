@@ -1,6 +1,6 @@
 # Third-party components of the Mac app
 
-Video Subtitle Translator is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The full text is in `LICENSE`, next to this file.
+Yimu is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The full text is in `LICENSE`, next to this file.
 
 **Source code of this application:** https://github.com/ANONEKO777/speech-subtitle-ai
 

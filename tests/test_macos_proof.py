@@ -205,7 +205,7 @@ def test_a_broken_export_fails_the_proof(
     ("read", "failed"),
     [
         pytest.param(f"First run\n{prove_bundle.FIRST_RUN_HEADING}\n", 0, id="first-run page"),
-        pytest.param("Video Subtitle Translator\nFile\nEdit\n", 1, id="empty window"),
+        pytest.param("Yimu\nFile\nEdit\n", 1, id="empty window"),
     ],
 )
 def test_a_window_that_does_not_show_the_first_run_page_fails_the_proof(
