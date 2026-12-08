@@ -45,6 +45,10 @@ const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   ].map((key) => [key, "R3a: new text for the programs inside the Mac app"]),
 );
 
+const ADDED_BY_R3B: Readonly<Record<string, string>> = {
+  "notice.shell.update.moveToApplications": "R3b: a Mac app run from a read-only place says to move it to Applications",
+};
+
 /** Sentences the audit follow-ups added. */
 const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.settings.keyNoAddress": "F2: a saved key with no recorded address is not said to have moved",
@@ -116,21 +120,29 @@ const ADDED_BY_FU3: Readonly<Record<string, string>> = {
   "app.summaryNotMade": "FU3: new, the player says on opening that the summary failed",
 };
 
+const ADDED_BY_IP: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("appicon.") || key.startsWith("notice.shell.icon."))
+    .map((key) => [key, "IP: new, the choice of the app icon's color"]),
+);
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
+    ...ADDED_BY_IP,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
     ...ADDED_BY_Z2,
     ...ADDED,
-    ...ADDED_BY_F5,
     ...ADDED_BY_F2,
+    ...ADDED_BY_R3B,
+    ...ADDED_BY_F5,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
-    "player.lib.queueAll":"P67: names the play queue (播放佇列), not the processing batch (佇列)",
+    "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
@@ -145,13 +157,15 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   en: {
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
+    ...ADDED_BY_IP,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
     ...ADDED_BY_F6,
     ...ADDED,
-    ...ADDED_BY_F5,
     ...ADDED_BY_F2,
+    ...ADDED_BY_R3B,
+    ...ADDED_BY_F5,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
     ...ADDED_BY_Z2,

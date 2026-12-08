@@ -294,3 +294,12 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | Mandarin | 華語 | 普通话 | 標準中国語 | Mandarin | |
 | characters (the forms of Han characters) | 字形 | 字形 | 字体 | characters | 保留辨識出的字形 is the switch. |
 | Traditional characters | 繁體字 | 繁体字 | 繁体字 | Traditional characters | |
+
+## IP (app icon color)
+
+| Concept | zh-TW | zh-CN | ja | English |
+| --- | --- | --- | --- | --- |
+| app icon | App 圖示 | 软件图标 | アプリのアイコン | app icon |
+| shortcut | 捷徑 | 快捷方式 | ショートカット | shortcut |
+| pinned to the taskbar | 釘選在工作列 | 固定到任务栏 | タスクバーにピン留め | pinned taskbar icon |
+| Mac Dock | Dock | 程序坞 | Dock | Dock |

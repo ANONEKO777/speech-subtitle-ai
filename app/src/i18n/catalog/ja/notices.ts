@@ -142,6 +142,7 @@ export const notices = {
   "notice.shell.update.badUrl": "VST_UPDATE_URL が有効なアドレスではありません。",
   "notice.shell.update.checkFirst": "先に更新を確認してください。",
   "notice.shell.update.incomplete": "更新は完了しませんでした。しばらくしてからもう一度試すか、プロジェクトのページからインストーラーをダウンロードし直してください。",
+  "notice.shell.update.moveToApplications": "macOS がこのアプリを読み取り専用の場所から実行しているため、ここでは更新できません。アプリを終了して「アプリケーション」フォルダーに移し、そこから開いてもう一度確認してください。",
   "notice.shell.update.noSource": "このバージョンには更新元が設定されていないため、更新を確認できません。",
   "notice.shell.update.notDownloaded": "更新ファイルのダウンロードがまだ完了していません。",
   "notice.shell.update.notUpdateInfo": "更新元から返されたのは更新情報ではありません（アドレスが無効になっているか、先にサインインが必要な可能性があります）。しばらくしてからもう一度試すか、プロジェクトのページからインストーラーをダウンロードし直してください。",

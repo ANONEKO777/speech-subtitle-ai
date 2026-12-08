@@ -1,4 +1,4 @@
-import { Cpu, FileBadge, HardDrive, Languages, RefreshCw, Sparkles } from "lucide-react";
+import { Cpu, FileBadge, HardDrive, Languages, Palette, RefreshCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { Backend } from "../api/client";
 import { useT } from "../i18n/I18nProvider";
@@ -6,6 +6,7 @@ import type { PlainKey } from "../i18n";
 import { useDownloads } from "../manage/useDownloads";
 import { ModelsSection } from "../models-page/ModelsSection";
 import { StorageCard } from "../models-page/StorageCard";
+import { AppIconSection } from "./AppIconSection";
 import { HardwareSection } from "./HardwareSection";
 import { LanguageSection } from "./LanguageSection";
 import { LicensesSection } from "./LicensesSection";
@@ -13,7 +14,7 @@ import { LlmSection } from "./LlmSection";
 import { UpdateSection } from "./UpdateSection";
 import type { Updates } from "./useUpdates";
 
-export type Section = "models" | "hardware" | "llm" | "licenses" | "update" | "language";
+export type Section = "models" | "hardware" | "llm" | "licenses" | "update" | "language" | "icon";
 
 type NavItem = { id: Section; icon: typeof Cpu; key: PlainKey };
 
@@ -24,6 +25,7 @@ const SECTIONS: readonly NavItem[] = [
   { id: "licenses", key: "lic.title", icon: FileBadge },
   { id: "update", key: "update.title", icon: RefreshCw },
   { id: "language", key: "language.nav", icon: Languages },
+  { id: "icon", key: "appicon.nav", icon: Palette },
 ];
 
 export function SettingsPage({ backend, updates, initial = "models" }: { backend: Backend; updates: Updates; initial?: Section }) {
@@ -64,6 +66,7 @@ export function SettingsPage({ backend, updates, initial = "models" }: { backend
         {section === "licenses" && <LicensesSection backend={backend} />}
         {section === "update" && <UpdateSection updates={updates} />}
         {section === "language" && <LanguageSection backend={backend} />}
+        {section === "icon" && <AppIconSection />}
       </div>
     </div>
   );

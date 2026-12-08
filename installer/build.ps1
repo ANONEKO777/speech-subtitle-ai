@@ -12,6 +12,8 @@ SHA256SUMS.txt land in installer/build/release.
 The backend is packed from the Python installer/python.json pins, which uv downloads (uv must be at
 least the version named there). -AnyPython packs whatever Python uv picks, for a local trial build.
 #>
+# A switch this script does not have (-Unsigned, -Key) is an error, not silently ignored.
+[CmdletBinding()]
 param(
     [switch]$AnyPython
 )

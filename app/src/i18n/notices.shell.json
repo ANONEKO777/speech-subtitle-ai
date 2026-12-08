@@ -65,6 +65,25 @@
       "path": "text"
     }
   },
+  "shell.icon.notSaved": {
+    "english": "Couldn't save the icon color: {error}",
+    "params": {
+      "error": "text"
+    }
+  },
+  "shell.icon.notShown": {
+    "english": "Couldn't change the app icon: {error}",
+    "params": {
+      "error": "text"
+    }
+  },
+  "shell.icon.shortcut": {
+    "english": "Couldn't change the icon of the shortcut {path}: {error}",
+    "params": {
+      "path": "text",
+      "error": "text"
+    }
+  },
   "shell.link.hostNotAllowed": {
     "english": "{host} is not a host this app opens links to",
     "params": {
@@ -91,6 +110,10 @@
   },
   "shell.update.incomplete": {
     "english": "The update didn't finish. Try again later, or download the installer again from the project page.",
+    "params": {}
+  },
+  "shell.update.moveToApplications": {
+    "english": "macOS is running this copy of the app from a read-only place, so it can't be updated here. Quit the app, drag it into the Applications folder, open it from there, and check again.",
     "params": {}
   },
   "shell.update.noSource": {

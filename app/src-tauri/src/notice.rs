@@ -17,8 +17,8 @@ pub struct Template {
 
 /// Declares each template as a constant and lists it in `ALL`, so none can be left out of the JSON.
 macro_rules! templates {
-    ($($name:ident: $code:literal, [$($param:literal),*], $english:literal;)*) => {
-        $(pub const $name: Template = Template { code: $code, english: $english, params: &[$($param),*] };)*
+    ($($(#[$meta:meta])* $name:ident: $code:literal, [$($param:literal),*], $english:literal;)*) => {
+        $($(#[$meta])* pub const $name: Template = Template { code: $code, english: $english, params: &[$($param),*] };)*
         #[cfg(test)]
         const ALL: &[&Template] = &[$(&$name),*];
     };
@@ -30,6 +30,7 @@ templates! {
     BACKEND_MISSING: "shell.backend.missing", ["path"], "The app's backend program is missing: {path}. Download the installer again from the project page and install the app again.";
     BACKEND_STOPPED: "shell.backend.stopped", [], "The backend stopped, and restarting it several times didn't help. Close the app and open it again.";
     UPDATE_UNSUPPORTED: "shell.update.unsupported", [], "This platform doesn't have automatic updates yet. Download the new installer from the project page and replace the app you have.";
+    UPDATE_MOVE_TO_APPLICATIONS: "shell.update.moveToApplications", [], "macOS is running this copy of the app from a read-only place, so it can't be updated here. Quit the app, drag it into the Applications folder, open it from there, and check again.";
     UPDATE_STALLED: "shell.update.stalled", [], "The download stopped receiving data partway, so the app gave up on it. Check your internet connection.";
     UPDATE_NO_SOURCE: "shell.update.noSource", [], "This version has no update source set up, so it can't check for updates.";
     UPDATE_TIMEOUT: "shell.update.timeout", [], "The update server didn't respond within 10 seconds. Try again later.";
@@ -49,6 +50,11 @@ templates! {
     FOLDER_MISSING: "shell.folder.missing", ["path"], "{path} does not exist";
     LINK_NOT_PLAIN: "shell.link.notPlain", ["address"], "{address} is not a plain https address in its canonical form";
     LINK_HOST_NOT_ALLOWED: "shell.link.hostNotAllowed", ["host"], "{host} is not a host this app opens links to";
+    ICON_NOT_SAVED: "shell.icon.notSaved", ["error"], "Couldn't save the icon color: {error}";
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+    ICON_NOT_SHOWN: "shell.icon.notShown", ["error"], "Couldn't change the app icon: {error}";
+    #[cfg_attr(not(windows), allow(dead_code))]
+    ICON_SHORTCUT: "shell.icon.shortcut", ["path", "error"], "Couldn't change the icon of the shortcut {path}: {error}";
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
