@@ -13,6 +13,7 @@ export const llm = {
   "llm.currentCloud": "（雲端，內容會離開這台電腦）",
   "llm.problem": "設定檔有問題：{problem}",
   "llm.ollamaUrl": "Ollama 網址",
+  "llm.ollamaElsewhere": "這個 Ollama 網址是另一台電腦。影片的逐字稿與翻譯內容會傳送到那台電腦。",
   "llm.modelName": "模型名稱",
   "llm.modelPlaceholder": "例如 qwen3:8b",
   "llm.leavesTitle": "內容會離開這台電腦",
@@ -36,6 +37,7 @@ export const llm = {
   "llm.err.ollamaModel": "請輸入 Ollama 的模型名稱，例如 qwen3:8b",
   "llm.err.modelEmpty": "請輸入模型名稱",
   "llm.err.keyMoved": "網址已變更，已儲存的金鑰不會送到新網址，請重新輸入 API 金鑰",
+  "llm.err.keyNoAddress": "已儲存的金鑰沒有記錄是為哪個網址輸入的，因此不會送出，請重新輸入 API 金鑰",
   "llm.err.keyEmpty": "請輸入 API 金鑰",
   "llm.err.consent": "要先勾選同意，才能儲存雲端來源",
 } satisfies Record<keyof typeof en, string>;

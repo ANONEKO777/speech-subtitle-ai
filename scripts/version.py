@@ -15,6 +15,7 @@ Standard library only, so a CI step can run it before anything is installed.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -82,6 +83,29 @@ def problems(root: Path, tag: str | None = None) -> list[str]:
     if tag is not None and tag != f"v{source}":
         out.append(f"tag {tag} does not name the version {source}; tag it v{source}")
     return out
+
+
+def windows_version_file(root: Path) -> str:
+    """The version resource of the packaged backend, vst-backend.exe, in the form PyInstaller reads
+    (installer/sidecar.spec). The name and the version are the app's own, from the source file."""
+    name = json.loads(_read(root, SOURCE.path))["productName"]
+    version = found(root)[0][1]
+    if version is None or not VERSION.fullmatch(version):
+        raise ValueError(f"{SOURCE.path}: no X.Y.Z version found (got {version!r})")
+    numbers = (*(int(part) for part in version.split(".")), 0)
+    strings = {
+        "ProductName": name,
+        "ProductVersion": version,
+        "FileDescription": f"{name} backend",
+        "FileVersion": version,
+        "OriginalFilename": "vst-backend.exe",
+    }
+    table = ", ".join(f"StringStruct({key!r}, {value!r})" for key, value in strings.items())
+    return (
+        f"VSVersionInfo(ffi=FixedFileInfo(filevers={numbers}, prodvers={numbers}), kids=["
+        f"StringFileInfo([StringTable('040904B0', [{table}])]), "
+        "VarFileInfo([VarStruct('Translation', [1033, 1200])])])\n"
+    )
 
 
 def set_version(root: Path, version: str) -> None:

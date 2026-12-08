@@ -1,6 +1,7 @@
-# A v* tag builds the signed Windows installer and opens a draft release; the operator publishes it.
-# A pull request that touches the release files builds an unsigned installer with no secret and
-# keeps it as a workflow artifact. installer/README.md describes both.
+# A v* tag builds the Windows installer, signs it in a job of its own and opens a draft release;
+# the operator publishes it. A pull request that touches the release files builds the same way and
+# rehearses the signing with a key made in the run, reading no secret. installer/README.md
+# describes both.
 name: release
 
 on:
@@ -10,10 +11,12 @@ on:
     paths:
       - .github/workflows/release.yml
       - installer/**
+      - tests/test_installer_data_delete.py
       - scripts/version.py
       - scripts/check_release_files.py
       - app/src-tauri/tauri.conf.json
       - app/src-tauri/Cargo.toml
+      - app/src-tauri/icons/**
       - app/package.json
       - pyproject.toml
 
@@ -76,9 +79,52 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
 
+  # Package scripts, every build.rs and the tests run in this job, and it holds no secret.
   installer:
     needs: [version, tests]
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No dependency caches here: a release build starts from the lock files alone.
+      # installer/python.json names this uv version: it is the one that knows the pinned Python.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.13"
+          enable-cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - name: Build the installer, unsigned
+        run: |
+          ./installer/build.ps1
+          python scripts/check_release_files.py installer/build/release "${{ needs.version.outputs.version }}" --unsigned
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      # Not on a tag: test packages have no place in a release build.
+      - name: The uninstaller's delete stays inside the data folder
+        if: github.event_name == 'pull_request'
+        env:
+          VST_REQUIRE_NSIS: "1"
+        run: uv run --locked pytest tests/test_installer_data_delete.py -rs
+      # On a tag it waits here for the operator's approval of the signing job, so it is kept longer.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer-${{ needs.version.outputs.version }}
+          path: installer/build/release/
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'push' && 14 || 3 }}
+
+  # A fresh runner: nothing the build ran can reach the key or the tool that uses it.
+  sign:
+    needs: [version, tests, installer]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') && needs.installer.result == 'success' }}
     runs-on: windows-latest
     # Only a tag build reaches the signing key, and the release environment asks the operator first.
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
@@ -88,24 +134,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No dependency caches here: a release build starts from the lock files alone.
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.8.3"
-          enable-cache: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           package-manager-cache: false
-      - name: Rust
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - name: Build without the signing key
-        if: github.event_name == 'pull_request'
-        run: |
-          ./installer/build.ps1 -Unsigned
-          python scripts/check_release_files.py installer/build/release "${{ needs.version.outputs.version }}" --unsigned
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Build and sign
+      - name: The Tauri CLI from the lock file, with no package script run
+        run: npm --prefix app ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-installer-${{ needs.version.outputs.version }}
+          path: dist
+      - name: The files arrived as the build left them
+        run: python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}" --unsigned
+      - name: Sign with the release key
         if: github.event_name == 'push'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -114,17 +155,41 @@ jobs:
           NOTES: ${{ needs.version.outputs.notes }}
         run: |
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'The release environment has no TAURI_SIGNING_PRIVATE_KEY secret (docs/RELEASE-KEY.zh-TW.md)' }
-          ./installer/build.ps1 -UpdateBaseUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/" -Notes ("$env:NOTES".Trim())
+          ./installer/sign.ps1 -Release dist -UpdateBaseUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/" -Notes ("$env:NOTES".Trim())
+          python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Rehearse the signing with a key made for this run
+        if: github.event_name == 'pull_request'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'throwaway-key'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $password = [guid]::NewGuid().ToString('N')
+          node app/node_modules/@tauri-apps/cli/tauri.js signer generate --write-keys "$dir/key" --password $password --ci | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # The key's text in the variable, as the release step gets it from the secret.
+          $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content "$dir/key" -Raw).Trim()
+          $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $password
+          ./installer/sign.ps1 -Release dist -UpdateBaseUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/" -Notes "Rehearsal.`nSecond line."
+          python scripts/check_release_files.py dist $env:VERSION --pubkey "$dir/key.pub"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Installed copies trust the release key alone, so this signature must not pass for it.
+          $refusal = "$(python scripts/check_release_files.py dist $env:VERSION 2>&1)"
+          if ($LASTEXITCODE -ne 1 -or $refusal -notmatch 'trusts key') { throw "tauri.conf.json's key did not refuse the throwaway signature (exit $LASTEXITCODE): $refusal" }
+          Write-Host "Refused, as it must be: $refusal"
+          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
         with:
           name: installer-${{ needs.version.outputs.version }}
-          path: installer/build/release/
+          path: dist/
           if-no-files-found: error
           retention-days: 14
 
   draft:
     if: github.event_name == 'push'
-    needs: [version, installer]
+    needs: [version, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write

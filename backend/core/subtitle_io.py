@@ -11,6 +11,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Literal, NamedTuple, cast
 
+from backend.core.jsontext import parse_json
 from backend.core.languages import DEFAULT_CODE, UnknownLanguage, Wrap
 from backend.core.languages import get as get_language
 from backend.core.line_breaks import ASS_ZH_LINE_COLUMNS, window_screens, wrap_line
@@ -501,9 +502,10 @@ def _json_keys(
 
 def _load_json(text: str, where: str) -> dict[str, object]:
     try:
-        return _json_object(json.loads(text.removeprefix("\ufeff")), where)
-    except json.JSONDecodeError as exc:
+        raw = parse_json(text.removeprefix("\ufeff"))
+    except ValueError as exc:
         raise FormatError(f"{where}: invalid JSON ({exc})") from exc
+    return _json_object(raw, where)
 
 
 def _dump_json(value: object) -> str:

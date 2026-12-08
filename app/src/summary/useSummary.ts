@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { type Backend, fetchSummary, fetchSummaryDegraded } from "../api/client";
+import { type Backend, fetchSummary, fetchSummaryState } from "../api/client";
 
 export interface Summary {
   /** Null when that language has none. */
   readonly text: string | null;
   readonly degraded: boolean;
+  /** There is none because making it failed. */
+  readonly failed: boolean;
 }
 
 /** The summary of `lang`: undefined while loading. */
@@ -13,9 +15,9 @@ export function useSummary(backend: Backend, projectId: string, lang: string): S
   const key = `${projectId}:${lang}`;
   useEffect(() => {
     let current = true;
-    Promise.all([fetchSummary(backend, projectId, lang), fetchSummaryDegraded(backend, projectId, lang).catch(() => false)])
-      .then(([text, degraded]) => current && setLoaded({ key, summary: { text, degraded: text !== null && degraded } }))
-      .catch(() => current && setLoaded({ key, summary: { text: null, degraded: false } }));
+    Promise.all([fetchSummary(backend, projectId, lang), fetchSummaryState(backend, projectId, lang).catch(() => ({ degraded: false, failed: false }))])
+      .then(([text, state]) => current && setLoaded({ key, summary: { text, degraded: text !== null && state.degraded, failed: text === null && state.failed } }))
+      .catch(() => current && setLoaded({ key, summary: { text: null, degraded: false, failed: false } }));
     return () => {
       current = false;
     };

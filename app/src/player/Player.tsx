@@ -436,6 +436,7 @@ export function Player(props: Props) {
         failed={failed}
         summary={summary?.text}
         summaryDegraded={summary?.degraded ?? false}
+        summaryFailed={summary?.failed ?? false}
         exports={exportItems(videoPath, lang, label, sourceLang)}
         actions={[
           { id: "burn-full", label: translate("player.burn.full"), run: () => startBurn(false), disabled: burn.view?.state === "running" },

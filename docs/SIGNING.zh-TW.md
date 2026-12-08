@@ -1,6 +1,6 @@
 # Windows 程式碼簽章：現況、SignPath Foundation 申請草稿與檢查表
 
-日期：2026-12-05。狀態：草稿。沒有送出任何申請，沒有註冊任何帳號，沒有接受任何條款，也沒有改程式或工作流程。
+日期：2026-12-05。狀態：草稿。沒有送出任何申請，沒有註冊任何帳號，沒有接受任何條款，也沒有改程式或工作流程。同日後續：P72 處理了後端執行檔的版本資訊、ONNX Runtime 遙測和 README 的隱私段落，本文相關段落已照它做到和驗證過的內容改寫。
 
 這份文件給操作者本人。目標是：你決定要消除 Windows 安裝警告時，只需要讀、調整、送出。
 
@@ -8,10 +8,10 @@
 
 1. **現在送 SignPath Foundation 的申請，不符合它的條件。** 它要求專案「已經用要簽章的形式發布過」。本專案在 2026-12-05 沒有任何 Release，也沒有任何版本標籤。
 2. **我判斷發布之後短期內仍很可能被拒，原因是知名度。** SignPath 寫明，可執行程式需要「可查證的聲譽」。本專案的 GitHub 儲存庫建立於 2026-11-25，目前 0 顆星、0 個 fork、貢獻者只有 1 人。SignPath 沒有公布任何門檻，所以這一點是判斷，不是事實。
-3. **另外有幾件事建議在送件前處理。** 安裝檔內嵌微軟的 WebView2 啟動安裝程式。後端執行檔沒有版本資訊。專案頁面沒有「Code signing policy」和獨立的隱私權政策。隱私說明沒有提到後端使用的 ONNX Runtime，它的套件說明寫官方版本預設開啟遙測。版本資訊和 ONNX Runtime 這兩項，另一項工作（P72）正在處理，還沒有併入 `main`。
+3. **另外有幾件事建議在送件前處理。** 安裝檔內嵌微軟的 WebView2 啟動安裝程式。專案頁面沒有「Code signing policy」和獨立的隱私權政策。後端執行檔的版本資訊和 ONNX Runtime 遙測這兩項，P72 已處理：執行檔帶有產品名稱和版本。遙測只停用到 ONNX Runtime 允許應用程式停用的程度，Windows 上仍會寫出幾個啟動事件。
 4. **簽了章，警告也不一定立刻消失。** 微軟的文件說，新簽章的檔案在累積足夠信譽之前，SmartScreen 仍可能跳警告。用 SignPath 簽章時，憑證上的發行者是 SignPath Foundation，不是你。
 
-建議順序：第一次公開發布之前，先決定專案名稱和 WebView2 的安裝方式，並讓後端執行檔帶有版本資訊，ONNX Runtime 遙測也一併處理。接著照原計畫發布未簽章的 0.2.0。之後補上專案頁面的政策文字，累積一段時間的下載和使用紀錄，再送件。等不了的話，替代方案見「其他選項比較」。
+建議順序：第一次公開發布之前，先決定專案名稱和 WebView2 的安裝方式（後端版本資訊和 ONNX Runtime 遙測已由 P72 處理）。接著照原計畫發布未簽章的 0.2.0。之後補上專案頁面的政策文字，累積一段時間的下載和使用紀錄，再送件。等不了的話，替代方案見「其他選項比較」。
 
 會讓結論改變的事：有公開發布的版本、有維護者以外的人在用而且查得到（下載次數、議題、討論、文章），以及下面表格裡「不符合」和「部分」的項目補齊。
 
@@ -21,8 +21,8 @@
 
 - [ ] 決定專案名稱要不要加限定詞（見「名稱」）。要改的話，在第一次公開發布之前改。
 - [ ] 決定 WebView2 的安裝方式。我建議改成安裝時才下載（`downloadBootstrapper`）。可交給 AI。
-- [ ] 讓 `vst-backend.exe` 帶有產品名稱和版本。P72 正在做，還沒有併入 `main`。
-- [ ] 讓後端停用 ONNX Runtime 的非必要遙測事件，並更新四個語言版本 README 的隱私段落。API 呼叫做不到全部關閉（見「ONNX Runtime 遙測」）。P72 正在做，還沒有併入 `main`。建議不管申不申請都做。
+- [x] 讓 `vst-backend.exe` 帶有產品名稱和版本（P72）。
+- [x] 讓後端停用 ONNX Runtime 的非必要遙測事件，並更新四個語言版本 README 的隱私段落（P72）。API 呼叫做不到全部關閉（見「ONNX Runtime 遙測」）。
 - [ ] 確認你的 GitHub 帳號已開啟雙重驗證（GitHub → Settings → Password and authentication）。我查不到這個設定。
 - [ ] 發布第一個公開版本（`docs/RELEASE-KEY.zh-TW.md` 和 `installer/README.md` 的發布步驟）。
 - [ ] 讀完下面的隱私權政策草稿和簽章政策草稿，調整後放上專案頁面。放上去之前，它們都不是正式內容。
@@ -47,13 +47,13 @@
 | 只簽自己的專案 | T「Sign your own projects only」 | 符合 | 儲存庫和開發都在同一個帳號下。 |
 | 只簽自己原始碼建出來的檔案，上游開源專案的未簽章檔案可以一起打包 | T「Sign your own binaries only」 | 可以做到，有一點未確認 | 只簽主程式、後端執行檔、安裝檔。後端執行檔含 PyInstaller 預先編好的啟動器，FFmpeg 是 BtbN 編的版本，SignPath 是否接受，沒有確認。 |
 | 不含駭客工具功能 | T「No hacking tools」 | 符合 | App 是字幕與摘要工具。 |
-| 尊重隱私。蒐集使用者資料並傳到使用者沒指定的系統時，要有隱私權政策、安裝時顯示、安裝選項可關閉 | T「Respect user privacy and security」 | 部分 | App 本身不蒐集資料。啟動時的更新檢查和微軟元件的診斷資料是否算在內，由 SignPath 判斷（見下一節）。安裝程式目前沒有顯示隱私說明，也沒有關閉選項。 |
+| 尊重隱私。蒐集使用者資料並傳到使用者沒指定的系統時，要有隱私權政策、安裝時顯示、安裝選項可關閉 | T「Respect user privacy and security」 | 部分 | App 本身不蒐集資料。啟動時的更新檢查和微軟元件的診斷資料（包含 ONNX Runtime 仍會寫出的啟動事件、WebView2 自行發出的連線）是否算在內，由 SignPath 判斷（見下一節）。安裝程式目前沒有顯示隱私說明，也沒有關閉選項。 |
 | 改動系統設定前要清楚告知 | T「Announce system changes」 | 大致符合 | 只安裝在目前使用者帳號。工作完成後讓電腦睡眠或關機的功能預設關閉，開啟時要先經過你確認。缺 WebView2 時安裝程式會安裝它，下載頁應該寫明。 |
 | 提供解除安裝 | T「Provide uninstallation」 | 符合 | 有解除安裝程式。是否連同下載的資料一起刪除是勾選項目，預設不勾。 |
 | 團隊成員在 GitHub 和 SignPath 都用多重要素驗證 | T「Follow security best practices」 | 要你處理 | GitHub 的設定我查不到。SignPath 帳號還不存在。 |
 | 指定 Authors、Reviewers、Approvers | T「Assign code signing roles」 | 要你處理 | 單人專案三個角色都是你。外部的 pull request 要由你審查。 |
 | 首頁和下載頁要有「Code signing policy」，含指定的聲明文字、角色名單、隱私權政策 | T「Specify a code signing policy」 | 不符合 | 草稿在下面。 |
-| 被簽章的檔案要有版本資訊欄位並由 SignPath 強制檢查。產品名稱都是專案名稱，同一次建置的產品版本一致 | T「SignPath configuration requirements」 | 部分 | 安裝檔和主程式的 ProductName 是 `Video Subtitle Translator`，ProductVersion 是 `0.1.0`。`vst-backend.exe` 兩欄都是空的。P72 正在補，還沒有併入 `main`。 |
+| 被簽章的檔案要有版本資訊欄位並由 SignPath 強制檢查。產品名稱都是專案名稱，同一次建置的產品版本一致 | T「SignPath configuration requirements」 | 部分 | 安裝檔、主程式和 `vst-backend.exe` 的 ProductName 都是 `Video Subtitle Translator`，ProductVersion 都是 `0.1.0`（P72 的未簽章本機建置，用 7-Zip 解開讀取）。後端執行檔的這兩欄和 `tauri.conf.json` 不同時，`installer/build.ps1` 會停下來。SignPath 端的強制檢查要等有帳號才能設定。 |
 | 從原始碼可驗證地建置，GitHub 整合要求簽章前的工作都在 GitHub 代管的執行器上 | T「Don't fight the system」，G「Checks performed by SignPath」 | 大致符合 | `release.yml` 用 GitHub 代管的 Windows 和 Ubuntu 執行器，打包工作不使用快取，FFmpeg 以雜湊值固定。測試工作重用 `ci.yml`，那裡有快取。Rust 用當時的 stable 版，NSIS 和 WebView2 啟動安裝程式在建置時下載。 |
 | 每次發布都要人工核准簽章 | T「Don't fight the system」 | 要你處理 | 每次發布到 SignPath 按核准。 |
 | 收到違規指控時，團隊要協助查證和找原因 | T「Investigate accusations of violation」、「Conditions for free code signing certificates from SignPath Foundation」 | 要你處理 | 申請表要你勾選同意行為準則。專案只要違反其中任何規則，SignPath Foundation 保留兩項權利：不事先通知就暫停或終止訂閱，以及撤銷憑證，撤銷可以立即生效，也可以追溯生效。 |
@@ -65,7 +65,7 @@ SignPath 也寫明（T「Common misunderstandings」）：接不接受最終由�
 
 ## 送件前建議處理的問題
 
-名稱、WebView2 的安裝方式和後端的版本資訊，要在第一次公開發布之前決定或完成。
+名稱、WebView2 的安裝方式、後端的版本資訊和 ONNX Runtime 遙測，要在第一次公開發布之前決定或完成。後兩項 P72 已處理。
 
 ### 安裝檔裡有什麼
 
@@ -95,11 +95,11 @@ SignPath 也寫明（T「Common misunderstandings」）：接不接受最終由�
 
 ### 隱私
 
-README 現在的說法是：除了選用的雲端模型，App 只為了下載模型與執行環境、檢查更新而連網。送件前要補上三件事。
+P72 改寫了四個語言版本 README 的隱私段落，逐項列出什麼資料在什麼時候離開電腦。原本要在送件前補上的三件事，現況如下。
 
-- **ONNX Runtime 遙測。** 後端用它做語音偵測（`backend/core/vad.py`），`main`（`a40e6c0`）沒有呼叫 `disable_telemetry_events()`。這個呼叫也只停用非必要的遙測事件。細節見後面的「ONNX Runtime 遙測」。
-- **另一台機器上的 Ollama。** Ollama 網址可以指向別台機器，影片的文字會送過去。程式只對雲端模型要求同意（`backend/manager/settings.py`），README 的隱私段落也沒有提到這個情況。
-- **WebView2。** [微軟的說明](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy)（2026-12-05 讀取）說 WebView2 會蒐集診斷資料，由 Windows 的「診斷資料」設定控制，另有一部分必要資料不受此設定影響。WebView2 內的 SmartScreen，本專案使用的 `wry` 0.57.1 預設以瀏覽器參數關閉，設定檔沒有覆寫。
+- **ONNX Runtime 遙測。** 後端用它做語音偵測（`backend/core/vad.py`）。P72 讓後端套用套件說明列出的兩個執行期開關，README 寫明 Windows 上仍會寫出啟動事件。細節見後面的「ONNX Runtime 遙測」。
+- **另一台機器上的 Ollama。** Ollama 網址可以指向別台機器，影片的文字會送過去。README 已寫明。程式只對雲端模型要求同意（`backend/manager/settings.py`）。App 內的警告由另一項工作（F2）處理，本文沒有確認它的狀態。
+- **WebView2。** [微軟的說明](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy)（2026-12-05 讀取）說 WebView2 會蒐集診斷資料，由 Windows 的「診斷資料」設定控制，另有一部分必要資料不受此設定影響。WebView2 內的 SmartScreen，本專案使用的 `wry` 0.57.1 預設以瀏覽器參數關閉，設定檔沒有覆寫。P72 用和 `wry` 預設相同的停用功能參數啟動打包版，讓視窗閒置約 90 秒，Chromium 網路紀錄裡有三個微軟主機：`config.edge.skype.com`（設定）、`edge.microsoft.com`（元件更新）、`msedge.b.tlu.dl.delivery.mp.microsoft.com`（下載檔案）。沒有檢查傳送的內容。
 
 如果 SignPath 認定更新檢查屬於「蒐集並傳送使用者資料」，安裝程式還要加一頁隱私說明和「啟動時檢查更新」的勾選。我建議先不做，被要求再做。
 
@@ -113,14 +113,28 @@ README 現在的說法是：除了選用的雲端模型，App 只為了下載模
 - 用在 Windows 應用程式和元件（例如 Windows ML）的建置，使用 Windows 內建的 ETW 事件追蹤。
 - 其他 Windows 建置，包含官方發行版，使用內建的 1DS SDK，透過 HTTPS 把事件傳給微軟。
 - 兩種情況都寫蒐集以使用者同意為前提。
+- 同一份文件開頭另寫，使用本軟體即視為同意這些做法。
 
 **二進位檔看到什麼。** 安裝檔裡的 `.pyd` 從 `ADVAPI32.dll` 匯入 Windows 的事件追蹤函式（`EventRegister`、`EventSetInformation`、`EventWriteTransfer`、`EventUnregister`），檔案裡有追蹤提供者名稱 `Microsoft.ML.ONNXRuntime`。它的匯入表和延遲載入表沒有 `winhttp`、`wininet` 或 `ws2_32`，整個檔案也搜不到這三個名稱和 `ORT_DISABLE_TELEMETRY` 字串。
 
-**兩者對不起來。** 照 `Privacy.md` 的分類，官方發行版應該使用 1DS，但我在這個檔案只看到 ETW 的跡象。推論是它走 ETW，沒有確認。我沒有實際觀察任何事件或網路流量。`Privacy.md` 寫，給 Windows 應用程式和元件用的建置，只有在外部追蹤工作階段收集時才記錄 ETW 事件。這個檔案是否屬於那一類，沒有確認。
+**實際看到的事件。** 照 `Privacy.md` 的分類，官方發行版應該使用 1DS，但這個檔案只有 ETW 的跡象。P72 在開發機上開一個只收本行程的 ETW 追蹤工作階段（追蹤提供者 `{3a26b1ff-7484-7484-7484-15261f42614d}`），確實收到事件，所以這個檔案會寫出 ETW 事件。分類為什麼對不起來，沒有確認。Windows 有沒有把這些事件傳給微軟，沒有觀察。`Privacy.md` 寫，給 Windows 應用程式和元件用的建置，只有在外部追蹤工作階段收集時才記錄 ETW 事件。這個檔案是否屬於那一類，沒有確認。
 
-**能關掉多少。** `onnxruntime.disable_telemetry_events()` 這類 API 只停用非必要的遙測事件。`Privacy.md` 寫，在能呼叫它之前，ONNX Runtime 可能已經送出一個最小的初始化事件。同一份文件另外寫，在 ONNX Runtime 初始化之前設定環境變數 `ORT_DISABLE_TELEMETRY=1`，可以停用 1DS 的全部遙測，而舊的 Windows TraceLogging 後端不使用這個變數。這個變數對本專案附的檔案有沒有作用，沒有確認。
+**能關掉多少。** `onnxruntime.disable_telemetry_events()` 這類 API 只停用非必要的遙測事件。`Privacy.md` 寫，在能呼叫它之前，ONNX Runtime 可能已經送出一個最小的初始化事件。同一份文件另外寫，在 ONNX Runtime 初始化之前設定環境變數 `ORT_DISABLE_TELEMETRY=1`，可以停用 1DS 的全部遙測，而舊的 Windows TraceLogging 後端不使用這個變數。P72 的量測（`onnxruntime` 1.31.1，Windows）：
 
-**現在的狀態。** P72 正在 App 裡處理這件事，還沒有併入 `main`。併入之後，這一節和下面的隱私權政策要照它實際做到的內容改寫。
+| 情況 | ONNX Runtime 事件數 |
+|---|---|
+| 載入、建立一個工作階段、推論一次，什麼都不關 | 15 |
+| 同上，只設 `ORT_DISABLE_TELEMETRY=1` | 15 |
+| 同上，只呼叫 `disable_telemetry_events()` | 4 |
+| `main`（`a40e6c0`）的語音偵測處理兩段 3 秒靜音 | 389 |
+| P72 的語音偵測處理同樣兩段 | 4 |
+| P72 打包版匯入一段 15 秒的公開音訊（只算它的 `vst-backend.exe`） | 4 |
+
+所以這個環境變數對本專案的 Windows 檔案沒有作用。剩下的 4 個事件（`ProcessInfo`、`DriverInfo`、`RegisterEpLibraryStart`、`RegisterEpLibraryEnd`）在匯入套件時就寫出，來不及用 API 擋下。內容是處理器名稱與邏輯處理器數、記憶體容量、顯示卡名稱與驅動程式版本、ONNX Runtime 版本、CPU 執行後端和幾個技術旗標，沒有影片的任何內容。原本多出來的事件包含模型檔名 `silero_vad.onnx`、工作階段資訊，以及每一小段音訊推論的開始和結束。P72 的獨立驗證另外量到：語音偵測進行中，如果追蹤工作階段重新啟用這個追蹤提供者，或向它要求目前狀態，會再寫出各次推論的紀錄、推論次數與總時間；要求目前狀態時，還有模型檔名和模型的技術資訊。
+
+**Mac 版。** `uv.lock` 固定的 macOS arm64 套件（下載後雜湊相符，只讀字串）含有 `events.data.microsoft.com`、`OneCollector` 和 `ORT_DISABLE_TELEMETRY`，推論它帶有 1DS，也會讀這個變數。照 `Privacy.md`，匯入前設定變數會停用 1DS。沒有在 Mac 上實際執行。
+
+**現在的狀態。** P72 讓後端在匯入 `onnxruntime` 之前設定 `ORT_DISABLE_TELEMETRY=1`，匯入之後立刻呼叫 `disable_telemetry_events()`。全專案只有 `backend/core/vad.py` 載入它，有測試守住。下載的八個執行檔壓縮檔裡沒有任何以 onnxruntime 命名的檔案（只看了檔名）。這樣做仍然不能說遙測已經關閉。套件說明另一個辦法是用 `--no_telemetry` 自行編譯 ONNX Runtime，沒有評估。
 
 ### 名稱
 
@@ -215,7 +229,7 @@ Signed files: the installer, the application executable and the backend executab
 
 ### `docs/PRIVACY.md` 草稿
 
-這份描述的是 **2026-12-05 `main`（`a40e6c0`）的程式行為**。P72 併入之後，照它實際做到的內容改 ONNX Runtime 那一項。如果它只呼叫 API，只能寫「停用非必要的遙測事件」，並寫明呼叫之前可能已經送出一個最小的初始化事件。不要寫成遙測全部關閉。只寫實際驗證過的內容。
+這份描述的是 **加入 P72 之後的程式行為**。ONNX Runtime 那一項只寫實際驗證過的內容，不要改寫成遙測全部關閉。
 
 ```markdown
 # Privacy policy
@@ -229,15 +243,16 @@ Your videos, audio, transcripts, subtitles, summaries and settings are stored on
 ## When the app uses the network
 
 - **Update check.** On Windows the app checks for a new version when it starts, at most once a day, and when you press "Check for updates". It requests `latest.json` from this project's latest release on GitHub. GitHub sees your IP address, the time, and the name and version of the updater library. No video, file name or setting is sent. You can turn the check at startup off in Settings. A new version is downloaded only when you click to install it.
-- **Models and runtimes.** When you agree to a download in the setup wizard or in Settings, the app downloads files from GitHub and Hugging Face.
-- **A language model you configure.** If you choose a cloud model, or point the Ollama setting at another machine, the text of your video is sent to the address you entered. Neither is the default. The app asks for your agreement before it saves a cloud setting. It does not ask separately for an Ollama address on another machine.
+- **Models and runtimes.** When you agree to a download in the setup wizard or in Settings, the app downloads files from GitHub and Hugging Face. If `mirrors` is set in `storage.json` (the local API can set it too), those downloads go to the host named there instead, and a mirror may be an `http://` address, which carries the request unencrypted.
+- **A language model you configure.** If you choose a cloud model, point the Ollama setting at another machine, or give the command line or the local API a server address, the text of your video is sent to that address. None of these is the default. The app asks for your agreement before it saves a cloud setting. It does not ask for that agreement for an Ollama address on another machine or for an address given to the command line or the API. A cloud model also receives your API key. The command line sends the key in the environment variable `VST_LLM_API_KEY` (`--llm-key-env` names a different variable), if there is one, to the address you give it, without asking; rather than send a key to another machine over plain `http://`, it stops with an error. A job that names an address through the local API sends no key.
+- **Testing a language model connection.** The app asks the address for its list of models. No video text is sent. A cloud test sends your API key.
 - **Links you open.** Links, such as license pages, open in your browser.
 - **Installation.** If Microsoft Edge WebView2 is missing, the installer installs it with Microsoft's WebView2 setup program, which contacts Microsoft.
 
 ## Components made by others
 
-- **Microsoft Edge WebView2** draws the app window. It collects diagnostic data as described in [Data and privacy in WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy). Windows' diagnostic data setting controls the optional part.
-- **ONNX Runtime** by Microsoft runs voice detection. The privacy notice in its Python package says telemetry is on by default in official builds. According to that notice, builds for Windows apps and components use Windows event tracing (ETW), and other Windows builds, including official releases, send events to Microsoft over HTTPS with the 1DS SDK. The Windows file that this app loads imports Windows event tracing functions, and we found no networking library among its imports. We have not observed what is sent. This version of the app does not turn the telemetry off. See [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).
+- **Microsoft Edge WebView2** draws the app window, and connects to Microsoft on its own while the app is open. In a test run with an idle window it contacted `config.edge.skype.com`, `edge.microsoft.com` and `msedge.b.tlu.dl.delivery.mp.microsoft.com`. It collects diagnostic data as described in [Data and privacy in WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy). Windows' diagnostic data setting controls the optional part.
+- **ONNX Runtime** by Microsoft runs voice detection. The privacy notice in its Python package says telemetry is on by default in official builds. When the app loads ONNX Runtime, it turns off what ONNX Runtime lets an application turn off. On Windows, a few start-up events are still written to Windows event tracing before that is possible. In our test of version 1.31.1 they held the processor name and number of logical processors, the amount of memory, the graphics card names and driver versions, the runtime's version and processor backend, and a few technical flags, and nothing from the video. Windows may collect these events and, depending on your Windows diagnostic data settings, send them to Microsoft. If a Windows trace session enables ONNX Runtime's event provider again, or asks it for its state, while voice detection is running, more than the start-up events can be written: in our test, entries for the runs of the voice detector with their number and total time, and, on the state request, also the model's file name (`silero_vad.onnx`) and technical details of the model. See [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).
 - GitHub, Hugging Face and any language model service you choose handle requests under their own privacy policies: [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement), [Hugging Face](https://huggingface.co/privacy).
 
 ## Removing your data
@@ -272,13 +287,13 @@ SignPath 不能打開 NSIS 安裝檔簽裡面的檔案（它列的組合格式�
 
 下面的指令照 `build.ps1` 的做法在 `app` 資料夾執行。旗標對照過 `build.ps1` 和 `tauri-cli` 2.12.4 的原始碼，**指令本身沒有跑過**。
 
-1. 打包分段。`build.ps1` 目前一次做完，要拆成「建置」和「打安裝檔」。建置和打安裝檔這兩段不給更新金鑰。
-2. 建置後端和 FFmpeg，再建置主程式和前端：`npx tauri build --no-bundle --config ../installer/tauri.bundle.conf.json`。`--config` 指的檔案把 `installer/build/backend` 和 `installer/build/ffmpeg` 加進安裝檔的內容，`build.ps1` 也帶著它。`vst-backend.exe` 要有 ProductName 和 ProductVersion（P72 正在做，還沒有併入 `main`）。
+1. 打包分段。`build.ps1` 目前一次做完建置和打安裝檔，要拆成兩段。`build.ps1` 本身已經不拿更新金鑰（簽章在 `installer/sign.ps1`，`release.yml` 裡是另一個工作），拆開後也要維持這樣。
+2. 建置後端和 FFmpeg，再建置主程式和前端：`npx tauri build --no-bundle --config ../installer/tauri.bundle.conf.json`。`--config` 指的檔案把 `installer/build/backend` 和 `installer/build/ffmpeg` 加進安裝檔的內容，`build.ps1` 也帶著它。`vst-backend.exe` 要有 ProductName 和 ProductVersion（P72 已加）。
 3. **先處理 Tauri 的標記。** `tauri-cli` 2.12.4 的打包步驟會改寫主程式裡的安裝檔類型標記（`__TAURI_BUNDLE_TYPE_VAR_UNK` 改成 `..._NSS`），簽章之後再改會讓簽章失效。做法是簽章前自己完成同樣的替換，打包時加 `--no-binary-patching`。一定要在 CI 上驗證簽章仍有效，而且 App 內更新仍能運作。
 4. 用 `actions/upload-artifact` 上傳兩個程式檔，用 `signpath/github-action-submit-signing-request`（2026-12-05 的最新標籤是 `v3.2`，照本專案慣例固定到 commit）送出第一次簽章要求。
 5. 你在 SignPath 按核准。這個動作預設只等 600 秒（`wait-for-completion-timeout-in-seconds`），要調長。
-6. 把簽好的檔案放回原位，執行 `npx tauri bundle --bundles nsis --config ../installer/tauri.bundle.conf.json --no-binary-patching --no-sign`。`tauri.conf.json` 開著 `createUpdaterArtifacts`，不加 `--no-sign` 又沒有私鑰時，這個指令會失敗。`--no-sign` 會略過更新簽章，也略過 Tauri 自己的程式碼簽章（本專案沒有設定）。`build.ps1 -Unsigned` 用的是另一個做法：多帶一個把 `createUpdaterArtifacts` 設成 `false` 的設定檔。接著把安裝檔改成連字號的檔名，上傳，送出第二次簽章要求，再核准一次。
-7. **更新簽章一定要在最後做。** 對簽好章的安裝檔執行 `npx tauri signer sign --app-version <版本> <安裝檔路徑>`，用環境變數 `TAURI_SIGNING_PRIVATE_KEY` 和 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供金鑰和密碼。手動簽的時候要自己帶 `--app-version`（`tauri build` 會自動帶）。只有這一步拿得到金鑰。這也解決 `installer/README.md` 記的那個待辦（金鑰目前暴露在整個打包步驟）。接著照 `build.ps1` 帶 `-UpdateBaseUrl` 和 `-Notes` 時的格式產生 `latest.json`，再產生 `SHA256SUMS.txt`。
+6. 把簽好的檔案放回原位，執行 `npx tauri bundle --bundles nsis --config ../installer/tauri.bundle.conf.json --no-binary-patching --no-sign`。`tauri.conf.json` 開著 `createUpdaterArtifacts`，不加 `--no-sign` 又沒有私鑰時，這個指令會失敗。`--no-sign` 會略過更新簽章，也略過 Tauri 自己的程式碼簽章（本專案沒有設定）。`build.ps1` 用的是另一個做法：多帶一個把 `createUpdaterArtifacts` 設成 `false` 的設定檔。接著把安裝檔改成連字號的檔名，上傳，送出第二次簽章要求，再核准一次。
+7. **更新簽章一定要在最後做。** 對簽好章的安裝檔執行 `npx tauri signer sign --app-version <版本> <安裝檔路徑>`，用環境變數 `TAURI_SIGNING_PRIVATE_KEY` 和 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供金鑰和密碼。手動簽的時候要自己帶 `--app-version`（`tauri build` 會自動帶）。只有這一步拿得到金鑰。`installer/sign.ps1` 已經照這樣做：用 `-UpdateBaseUrl` 和 `-Notes` 產生 `latest.json`，再產生 `SHA256SUMS.txt`。
 8. `check_release_files.py` 加檢查：三個檔案的 Authenticode 簽章有效。缺任何一個就停，不建立草稿 Release。
 9. 工作權限加 `actions: read`。標籤建置時，測試工作也關掉快取。
 10. pull request 的建置維持未簽章、不碰任何秘密值。
@@ -347,7 +362,7 @@ SignPath 不能打開 NSIS 安裝檔簽裡面的檔案（它列的組合格式�
 - PyInstaller 啟動器、BtbN 的 FFmpeg、微軟執行階段 DLL、執行時下載的 CUDA 檔案、部分非 OSI 標示的函式庫授權，SignPath 會不會接受。
 - SignPath Foundation 的行為準則：申請表的勾選連到條件頁，頁面標示草稿。條件頁原始碼最後一次修改是 2025-02-14。
 - 本文的兩段式簽章流程、artifact configuration、`--no-binary-patching` 之後的 App 內更新，都沒有跑過。
-- ONNX Runtime 在使用者電腦上實際送出什麼，以及附的二進位檔和 `Privacy.md` 的分類為什麼對不起來。
+- ONNX Runtime 寫出的 ETW 事件，Windows 實際上有沒有傳給微軟，以及附的二進位檔和 `Privacy.md` 的分類為什麼對不起來。Mac 版的開關沒有在 Mac 上實跑。
 - 來源驗證的分支限制怎麼套用在標籤推送啟動的建置上。SignPath Foundation 會不會要求安裝它的 GitHub App。
 - 安裝檔有沒有被任何防毒軟體誤判。PyInstaller 打包的程式有這個風險（推論）。
 - Certum 憑證效期、台灣訂購的含稅價、實際驗證所需時間。

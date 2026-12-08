@@ -1,14 +1,16 @@
 """Guards in the release pipeline that only review protected before: release.yml's draft and secret
-gating, the pinned actions of every workflow, and build.ps1's refusal of an FFmpeg zip whose hash is
-not the pinned one."""
+gating, the pinned actions of every workflow, which script gets the updater key, and build.ps1's
+refusal of an FFmpeg zip whose hash is not the pinned one."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from scripts.check_release_files import problems
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 BUILD = ROOT / "installer" / "build.ps1"
+SIGN = ROOT / "installer" / "sign.ps1"
 PUSH_ONLY = "github.event_name == 'push'"
 RELEASE_ON_PUSH = "${{ github.event_name == 'push' && 'release' || '' }}"
 
@@ -171,10 +174,12 @@ def test_only_the_draft_job_may_write() -> None:
 
 
 # `!cancelled()` lets a pull request build with the tests skipped, so the results are checked here.
-SIGNING_IF = (
+TESTED = (
     "${{ !cancelled() && needs.version.result == 'success'"
-    " && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}"
+    " && (needs.tests.result == 'success' || needs.tests.result == 'skipped')"
 )
+BUILD_IF = TESTED + " }}"
+SIGNING_IF = TESTED + " && needs.installer.result == 'success' }}"
 
 
 def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
@@ -184,6 +189,57 @@ def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
     for name, job in _reading_secrets().items():
         assert "tests" in re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or ""), name
         assert _value(job, JOB_KEY, "if") == SIGNING_IF, name
+    installer = _jobs()["installer"]
+    assert "tests" in re.findall(r"[\w-]+", _value(installer, JOB_KEY, "needs") or "")
+    assert _value(installer, JOB_KEY, "if") == BUILD_IF
+
+
+def test_one_step_holds_the_key_and_its_job_builds_nothing() -> None:
+    holding = [
+        (name, step)
+        for name, job in _jobs().items()
+        for step in _steps(job)
+        if any(_reads_secrets(line) for line in step)
+    ]
+    assert [name for name, _ in holding] == ["sign"]
+    sign_job = _jobs()["sign"]
+    # No secret on the job itself: only the one step's environment names them.
+    assert sum(map(_reads_secrets, sign_job)) == sum(map(_reads_secrets, holding[0][1]))
+    commands = _commands(sign_job)
+    assert not [c for c in commands if re.search(r"build\.ps1|\bcargo\b|\buv\b|\bnpx\b", c)]
+    assert not any("setup-uv" in line for line in sign_job)
+    installs = [c for c in commands if re.search(r"\bnpm\b.*\b(ci|install|i)\b", c)]
+    assert installs == ["run: npm --prefix app ci --ignore-scripts"]
+
+
+def test_the_job_that_builds_has_no_environment_and_no_secret() -> None:
+    installer = _jobs()["installer"]
+    assert _value(installer, JOB_KEY, "environment") is None
+    assert not any(map(_reads_secrets, installer))
+    assert any("./installer/build.ps1" in line for line in installer)
+
+
+def test_the_release_check_after_signing_uses_the_key_the_app_trusts() -> None:
+    (step,) = [s for s in _steps(_jobs()["sign"]) if any(map(_reads_secrets, s))]
+    checks = [c for c in _commands(step) if "check_release_files.py" in c]
+    assert checks == [
+        'python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}"'
+    ]
+
+
+def test_the_draft_is_made_from_what_the_signing_job_uploaded() -> None:
+    draft, sign_job = _jobs()["draft"], _jobs()["sign"]
+    assert _value(draft, JOB_KEY, "needs") == "[version, sign]"
+    signed = "          name: installer-${{ needs.version.outputs.version }}"
+    assert signed in draft
+    assert signed in sign_job
+    assert signed not in _jobs()["installer"]
+
+
+def test_the_workflow_installs_the_uv_that_knows_the_pinned_python() -> None:
+    pin = json.loads((ROOT / "installer" / "python.json").read_text(encoding="utf-8"))
+    (step,) = [s for s in _steps(_jobs()["installer"]) if any("setup-uv@" in x for x in s)]
+    assert f'          version: "{pin["uv"]}"' in step
 
 
 USES_KEY = r"""(?<![\w-])["']?uses["']?[ \t]*:[ \t]*([^\s,}]*)"""
@@ -308,7 +364,7 @@ def _fetch(tmp_path: Path, served: str, pin: str = "") -> str:
 
 
 LATEST_HARNESS = r"""
-param([string]$BuildPs1, [string]$Dir, [string]$Asset, [string]$Culture, [string]$Variant)
+param([string]$SignPs1, [string]$Dir, [string]$Asset, [string]$Culture, [string]$Variant)
 $ErrorActionPreference = 'Stop'
 if ($Culture) {
     $ci = [Globalization.CultureInfo]::new($Culture, $false)
@@ -318,7 +374,7 @@ if ($Culture) {
     if ($Variant -eq 'dotTime') { $ci.DateTimeFormat.TimeSeparator = '.' }
     [Threading.Thread]::CurrentThread.CurrentCulture = $ci
 }
-$ast = [System.Management.Automation.Language.Parser]::ParseFile($BuildPs1, [ref]$null, [ref]$null)
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($SignPs1, [ref]$null, [ref]$null)
 $block = $ast.Find({
     param($n)
     $n -is [System.Management.Automation.Language.IfStatementAst] -and
@@ -347,7 +403,7 @@ CULTURES = [
 
 @pytest.mark.skipif(POWERSHELL is None, reason="build.ps1 needs PowerShell")
 @pytest.mark.parametrize(("culture", "variant", "written"), CULTURES)
-def test_the_latest_json_the_build_writes_passes_the_release_check(
+def test_the_latest_json_the_signing_writes_passes_the_release_check(
     tmp_path: Path, culture: str, variant: str, written: str
 ) -> None:
     assert POWERSHELL
@@ -361,7 +417,7 @@ def test_the_latest_json_the_build_writes_passes_the_release_check(
     script = tmp_path / "harness.ps1"
     script.write_text(LATEST_HARNESS, encoding="utf-8")
     args = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
-    args += [str(script), "-BuildPs1", str(BUILD), "-Dir", str(release), "-Asset", asset]
+    args += [str(script), "-SignPs1", str(SIGN), "-Dir", str(release), "-Asset", asset]
     if culture:
         args += ["-Culture", culture]
     if variant:
@@ -373,7 +429,7 @@ def test_the_latest_json_the_build_writes_passes_the_release_check(
         assert result.stdout.splitlines()[-1] == written, "the culture was not in force"
     pub_date = json.loads((release / "latest.json").read_text(encoding="utf-8"))["pub_date"]
     stamped = datetime.strptime(pub_date, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    assert before <= stamped <= datetime.now(UTC), "the build time, in the Gregorian calendar"
+    assert before <= stamped <= datetime.now(UTC), "the signing time, in the Gregorian calendar"
     sums = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}" for p in release.iterdir()]
     (release / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
     assert problems(release, "1.2.3", trusted_key=pubkey(signer.public)) == []
@@ -392,3 +448,123 @@ def test_build_keeps_an_ffmpeg_zip_with_the_pinned_hash(tmp_path: Path) -> None:
     served = "the pinned zip"
     out = _fetch(tmp_path, served, hashlib.sha256(served.encode()).hexdigest())
     assert "ACCEPTED True" in out
+
+
+ASSET = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
+# Stands in for the Tauri CLI: it records its arguments and leaves the signature it was handed.
+FAKE_CLI = r"""
+const fs = require("fs");
+const args = process.argv.slice(2);
+fs.writeFileSync(process.env.FAKE_ARGS, JSON.stringify(args));
+fs.writeFileSync(args[args.length - 1] + ".sig", process.env.FAKE_SIGNATURE);
+"""
+
+
+def _checkout(tmp_path: Path, *scripts: str) -> Path:
+    """A copy of installer scripts in a folder of their own, so that nothing they do reaches this
+    repository's build folders."""
+    (tmp_path / "installer").mkdir()
+    for name in scripts:
+        shutil.copyfile(ROOT / "installer" / name, tmp_path / "installer" / name)
+    return tmp_path
+
+
+def _run_script(
+    script: Path, args: list[str], env: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    assert POWERSHELL
+    clean = {k: v for k, v in os.environ.items() if not k.upper().startswith("TAURI_SIGNING")}
+    command = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
+    return subprocess.run(
+        [*command, str(script), *args],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=120,
+        env={**clean, **env},
+    )
+
+
+@pytest.mark.skipif(POWERSHELL is None, reason="build.ps1 needs PowerShell")
+@pytest.mark.parametrize(
+    "variable",
+    ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PATH"]
+    + ["TAURI_SIGNING_PRIVATE_KEY_PASSWORD"],
+)
+def test_build_refuses_to_run_with_the_updater_key_in_its_environment(
+    tmp_path: Path, variable: str
+) -> None:
+    root = _checkout(tmp_path, "build.ps1", "release-sums.ps1", "python.json", "ffmpeg.json")
+    result = _run_script(root / "installer" / "build.ps1", [], {variable: "not-a-real-key"})
+    assert result.returncode != 0
+    assert "build.ps1 runs without the updater key" in result.stdout + result.stderr
+    assert not (root / "installer" / "build").exists(), "it stopped before it did anything"
+    assert "not-a-real-key" not in result.stdout + result.stderr
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the stand-in uv is a .cmd file")
+def test_build_names_an_uv_too_old_for_the_pinned_python(tmp_path: Path) -> None:
+    root = _checkout(tmp_path, "build.ps1", "release-sums.ps1", "python.json", "ffmpeg.json")
+    (tmp_path / "uv.cmd").write_text("@echo uv 0.8.3 (stand-in)\n", encoding="ascii")
+    path = f"{tmp_path}{os.pathsep}{os.environ['PATH']}"
+    # A home of its own: build.ps1 puts ~/.cargo/bin first on PATH.
+    env = {"PATH": path, "USERPROFILE": str(tmp_path), "HOME": str(tmp_path)}
+    result = _run_script(root / "installer" / "build.ps1", [], env)
+    assert result.returncode != 0
+    assert "uv self update" in result.stdout + result.stderr
+    assert not (root / "installer" / "build").exists(), "it stopped before it did anything"
+
+
+def _signing_checkout(tmp_path: Path) -> tuple[Path, Path, dict[str, str], Signer]:
+    root = _checkout(tmp_path, "sign.ps1", "release-sums.ps1")
+    conf = root / "app" / "src-tauri" / "tauri.conf.json"
+    conf.parent.mkdir(parents=True)
+    conf.write_text('{"version": "1.2.3"}', encoding="utf-8")
+    cli = root / "app" / "node_modules" / "@tauri-apps" / "cli" / "tauri.js"
+    cli.parent.mkdir(parents=True)
+    cli.write_text(FAKE_CLI, encoding="utf-8")
+    release = root / "release"
+    release.mkdir()
+    (release / ASSET).write_bytes(b"installer")
+    (release / "SHA256SUMS.txt").write_text("stale\n", encoding="utf-8")
+    signer = Signer(b"\x03" * 32)
+    env = {
+        "FAKE_ARGS": str(root / "args.json"),
+        "FAKE_SIGNATURE": sign(signer, b"installer", "timestamp:1\tfile:x\tversion:1.2.3").text(),
+        "TAURI_SIGNING_PRIVATE_KEY": "not-a-real-key",
+    }
+    return root, release, env, signer
+
+
+needs_signing_tools = pytest.mark.skipif(
+    POWERSHELL is None or shutil.which("node") is None, reason="sign.ps1 needs PowerShell and node"
+)
+
+
+@needs_signing_tools
+def test_signing_turns_the_build_folder_into_a_release_the_check_accepts(tmp_path: Path) -> None:
+    root, release, env, signer = _signing_checkout(tmp_path)
+    args = ["-Release", str(release), "-UpdateBaseUrl", "https://x/v1.2.3/", "-Notes", "new"]
+    said = ""
+    for _ in range(2):  # signing again converges on the same four files
+        result = _run_script(root / "installer" / "sign.ps1", args, env)
+        said += result.stdout + result.stderr
+        assert result.returncode == 0, said
+        assert sorted(p.name for p in release.iterdir()) == sorted(
+            [ASSET, f"{ASSET}.sig", "SHA256SUMS.txt", "latest.json"]
+        )
+        assert problems(release, "1.2.3", trusted_key=pubkey(signer.public)) == []
+    passed = json.loads((root / "args.json").read_text(encoding="utf-8"))
+    assert passed[:-1] == ["signer", "sign", "--app-version", "1.2.3"], "the key is not an argument"
+    assert Path(passed[-1]).name == ASSET
+    assert "not-a-real-key" not in said
+
+
+@needs_signing_tools
+def test_signing_refuses_a_folder_that_holds_anything_else(tmp_path: Path) -> None:
+    root, release, env, _ = _signing_checkout(tmp_path)
+    (release / "extra.exe").write_bytes(b"x")
+    result = _run_script(root / "installer" / "sign.ps1", ["-Release", str(release)], env)
+    assert result.returncode != 0
+    assert "extra.exe" in result.stdout + result.stderr
+    assert not (root / "args.json").exists(), "nothing was signed"

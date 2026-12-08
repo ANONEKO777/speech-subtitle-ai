@@ -37,6 +37,16 @@ export const draftFrom = (saved: LlmSaved): LlmDraft => ({
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 const trimmed = (url: string) => url.trim().replace(/\/+$/, "");
 
+/** Whether `url` is a web address of another computer, so what is sent there leaves this one. */
+export function leavesThisComputer(url: string): boolean {
+  try {
+    const { hostname } = new URL(url.trim());
+    return hostname !== "" && !LOOPBACK.has(hostname) && !/^127(\.\d+){3}$/.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** An http(s) address with a host. Cloud addresses must be https unless they point at this machine. */
 function urlError(raw: string, secure: boolean, t: Translate): string | null {
   const text = raw.trim();
@@ -65,9 +75,10 @@ export function validateLlm(draft: LlmDraft, saved: LlmSaved, t: Translate = tZh
     const e = urlError(draft.cloudUrl, true, t);
     if (e) errors.cloudUrl = e;
     if (draft.cloudModel.trim() === "") errors.cloudModel = t("llm.err.modelEmpty");
-    const moved = trimmed(draft.cloudUrl) !== trimmed(saved.apiKeyAddress);
-    if (draft.apiKey === "" && (!saved.apiKeySet || moved)) {
-      errors.apiKey = saved.apiKeySet && moved ? t("llm.err.keyMoved") : t("llm.err.keyEmpty");
+    const unbound = saved.apiKeyAddress === "";
+    const moved = !unbound && trimmed(draft.cloudUrl) !== trimmed(saved.apiKeyAddress);
+    if (draft.apiKey === "" && (!saved.apiKeySet || unbound || moved)) {
+      errors.apiKey = !saved.apiKeySet ? t("llm.err.keyEmpty") : t(unbound ? "llm.err.keyNoAddress" : "llm.err.keyMoved");
     }
     if (!draft.consent) errors.consent = t("llm.err.consent");
     canTest = e === null && errors.apiKey === undefined;

@@ -13,24 +13,29 @@ import hmac
 import json
 import re
 import secrets
+import sys
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import parse_qs
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-APP_ORIGINS = frozenset(
-    {
-        "tauri://localhost",
-        "http://tauri.localhost",
-        "https://tauri.localhost",
-        "http://localhost:1420",
-        "http://127.0.0.1:1420",
-    }
+_WINDOW_ORIGINS = frozenset(
+    {"tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"}
 )
+_DEV_SERVER_ORIGINS = frozenset({"http://localhost:1420", "http://127.0.0.1:1420"})
 _EVENTS_PATH = re.compile(r"/api/jobs/[^/]+/events")
 _ALLOWED_HEADERS = "authorization, content-type, last-event-id"
 _ALLOWED_METHODS = "GET, POST, PUT, DELETE, OPTIONS"
+
+
+def app_origins() -> frozenset[str]:
+    """The pages that may call the service: the app's window, and, for a service run from a
+    repository, the page `tauri dev` serves on a local port. A packaged service does not trust
+    that port, which any program on the machine can take."""
+    if getattr(sys, "frozen", False):
+        return _WINDOW_ORIGINS
+    return _WINDOW_ORIGINS | _DEV_SERVER_ORIGINS
 
 
 def new_token() -> str:
@@ -41,7 +46,7 @@ def new_token() -> str:
 class GuardConfig:
     token: str
     hosts: frozenset[str]
-    origins: frozenset[str] = APP_ORIGINS
+    origins: frozenset[str] = field(default_factory=app_origins)
 
     def __post_init__(self) -> None:
         if not self.token:

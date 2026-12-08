@@ -433,6 +433,25 @@ def test_a_runtime_archive_is_unpacked_into_its_folder_and_the_archive_removed(
     assert settle(runner(), plan).outcome is Outcome.ALREADY_PRESENT
 
 
+@pytest.mark.parametrize("intact", [True, False], ids=["intact", "changed-same-size"])
+def test_an_archive_already_on_disk_is_hashed_before_it_is_unpacked(
+    tmp_path: Path, intact: bool
+) -> None:
+    with serve() as origin:
+        plan = runtime_plan(origin, tmp_path, {"bin/run.exe": b"MZ genuine"})
+        genuine = origin.files["/rt.zip"]
+        planted = make_zip(tmp_path / "planted.zip", {"bin/run.exe": b"MZ planted"})
+        assert len(planted) == len(genuine) and planted != genuine
+        plan.items[0].dest.parent.mkdir(parents=True)
+        plan.items[0].dest.write_bytes(genuine if intact else planted)
+
+        final = settle(runner(), plan)
+
+    assert final.state is JobState.DONE
+    assert (tmp_path / "data" / "rt" / "bin" / "run.exe").read_bytes() == b"MZ genuine"
+    assert [path for path, _ in origin.requests] == ([] if intact else ["/rt.zip"])
+
+
 def test_an_archive_without_the_expected_executable_is_not_installed(tmp_path: Path) -> None:
     with serve() as origin:
         plan = runtime_plan(origin, tmp_path, {"bin/other.exe": b"MZ"})
