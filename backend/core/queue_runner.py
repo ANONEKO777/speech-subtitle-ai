@@ -32,7 +32,7 @@ from backend.core.jobs import (
     warned,
 )
 from backend.core.media import is_media
-from backend.core.model import Step
+from backend.core.model import LANG_STEPS, Step, StepStatus
 from backend.core.notices import (
     BATCH_BAD_NAME,
     BATCH_CANNOT_CANCEL,
@@ -203,6 +203,7 @@ class QueueRunner:
         self._probe = probe
         self._power = Countdown(executor, self._emit, countdown_s, self._power_due)
         book.on_submit(self._work_arrived)
+        book.on_end(self._job_ended)
         self._lock = threading.RLock()
         self._wake = threading.Event()
         self._halt = threading.Event()
@@ -314,6 +315,32 @@ class QueueRunner:
         """The queue stopped being idle. A pending power action must not outlive that."""
         self._power.cancel()
         self._wake.set()
+
+    def _job_ended(self, project_id: str) -> None:
+        """A job may have made what a failed item of its project lacked, so those are told
+        again."""
+        if self._halt.is_set():
+            return
+        for item in self._store.items():
+            if item.project_id == project_id and item.state is ItemState.FAILED:
+                self._emit_item(item.id)
+
+    def _subtitles_summary(self, item: QueueItem) -> str | None:
+        """For a failed item whose subtitles are finished all the same: `missing` or `done`,
+        as its summary stands now. None for every other item."""
+        if item.state is not ItemState.FAILED:
+            return None
+        try:
+            project = self._projects.info(item.project_id).project
+        except (UnknownProject, OSError):
+            return None
+        done = {
+            step: project.state(step, item.target_lang).status is StepStatus.DONE
+            for step in LANG_STEPS
+        }
+        if not (done[Step.TRANSLATE] and done[Step.EXPORT]):
+            return None
+        return "done" if done[Step.SUMMARIZE] else "missing"
 
     def _check_done(self) -> None:
         """The queue is done when nothing is waiting and no job, a hand-started one included, is
@@ -475,6 +502,7 @@ class QueueRunner:
             "attempts": item.attempts,
             "last_error": item.last_error,
             "last_error_notices": to_json(item.last_error_notices),
+            "subtitles_summary": self._subtitles_summary(item),
             "created_at_ms": item.created_at_ms,
             "started_at_ms": item.started_at_ms,
             "finished_at_ms": item.finished_at_ms,

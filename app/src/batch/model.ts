@@ -38,6 +38,8 @@ export interface BatchItem {
   readonly attempts: number;
   readonly error: Said | null;
   readonly audioS: number | null;
+  /** Set on a failed item whose subtitles are finished all the same: whether it has its summary by now. */
+  readonly subtitlesSummary?: "missing" | "done";
   /** What the backend says about how it runs the item now, such as why it is on the CPU. */
   readonly warnings?: readonly Said[];
 }
@@ -112,7 +114,9 @@ export function parseItem(raw: unknown): BatchItem | null {
   }
   const error = o["last_error"];
   const warnings = saidList(o, "warnings");
+  const summary = o["subtitles_summary"];
   return {
+    ...(summary === "missing" || summary === "done" ? { subtitlesSummary: summary } : {}),
     ...(warnings.length > 0 ? { warnings } : {}),
     id: o["id"],
     videoPath: o["video_path"],

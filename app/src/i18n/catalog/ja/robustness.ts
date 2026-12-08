@@ -15,4 +15,7 @@ export const robustness = {
   "player.lib.unfinished": "未完了の動画",
   "player.lib.stoppedStep": "中断した工程：{step}",
   "player.lib.resume": "処理を再開",
+  "batch.state.noSummary": "字幕は完成、要約なし",
+  "summary.failed": "要約を作成できませんでした。字幕には影響ありません。",
+  "app.summaryNotMade": "字幕は完成しましたが、要約を作成できませんでした。「要約」タブで作成できます。",
 } satisfies Record<keyof typeof en, string>;

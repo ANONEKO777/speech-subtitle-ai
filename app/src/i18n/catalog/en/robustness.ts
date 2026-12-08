@@ -13,4 +13,7 @@ export const robustness = {
   "player.lib.unfinished": "Unfinished",
   "player.lib.stoppedStep": "Stopped at: {step}",
   "player.lib.resume": "Resume",
+  "batch.state.noSummary": "Subtitles ready, no summary",
+  "summary.failed": "The summary could not be made. The subtitles are not affected.",
+  "app.summaryNotMade": "The subtitles are ready, but the summary could not be made. You can make it on the Summary tab.",
 } as const;

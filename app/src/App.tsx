@@ -277,12 +277,12 @@ export function App() {
         failedCues: project.failedCues,
         loaded: await load(b, projectId, lang),
         playback,
-        notice,
+        notice: notice ?? (project.summaryFailed.includes(lang) ? t("app.summaryNotMade") : null),
         openTab,
       });
       setQueue((q) => playing(q, projectId));
     },
-    [load],
+    [load, t],
   );
 
   const showLang = useCallback(
@@ -306,10 +306,12 @@ export function App() {
         await allowVideo(videoPath);
         const project = await createProject(backend, videoPath);
         const plan = planImport(project, chosen, wanted, languageSet);
-        if (plan.kind === "play") {
+        /* a batch row names a language the video has, which opens whatever another language of it lacks */
+        const has = prefer !== null && project.activeJob === null && project.translatedLangs.includes(prefer);
+        if (has || plan.kind === "play") {
           const differs = chosen !== null && chosen !== project.sourceLang;
           const notice = differs ? t("app.playedDirectly", { source: sourceLabel(project.sourceLang, t) }) : null;
-          await show(backend, videoPath, project.id, notice, prefer ?? plan.prefer);
+          await show(backend, videoPath, project.id, notice, prefer ?? (plan.kind === "play" ? plan.prefer : null));
           return;
         }
         const jobId = project.activeJob ?? (await startJob(backend, project.id, plan.source, plan.target, t));
@@ -482,7 +484,25 @@ export function App() {
     },
     [backend, importing, show, texts],
   );
-  const stopImport = useCallback((error?: ImportError) => setScreen({ kind: "idle", ...(error ? { error } : {}) }), []);
+  /* a run whose summary alone failed has its subtitles, so it ends in the player and not on the home screen */
+  const stopImport = useCallback(
+    (error?: ImportError) => {
+      const home = () => setScreen({ kind: "idle", ...(error ? { error } : {}) });
+      const reason = error?.reason;
+      if (!backend || !importing || !reason) {
+        home();
+        return;
+      }
+      const open = async () => {
+        const project = await fetchProject(backend, importing.projectId);
+        const lang = importing.target ?? project.activeLang;
+        if (!project.summaryFailed.includes(lang)) return home();
+        await show(backend, importing.videoPath, importing.projectId, t("app.summaryFailed", { reason: word(reason, locale) }), lang, "summary");
+      };
+      open().catch(home);
+    },
+    [backend, importing, show, t, locale],
+  );
 
   if (backend && firstRun === "wizard") {
     return (
