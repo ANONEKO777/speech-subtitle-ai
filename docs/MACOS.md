@@ -196,7 +196,10 @@ the repository also builds one on request (artifact `mac-app`).
 
    It compiles FFmpeg and `whisper-cli` from the pinned sources (it downloads them and checks
    each hash or commit), packs the backend with PyInstaller, installs the frontend packages, runs
-   `tauri build` for the `app` and `dmg` bundles, and checks the result. The first run compiles Rust and downloads packages: expect
+   `tauri build` for the `app` bundle, packs the disk image, and checks the app. The disk image opens
+   on a window with the app on the left and `Applications` on the right; `scripts/mac/disk_image.py`
+   writes that layout itself, because the disk image step of Tauri drives Finder and leaves the
+   window unarranged on a build server. The first run compiles Rust and downloads packages: expect
    tens of minutes. It prints the two paths when it is done, under
    `app/src-tauri/target/release/bundle/` (`macos/` for the app, `dmg/` for the disk image).
 
@@ -302,6 +305,10 @@ with 7 GB of memory), removes Homebrew's FFmpeg, and uses the app copied out of 
 (`scripts/mac/prove_bundle.py`; the report and pictures are the `mac-proof` artifact). It checks
 that:
 
+- the disk image holds the app, a link to `Applications`, its own volume icon and Finder settings
+  that put the app on the left of `Applications` in a window with no toolbar or status bar (the
+  picture `disk-image-window.png` in `mac-proof` shows it on the runner; taking it cannot fail the
+  build);
 - `codesign --verify --deep --strict` accepts the app, no program or library in it asks for a newer
   macOS than 14.0, the programs inside it (`ffmpeg`, `ffprobe`, `whisper-cli`) are arm64, load only
   libraries that macOS has and import nothing weakly beyond the listed guarded names, FFmpeg reports
@@ -351,6 +358,8 @@ None of this has been run:
   shows;
 - that the native folder dialog opens and returns the folder you pick;
 - the "Open Anyway" steps on a downloaded copy;
+- that a downloaded disk image opens on the same window with your macOS release, screen and Finder
+  settings;
 - that the app works when it is run straight from the disk image: macOS may start such an app from a
   randomised read-only copy (App Translocation), which can break the paths the app expects;
 - that Cmd+Q and Cmd+W stop the backend (nothing left in `ps aux | grep vst-backend`), and that
