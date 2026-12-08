@@ -44,6 +44,7 @@ MAX_REQUEST_FRACTION = 0.75
 REPLY_MAX_TOKENS = 2048
 _ECHO_CHARS = 1800
 CHARS_PER_TOKEN = 3.5
+ASCII_CHARS_PER_TOKEN = 3
 WORDS_PER_POINT = 25
 MAX_POINTS = 8
 MAX_CHAPTERS = 7
@@ -200,6 +201,20 @@ def estimate_tokens(text: str, chars_per_token: float = CHARS_PER_TOKEN) -> int:
     return math.ceil(len(text) / chars_per_token)
 
 
+def request_tokens(messages: Sequence[Message], chars_per_token: float) -> int:
+    """About how many tokens a request is: the smaller of two counts. The source's rate takes every
+    character for the source's own script, which is several times too many for a Japanese or Chinese
+    talk's final request, mostly instructions and notes. The other count takes a digit or a
+    character outside ASCII for a token, and three other ASCII characters for one."""
+    total = 0
+    for message in messages:
+        text = message["content"]
+        dear = sum(char.isdigit() or not char.isascii() for char in text)
+        by_character = math.ceil(dear + (len(text) - dear) / ASCII_CHARS_PER_TOKEN)
+        total += min(estimate_tokens(text, chars_per_token), by_character)
+    return total
+
+
 def render_line(line: Line) -> str:
     return f"[{clock(line.start_ms)}] {' '.join(line.text.split())}"
 
@@ -346,7 +361,8 @@ def parse_map(text: str, window: Window, source: SourceLanguage = ENGLISH_SOURCE
             raise ReplyError(f"point {position} {problem}")
         points.append(Point(snapped, note))
     points.sort(key=lambda point: point.at_ms)
-    return MapResult(window.start_ms, window.end_ms, topic, thin(points, max_points(window)))
+    limit = max_points(window, source)
+    return MapResult(window.start_ms, window.end_ms, topic, thin(points, limit))
 
 
 def thin(points: Sequence[Point], limit: int) -> tuple[Point, ...]:
@@ -651,8 +667,7 @@ class _Run:
         self.sleep = sleep
 
     def check_size(self, messages: Sequence[Message], label: str) -> None:
-        per_token = self.source.chars_per_token
-        tokens = sum(estimate_tokens(message["content"], per_token) for message in messages)
+        tokens = request_tokens(messages, self.source.chars_per_token)
         share = tokens / self.context_tokens
         log.info("%s request about %d tokens, %.0f%% of the context", label, tokens, share * 100)
         if share > MAX_REQUEST_FRACTION:
@@ -766,7 +781,25 @@ class _Run:
         )
         return replace(result, degraded=True)
 
+    def fitted(self, job: ReduceInput) -> ReduceInput:
+        """`job` with as many notes on each part as one request has room for. A long talk has more
+        than fit, and fewer notes from every part serve better than no summary."""
+        room = MAX_REQUEST_FRACTION * self.context_tokens
+        limit = max(len(part.points) for part in job.maps)
+        fitted = job
+        while (
+            limit > 1
+            and request_tokens(reduce_messages(fitted), self.source.chars_per_token) > room
+        ):
+            limit -= 1
+            maps = tuple(replace(part, points=thin(part.points, limit)) for part in job.maps)
+            fitted = replace(job, maps=maps)
+        if fitted is not job:
+            log.info("reduce %s: at most %d notes of each part fit", job.lang, limit)
+        return fitted
+
     def reduce(self, job: ReduceInput) -> ReduceResult:
+        job = self.fitted(job)
         messages = reduce_messages(job)
         key = _digest(messages)
         cached = self.parts.reduces.get(job.lang)
