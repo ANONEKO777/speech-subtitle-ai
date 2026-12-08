@@ -1,0 +1,33 @@
+{
+  "run.sourceSubsMissing": {
+    "text": "segment: <tmp>/p/subs.en.json is missing. This video already has a translation, so speech recognition was not run again and nothing was changed. Put the file back, or run speech recognition again on this video.",
+    "notices": [
+      {
+        "code": "run.sourceSubsMissing",
+        "params": {
+          "file": "<tmp>/p/subs.en.json"
+        },
+        "message": "<tmp>/p/subs.en.json is missing. This video already has a translation, so speech recognition was not run again and nothing was changed. Put the file back, or run speech recognition again on this video."
+      }
+    ],
+    "zh": "segment: 找不到 <tmp>/p/subs.en.json。這部影片已經有翻譯，所以沒有重新辨識語音，什麼都沒有變動。請把這個檔案放回去，或對這部影片重新辨識語音。"
+  },
+  "project.recordLost": {
+    "text": "audio: The project record <tmp>/p/project.json is damaged or missing, and its folder already holds translated subtitles (bilingual.ass, subs.zh-TW.json). Going on could replace them, so nothing was changed. To start over, move the folder <tmp>/p somewhere else and import the video again.",
+    "notices": [
+      {
+        "code": "project.recordLost",
+        "params": {
+          "file": "<tmp>/p/project.json",
+          "folder": "<tmp>/p",
+          "files": [
+            "bilingual.ass",
+            "subs.zh-TW.json"
+          ]
+        },
+        "message": "The project record <tmp>/p/project.json is damaged or missing, and its folder already holds translated subtitles (bilingual.ass, subs.zh-TW.json). Going on could replace them, so nothing was changed. To start over, move the folder <tmp>/p somewhere else and import the video again."
+      }
+    ],
+    "zh": "audio: 專案紀錄檔 <tmp>/p/project.json 已損壞或不存在，但它的資料夾裡已經有翻譯好的字幕（bilingual.ass、subs.zh-TW.json）。繼續處理可能會蓋掉它們，所以什麼都沒有變動。若要重新開始，請把資料夾 <tmp>/p 移到別處，再匯入一次影片。"
+  }
+}

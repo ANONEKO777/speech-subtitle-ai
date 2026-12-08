@@ -26,7 +26,13 @@ from backend.core.pipeline import (
     derive_key,
     run,
 )
-from backend.core.subtitle_io import parse_project, parse_subs, read_text_file, write_text_file
+from backend.core.subtitle_io import (
+    parse_project,
+    parse_subs,
+    read_text_file,
+    render_project,
+    write_text_file,
+)
 from backend.core.vad import Chunk
 from backend.engines.whispercpp import WhisperCppEngine
 from backend.llm.client import LlmError, Message
@@ -219,8 +225,14 @@ def test_a_new_llm_reruns_only_the_steps_downstream_of_it(video: Path, folder: P
     assert "改" in second
 
 
-def test_a_new_asr_model_reruns_asr_and_everything_after_it(video: Path, folder: Path) -> None:
-    run(video, folder, SETTINGS, Fakes().ports())
+def stop_before_translating(video: Path, folder: Path) -> None:
+    """Leave the speech of `video` recognized and nothing of it translated."""
+    with pytest.raises(PipelineError):
+        run(video, folder, SETTINGS, Fakes(fail_translate_after=0).ports())
+
+
+def test_a_new_asr_model_reruns_asr_while_nothing_is_translated(video: Path, folder: Path) -> None:
+    stop_before_translating(video, folder)
     fakes = Fakes()
     report = run(video, folder, replace(SETTINGS, asr_identity="whisper@2"), fakes.ports())
     assert report.ran == (Step.ASR, Step.SEGMENT, Step.TRANSLATE, Step.EXPORT, Step.SUMMARIZE)
@@ -241,8 +253,14 @@ def test_a_missing_output_reruns_its_step_and_what_reads_it(video: Path, folder:
     (folder / "en.srt").unlink()
     fakes = Fakes()
     assert run(video, folder, SETTINGS, fakes.ports()).ran == (Step.EXPORT,)
+
+
+def test_missing_source_cues_are_cut_again_while_nothing_is_translated(
+    video: Path, folder: Path
+) -> None:
+    stop_before_translating(video, folder)
     (folder / "subs.en.json").unlink()
-    assert run(video, folder, SETTINGS, fakes.ports()).ran == (
+    assert run(video, folder, SETTINGS, Fakes().ports()).ran == (
         Step.SEGMENT,
         Step.TRANSLATE,
         Step.EXPORT,
@@ -250,8 +268,8 @@ def test_a_missing_output_reruns_its_step_and_what_reads_it(video: Path, folder:
     )
 
 
-def test_a_changed_video_starts_over(video: Path, folder: Path) -> None:
-    run(video, folder, SETTINGS, Fakes().ports())
+def test_a_changed_video_starts_over_while_nothing_is_translated(video: Path, folder: Path) -> None:
+    stop_before_translating(video, folder)
     video.write_bytes(b"a different, longer video file")
     assert run(video, folder, SETTINGS, Fakes().ports()).ran == tuple(Step)
 
@@ -376,9 +394,11 @@ def test_a_new_llm_starts_over_even_when_a_run_stopped_before_translating(
     video: Path, folder: Path
 ) -> None:
     run(video, folder, SETTINGS, Fakes().ports())
-    changed = replace(SETTINGS, llm_identity="llm-b", asr_identity="whisper@2")
-    with pytest.raises(PipelineError):
-        run(video, folder, changed, Fakes(transcribe_error=OSError("gone")).ports())
+    changed = replace(SETTINGS, llm_identity="llm-b")
+    cancelled = threading.Event()
+    cancelled.set()
+    with pytest.raises(Cancelled):
+        run(video, folder, changed, Fakes().ports(), cancel=cancelled)
 
     swapped = Fakes(mark="改")
     run(video, folder, changed, swapped.ports())
@@ -455,11 +475,10 @@ class NoSummary(Fakes):
 @pytest.mark.parametrize(
     ("settings", "fakes", "failed"),
     [
-        (replace(SETTINGS, asr_identity="whisper@2"), Fakes(transcribe_error=OSError()), "asr"),
         (replace(SETTINGS, llm_identity="llm-b"), Fakes(fail_translate_after=0), "translate"),
         (replace(SETTINGS, llm_identity="llm-b"), NoSummary(mark="改"), "summarize"),
     ],
-    ids=["asr", "translate", "summarize"],
+    ids=["translate", "summarize"],
 )
 def test_a_rerun_that_fails_keeps_what_it_had_not_yet_replaced(
     video: Path, folder: Path, settings: Settings, fakes: Fakes, failed: str
@@ -547,8 +566,13 @@ def test_the_llm_never_starts_when_every_answer_is_already_stored(
     video: Path, folder: Path
 ) -> None:
     run(video, folder, SETTINGS, Fakes().ports())
+    project = parse_project(read_text_file(folder / "project.json"))
+    unfinished = replace(project.steps[Step.TRANSLATE], status=StepStatus.PENDING)
+    write_text_file(
+        folder / "project.json",
+        render_project(project.with_step(Step.TRANSLATE, unfinished)),
+    )
     (folder / "summary.md").unlink()
-    (folder / "subs.en.json").unlink()
     fakes = Fakes()
     report = run(video, folder, SETTINGS, fakes.ports())
     assert Step.TRANSLATE in report.ran and Step.SUMMARIZE in report.ran
@@ -573,13 +597,14 @@ def test_a_failed_translate_does_not_leave_export_and_summarize_marked_done(
 def test_a_step_that_stopped_halfway_leaves_the_steps_after_it_pending(
     video: Path, folder: Path
 ) -> None:
-    run(video, folder, SETTINGS, Fakes().ports())
+    stop_before_translating(video, folder)
     (folder / "segments.json").unlink()
     with pytest.raises(KeyboardInterrupt):
         run(video, folder, SETTINGS, Fakes(transcribe_error=KeyboardInterrupt()).ports())
     state = steps_of(folder)
     assert state["asr"][0] is StepStatus.FAILED
-    assert all(state[name][0] is StepStatus.PENDING for name in ("segment", "translate", "export"))
+    assert state["segment"][0] is StepStatus.PENDING
+    assert all(state[name][0] is not StepStatus.DONE for name in ("translate", "export"))
 
 
 class WrongLanguageSummary(Fakes):

@@ -49,6 +49,11 @@ def set_aside(path: Path, companions: tuple[str, ...] = ()) -> Path:
     return moved
 
 
+def was_set_aside(path: Path) -> bool:
+    """Whether a file at `path` was ever moved or copied out of the way as damaged."""
+    return any(path.parent.glob(f"{path.name}.damaged-*"))
+
+
 def copy_aside(path: Path) -> Path:
     """Copy `path` to a free name beside it and return that name, for a file whose content the
     caller is about to replace."""

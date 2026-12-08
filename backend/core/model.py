@@ -105,6 +105,9 @@ class Step(StrEnum):
 LANG_STEPS = (Step.TRANSLATE, Step.EXPORT, Step.SUMMARIZE)
 """The steps whose outputs belong to one target language. Every other step is the same for all."""
 
+SPEECH_STEPS = tuple(step for step in Step if step not in LANG_STEPS)
+"""The steps that turn the video into the cues as said."""
+
 
 class StepStatus(StrEnum):
     PENDING = "pending"
