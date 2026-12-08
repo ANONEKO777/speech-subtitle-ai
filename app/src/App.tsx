@@ -1,5 +1,6 @@
 import { AudioLines, Captions, Cpu, Film, Home, Languages, Layers, ListPlus, LoaderCircle, Settings, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { isDetection, judge, sureLanguage } from "./api/detect";
 import { planImport } from "./api/importPlan";
 import { type ProjectSource, type SourceLang, pickedSource, sourceLabel, usableSource } from "./api/sourceLang";
@@ -53,6 +54,7 @@ import { ProgressBar } from "./progress/ProgressBar";
 import type { RunKind } from "./progress/job";
 import type { EditsReport } from "./progress/job";
 import { useJob } from "./progress/useJob";
+import { DeleteDialog } from "./deletion/DeleteDialog";
 import { PutBackDialog } from "./rerun/PutBackDialog";
 import { RerunDialog } from "./rerun/RerunDialog";
 import { RerunFollower } from "./rerun/RerunFollower";
@@ -317,6 +319,8 @@ export function App() {
   const batch = useBatch(backend);
   const { running, ended, lost, follow, find, report, cancelling, forget } = useRerun();
   const [asking, setAsking] = useState<Asking | null>(null);
+  /** The video the person is asked about deleting from the library. */
+  const [deleting, setDeleting] = useState<{ readonly id: string; readonly title: string } | null>(null);
   /** Counts up when something the library shows has changed. */
   const [libraryTick, setLibraryTick] = useState(0);
   const screenRef = useRef(screen);
@@ -661,6 +665,20 @@ export function App() {
     setAsking(null);
     setLibraryTick((n) => n + 1);
   };
+  const closeDelete = () => {
+    setDeleting(null);
+    setLibraryTick((n) => n + 1);
+  };
+  /** The player lets go of the video before its data is deleted. */
+  const leaveDeleted = (projectId: string) => {
+    const now = screenRef.current;
+    if (now.kind === "playing" && now.projectId === projectId) flushSync(() => setScreen({ kind: "idle" }));
+  };
+  const deleted = (item: { readonly id: string; readonly title: string }, unfinished: Said | null) => {
+    setQueue((q) => dequeue(q, item.id));
+    showToast(unfinished ? { text: word(unfinished, locale), error: true } : { text: t("libraryDelete.done", { video: item.title }) });
+    closeDelete();
+  };
   const resumeItem = useCallback((item: UnfinishedItem) => void startImport(item.videoPath, null, null, item.target), [startImport]);
   const stepVideo = useCallback(
     (dir: 1 | -1) => {
@@ -676,6 +694,8 @@ export function App() {
       backend={backend}
       items={library}
       unfinished={projects.unfinished}
+      unreadable={projects.unreadable}
+      onDelete={setDeleting}
       onResume={resumeItem}
       queue={queue}
       currentId={playingId}
@@ -920,7 +940,7 @@ export function App() {
             </div>
             {setupCard}
             <div className="home-batch">{batchView}</div>
-            {library.length + projects.unfinished.length > 0 && <div className="home-library">{libraryView}</div>}
+            {library.length + projects.unfinished.length + projects.unreadable.length > 0 && <div className="home-library">{libraryView}</div>}
           </div>
         )}
         {backend && importing && (
@@ -1045,6 +1065,17 @@ export function App() {
             closePutBack();
           }}
           onRefused={() => reload(backend, asking.videoPath, asking.projectId, null)}
+        />
+      )}
+      {backend && deleting && (
+        <DeleteDialog
+          backend={backend}
+          projectId={deleting.id}
+          title={deleting.title}
+          languages={languageSet}
+          onClose={closeDelete}
+          onDeleting={() => leaveDeleted(deleting.id)}
+          onDeleted={(unfinished) => deleted(deleting, unfinished)}
         />
       )}
       {batch.countdown && backend && <CountdownModal countdown={batch.countdown} onCancel={() => void cancelPower(backend)} />}
