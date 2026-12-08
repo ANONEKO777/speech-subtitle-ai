@@ -516,14 +516,14 @@ async function libraryChecks(prefix, expect) {
 }
 
 async function homeChecks() {
-  await step("首頁：影片語言預設是英文", 900);
+  await step("首頁：影片語言是自動", 900);
   const first = await p.inputValue(tid("source-lang"));
   const opts = await p.locator(`${tid("source-lang")} option`).allInnerTexts();
-  note("video language picker", first === "en" && opts.length === 3 && opts[0] === "英文" && opts[1] === "日文" && opts[2].startsWith("日文與英文混合"), `default ${first}, options ${opts.join()}`);
-  note("no note for English", (await p.locator(tid("source-note")).count()) === 0, "no note under the toolbar");
+  note("video language picker", first === "" && opts[0] === "自動" && opts[1] === "英文" && opts[2] === "日文" && opts[3].startsWith("日文與英文混合"), `default ${first}, options ${opts.join()}`);
+  note("no note with nothing picked", (await p.locator(tid("source-note")).count()) === 0, "no note under the toolbar");
   await oneRow("home, English");
   await fileBoxChecks("home, English", HOME_BOX);
-  await review("home-english-1280", "首頁：影片語言 英文（預設）");
+  await review("home-english-1280", "首頁：影片語言 自動（預設）");
   await p.selectOption(tid("source-lang"), "ja");
   await sleep(300);
   const noteText = await p.textContent(tid("source-note"));
@@ -830,7 +830,7 @@ try {
     const opt = p.locator(`${tid("source-lang")} option[value="ja+en"]`);
     const text = await opt.textContent();
     const disabled = await opt.evaluate((e) => e.disabled);
-    note("mixed choice disabled with a reason in the picker", disabled && text.includes("這台電腦沒有安裝混合語言所需的模型") && (await p.inputValue(tid("source-lang"))) === "en", `option "${text}", disabled ${disabled}`);
+    note("mixed choice disabled with a reason in the picker", disabled && text.includes("這台電腦沒有安裝混合語言所需的模型") && (await p.inputValue(tid("source-lang"))) === "", `option "${text}", disabled ${disabled}`);
     await oneRow("home, mixed unavailable");
     await fileBoxChecks("home, mixed unavailable", HOME_BOX);
     await review("unavailable-home", "沒有 Qwen3 檔案：混合語言選項不能選，並說明原因");
@@ -915,7 +915,7 @@ try {
     await importVideo(demo, "en");
     await waitPlayer();
     await heightIs("player, English", 50, 52);
-    note("English player: no picker and no note", (await inHeader(tid("source-lang"))) === 0 && (await p.locator(tid("source-lang")).count()) === 0 && (await p.locator(tid("source-note")).count()) === 0, "the toolbar of the English player is as before");
+    note("English player: the picker is under the toolbar and there is no note", (await inHeader(tid("source-lang"))) === 0 && (await p.locator(`.source-bar ${tid("source-lang")}`).count()) === 1 && (await p.locator(tid("source-note")).count()) === 0, "the toolbar of the English player is as before");
     await fileBoxChecks("player, English", PLAYER_BOX);
     await review("player-en-1280", "英文播放器：工具列一排，輸入框可讀");
     await resize(960, 600);
@@ -948,7 +948,7 @@ try {
     await review("player-ja-960", "日文播放器 960 px：輸入框可讀");
     await p.selectOption(tid("source-lang"), "en");
     await sleep(300);
-    note("the picker in the player switches back to English", (await p.locator(tid("source-note")).count()) === 0 && (await p.locator(tid("source-lang")).count()) === 0, "note and picker gone");
+    note("the picker in the player switches back to English", (await p.locator(tid("source-note")).count()) === 0 && (await p.inputValue(tid("source-lang"))) === "en", "note gone, the picker stays");
     await p.fill(tid("video-path"), join(clips, "queue-en-45s.mp4"));
     await p.click(tid("import"));
     await p.waitForSelector(tid("importing"), { timeout: 20000 });
