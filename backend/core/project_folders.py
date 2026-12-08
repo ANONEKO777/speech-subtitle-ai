@@ -399,6 +399,14 @@ def files_that_stay(live: Path, video: str | None) -> list[Path]:
     ]
 
 
+def set_aside_copies(folder: Path) -> int:
+    """How many copies of damaged files of the app a deletion would remove from `folder`."""
+    return sum(
+        bool(_SET_ASIDE.fullmatch(path.name)) and _goes_with_the_project(path, None)
+        for path in _entries(folder)
+    )
+
+
 def is_being_deleted(live: Path) -> bool:
     return Folders(live).deletion.is_file()
 

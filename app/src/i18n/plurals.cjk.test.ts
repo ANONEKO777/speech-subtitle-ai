@@ -29,6 +29,8 @@ const AT_ONE: Record<PluralBase, Pin> = {
   },
   "queue.added": { "zh-CN": "已将 1 项加入队列", ja: "1 件をバッチに追加しました" },
   "libraryDelete.lost.edits": { "zh-CN": "你手动修改过的 1 句字幕", ja: "手動で修正した 1 行" },
+  "libraryDelete.lost.backupEdits": { "zh-CN": "备份里你手动修改过的 1 句字幕", ja: "バックアップ内の手動で修正した 1 行" },
+  "libraryDelete.lost.setAside": { "zh-CN": "本软件另外移开保存的 1 个损坏文件", ja: "このアプリが別に保管した破損ファイル 1 件" },
   "libraryDelete.lost.batch": { "zh-CN": "队列里这个视频已结束的 1 个项目", ja: "バッチにあるこの動画の終了した項目 1 件" },
   "batch.countdown.sleepAfter": { "zh-CN": "秒后进入睡眠。", ja: "秒後にスリープします。" },
   "batch.countdown.shutdownAfter": { "zh-CN": "秒后关机。", ja: "秒後にシャットダウンします。" },

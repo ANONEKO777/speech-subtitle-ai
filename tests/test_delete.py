@@ -128,6 +128,77 @@ def test_the_same_video_imports_again_as_a_new_one(tmp_path: Path) -> None:
         assert ask(made.client, made.pid)["edited_lines"] == 0
 
 
+def test_the_question_counts_the_hand_edits_that_only_the_backup_has(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        made.edit_first_cue("人工校對過的第一句。")
+        made.engines.hears_new_words()
+        assert made.rerun_to_end()[0] == "done"
+
+        found = ask(made.client, made.pid)
+
+        assert found["edited_lines"] == 0
+        assert found["backup"]["edited_lines"] == 1
+        assert found["backup"]["unreadable_edits"] is False
+
+        (made.beside("previous") / "edits.zh-TW.json").write_bytes(b"[1]")
+
+        assert ask(made.client, made.pid)["backup"]["unreadable_edits"] is True
+
+
+def test_the_question_has_the_backup_of_a_put_back_that_stopped(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        made.edit_first_cue("人工校對過的第一句。")
+        made.engines.hears_new_words()
+        assert made.rerun_to_end()[0] == "done"
+        whole = ask(made.client, made.pid)["backup"]
+        made.beside("previous").rename(made.beside("restore"))
+
+        assert ask(made.client, made.pid)["backup"] == whole
+
+
+def test_the_question_names_unfinished_translations_and_set_aside_copies(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        assert ask(made.client, made.pid)["unfinished_langs"] == []
+        assert ask(made.client, made.pid)["set_aside"] == 0
+        subs = (made.live / "subs.zh-TW.json").read_bytes()
+        (made.live / "subs.ko.draft.json").write_bytes(subs)
+        (made.live / "edits.zh-TW.json.damaged-20261209-101010").write_bytes(b"x")
+        (made.live / "mine.damaged-20261209-101010").write_bytes(b"the person's")
+
+        found = ask(made.client, made.pid)
+
+        assert found["unfinished_langs"] == ["ko"]
+        assert found["subtitle_langs"] == ["zh-TW"]
+        assert found["set_aside"] == 1
+
+
+def test_the_question_of_a_linked_folder_lists_nothing_that_stays(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        made.edit_first_cue("人工校對過的第一句。")
+        (made.live / "subs.ko.draft.json").write_bytes(b"x")
+        (made.live / "edits.zh-TW.json.damaged-20261209-101010").write_bytes(b"x")
+        moved = tmp_path / "moved"
+        made.live.rename(moved)
+        link_to(made.live, moved)
+
+        found = ask(made.client, made.pid)
+
+        assert found["linked_to"] is not None
+        assert found["subtitle_langs"] == []
+        assert found["summary_langs"] == []
+        assert found["unfinished_langs"] == []
+        assert found["transcript"] is False
+        assert found["edited_lines"] == 0
+        assert found["set_aside"] == 0
+        before = tree(moved)
+        assert delete(made.client, made.pid, found["token"]).json() == {"unfinished": None}
+        assert tree(moved) == before
+
+
 def _edit_a_line(made: Studio) -> None:
     made.edit_first_cue("新的修改。")
 
