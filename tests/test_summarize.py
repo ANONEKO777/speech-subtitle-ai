@@ -8,7 +8,9 @@ from pathlib import Path
 import pytest
 
 from backend.core import summarize
+from backend.core.languages import get
 from backend.core.model import Cue
+from backend.core.source_langs import get_source
 from backend.core.subtitle_io import render_subs, write_text_file
 from backend.core.summarize import (
     CHAPTER_LINK,
@@ -460,6 +462,72 @@ def test_the_reduce_prompt_names_the_chapter_count_the_language_and_the_glossary
     assert "== 00:00-10:00 | topic 0\n[00:07] note 0.0" in user
     english = summarize.reduce_messages(job)[0]["content"]
     assert "Write every field in English." in english
+
+
+SPOKEN = {
+    "zh": ("這間圖書館只有兩位館員，藏書大約八千本。",),
+}
+NOTES = {
+    "en": "The library replaced its paper forms with a barcode scan, cutting each loan to 40 s.",
+    "ja": "図書館は紙の申込書をやめ、バーコードで貸し出します。",
+}
+UNSPACED_ROUTES = [("zh", "en"), ("zh", "ja")]
+
+
+class Noting:
+    """A model that writes one note at every time a part asks for."""
+
+    def __init__(self, target: str) -> None:
+        self.written = NOTES[target]
+        self.asked: list[str] = []
+        self.summarised: list[str] = []
+
+    def __call__(self, messages: Sequence[Message], temperature: float) -> str:
+        user = messages[1]["content"]
+        if user.startswith("Part "):
+            head = user.split("these times: ")[1].splitlines()[0]
+            times = re.findall(r"[\d:]*\d\d:\d\d", head)
+            self.asked.extend(times)
+            points = [{"at": time, "text": self.written} for time in times]
+            return json.dumps({"topic": self.written[:20], "points": points})
+        self.summarised = stamps(messages, "Notes:")
+        most = int(first_number(r"Write (?:\d+ to )?(\d+) chapter", user))
+        picks = [self.summarised[i * len(self.summarised) // most] for i in range(most)]
+        if most > 1:
+            picks[-1] = self.summarised[-1]
+        return json.dumps(
+            {
+                "one_liner": self.written,
+                "chapters": [
+                    {"at": at, "title": self.written[:20], "summary": self.written} for at in picks
+                ],
+                "key_points": [self.written],
+                "takeaways": [],
+            }
+        )
+
+
+def summarised(code: str, target: str, minutes: float) -> tuple[Noting, list[Window], SummaryDoc]:
+    source = get_source(code).toward(get(target))
+    said = SPOKEN[code]
+    lines = [Line(i * 4000, i * 4000 + 3500, said[i % len(said)]) for i in range(int(minutes * 15))]
+    model = Noting(target)
+    doc = summarize.run(lines, model, target, source=source, sleep=no_sleep)
+    return model, make_windows(lines, chars_per_token=source.chars_per_token), doc
+
+
+def test_an_english_summary_of_a_75_minute_talk_still_has_room_for_every_note() -> None:
+    model, _, _ = summarised("zh", "en", 75)
+    assert len(model.summarised) == len(model.asked)
+
+
+@pytest.mark.parametrize(("code", "target"), UNSPACED_ROUTES)
+def test_a_long_talk_is_summarised_from_notes_on_every_part(code: str, target: str) -> None:
+    model, windows, doc = summarised(code, target, 180)
+    assert not doc.gaps
+    at = [summarize.parse_clock(time) for time in model.summarised]
+    for part in windows:
+        assert any(part.start_ms // 1000 * 1000 <= when <= part.end_ms for when in at)
 
 
 def test_a_request_over_three_quarters_of_the_context_is_refused_before_sending() -> None:
