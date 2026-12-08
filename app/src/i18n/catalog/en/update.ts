@@ -12,4 +12,5 @@ export const update = {
   "update.downloaded": "{version} is downloaded and its signature is verified. The app will close and reopen to install it.",
   "update.install": "Install and restart",
   "update.installing": "Starting the installer…",
+  "update.installingMac": "Installing the update…",
 } as const;

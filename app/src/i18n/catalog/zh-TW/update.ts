@@ -14,4 +14,5 @@ export const update = {
   "update.downloaded": "{version} 已下載，簽章驗證通過。安裝時程式會關閉並重新開啟。",
   "update.install": "安裝並重新啟動",
   "update.installing": "正在啟動安裝程式…",
+  "update.installingMac": "正在安裝更新…",
 } satisfies Record<keyof typeof en, string>;

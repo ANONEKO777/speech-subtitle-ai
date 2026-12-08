@@ -34,6 +34,7 @@ export const shell = {
   "edits.unmatched.other": "{n} edits were not applied because their source text changed, and they are still in the edits file in the project folder",
   "edits.join": "; ",
   "queue.finished": "Batch finished: {done} done",
+  "queue.finishedNoSummary": " ({n} without a summary)",
   "queue.finishedFailed": ", {n} failed",
   "queue.finishedCancelled": ", {n} cancelled",
   "queue.view": "View batch",

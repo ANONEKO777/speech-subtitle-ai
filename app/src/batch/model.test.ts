@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { type ArgsFor, type Key, type Translate, t } from "../i18n";
 import {
   type Batch,
   type BatchItem,
   EMPTY_BATCH,
   actionsFor,
+  finishedText,
   formatEta,
   moveId,
   overall,
@@ -119,10 +121,21 @@ describe("queue reducer", () => {
   });
 
   it("counts a finished queue, but not one replayed from the log of an earlier run", () => {
-    const counts = { counts: { done: 3, failed: 1, cancelled: 0 } };
+    const counts = { counts: { done: 3, failed: 1, cancelled: 0, no_summary: 2 } };
     expect(ev(EMPTY_BATCH, "done", counts, true).finished).toBeNull();
     const b = ev(ev(EMPTY_BATCH, "done", counts), "done", counts);
-    expect(b.finished).toEqual({ n: 2, counts: { done: 3, failed: 1, cancelled: 0 } });
+    expect(b.finished).toEqual({ n: 2, counts: { done: 3, failed: 1, cancelled: 0, noSummary: 2 } });
+  });
+
+  it.each([
+    ["zh-TW", "佇列已全部處理完：3 項完成（其中 2 項沒有摘要），1 項失敗", "佇列已全部處理完：3 項完成"],
+    ["en", "Batch finished: 3 done (2 without a summary), 1 failed", "Batch finished: 3 done"],
+    ["zh-CN", "队列已全部处理完：3 项完成（其中 2 项没有摘要），1 项失败", "队列已全部处理完：3 项完成"],
+    ["ja", "バッチの処理が終わりました：3 件完了（うち 2 件は要約なし）、1 件失敗", "バッチの処理が終わりました：3 件完了"],
+  ] as const)("says in %s how many of the done have no summary", (locale, withMissing, plain) => {
+    const words = ((key: Key, ...args: ArgsFor<Key>) => t(locale, key, ...args)) as Translate;
+    expect(finishedText({ done: 3, failed: 1, cancelled: 0, noSummary: 2 }, words)).toBe(withMissing);
+    expect(finishedText({ done: 3, failed: 0, cancelled: 0, noSummary: 0 }, words)).toBe(plain);
   });
 
   it("tracks the connection", () => {

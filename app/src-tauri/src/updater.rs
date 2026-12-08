@@ -32,28 +32,31 @@ pub enum Checked {
     Available { current: String, version: String, notes: Option<String> },
 }
 
-fn plain(error: &Error) -> &'static Template {
+fn plain(os: platform::Os, error: &Error) -> &'static Template {
+    // These send the person to the project page, and what to download there differs.
+    let by_hand = |elsewhere: &'static Template, mac: &'static Template| if os == platform::Os::MacOs { mac } else { elsewhere };
+    let not_info = || by_hand(&notice::UPDATE_NOT_INFO, &notice::UPDATE_NOT_INFO_MAC);
     match error {
         Error::EmptyEndpoints => &notice::UPDATE_NO_SOURCE,
         Error::Reqwest(e) if e.is_timeout() => &notice::UPDATE_TIMEOUT,
-        Error::Reqwest(e) if e.is_decode() => &notice::UPDATE_NOT_INFO,
+        Error::Reqwest(e) if e.is_decode() => not_info(),
         Error::Reqwest(_) | Error::Network(_) => &notice::UPDATE_UNREACHABLE,
         Error::ReleaseNotFound
         | Error::Serialization(_)
         | Error::Semver(_)
         | Error::TargetNotFound(_)
-        | Error::TargetsNotFound(_) => &notice::UPDATE_NOT_INFO,
+        | Error::TargetsNotFound(_) => not_info(),
         Error::Minisign(_)
         | Error::Base64(_)
         | Error::SignatureUtf8(_)
         | Error::MissingSignedVersion
-        | Error::SignedVersionMismatch { .. } => &notice::UPDATE_BAD_SIGNATURE,
-        _ => &notice::UPDATE_INCOMPLETE,
+        | Error::SignedVersionMismatch { .. } => by_hand(&notice::UPDATE_BAD_SIGNATURE, &notice::UPDATE_BAD_SIGNATURE_MAC),
+        _ => by_hand(&notice::UPDATE_INCOMPLETE, &notice::UPDATE_INCOMPLETE_MAC),
     }
 }
 
 fn failed(error: Error) -> Said {
-    plain(&error).say()
+    plain(platform::Os::CURRENT, &error).say()
 }
 
 fn endpoint_override() -> Result<Option<url::Url>, Said> {
@@ -216,7 +219,7 @@ mod tests {
             (Error::SignedVersionMismatch { signed: "0.1.0".into(), announced: "0.2.0".into() }, "shell.update.badSignature"),
             (Error::UnsupportedArch, "shell.update.incomplete"),
         ] {
-            let said = failed(error);
+            let said = plain(platform::Os::Windows, &error).say();
             assert_eq!(said.notices.iter().map(|n| n.code.as_str()).collect::<Vec<_>>(), [code]);
             let text = said.message;
             assert!(!text.contains("JSON") && !text.contains("expected") && !text.contains("404"), "{text}");
@@ -487,6 +490,18 @@ mod tests {
         assert!(sealed.status.success(), "{}", String::from_utf8_lossy(&sealed.stderr));
     }
 
+    /// A Mac has a disk image and no installer, so a sentence that sends the person to the project
+    /// page names what is there for them.
+    #[test]
+    fn a_mac_is_sent_to_the_disk_image_and_windows_to_the_installer() {
+        for (os, there, not_there) in [(platform::Os::Windows, "installer", ".dmg"), (platform::Os::MacOs, ".dmg", "installer")] {
+            for error in [Error::SignatureUtf8("x".into()), Error::UnsupportedArch, Error::ReleaseNotFound] {
+                let said = plain(os, &error).say().message;
+                assert!(said.contains(there) && !said.contains(not_there), "{os:?}: {said}");
+            }
+        }
+    }
+
     #[test]
     fn a_page_that_is_not_json_says_it_may_need_a_sign_in() {
         assert!(failed(Error::ReleaseNotFound).message.contains("sign in first"));
@@ -503,7 +518,7 @@ mod tests {
 
     #[test]
     fn a_bad_signature_is_never_called_a_network_problem() {
-        assert_eq!(plain(&Error::SignatureUtf8("x".into())).code, "shell.update.badSignature");
+        assert_eq!(plain(platform::Os::Windows, &Error::SignatureUtf8("x".into())).code, "shell.update.badSignature");
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { Download, RotateCw, Sparkles } from "lucide-react";
 import { useT } from "../i18n/I18nProvider";
 import { word } from "../i18n/notice";
+import { isMacShell } from "../platform";
 import { type Updates, bannerUpdate } from "./useUpdates";
 import { stalledDownload } from "./update";
 import { heldReason } from "./work";
@@ -15,7 +16,7 @@ export function UpdateBanner({ updates }: { updates: Updates }) {
   const held = heldReason(updates.work, phase.kind === "downloaded" && phase.unsure, t);
   const headline =
     phase.kind === "installing"
-      ? t("update.installing")
+      ? t(isMacShell() ? "update.installingMac" : "update.installing")
       : phase.kind === "downloading"
       ? t("update.downloading", { version: update.version })
       : phase.kind === "downloaded"

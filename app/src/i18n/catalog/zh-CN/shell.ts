@@ -37,6 +37,7 @@ export const shell = {
   "edits.unmatched.other": "{n} 条修改因原文已变而没有应用，仍保存在项目文件夹的 edits 文件中",
   "edits.join": "；",
   "queue.finished": "队列已全部处理完：{done} 项完成",
+  "queue.finishedNoSummary": "（其中 {n} 项没有摘要）",
   "queue.finishedFailed": "，{n} 项失败",
   "queue.finishedCancelled": "，{n} 项取消",
   "queue.view": "查看队列",

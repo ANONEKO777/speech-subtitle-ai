@@ -140,6 +140,16 @@ const ADDED_BY_IP: Readonly<Record<string, string>> = Object.fromEntries(
     .map((key) => [key, "IP: new, the choice of the app icon's color"]),
 );
 
+const ADDED_BY_PL1: Readonly<Record<string, string>> = Object.fromEntries(
+  [
+    "queue.finishedNoSummary",
+    "update.installingMac",
+    "notice.shell.update.badSignatureMac",
+    "notice.shell.update.incompleteMac",
+    "notice.shell.update.notUpdateInfoMac",
+  ].map((key) => [key, "PL1: new, the batch report's missing summaries and the Mac's update wording"]),
+);
+
 const ADDED_BY_RR4: Readonly<Record<string, string>> = Object.fromEntries(
   Object.keys(CATALOGS.en)
     .filter((key) => key.startsWith("rerun."))
@@ -151,6 +161,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
     ...ADDED_BY_IP,
+    ...ADDED_BY_PL1,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
@@ -181,6 +192,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_FU1,
     ...ADDED_BY_FU1F,
     ...ADDED_BY_IP,
+    ...ADDED_BY_PL1,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,

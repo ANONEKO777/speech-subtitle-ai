@@ -60,6 +60,8 @@ export interface Counts {
   readonly done: number;
   readonly failed: number;
   readonly cancelled: number;
+  /** How many of the done have no summary. */
+  readonly noSummary: number;
 }
 
 export interface Batch {
@@ -166,7 +168,18 @@ const sorted = (items: readonly BatchItem[]): BatchItem[] => [...items].sort((a,
 
 function counts(raw: unknown): Counts {
   const c = asRecord(asRecord(raw)?.["counts"]);
-  return { done: num(c?.["done"]) ?? 0, failed: num(c?.["failed"]) ?? 0, cancelled: num(c?.["cancelled"]) ?? 0 };
+  const n = (key: string) => num(c?.[key]) ?? 0;
+  return { done: n("done"), failed: n("failed"), cancelled: n("cancelled"), noSummary: n("no_summary") };
+}
+
+/** What the toast and the Windows notice say when the queue runs out of work. */
+export function finishedText(c: Counts, t: Translate): string {
+  return [
+    t("queue.finished", { done: c.done }),
+    c.noSummary > 0 ? t("queue.finishedNoSummary", { n: c.noSummary }) : "",
+    c.failed > 0 ? t("queue.finishedFailed", { n: c.failed }) : "",
+    c.cancelled > 0 ? t("queue.finishedCancelled", { n: c.cancelled }) : "",
+  ].join("");
 }
 
 function applyEvent(b: Batch, kind: string, data: unknown): Batch {

@@ -180,8 +180,7 @@ fn follow(dirs: &[PathBuf], exe: &Path, wanted: Option<&Path>, icons: &Path) -> 
     let mut left = Vec::new();
     let entries = dirs.iter().filter_map(|dir| fs::read_dir(dir).ok()).flatten();
     for path in entries.filter_map(|entry| Some(entry.ok()?.path())) {
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        if name.starts_with(PART) && name.ends_with(".tmp") {
+        if path.file_name().is_some_and(|name| is_part(&name.to_string_lossy())) {
             let _ = fs::remove_file(&path);
         } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) && path.is_file() {
             if let Err((why, error)) = one(&path, &this, wanted, icons) {
@@ -191,6 +190,13 @@ fn follow(dirs: &[PathBuf], exe: &Path, wanted: Option<&Path>, icons: &Path) -> 
         }
     }
     left
+}
+
+/// Whether `name` is one `replace` writes: the prefix, a process id, `.tmp`. Any other file in
+/// these folders is the person's.
+fn is_part(name: &str) -> bool {
+    let id = name.strip_prefix(PART).and_then(|rest| rest.strip_suffix(".tmp"));
+    id.is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
 }
 
 fn one(shortcut: &Path, this: &[PathBuf], wanted: Option<&Path>, icons: &Path) -> Result<(), (&'static Template, String)> {
@@ -567,14 +573,17 @@ mod tests {
     fn what_a_dead_writer_left_is_removed_and_nothing_else() {
         let (desktop, data) = (Place::new("stray-desktop"), Place::new("stray-data"));
         let exe = program(&data, "yimu.exe");
-        for name in [".vst-icon-4242.tmp", ".vst-icon-notes.txt", "mine.tmp"] {
+        let theirs = [".vst-icon-.tmp", ".vst-icon-12 old.tmp", ".vst-icon-notes.tmp", ".vst-icon-notes.txt", "mine.tmp"];
+        for name in theirs.iter().chain(&[".vst-icon-4242.tmp"]) {
             fs::write(desktop.0.join(name), b"x").unwrap();
         }
 
         let failed = follow(std::slice::from_ref(&desktop.0), &exe, None, &data.0);
 
         assert_eq!(failed, []);
-        assert_eq!(names(&desktop.0), [".vst-icon-notes.txt", "mine.tmp"]);
+        let mut kept = theirs.map(OsString::from);
+        kept.sort();
+        assert_eq!(names(&desktop.0), kept);
     }
 
     #[test]
