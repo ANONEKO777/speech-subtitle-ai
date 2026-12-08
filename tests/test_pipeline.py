@@ -255,6 +255,22 @@ def test_a_missing_output_reruns_its_step_and_what_reads_it(video: Path, folder:
     assert run(video, folder, SETTINGS, fakes.ports()).ran == (Step.EXPORT,)
 
 
+def test_recognition_that_fails_on_a_rerun_keeps_the_speech_files(
+    video: Path, folder: Path
+) -> None:
+    stop_before_translating(video, folder)
+    names = ("audio.wav", "chunks.json", "segments.json", "subs.en.json")
+    before = {name: (folder / name).read_bytes() for name in names}
+    failing = Fakes(transcribe_error=OSError("gone"))
+
+    with pytest.raises(PipelineError):
+        run(video, folder, replace(SETTINGS, asr_identity="whisper@2"), failing.ports())
+
+    assert {name: (folder / name).read_bytes() for name in names} == before
+    assert steps_of(folder)["asr"][0] is StepStatus.FAILED
+    assert steps_of(folder)["segment"][0] is not StepStatus.DONE
+
+
 def test_missing_source_cues_are_cut_again_while_nothing_is_translated(
     video: Path, folder: Path
 ) -> None:
