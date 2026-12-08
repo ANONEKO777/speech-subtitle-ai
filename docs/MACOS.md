@@ -253,9 +253,12 @@ The app has to be somewhere it can be replaced. Opened from the disk image, or f
 saved it without it being moved, macOS runs it from a read-only place, and the check says to drag
 the app into the Applications folder and open it from there.
 
-What is proven: on the runner, the updater the app uses replaces a copy of the app with the archive
-the build packed, signed with a key made for that run, and the replaced app's ad hoc signature
-verifies. Not proven, because it needs a Mac with a person at it: the restart after an update, what
+What is proven: on the runner, a test runs the updater library the app uses against a stand-in
+`Yimu.app` folder, which holds a small text file where the program belongs and one other file. The
+library replaces that folder with the contents of the archive the build packed, signed with a key
+made for that run, and the ad hoc signature of the result verifies. No installed copy of the app is
+replaced, and nothing is started. Not proven, because it needs a Mac with a person at it: the
+update of a real installed app, the restart after it, what
 Gatekeeper says about the replaced app, the password prompt, and whether macOS asks again for
 permissions the old copy had. If an update fails, install the newer disk image by hand. Your
 projects, models and runtimes are in `~/Library/Application Support/video-subtitle-translator` and
@@ -318,8 +321,9 @@ that:
   found, the Russian line and those in Latin letters with Arial alone, on macOS 15 and again on
   macOS 26;
 - the bundled FFmpeg decodes AV1, VP9 and HEVC;
-- the updater the app uses replaces a copy of the app with the packed update archive, signed with a
-  key made for the run, and the replaced app's signature verifies and its programs pass the checks
+- the updater library the app uses, run by a test, replaces a stand-in `Yimu.app` folder (not a
+  working copy of the app) with the contents of the packed update archive, signed with a key made
+  for the run, and the app it leaves has a signature that verifies and programs that pass the checks
   above that need no model;
 - the window opens on the first-run page (macOS reads the page's heading in a photograph of the
   screen), starts the backend inside the app, and leaves nothing running when its process is ended

@@ -92,8 +92,9 @@ jobs:
       - name: Tests of the app shell on macOS
         working-directory: app/src-tauri
         run: cargo test --locked
-      # The app's own updater, on the archive just packed, signed with a key that exists only here.
-      - name: The updater replaces an installed copy with the update archive
+      # The updater library the app uses, driven by a test, on the archive just packed, signed with a
+      # key that exists only here. What it replaces is a stand-in folder, not a working app.
+      - name: The updater replaces a stand-in app folder with the update archive
         run: |
           work="$RUNNER_TEMP/vst-update"
           mkdir -p "$work/installed"
