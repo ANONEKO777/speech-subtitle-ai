@@ -16,6 +16,7 @@ on:
       - scripts/check_release_files.py
       - app/src-tauri/tauri.conf.json
       - app/src-tauri/Cargo.toml
+      - app/src-tauri/icons/**
       - app/package.json
       - pyproject.toml
 
