@@ -113,3 +113,7 @@
     padding-right: 62px;
   }
 }
+
+.rerun-backup-only {
+  display: block;
+}

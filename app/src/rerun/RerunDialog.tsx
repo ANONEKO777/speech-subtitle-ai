@@ -138,10 +138,14 @@ export function RerunDialog({ backend, projectId, videoName, languages, onClose,
           )}
           {project.previous && (
             <p className="note warn" data-testid="rerun-has-backup">
-              {t("rerun.dialog.backup", { date: dateTime(project.previous.madeAtMs, locale) })}
-              {onlyInBackup.length > 0 && (
-                <span data-testid="rerun-backup-only">{t("rerun.dialog.backupOnly", { langs: targetNames(languages, project.previous.source.lang, onlyInBackup, locale, t) })}</span>
-              )}
+              <span>
+                {t("rerun.dialog.backup", { date: dateTime(project.previous.madeAtMs, locale) })}
+                {onlyInBackup.length > 0 && (
+                  <span className="rerun-backup-only" data-testid="rerun-backup-only">
+                    {t("rerun.dialog.backupOnly", { langs: targetNames(languages, project.previous.source.lang, onlyInBackup, locale, t) })}
+                  </span>
+                )}
+              </span>
             </p>
           )}
           {pending && (

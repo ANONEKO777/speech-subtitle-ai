@@ -354,6 +354,8 @@ describe("asking before recognition runs again", () => {
     await player();
     await asked();
     expect(get("rerun-backup-only").textContent).toBe(tZhTW("rerun.dialog.backupOnly", { langs: "English" }));
+    /* the note lays its children side by side, so both sentences belong to one of them */
+    expect(get("rerun-has-backup").childNodes).toHaveLength(1);
   });
 
   it.each([
@@ -799,6 +801,7 @@ describe("a question left open while the project changes", () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     await release("unreachable");
     expect((await find("put-back-refusal")).textContent).toBe(tZhTW("rerun.noConnection"));
+    expect(tZhTW("rerun.noConnection")).not.toMatch(/後端|程式/);
   });
 
   it("shows what is there now behind a put back that was refused", async () => {
