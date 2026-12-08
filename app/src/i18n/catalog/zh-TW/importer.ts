@@ -14,6 +14,7 @@ export const importer = {
   "import.sourceWhy": "{label}（{why}）",
   "source.auto": "自動",
   "import.sourceNext": "新匯入的影片語言",
+  "gate.replaced": "沒有匯入 {video}，因為另一部影片取代了它。需要的話請稍後再匯入。",
   "gate.title": "影片語言",
   "gate.start": "開始匯入",
   "gate.choose": "請選擇影片語言",

@@ -15,6 +15,7 @@ export const importer = {
   "import.sourceWhy": "{label}（{why}）",
   "source.auto": "自動",
   "import.sourceNext": "次に読み込む動画の言語",
+  "gate.replaced": "別の動画に置き換わったため、{video} は取り込んでいません。必要な場合は後でもう一度取り込んでください。",
   "gate.title": "動画の言語",
   "gate.start": "読み込みを開始",
   "gate.choose": "動画の言語を選んでください",

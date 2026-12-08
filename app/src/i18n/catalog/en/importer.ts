@@ -12,6 +12,7 @@ export const importer = {
   "import.sourceWhy": "{label} ({why})",
   "source.auto": "Auto",
   "import.sourceNext": "Language for a new import",
+  "gate.replaced": "{video} was not imported, because another video took its place. Import it again later.",
   "gate.title": "Video language",
   "gate.start": "Start import",
   "gate.choose": "Choose the video language.",

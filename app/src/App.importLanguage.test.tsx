@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BATCH, type Batch } from "./batch/model";
+import { tZhTW } from "./i18n";
 
 /**
  * No new video is processed in a language that the person did not pick and that was not heard
@@ -521,4 +522,28 @@ describe("the question about the language", () => {
     expect(document.activeElement).toBe(screen.getByTestId("gate-lang-ja"));
   });
 
+  it("stays when an import it replaced fails afterwards", async () => {
+    holdProjects = [DONE];
+    await home();
+    act(() => drop([DONE]));
+    await waitFor(() => expect(slow.has(DONE)).toBe(true));
+    act(() => drop([NEW]));
+    await screen.findByTestId("language-gate");
+
+    await act(async () => slow.get(DONE)!());
+    await settled();
+
+    expect(gate()).not.toBeNull();
+    expect(screen.queryByText(/cannot open it/)).toBeNull();
+  });
+
+  it("says that the video it was about is not imported when another takes its place", async () => {
+    await home();
+    act(() => drop([NEW]));
+    await screen.findByTestId("language-gate");
+
+    act(() => drop(["C:/invented/another.mp4"]));
+
+    expect(await screen.findByText(tZhTW("gate.replaced", { video: "new.mp4" }))).toBeTruthy();
+  });
 });

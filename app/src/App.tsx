@@ -271,6 +271,8 @@ export function App() {
   const [gate, setGate] = useState<Gate | null>(null);
   /** Counts the imports asked for, so that one that was replaced or cancelled asks nothing. */
   const importTurn = useRef(0);
+  const gateRef = useRef(gate);
+  gateRef.current = gate;
   const [adding, setAdding] = useState<readonly Draft[] | null>(null);
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
@@ -446,6 +448,8 @@ export function App() {
     async (videoPath: string, prefer: string | null = null, spoken: Spoken | null = null, wanted: string | null = null) => {
       if (!backend) return;
       const turn = ++importTurn.current;
+      const waiting = gateRef.current;
+      if (waiting !== null && waiting.videoPath !== videoPath) showToast({ text: t("gate.replaced", { video: fileName(waiting.videoPath) }), error: true });
       setGate(spoken?.kind === "pick" ? { videoPath, prefer, wanted, picked: spoken.lang, keepScript: spoken.keepScript, stage: "looking" } : null);
       try {
         await allowVideo(videoPath);
@@ -476,11 +480,12 @@ export function App() {
         if (spoken?.kind === "settled") setPicked(null);
         setScreen({ kind: "importing", videoPath, projectId: project.id, jobId, source, target: plan.target, run: plan.addsTarget ? "target" : "full", detected });
       } catch (e) {
+        if (turn !== importTurn.current) return;
         setGate(null);
         setScreen(failedImport(e));
       }
     },
-    [backend, show, languageSet, t],
+    [backend, show, languageSet, t, showToast],
   );
 
   const addTarget = useCallback(
