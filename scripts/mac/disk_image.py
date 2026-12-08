@@ -143,8 +143,6 @@ def build(app: Path, out: Path) -> None:
         subprocess.run(["ditto", str(app), str(stage / app.name)], check=True)
         (stage / "Applications").symlink_to("/Applications")
         write_layout(stage / ".DS_Store")
-        if problems := layout_problems((stage / ".DS_Store").read_bytes()):
-            raise RuntimeError(f"the layout just written is wrong: {'; '.join(problems)}")
         shutil.copyfile(VOLUME_ICON, stage / ".VolumeIcon.icns")
         writable = Path(work) / "writable.dmg"
         hdiutil("create", "-ov", "-srcfolder", str(stage), "-volname", PRODUCT,

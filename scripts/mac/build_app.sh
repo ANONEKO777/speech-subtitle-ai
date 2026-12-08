@@ -5,10 +5,10 @@
 #
 # Steps: FFmpeg and whisper-cli compiled from the pinned sources (build_media_tools.sh), the
 # backend as a PyInstaller folder (installer/sidecar.spec), then `tauri build`, which builds the
-# frontend first (beforeBuildCommand in app/src-tauri/tauri.conf.json) and packs the app and the
-# dmg. The app carries all three, so it needs no Homebrew program to run. The app is signed ad hoc
-# (signingIdentity "-"): no Apple account is needed, and it opens on this Mac and, after the
-# approval steps in docs/MACOS.md, on another one. It needs no sudo and writes only under
+# frontend first (beforeBuildCommand in app/src-tauri/tauri.conf.json) and packs the app, then the
+# dmg (disk_image.py). The app carries all three, so it needs no Homebrew program to run. The app
+# is signed ad hoc (signingIdentity "-"): no Apple account is needed, and it opens on this Mac and,
+# after the approval steps in docs/MACOS.md, on another one. It needs no sudo and writes only under
 # installer/build and app/src-tauri/target.
 #
 # Run on GitHub's Apple-silicon runner (.github/workflows/mac-bundle.yml), not on a person's Mac.
@@ -36,10 +36,10 @@ need cargo "install Rust from https://rustup.rs, then open a new terminal"
 need cmake "install it with  brew install cmake"
 need pkg-config "install it with  brew install pkgconf"
 
-echo "1/5 Building FFmpeg and whisper-cli from the pinned sources (once; this takes a while) ..."
+echo "1/6 Building FFmpeg and whisper-cli from the pinned sources (once; this takes a while) ..."
 bash "$ROOT/scripts/mac/build_media_tools.sh"
 
-echo "2/5 Packing the backend with PyInstaller ..."
+echo "2/6 Packing the backend with PyInstaller ..."
 cd "$ROOT"
 rm -rf "$BUILD/pyi" "$BUILD/pyi-work" "$BUILD/backend"
 mkdir -p "$BUILD/backend"
@@ -49,20 +49,17 @@ uv run --group build pyinstaller installer/sidecar.spec --noconfirm \
 [ -x "$BUILD/pyi/vst-backend/vst-backend" ] || fail "PyInstaller did not produce vst-backend/vst-backend"
 cp -a "$BUILD/pyi/vst-backend/." "$BUILD/backend/"
 
-echo "3/5 Installing the frontend packages ..."
+echo "3/6 Installing the frontend packages ..."
 npm --prefix "$ROOT/app" ci
 
-echo "4/5 Building the frontend and the app (the first run compiles Rust and takes a while) ..."
+echo "4/6 Building the frontend and the app (the first run compiles Rust and takes a while) ..."
 cd "$ROOT/app"
-npx tauri build --bundles app,dmg --config ../installer/tauri.bundle.mac.conf.json
+npx tauri build --bundles app --config ../installer/tauri.bundle.mac.conf.json
 
 BUNDLE="$ROOT/app/src-tauri/target/release/bundle"
 [ -d "$BUNDLE/macos" ] || fail "tauri build left no $BUNDLE/macos folder; read its output above"
-[ -d "$BUNDLE/dmg" ] || fail "tauri build left no $BUNDLE/dmg folder; read its output above"
 APP="$(find "$BUNDLE/macos" -maxdepth 1 -name '*.app' | head -n 1)"
-DMG="$(find "$BUNDLE/dmg" -maxdepth 1 -name '*.dmg' | head -n 1)"
 [ -n "$APP" ] || fail "no .app was produced under $BUNDLE/macos"
-[ -n "$DMG" ] || fail "no .dmg was produced under $BUNDLE/dmg"
 
 # What an installed copy updates itself from. Packed here, not by `createUpdaterArtifacts`, which
 # needs the signing key in the build; release.yml signs it in a job that builds nothing. Without
@@ -70,7 +67,15 @@ DMG="$(find "$BUNDLE/dmg" -maxdepth 1 -name '*.dmg' | head -n 1)"
 UPDATE="$APP.tar.gz"
 COPYFILE_DISABLE=1 tar --no-xattrs -czf "$UPDATE" -C "$BUNDLE/macos" "$(basename "$APP")"
 
-echo "5/5 Checking the signature and the programs inside the app ..."
+# Not Tauri's dmg bundle: with CI=true it leaves the Finder window unarranged.
+echo "5/6 Packing the disk image ..."
+cd "$ROOT"
+VERSION="$(uv run --no-project --python 3.11 python "$ROOT/scripts/version.py")"
+DMG="$BUNDLE/dmg/$(basename "$APP" .app)_${VERSION}_aarch64.dmg"
+rm -rf "$BUNDLE/dmg"
+uv run --locked --only-group dmg python "$ROOT/scripts/mac/disk_image.py" build --app "$APP" --out "$DMG"
+
+echo "6/6 Checking the signature and the programs inside the app ..."
 uv run --no-project --python 3.11 python "$ROOT/scripts/mac/check_bundle.py" --app "$APP"
 
 echo
