@@ -31,7 +31,7 @@
 ### M0 實測結論（2026-11-03，詳見 `docs/m0-report.md`）
 - **CrispASR 對 Qwen3-ASR-1.7B 可用。** CrispASR v0.8.49 有官方 Windows CUDA 版，搭配 `cstr/qwen3-asr-1.7b-GGUF` 與 `cstr/qwen3-forced-aligner-0.6b-GGUF`（q8_0），兩支演講（38 與 57 分鐘）都跑完，沒有中斷，時間軸單調遞增。RTF 約 0.042，顯存約 7.3 GB（扣除其他程式）。
 - **對齊準確度。** 以「安靜後開始說話」的時間點為準，CrispASR 加 ForcedAligner 的字詞起點誤差中位數 0.04 s，82% 到 91% 在 0.5 s 內。whisper.cpp 預設 token 時間中位數 0.12 到 0.14 s，87% 到 90% 在 0.5 s 內。中位數 CrispASR 較準，但這來自切塊內的字（aligner），每個 VAD 切塊的第一個字約晚 0.36 s。尾端兩者互有勝負。whisper.cpp 開 `-nfa -dtw large.v3.turbo` 後字詞時間和 aligner 有 97% 在 0.5 s 內，但整體晚約 0.2 s。
-- **授權與維護。** CrispASR 與 whisper.cpp 的程式都是 MIT，Qwen3 權重是 Apache-2.0。兩個 Windows zip 都附 NVIDIA CUDA DLL，屬 NVIDIA CUDA EULA，打包時要另外確認可否再散布。CrispASR 有 GitHub release。CrispASR v0.8.49 打不開含非 ASCII 字元（例如中文檔名）的輸入檔路徑，這點有實測證明；執行檔、模型、輸出目錄的路徑沒有試過，但保險起見也只傳 ASCII。傳給它的輸入檔必須先轉成 ASCII 路徑。兩者都能以子行程執行，輸出 JSON 與 SRT；CrispASR 加 `--strict-pipeline` 時，VAD 或對齊失敗會回傳非零結束碼。
+- **授權與維護。** CrispASR 與 whisper.cpp 的程式都是 MIT，Qwen3 權重是 Apache-2.0。兩個 Windows zip 都附 NVIDIA CUDA DLL，屬 NVIDIA CUDA EULA，打包時要另外確認可否再散布。CrispASR 有 GitHub release。CrispASR v0.8.49 打不開含非 ASCII 字元（例如中文檔名）的輸入檔路徑，這點有實測證明；2026-12-05 在 Windows 再量：執行檔在非 ASCII 資料夾可以跑，模型與對齊模型的非 ASCII 絕對路徑開不起來（結束代碼 13）；whisper-cli b5454 的模型路徑有中文會當掉。兩者從任何名稱的工作目錄都開得了只往下走的 ASCII 相對路徑（CrispASR 在含 é 的目錄找不到含 `..` 的路徑），所以引擎的檔案都這樣傳（`backend/engines/paths.py`）。兩者都能以子行程執行，輸出 JSON 與 SRT；CrispASR 加 `--strict-pipeline` 時，VAD 或對齊失敗會回傳非零結束碼。
 - **whisper.cpp large-v3-turbo 對照。** 6 段抽樣共 12 分鐘，讀上下文判定的錯字 whisper.cpp 10 個（3 個只是拼法）、CrispASR 8 個，會改變內容的錯 7 比 8，差異不明顯。whisper.cpp 有一處把 `can't` 聽成 `can`，意思相反。whisper.cpp RTF 約 0.018（CPU 忙時到 0.038），快 1.1 到 2.4 倍，顯存約 2.3 GB。CrispASR 會在每個 VAD 切塊邊界把句子切斷（6 段共 18 處）。整檔執行的 whisper.cpp 沒有，但跑在相同切塊上時 5 處邊界有 2 處加句號（不加大寫）。兩者都需要修補切塊邊界的標點。
 - **仍未證明。** 錯字數沒有人工聽寫對照。audio.cpp、Qwen3-ASR 的 f16 與 q4_k 沒有測。whisper.cpp 在 15 秒的 LibriVox 測試音檔上漏了頭尾兩句，但在 25 秒演講片段與真實 VAD 切塊上沒有重現。P04 用演講切塊測頭尾漏字。8 GB 顯卡能否跑 CrispASR 由 P11 驗證。
 
@@ -126,6 +126,7 @@ video-subtitle-translator/
   - 選這個方法是量出來的。在 RTX 4090 上（`scripts/p24c_detect_table.py` 重跑，含 `--repeat 2`）：日文 59 分鐘、英文 57 分鐘與 38 分鐘的演講各猜對（信心 1.00），日英混合講座 54 分鐘（原講者日文、口譯英文）判 `ja+en`（日文 0.50）；10 分鐘的日文或英文剪輯猜對；日文剪輯中間插 30 秒或 60 秒的英文（5% 與 9%）仍判日文（信心 0.92），插 75 秒（11%）仍是日文（0.92），插 90 秒（13%）就判 `ja+en`（日文 0.83），插 3 分鐘（23%）也是；英文剪輯插日文同理。所以多出來的那種語言約占 11% 到 13% 之間會從「一種語言」變成「混合」（24 段裡 2 段不算，4 段算，3 段是 12.5%，低於 15%）；只有一部真實的混合講座，這個界線主要由拼接的剪輯量出，沒有第二部真實講座驗證。時間：24 段含 ffmpeg 切段 2.8 到 3.8 秒（檔案與模型已在快取）；視窗從貼上路徑到出現結果 3.3 到 4.4 秒（含 0.5 秒的等待）；第一次（模型與影片都不在快取）10.7 秒。不到 24 段的短影片更快（45 秒的影片 2.1 秒）。5 秒、8 秒、15 秒、30 秒的段在日英混合講座上分別判出約 43%、32%、11%、1% 日文，所以用 5 秒。
   - 另一個候選是讓 Qwen3 替各段標語言：只有 24 GB 設定檔能用，24 段要 13 到 31 秒（含對齊模型），也會把一些日文判錯，所以不用。CPU 設定檔的 Whisper 每段約 10 秒（量過，`-ac` 也沒有變快），24 段要 4 分鐘，所以 CPU 設定檔不偵測（`POST` 回 503，視窗什麼都不做）。
   - 測過沒有猜測的：和弦音樂、粉紅雜訊、鈴聲、靜音、中文語音（都回 null，視窗什麼都不顯示）；英文演講疊上和弦音樂（一樣的大聲或小聲）仍判英文，日文疊上粉紅雜訊仍判日文。沒測過的：其他語言（P25、P26）、更多部影片（只有三部私人影片、兩部公開演講與它們的剪輯），真正的器樂曲或有人聲的歌曲（人聲會被 VAD 當成語音，可能被判成一種語言），英文腔很重的日文講者。
+- 中文（Z3）：呼叫者送 `offer_chinese: true` 時（預設 false），同一批段落再問一次中文（`with_chinese`）：在中、日、英中清楚的段落裡中文超過一半（`CHINESE_SHARE = 0.5`）就回 `zh`（0.9 以上算肯定）；0.15 到一半之間，原本的 `ja` 或 `en` 回答語言不變，但信心改成它在三種語言中的比例，所以不算肯定；低於 0.15 完全不變。沒有送這個欄位時回覆和以前一樣，`detected`、`suggested`、`shares` 永遠不出現 `zh`。目前的視窗不送它。Whisper large-v3 turbo 把粵語也說成 `zh`，所以粵語影片會被回答成中文。量測表見 `docs/ZH-SOURCE-PLAN.zh-TW.md` 的 Z3 一節。
 - 介面：選了影片 500 毫秒後才問（輸入中的路徑不會問，路徑一改，舊路徑的結果馬上消失），同一時間只問一部，問過的路徑不再問（失敗或逾時的路徑，換成別的路徑再輸入回來時會再問一次）。只在首頁與設定頁問，因為只有那裡有影片語言選單：按下匯入後匯入框雖然還留著路徑，已經匯入的路徑不再問，播放器裡也不會出現這一條。結果是一行 `detect-note`（「偵測到：日文（信心 100%）」，混合是「偵測到：日文與英文混合（日文 57%、英文 43%）」，不肯定時是「可能是日文（信心 75%），請確認影片語言」，不預選）。肯定的猜測預選在選單，但使用者自己動過選單（自上次開始匯入起）就不換；使用者的選擇和肯定的猜測不同時，顯示 `detect-hint` 與一鍵切換 `detect-switch`；使用者自己選了日文與英文混合時，偵測到日文或英文都不提示（混合已經涵蓋兩者）。失敗、被拒絕或逾時（25 秒）什麼都不顯示。把單一檔案拖到視窗上仍立刻匯入，沿用目前的選擇，不偵測。
 
 ### 5.1 字幕規則
@@ -160,7 +161,7 @@ class Segment: text: str; start: float; end: float; words: list[Word] | None
 | 引擎 | 角色 | 狀態 |
 |---|---|---|
 | `whispercpp` (large-v3-turbo) | **預設**（日文也是，`-l ja`，沿用 VAD 切段，P22 決定。日文 token 不併成詞） | M0 選定：速度、顯存、段落形狀最好，錯字數與 Qwen3 相當 |
-| `crispasr` (Qwen3-ASR-1.7B + ForcedAligner) | **備援** | M0 實測可用：57 分鐘不中斷，切塊內的字詞起點誤差中位數較小（尾端互有勝負，切塊第一個字約晚 0.36 s），但較慢、較耗顯存，會在 VAD 切塊處斷句，且路徑必須是 ASCII |
+| `crispasr` (Qwen3-ASR-1.7B + ForcedAligner) | **備援** | M0 實測可用：57 分鐘不中斷，切塊內的字詞起點誤差中位數較小（尾端互有勝負，切塊第一個字約晚 0.36 s），但較慢、較耗顯存，會在 VAD 切塊處斷句，且只開得了 ASCII 路徑（`backend/engines/paths.py` 用相對路徑傳） |
 | `nemo_parakeet` (TDT 0.6B v2/v3) | 英文高速選項（需 PyTorch/NeMo 或 ONNX 版） | 選配 |
 | Nemotron 3.5 Transcribe | 高階顯卡選項 | 未來 |
 
@@ -303,7 +304,7 @@ POST /api/models/{id}/download
 DELETE /api/models/{id}
 POST /api/projects                       # body: {video_path}
 GET  /api/projects/{id}                  # 狀態、檔案路徑、設定；steps 是 active_lang 的各步驟，languages 是每個語言的 translate/export/summarize 狀態
-POST /api/languages/detect                # 內文 `{video_path}`（絕對路徑的媒體檔，否則 422）。回 `{detected, suggested, mixed_unavailable, confidence, sure, shares:{ja,en}, clear, samples:[{start_s, code, probability, speech_s}]}`，`detected` 與 `suggested` 是 `en`、`ja`、`ja+en` 或 null（聲音太少）。Whisper 或 VAD 模型沒裝、CPU 設定檔、讀不了音訊或 Whisper 失敗回 503（只代表沒有猜測，不代表影片有問題）。見 §5.0
+POST /api/languages/detect                # 內文 `{video_path, offer_chinese}`（絕對路徑的媒體檔，否則 422；`offer_chinese` 預設 false）。回 `{detected, suggested, mixed_unavailable, confidence, sure, shares:{ja,en}, clear, samples:[{start_s, code, probability, speech_s}]}`，`detected` 與 `suggested` 是 `en`、`ja`、`ja+en` 或 null（聲音太少），送 `offer_chinese: true` 時另外可能是 `zh`，`shares` 也可能多一個 `zh`。Whisper 或 VAD 模型沒裝、CPU 設定檔、讀不了音訊或 Whisper 失敗回 503（只代表沒有猜測，不代表影片有問題）。見 §5.0
 GET  /api/languages                      # 可用的目標語言、品質標籤（stable|experimental）與各自的輸出檔名；另有 `sources`，影片語言清單 [{code, name, native_name, available, reason}]，`reason` 是 null、`missing_files`（沒有 Qwen3 檔案）或 `cpu`（工作在 CPU 上跑），視窗用它把這台電腦跑不了的選項停用（見 §10）
 POST /api/projects/{id}/jobs             # body: {engine, llm, llm_model, cpu, glossary, summary_en, batch_size, target_lang, source_lang}（source_lang 預設 en，見 §5.0）；target_lang 對照登錄表，未知代碼回 422，預設 zh-TW；步驟一律全跑，輸入沒變的自動跳過；同專案已有未完成 job 回 409
 GET  /api/jobs/{id}/events               # SSE 進度

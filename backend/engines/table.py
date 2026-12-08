@@ -17,6 +17,9 @@ from backend.manager.registry import load as load_registry
 from backend.manager.runtimes import program_of, recover_runtime
 from backend.manager.storage import Storage
 
+AUTO_ENGINE = "auto"
+"""In place of an engine id: the one the source language and the active profile choose."""
+
 Factory = Callable[[Path, Path, Path | None, Device, float | None, bool], SubprocessEngine]
 
 

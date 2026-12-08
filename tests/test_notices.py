@@ -73,7 +73,7 @@ def test_every_code_has_a_scenario_so_the_window_proves_its_chinese() -> None:
             FIXTURE,
             *(
                 FIXTURE.with_name(f"notices.{w}.fixture.json")
-                for w in ("w4b", "w4b2", "f1", "f2", "f5")
+                for w in ("w4b", "w4b2", "f1", "f5", "f2")
             ),
         )
         for entry in json.loads(path.read_text(encoding="utf-8")).values()
@@ -106,6 +106,8 @@ _TRANSLATION_DATA = frozenset(
         "core/source_langs.py",
         "core/translate.py",
         "core/unspaced.py",
+        "core/zh_routes.py",
+        "core/zh_script.py",
         "core/zh_tw.py",
         "engines/mixed.py",
     }

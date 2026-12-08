@@ -10,8 +10,9 @@ from backend.api.deps import Context, job_json
 from backend.core import vc_runtime
 from backend.core.notices import to_json
 from backend.manager import profiles
+from backend.manager.active import selection_runs_on_cpu
 from backend.manager.profiles import ProfileId, profiles_for
-from backend.manager.switch import current, download_missing, requirements, warnings_for
+from backend.manager.switch import current, download_missing, needs_of, requirements, warnings_for
 
 router = APIRouter(prefix="/api", tags=["profile"])
 
@@ -95,6 +96,20 @@ def hardware(ctx: Context) -> dict[str, Any]:
         **asdict(detected),
         "recommended_profile": rec.profile.id.value,
         "recommendation": profiles.describe(rec, ctx.registry),
+    }
+
+
+@router.get("/setup")
+def get_setup(ctx: Context) -> dict[str, Any]:
+    """What the active profile still lacks. An empty `missing` means the app is set up. The window
+    asks at start, so this probes the hardware once and reads no other profile."""
+    selection = current(ctx).selection
+    need = needs_of(ctx, selection)
+    return {
+        "profile": selection.profile.id.value,
+        "on_cpu": selection_runs_on_cpu(selection.profile, ctx.selftest),
+        "missing": [asdict(m) for m in need.missing],
+        "download_bytes": need.download_bytes,
     }
 
 

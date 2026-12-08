@@ -18,9 +18,9 @@ from scripts.check_release_files import main as check
 from scripts.mac_release import main
 
 VERSION = "1.2.3"
-INSTALLER = f"Video-Subtitle-Translator_{VERSION}_x64-setup.exe"
-BUILT_DMG = f"Video Subtitle Translator_{VERSION}_aarch64.dmg"
-BUILT_UPDATE = "Video Subtitle Translator.app.tar.gz"
+INSTALLER = f"Yimu_{VERSION}_x64-setup.exe"
+BUILT_DMG = f"Yimu_{VERSION}_aarch64.dmg"
+BUILT_UPDATE = "Yimu.app.tar.gz"
 DMG, SOURCES, UPDATE = mac_names(VERSION)
 BASE = "https://github.com/o/r/releases/download/v1.2.3/"
 SIGNER = Signer(b"\x03" * 32)

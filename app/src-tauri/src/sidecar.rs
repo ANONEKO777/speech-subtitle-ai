@@ -191,6 +191,19 @@ enum Source {
     Repository { python: PathBuf, root: PathBuf },
 }
 
+/// A developer build runs the interpreter `python` names (`VST_BACKEND_PYTHON`, which the drivers
+/// set) on its repository, or else the repository's own virtual environment. A build without a
+/// repository runs the backend beside it and nothing else, whatever `python` says. `Err` is the
+/// program such a build lacks.
+fn source(repository: Option<PathBuf>, python: Option<OsString>, resources: &Path) -> Result<Source, PathBuf> {
+    let Some(root) = repository else {
+        let expected = || resources.join("backend").join(platform::here::packaged_backend());
+        return packaged_in(resources).map(Source::Packaged).ok_or_else(expected);
+    };
+    let python = python.map(PathBuf::from).unwrap_or_else(|| root.join(platform::here::venv_python()));
+    Ok(Source::Repository { python, root })
+}
+
 /// The packaged backend, told where its FFmpeg and the other programs inside the app are. A
 /// variable the person already set (`set`) is left as it is.
 fn packaged_command(p: &Packaged, set: impl Fn(&str) -> bool) -> Command {
@@ -205,19 +218,6 @@ fn packaged_command(p: &Packaged, set: impl Fn(&str) -> bool) -> Command {
         }
     }
     cmd
-}
-
-/// A developer build runs the interpreter `python` names (`VST_BACKEND_PYTHON`, which the drivers
-/// set) on its repository, or else the repository's own virtual environment. A build without a
-/// repository runs the backend beside it and nothing else, whatever `python` says. `Err` is the
-/// program such a build lacks.
-fn source(repository: Option<PathBuf>, python: Option<OsString>, resources: &Path) -> Result<Source, PathBuf> {
-    let Some(root) = repository else {
-        let expected = || resources.join("backend").join(platform::here::packaged_backend());
-        return packaged_in(resources).map(Source::Packaged).ok_or_else(expected);
-    };
-    let python = python.map(PathBuf::from).unwrap_or_else(|| root.join(platform::here::venv_python()));
-    Ok(Source::Repository { python, root })
 }
 
 fn command<R: Runtime>(app: &AppHandle<R>) -> Result<Command, Said> {

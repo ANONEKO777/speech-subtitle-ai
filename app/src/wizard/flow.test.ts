@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DownloadJob, ProfileOption, ProfileView, SelfTest } from "../manage/types";
+import type { DownloadJob, ProfileOption, ProfileView, SelfTest, Setup } from "../manage/types";
 import { needsWizard } from "./firstRun";
 import { downloadPlan } from "./plan";
 import { type WizardEvent, type WizardState, initialWizard, reduceWizard, wizardWork } from "./flow";
@@ -44,7 +44,9 @@ const run = (events: WizardEvent[], from: WizardState = initialWizard) => events
 const toDownload: WizardEvent[] = [{ type: "loaded", view }, { type: "start" }];
 
 describe("first-run wizard", () => {
-  it("starts on the recommended profile and lets the person pick another", () => {
+  it("starts on the active profile, which a person may have chosen before, and lets them pick another", () => {
+    const chosen: ProfileView = { ...view, active: { ...view.active, id: "gpu-8gb", source: "user" } };
+    expect(run([{ type: "loaded", view: chosen }])).toMatchObject({ selected: "gpu-8gb" });
     const s = run([{ type: "loaded", view }, { type: "select", profile: "cpu" }]);
     expect(s).toMatchObject({ step: "choose", selected: "cpu" });
     expect(run([{ type: "loaded", view }])).toMatchObject({ selected: "gpu-24gb" });
@@ -108,7 +110,7 @@ describe("first-run wizard", () => {
     const running = run([...toDownload, { type: "started", jobIds: ["1"] }]);
     const cancelled = reduceWizard(running, { type: "cancelDownload" });
     expect(cancelled).toMatchObject({ step: "download", phase: "cancelled" });
-    expect(reduceWizard(cancelled, { type: "polled", jobs: [job("1", "done")] })).toBe(cancelled);
+    expect(reduceWizard(cancelled, { type: "polled", jobs: [job("1", "done")] })).toMatchObject({ step: "download", phase: "cancelled" });
     expect(reduceWizard(cancelled, { type: "retry" })).toMatchObject({ phase: "starting", jobIds: [] });
     expect(reduceWizard(cancelled, { type: "back" }).step).toBe("choose");
   });
@@ -144,18 +146,26 @@ describe("first-run wizard", () => {
 });
 
 describe("who sees the wizard", () => {
-  const model = (kind: string, state: string) => ({ kind, state });
-  it("shows it when no ASR model and no LLM are installed", () => {
-    expect(needsWizard([model("asr", "not_installed"), model("llm", "not_installed"), model("vad", "installed")], false)).toBe(true);
+  const setup = (...ids: string[]): Setup => ({
+    profile: "gpu-24gb",
+    missing: ids.map((id) => ({ id, type: id.startsWith("whispercpp") ? "runtime" : "model", sizeBytes: 1, localBuild: false })),
+    downloadBytes: ids.length,
+    onCpu: false,
   });
-  it("does not show it to a user who has both", () => {
-    expect(needsWizard([model("asr", "installed"), model("llm", "installed")], false)).toBe(false);
+  it("shows it while anything the active profile needs is missing, a program as much as a model", () => {
+    expect(needsWizard(setup("whisper-large-v3-turbo", "qwen3-8b-q4_k_m"), false)).toBe(true);
+    expect(needsWizard(setup("whispercpp-b5454-win-cuda12.4"), false)).toBe(true);
   });
-  it("shows it for a half download", () => {
-    expect(needsWizard([model("asr", "partial"), model("llm", "installed")], false)).toBe(true);
+  it("does not show it when nothing is missing", () => {
+    expect(needsWizard(setup(), false)).toBe(false);
+  });
+  it("does not show it for a program the machine builds itself, which it cannot download", () => {
+    const built = setup("whispercpp-b5454-macos-metal").missing.map((m) => ({ ...m, localBuild: true }));
+    expect(needsWizard({ ...setup(), missing: built }, false)).toBe(false);
+    expect(needsWizard({ ...setup(), missing: [...built, ...setup("whisper-large-v3-turbo").missing] }, false)).toBe(true);
   });
   it("respects a skip", () => {
-    expect(needsWizard([], true)).toBe(false);
+    expect(needsWizard(setup("whisper-large-v3-turbo"), true)).toBe(false);
   });
 });
 

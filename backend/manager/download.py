@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import errno
 import gzip
 import hashlib
@@ -13,6 +14,7 @@ import tarfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 import zipfile
@@ -45,6 +47,8 @@ class JobState(StrEnum):
     DOWNLOADING = "downloading"
     VERIFYING = "verifying"
     EXTRACTING = "extracting"
+    HELD = "held"
+    """Unpacking waits for another program to let go of the unpacked files."""
     DONE = "done"
     FAILED = "failed"
     CANCELLED = "cancelled"
@@ -73,7 +77,10 @@ _NEXT: Mapping[JobState, frozenset[JobState]] = MappingProxyType(
                 JobState.CANCELLED,
             }
         ),
-        JobState.EXTRACTING: frozenset({JobState.DONE, JobState.FAILED, JobState.CANCELLED}),
+        JobState.EXTRACTING: frozenset(
+            {JobState.HELD, JobState.DONE, JobState.FAILED, JobState.CANCELLED}
+        ),
+        JobState.HELD: frozenset({JobState.EXTRACTING, JobState.FAILED, JobState.CANCELLED}),
         JobState.DONE: frozenset(),
         JobState.FAILED: frozenset(),
         JobState.CANCELLED: frozenset(),
@@ -149,6 +156,16 @@ class Plan:
     shared: tuple[Item, ...] = ()
     replacing: bool = False
 
+    def without_present_shared(self) -> Plan:
+        """The plan without the needed files that are already here, so its size is what is left
+        to fetch."""
+        here = {item for item in self.shared if _present(item)}
+        return replace(
+            self,
+            items=tuple(i for i in self.items if i not in here),
+            shared=tuple(i for i in self.shared if i not in here),
+        )
+
     def is_satisfied(self) -> bool:
         if self.replacing:
             return False
@@ -193,8 +210,11 @@ class JobStatus:
     resumed_from: int
     retries: int
     note: str | None
+    """Set while an attempt has failed and no data has arrived since: why, and which retry
+    is next."""
     outcome: Outcome | None
     failure: Failure | None
+    note_notices: tuple[Notice, ...] = ()
 
 
 Opener = Callable[[urllib.request.Request, float], Any]
@@ -246,6 +266,7 @@ class Job:
         self._resumed_from = 0
         self._retries = 0
         self._note: str | None = None
+        self._note_notices: tuple[Notice, ...] = ()
         self._outcome: Outcome | None = None
         self._failure: Failure | None = None
 
@@ -264,6 +285,7 @@ class Job:
                 note=self._note,
                 outcome=self._outcome,
                 failure=self._failure,
+                note_notices=self._note_notices,
             )
 
     def move(self, state: JobState) -> None:
@@ -295,12 +317,12 @@ class Job:
         self.move(JobState.DONE)
         with self._lock:
             self._outcome = outcome
-            self._note = None
+            self._note, self._note_notices = None, ()
 
     def fail(self, failure: Failure) -> None:
         with self._lock:
             self._failure = failure
-            self._note = None
+            self._note, self._note_notices = None, ()
         self.move(JobState.FAILED)
 
     def raise_if_cancelled(self) -> None:
@@ -327,11 +349,14 @@ class Job:
         with self._lock:
             self._resumed_from = offset
 
-    def note_retry(self, note: str | None) -> None:
+    def note_retry(self, said: Notice, *quoted: Notice) -> None:
         with self._lock:
-            if note is not None:
-                self._retries += 1
-            self._note = note
+            self._retries += 1
+            self._note, self._note_notices = said.message, (said, *quoted)
+
+    def note_flowing(self) -> None:
+        with self._lock:
+            self._note, self._note_notices = None, ()
 
 
 def _anchor(path: Path) -> Path:
@@ -415,7 +440,8 @@ def _attempt(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy
         answered = notices.DOWNLOAD_HTTP(url=url, status=str(exc.code))
         raise _failed(FailureKind.HTTP, answered) from exc
     except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
-        raise _Transient(str(exc)) from exc
+        host = urllib.parse.urlsplit(url).netloc
+        raise noticed(_Transient, notices.DOWNLOAD_UNREACHABLE(host=host, error=str(exc))) from exc
     with response:
         append = False
         if start:
@@ -450,10 +476,12 @@ def _attempt(item: Item, job: Job, url: str, opener: Opener, policy: RetryPolicy
                     digest.update(view[:got])
                     received += got
                     job.advance(received)
+                    job.note_flowing()
                 out.flush()
                 os.fsync(out.fileno())
         except OSError as exc:
             raise _disk_failure(exc) from exc
+    job.raise_if_cancelled()
     if received < item.size_bytes:
         raise noticed(_Transient, notices.CONNECTION_CUT())
     return digest.hexdigest()
@@ -558,9 +586,12 @@ def fetch(
                 )
                 raise _failed(FailureKind.NETWORK, stopped, *notices_of(exc)) from exc
             delay = min(policy.backoff_s * 2 ** (failures - 1), policy.max_backoff_s)
-            job.note_retry(f"{exc}; retrying in {delay:.0f}s ({failures}/{policy.max_failures})")
+            waiting = notices.DOWNLOAD_WAITING(
+                reason=str(exc), attempt=str(failures), max=str(policy.max_failures)
+            )
+            job.note_retry(waiting, *notices_of(exc))
             job.cancel.wait(delay)
-    job.note_retry(None)
+    job.note_flowing()
     job.move(JobState.VERIFYING)
     if actual != item.sha256:
         part.unlink(missing_ok=True)
@@ -771,10 +802,96 @@ def recover_swap(folder: Path, entry_point: str | None) -> bool:
         return True
 
 
-def _swap_folder(staging: Path, folder: Path) -> None:
-    """Put `staging` at `folder`. An existing folder is set aside first and put back if the
-    swap fails, so a failed replace leaves the old files as they were. A kill between the two
-    renames is settled by `recover_swap`."""
+UNPACKED_HOLD_LIMIT_S = 30.0
+"""How long a step on a freshly unpacked folder is tried again."""
+_ACCESS_DENIED = 5
+_DIRECTORY_NOT_EMPTY = 145
+_READER_WINERRORS = _LOCKED_WINERRORS | {_DIRECTORY_NOT_EMPTY}
+
+
+def _folders_may_move(parent: Path) -> bool:
+    """Whether a new empty folder in `parent`, which no other program has a reason to open, can
+    be renamed there. Windows answers access denied both for a folder with an open file and for
+    a missing permission, and only the second also refuses this one."""
+    probe = parent / f".probe-{uuid.uuid4().hex[:8]}"
+    moved = probe.with_name(probe.name + ".moved")
+    try:
+        probe.mkdir()
+        probe.rename(moved)
+    except PermissionError:
+        return False
+    except OSError as exc:
+        log.warning("could not probe %s: %r", parent, exc)
+    finally:
+        for left in (probe, moved):
+            with contextlib.suppress(OSError):
+                left.rmdir()
+    return True
+
+
+def _when_let_go(
+    step: Callable[[], None], refused: Callable[[OSError], bool], folder: Path, job: Job
+) -> None:
+    """Run `step`, a step on the unpacked copy of `folder`, again while Windows refuses it because
+    a file inside is open. An antivirus scanner reads program files just after they are written.
+    No program of ours holds them then, and the filesystem may name nobody, so all that can be
+    done is to try again for a while. `refused` picks the errors that a reader can cause."""
+    began = time.monotonic()
+    pause = 0.05
+    waiting = False
+    while True:
+        try:
+            step()
+            break
+        except OSError as exc:
+            winerror = getattr(exc, "winerror", None)
+            if winerror not in _READER_WINERRORS or not refused(exc):
+                raise
+            if winerror == _ACCESS_DENIED and not _folders_may_move(folder.parent):
+                raise _failed(FailureKind.IO, notices.DISK_WRITE_FAILED(error=str(exc))) from exc
+            waited = time.monotonic() - began
+            if waited >= UNPACKED_HOLD_LIMIT_S:
+                log.warning("unpacked folder still held after %.1f s: %r", waited, exc)
+                said = notices.UNPACK_HELD(target=str(folder), seconds=str(round(waited)))
+                raise _failed(FailureKind.IO, said) from exc
+        job.move(JobState.HELD)
+        waiting = True
+        job.cancel.wait(pause)
+        job.raise_if_cancelled()
+        pause = min(pause * 2, 1.0)
+    if waiting:
+        job.move(JobState.EXTRACTING)
+
+
+def _empty_staging(staging: Path, folder: Path, job: Job) -> None:
+    """Make `staging` anew. A failed install can leave one behind that a program still reads."""
+
+    def clear() -> None:
+        if staging.exists():
+            shutil.rmtree(staging)
+        staging.mkdir(parents=True)
+
+    _when_let_go(clear, lambda _: True, folder, job)
+
+
+def _swap_folder(staging: Path, folder: Path, job: Job) -> None:
+    """Put `staging` at `folder`, waiting while the new files are held. If the first try cannot set
+    the installed folder aside, a program is using it and the person has to close it. Once a try
+    got as far as the new files, a later refusal of the installed folder is waited out as well."""
+    reached_new_files = False
+
+    def refused(exc: OSError) -> bool:
+        nonlocal reached_new_files
+        reached_new_files = reached_new_files or exc.filename == str(staging)
+        return reached_new_files
+
+    _when_let_go(lambda: _swap_once(staging, folder), refused, folder, job)
+
+
+def _swap_once(staging: Path, folder: Path) -> None:
+    """One try at the swap. An existing folder is set aside first and put back if the swap
+    fails, so a failed replace leaves the old files as they were. A kill between the two renames
+    is settled by `recover_swap`."""
     old = old_of(folder)
     with _swap_lock:
         if not folder.exists():
@@ -796,15 +913,14 @@ def unpack(plan: Plan, job: Job) -> None:
     if folder is None:
         return
     staging = staging_of(folder)
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True)
+    _empty_staging(staging, folder, job)
     try:
         for item in plan.items:
             extract_archive(item.dest, staging, job)
         if plan.entry_point and not (staging / plan.entry_point).is_file():
             lacking = notices.ARCHIVE_LACKS_PROGRAM(file=plan.entry_point)
             raise _failed(FailureKind.ARCHIVE, lacking)
-        _swap_folder(staging, folder)
+        _swap_folder(staging, folder, job)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise

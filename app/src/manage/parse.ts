@@ -18,6 +18,7 @@ import type {
   ProfileView,
   SelfTest,
   SettingsView,
+  Setup,
   StageResult,
   UpdateItem,
   UpdateReport,
@@ -43,7 +44,7 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], what: string): T
 
 const STATES = ["not_installed", "partial", "installing", "installed"] as const;
 const SHA = ["verified", "unchecked", "corrupt", "not_installed"] as const;
-const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "done", "failed", "cancelled"];
+const JOB_STATES: readonly JobState[] = ["queued", "downloading", "verifying", "extracting", "held", "done", "failed", "cancelled"];
 const SOURCES: readonly LlmSource[] = ["builtin", "ollama", "cloud"];
 
 export function parseAsset(raw: unknown): Asset {
@@ -95,7 +96,7 @@ export function parseJob(raw: unknown): DownloadJob {
     speedBps: num(o, "speed_bps"),
     resumedFrom: num(o, "resumed_from"),
     retries: num(o, "retries"),
-    note: strOrNull(o, "note"),
+    note: saidOrNull(o, "note"),
     failure: f ? { kind: str(f, "kind"), message: saidField(f, "message") } : null,
   };
 }
@@ -118,6 +119,11 @@ const missing = (raw: unknown): MissingAsset => {
   const o = rec(raw);
   return { id: str(o, "id"), type: str(o, "type"), sizeBytes: num(o, "size_bytes"), localBuild: bool(o, "local_build") };
 };
+
+export function parseSetup(raw: unknown): Setup {
+  const o = rec(raw);
+  return { profile: oneOf(o["profile"], PROFILE_IDS, "profile"), onCpu: bool(o, "on_cpu"), missing: list(o["missing"]).map(missing), downloadBytes: num(o, "download_bytes") };
+}
 
 function parseOption(raw: unknown): ProfileOption {
   const o = rec(raw);

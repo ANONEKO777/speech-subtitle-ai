@@ -282,7 +282,7 @@ class MacNames(NamedTuple):
 
 
 def mac_names(version: str) -> MacNames:
-    stem = f"Video-Subtitle-Translator_{version}"
+    stem = f"Yimu_{version}"
     return MacNames(
         f"{stem}_aarch64.dmg", f"{stem}_macos-sources.zip", f"{stem}_aarch64.app.tar.gz"
     )

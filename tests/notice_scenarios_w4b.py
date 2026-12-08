@@ -389,6 +389,21 @@ def _downloads(found: dict[str, Entry], tmp: Path) -> None:
     )
     disk("writeFailed", OSError(28, "No space left on device"))
 
+    def held(src: object, _dst: object) -> None:
+        refused = PermissionError(13, "denied", str(src))
+        refused.winerror = 5
+        raise refused
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(download.os, "replace", held)
+        mp.setattr(download, "UNPACKED_HOLD_LIMIT_S", 0)
+        job = download.Job(download.Plan("held", ()))
+        found["download.unpackHeld"] = _download_failed(
+            lambda: download._swap_folder(
+                Path("/vst/runtime.extracting"), Path("/vst/runtime"), job
+            )
+        )
+
     zipped = io.BytesIO()
     with zipfile.ZipFile(zipped, "w") as archive:
         archive.writestr("../evil.exe", b"x")
@@ -556,7 +571,7 @@ def _engine_failures(found: dict[str, Entry]) -> None:
         "programMissing": whispercpp.WhisperCppEngine(gone, here),
         "modelMissing": whispercpp.WhisperCppEngine(Path("whisper"), gone),
         "alignerMissing": crispasr.CrispAsrEngine(Path("crisp"), here, gone),
-        "nonAsciiPath": crispasr.CrispAsrEngine(
+        "unopenablePath": crispasr.CrispAsrEngine(
             Path("crisp"), Path("mod\u00e8le.bin"), Path("aligner.bin")
         ),
     }

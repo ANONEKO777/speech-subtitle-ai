@@ -246,9 +246,9 @@ jobs:
           NOTES: ${{ needs.version.outputs.notes }}
         run: |
           INSTALLER=$(python3 scripts/check_release_files.py dist "$VERSION" --mac)
-          DMG="Video-Subtitle-Translator_${VERSION}_aarch64.dmg"
-          SOURCES="Video-Subtitle-Translator_${VERSION}_macos-sources.zip"
+          DMG="Yimu_${VERSION}_aarch64.dmg"
+          SOURCES="Yimu_${VERSION}_macos-sources.zip"
           export INSTALLER DMG SOURCES
           envsubst '${INSTALLER} ${DMG} ${SOURCES} ${NOTES}' < installer/release-notes.md > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "Video Subtitle Translator $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "Yimu $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

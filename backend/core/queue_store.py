@@ -141,7 +141,12 @@ _ADDED_COLUMNS = {"last_error_notices": "TEXT"}
 
 
 def options_json(options: JobOptions) -> str:
-    return json.dumps(asdict(options), ensure_ascii=False)
+    """A field added later is left out at its default, so that a release before it can still read
+    the queue."""
+    doc = asdict(options)
+    if not options.keep_script:
+        del doc["keep_script"]
+    return json.dumps(doc, ensure_ascii=False)
 
 
 def options_from_json(text: str) -> JobOptions:

@@ -442,7 +442,7 @@ mod tests {
         let signature = std::fs::read_to_string(format!("{}.sig", var("VST_UPDATE_ARCHIVE"))).unwrap();
         let pubkey = std::fs::read_to_string(var("VST_UPDATE_PUBKEY")).unwrap();
         let version = var("VST_UPDATE_VERSION");
-        let installed = PathBuf::from(var("VST_UPDATE_INSTALL_DIR")).join("Video Subtitle Translator.app");
+        let installed = PathBuf::from(var("VST_UPDATE_INSTALL_DIR")).join("Yimu.app");
         let exe = installed.join("Contents/MacOS/video-subtitle-translator");
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::write(&exe, "the old app").unwrap();

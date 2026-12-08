@@ -42,7 +42,10 @@ def test_a_mixed_talk_is_offered_only_when_the_qwen3_files_are_installed(tmp_pat
     client, context = open_app(tmp_path / "data", BIG_GPU)
     with client:
         found = sources(client)
-        assert list(found) == ["en", "ja", "ja+en"]
+        assert list(found) == ["en", "ja", "ja+en", "zh"]
+        assert found["zh"]["available"] and found["zh"]["default_target"] == "en"
+        assert [t["code"] for t in found["zh"]["targets"]] == ["en", "ja"]
+        assert [found[code]["default_target"] for code in ("en", "ja", "ja+en")] == ["zh-TW"] * 3
         assert found["ja+en"]["available"] is False
         assert found["ja+en"]["reason"] == "missing_files"
         assert found["ja+en"]["native_name"] == "日本語と英語"

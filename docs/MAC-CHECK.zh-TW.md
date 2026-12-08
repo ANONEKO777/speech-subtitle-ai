@@ -6,7 +6,7 @@
 ## 1. 取得安裝檔
 
 1. 打開這個專案的 **Releases** 頁面，在要驗收的版本下方 **Assets** 下載
-   `Video-Subtitle-Translator_<版本>_aarch64.dmg`。草稿版本要先登入有權限的 GitHub 帳號才看得到。
+   `Yimu_<版本>_aarch64.dmg`。草稿版本要先登入有權限的 GitHub 帳號才看得到。
 2. 要核對下載的檔案，在「終端機」執行 `shasum -a 256 <檔名>`，結果要和同一頁
    `SHA256SUMS.txt` 裡那個檔案的那一行相同。
 
@@ -16,12 +16,12 @@
 
 ## 2. 安裝與第一次開啟
 
-1. 打開 `.dmg`，把 **Video Subtitle Translator** 拖到「應用程式」。
+1. 打開 `.dmg`，把 **Yimu** 拖到「應用程式」。
 2. 雙擊開啟。macOS 說無法驗證時按「完成」，到「系統設定 → 隱私權與安全性」往下捲，按「仍要打開」。
 3. 如果顯示「已損毀」，或視窗開了但說後端沒有啟動，在「終端機」執行下面這行，再開一次：
 
    ```
-   xattr -dr com.apple.quarantine "/Applications/Video Subtitle Translator.app"
+   xattr -dr com.apple.quarantine "/Applications/Yimu.app"
    ```
 
 ## 3. 檢查
@@ -54,5 +54,5 @@
 - 用終端機啟動 App 後印出的訊息：
 
   ```
-  "/Applications/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator"
+  "/Applications/Yimu.app/Contents/MacOS/video-subtitle-translator"
   ```

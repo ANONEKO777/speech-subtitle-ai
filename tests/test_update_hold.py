@@ -29,11 +29,11 @@ def test_a_pipeline_job_holds_the_install(rig: Rig) -> None:
 
 
 def test_a_model_download_holds_the_install_until_it_ends(rig: Rig) -> None:
-    rig.origin.pause_per_piece = 0.3
+    rig.origin.sending.clear()
     assert rig.client.post(f"/api/models/{WHISPER_TURBO}/download").status_code == 200
 
     assert _work(rig) == ["download"]
-    rig.origin.pause_per_piece = 0.0
+    rig.origin.sending.set()
     rig.wait_jobs()
     assert _work(rig) == []
 

@@ -14,4 +14,7 @@ export const robustness = {
   "player.lib.unfinished": "未完成的影片",
   "player.lib.stoppedStep": "停在：{step}",
   "player.lib.resume": "繼續處理",
+  "batch.state.noSummary": "字幕完成，沒有摘要",
+  "summary.failed": "重點摘要製作失敗，字幕不受影響。",
+  "app.summaryNotMade": "字幕已完成，但重點摘要製作失敗。可以到「摘要」分頁製作。",
 } satisfies Record<keyof typeof en, string>;

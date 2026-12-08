@@ -9,31 +9,42 @@ import os
 import threading
 from collections.abc import Callable, Generator, Sequence
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from backend.core import audio, notices, vad
-from backend.core.languages import DEFAULT_CODE, UnknownLanguage
+from backend.core.languages import UnknownLanguage
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Word
 from backend.core.notices import Template, noticed
 from backend.core.pipeline import LLM_LOG, LlmSession, Ports, ProgressCb, Settings
-from backend.core.source_langs import UnknownSource, get_source
+from backend.core.source_langs import UnknownSource, default_engine, default_target, get_source
 from backend.core.summarize import summary_chat
 from backend.core.translate import BATCH_SIZE, GlossaryEntry, glossary_for
 from backend.core.vad import Chunk
 from backend.engines.chunks import transcribe_chunks
 from backend.engines.crispasr import ENGINE_ID as CRISPASR_ID
 from backend.engines.mixed import transcribe_mixed
-from backend.engines.table import create_engine, engine_paths, spec_for
+from backend.engines.paths import unopenable
+from backend.engines.table import (
+    AUTO_ENGINE,
+    create_engine,
+    engine_paths,
+    missing_files,
+    spec_for,
+    spec_for_model,
+)
 from backend.engines.whispercpp import ENGINE_ID as WHISPERCPP_ID
 from backend.llm.ask import json_chat
 from backend.llm.client import LLM_SEED, LlmConfig
 from backend.llm.local_server import ALL_LAYERS, NO_THINK, LlamaServer
 from backend.manager import registry as registry_module
-from backend.manager.profiles import QWEN3_8B, VAD_MODEL, Device, runtime_set
+from backend.manager.active import resolve_active
+from backend.manager.hardware import Hardware, detect
+from backend.manager.profiles import ALL_PROFILES, QWEN3_8B, VAD_MODEL, Device, runtime_set
 from backend.manager.registry import Model, Registry, Runtime
 from backend.manager.runtimes import local_build_notice, recover_runtimes
+from backend.manager.settings import load_settings
 from backend.manager.storage import Storage, default_user_data
 
 ENGINE_ALIASES = {"whispercpp": WHISPERCPP_ID, "crispasr": CRISPASR_ID}
@@ -47,7 +58,8 @@ class SettingsError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class Request:
-    engine: str = "whispercpp"
+    engine: str = ""
+    """Empty takes the source's own default, so after construction it is always a name."""
     asr_bin: Path | None = None
     asr_model: Path | None = None
     aligner: Path | None = None
@@ -65,8 +77,17 @@ class Request:
     glossary: tuple[GlossaryEntry, ...] = ()
     summary_en: bool = False
     batch_size: int = BATCH_SIZE
-    target_lang: str = DEFAULT_CODE
+    target_lang: str = ""
+    """Empty takes the source's own default, so after construction it is always a code."""
     source_lang: str = DEFAULT_SOURCE
+    keep_script: bool = False
+    """Leave the characters of the talk, and of the glossary, as they are."""
+
+    def __post_init__(self) -> None:
+        if not self.engine:
+            object.__setattr__(self, "engine", default_engine(self.source_lang))
+        if not self.target_lang:
+            object.__setattr__(self, "target_lang", default_target(self.source_lang))
 
 
 def _file_id(path: Path) -> str:
@@ -88,9 +109,39 @@ def _need_file(path: Path, missing: Template, **params: str) -> Path:
 Transcribe = Callable[[Path, Sequence[Chunk], ProgressCb, threading.Event], list[Word]]
 
 
-def _asr(request: Request, storage: Storage, registry: Registry) -> tuple[str, str, Transcribe]:
+def _auto_engine(
+    request: Request,
+    storage: Storage,
+    registry: Registry,
+    detect_hardware: Callable[[], Hardware],
+) -> str:
+    """whisper.cpp, or the second engine of the active profile when the profile says it does
+    better on this source and its files are on disk. The hardware is only looked at for a source
+    some profile says that about."""
+    source = request.source_lang
+    if request.cpu or not any(source in p.fallback_first for p in ALL_PROFILES.values()):
+        return WHISPERCPP_ID
+    settings = load_settings(storage.user_data)
+    profile = resolve_active(settings, detect_hardware(), registry).selection.profile
+    if source not in profile.fallback_first or profile.asr_fallback is None:
+        return WHISPERCPP_ID
+    engine_id = spec_for_model(profile.asr_fallback.model).id
+    return WHISPERCPP_ID if missing_files(engine_id, storage, registry=registry) else engine_id
+
+
+def _asr(
+    request: Request,
+    storage: Storage,
+    registry: Registry,
+    detect_hardware: Callable[[], Hardware] = detect,
+) -> tuple[str, str, Transcribe]:
     source = get_source(request.source_lang)
-    engine_id = source.asr_engine or ENGINE_ALIASES.get(request.engine, request.engine)
+    if source.asr_engine:
+        engine_id = source.asr_engine
+    elif request.engine == AUTO_ENGINE:
+        engine_id = _auto_engine(request, storage, registry, detect_hardware)
+    else:
+        engine_id = ENGINE_ALIASES.get(request.engine, request.engine)
     if source.asr_engine and request.cpu:
         raise noticed(SettingsError, notices.MIXED_HAS_NO_CPU_BUILD())
     try:
@@ -120,6 +171,9 @@ def _asr(request: Request, storage: Storage, registry: Registry) -> tuple[str, s
         aligner = _need_file(
             aligner or Path("aligner"), notices.ASR_ALIGNER_NOT_FOUND, engine=engine_id
         )
+    if blocked := unopenable([model, aligner] if aligner else [model]):
+        refused = notices.ENGINE_UNOPENABLE_PATH(engine=engine_id, path=str(blocked))
+        raise noticed(SettingsError, refused)
     model_entry = registry.models[spec.model_id]
     parts = [
         _file_id(request.asr_model) if request.asr_model else _registry_id(model_entry),
@@ -195,11 +249,25 @@ def _local_llm(request: Request, storage: Storage, registry: Registry) -> tuple[
     return server, gguf, f"{model_id}|{runtime_id}"
 
 
-def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
+def _glossary(request: Request) -> tuple[GlossaryEntry, ...]:
+    """The glossary of the run. The terms a person typed are also given the ways the rewritten
+    talk may write them, so that a term typed in the other script is still found."""
+    source = get_source(request.source_lang)
+    user = request.glossary
+    if (script := source.script) and not request.keep_script:
+        user = tuple(
+            replace(entry, term=term) for entry in user for term in script.spellings(entry.term)
+        )
+    return glossary_for(source.code, user)
+
+
+def resolve(
+    request: Request, folder: Path, detect_hardware: Callable[[], Hardware] = detect
+) -> tuple[Settings, Ports]:
     storage = Storage(request.user_data or default_user_data())
     registry = registry_module.load()
     recover_runtimes(registry, storage)
-    engine_id, asr_identity, transcribe = _asr(request, storage, registry)
+    engine_id, asr_identity, transcribe = _asr(request, storage, registry, detect_hardware)
     vad_path, vad_identity = _vad_model(request, storage, registry)
     ffmpeg_dir = request.ffmpeg_dir
 
@@ -211,6 +279,7 @@ def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
     def split_vad(wav: Path) -> list[Chunk]:
         return vad.split_at_pauses(wav, vad_path) if mixed else vad.split(wav, vad_path)
 
+    reply_tokens = get_source(request.source_lang).reply_tokens
     opener: Callable[[threading.Event], AbstractContextManager[LlmSession]]
     if request.llm.startswith(("http://", "https://")):
         config = _remote_config(request)
@@ -218,7 +287,7 @@ def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
 
         @contextmanager
         def open_remote(cancel: threading.Event) -> Generator[LlmSession]:
-            yield LlmSession(json_chat(config), summary_chat(config))
+            yield LlmSession(json_chat(config, reply_tokens), summary_chat(config))
 
         opener = open_remote
     else:
@@ -243,7 +312,7 @@ def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
                     running.api_key,
                     extra_body={**NO_THINK, "seed": LLM_SEED},
                 )
-                yield LlmSession(json_chat(config), summary_chat(config))
+                yield LlmSession(json_chat(config, reply_tokens), summary_chat(config))
 
         opener = open_local
     try:
@@ -255,7 +324,8 @@ def resolve(request: Request, folder: Path) -> tuple[Settings, Ports]:
             vad_identity=vad_identity,
             llm_identity=llm_identity,
             source_lang=source.code,
-            glossary=glossary_for(source.code, request.glossary),
+            glossary=_glossary(request),
+            keep_script=request.keep_script,
             target_lang=target.code,
             summary_en=request.summary_en,
             batch_size=request.batch_size,

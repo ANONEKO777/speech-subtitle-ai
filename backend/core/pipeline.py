@@ -26,7 +26,7 @@ from backend.core import cue_edits, cue_failures, notices, summarize, translate
 from backend.core.artifacts import parse_chunks, parse_words, render_chunks, render_words
 from backend.core.audio import partial_name
 from backend.core.ja_terms import SOURCE_FIXES
-from backend.core.languages import DEFAULT_CODE, ENGLISH, Language
+from backend.core.languages import ENGLISH, Language
 from backend.core.languages import get as get_language
 from backend.core.line_breaks import SCREEN_RULES, to_screens
 from backend.core.model import (
@@ -55,6 +55,7 @@ from backend.core.subtitle_io import (
 )
 from backend.core.translate import BATCH_SIZE, DEFAULT_GLOSSARY, GlossaryEntry
 from backend.core.vad import Chunk, VadParams
+from backend.core.zh_script import Conversion
 from backend.llm.ask import ChatFn
 from backend.llm.client import Message
 
@@ -111,12 +112,18 @@ class Settings:
     cues: CueRules | None = None
     """The cue rules. None takes the source language's own."""
     glossary: tuple[GlossaryEntry, ...] = DEFAULT_GLOSSARY
-    target_lang: str = DEFAULT_CODE
+    target_lang: str = ""
+    """Empty takes the source's own default, so after construction it is always a code."""
     summary_en: bool = False
     batch_size: int = BATCH_SIZE
+    keep_script: bool = False
+    """Leave the recognised characters as the engine wrote them, for a source that otherwise
+    rewrites them (`SourceLanguage.script`)."""
 
     def __post_init__(self) -> None:
         source = get_source(self.source_lang)
+        if not self.target_lang:
+            object.__setattr__(self, "target_lang", source.home)
         if not source.supports(self.lang):
             raise ValueError(
                 f"{source.name} speech can be translated into {source.allowed_targets()}, "
@@ -134,6 +141,11 @@ class Settings:
     @property
     def cue_rules(self) -> CueRules:
         return self.cues or self.source.cues
+
+    @property
+    def conversion(self) -> Conversion | None:
+        """How this job rewrites the recognised characters, if it does."""
+        return None if self.keep_script else self.source.script
 
     def rules_of(self, lang: str) -> CueRules:
         """The cue rules for cues spoken in `lang`."""
@@ -285,6 +297,9 @@ def _asr(ctx: _Ctx) -> None:
 
 def _segment(ctx: _Ctx) -> None:
     words = parse_words(_read(ctx, File.WORDS))
+    if conversion := ctx.settings.conversion:
+        texts = conversion.convert([w.text for w in words])
+        words = [replace(w, text=t) for w, t in zip(words, texts, strict=True)]
     text = " ".join(w.text for w in words)
     segment = Segment(text, words[0].start_ms, words[-1].end_ms, tuple(words))
     settings = ctx.settings
@@ -419,6 +434,8 @@ def _rules_key(rules: CueRules) -> dict[str, object]:
     """The cue rules for a cache key. The two fields that only unspaced text uses are left out
     while they are at their defaults, so the key of an English project is what it was."""
     key = asdict(rules)
+    if rules.break_words is None:
+        del key["break_words"]
     if not rules.unspaced:
         del key["unspaced"]
     else:
@@ -443,6 +460,11 @@ def _segment_rules_key(settings: Settings) -> object:
     if not settings.source.mixed:
         return _rules_key(settings.cue_rules)
     return {m.code: _rules_key(settings.rules_of(m.code)) for m in settings.source.members}
+
+
+def _script_key(settings: Settings) -> dict[str, str]:
+    """The rewriting of the recognised characters. A job that does none adds nothing."""
+    return {"script": settings.conversion.key} if settings.conversion else {}
 
 
 def _glossary(settings: Settings) -> list[dict[str, str]]:
@@ -502,7 +524,7 @@ STEPS: tuple[_StepSpec, ...] = (
         1,
         (Step.ASR,),
         lambda s: (s.source.files.subs,),
-        lambda s, video: {"rules": _segment_rules_key(s)},
+        lambda s, video: {"rules": _segment_rules_key(s), **_script_key(s)},
         _segment,
     ),
     _StepSpec(
@@ -652,13 +674,14 @@ def _plan(
         state = store.project.steps[spec.step]
         outputs = spec.outputs(settings)
         if state.key != key:
+            # First: a run killed below must not leave the old key over a draft that is gone.
+            if state.status is not StepStatus.PENDING or state.key is not None:
+                store.reset(spec.step)
             for stale in spec.partials(settings):
                 (folder / stale).unlink(missing_ok=True)
             if spec.step is Step.TRANSLATE and (folder / settings.lang.files.subs).is_file():
                 # An empty draft: nothing of the older translation is resumed from.
                 write_text_file(folder / translate_draft(settings.lang), render_subs([]))
-            if state.status is not StepStatus.PENDING or state.key is not None:
-                store.reset(spec.step)
         fresh[spec.step] = (
             state.key == key
             and state.status is StepStatus.DONE
@@ -751,10 +774,13 @@ def run(
 
         def llm() -> LlmSession:
             """Chat functions that open the LLM on their first call, so a step whose work is all
-            cached never starts the server."""
+            cached never starts the server. A cancelled run asks nothing more, so a reply that is
+            rejected over and over cannot hold the run until a part of it is stored."""
 
             def lazy(pick: Callable[[LlmSession], ChatFn]) -> ChatFn:
                 def chat(messages: Sequence[Message], temperature: float) -> str:
+                    if stop.is_set():
+                        raise Cancelled("cancelled before the next request to the model")
                     if not opened:
                         opened.append(stack.enter_context(ports.open_llm(stop)))
                     return pick(opened[0])(messages, temperature)

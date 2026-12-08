@@ -99,5 +99,28 @@
       }
     ],
     "zh": "已儲存的雲端 API 金鑰不是為 https://api.example.invalid/v1 輸入的，所以不會送到那裡；請到「設定」為這個網址重新輸入金鑰"
+  },
+  "download.waiting": {
+    "text": "No data is arriving (cannot reach offline.invalid: <urlopen error getaddrinfo failed>). Check the network connection. The app keeps trying (retry 1 of 10).",
+    "notices": [
+      {
+        "code": "download.waiting",
+        "params": {
+          "reason": "cannot reach offline.invalid: <urlopen error getaddrinfo failed>",
+          "attempt": "1",
+          "max": "10"
+        },
+        "message": "No data is arriving (cannot reach offline.invalid: <urlopen error getaddrinfo failed>). Check the network connection. The app keeps trying (retry 1 of 10)."
+      },
+      {
+        "code": "download.unreachable",
+        "params": {
+          "host": "offline.invalid",
+          "error": "<urlopen error getaddrinfo failed>"
+        },
+        "message": "cannot reach offline.invalid: <urlopen error getaddrinfo failed>"
+      }
+    ],
+    "zh": "目前收不到資料（連不上 offline.invalid：<urlopen error getaddrinfo failed>）。請檢查網路連線。程式會自動重試（第 1 次，最多 10 次）。"
   }
 }

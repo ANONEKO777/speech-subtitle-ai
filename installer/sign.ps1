@@ -33,8 +33,8 @@ if ($installers.Count -ne 1) { throw "Expected one installer for version $versio
 $asset = $installers[0].Name
 # What the updater of each platform downloads. The Mac files are there in a whole release only.
 $updates = [ordered]@{ 'windows-x86_64' = $asset }
-$macUpdate = "Video-Subtitle-Translator_$($version)_aarch64.app.tar.gz"
-$macFiles = @($macUpdate, "Video-Subtitle-Translator_$($version)_aarch64.dmg", "Video-Subtitle-Translator_$($version)_macos-sources.zip")
+$macUpdate = "Yimu_$($version)_aarch64.app.tar.gz"
+$macFiles = @($macUpdate, "Yimu_$($version)_aarch64.dmg", "Yimu_$($version)_macos-sources.zip")
 if (Test-Path (Join-Path $release $macUpdate)) { $updates['darwin-aarch64'] = $macUpdate } else { $macFiles = @() }
 $signatures = @($updates.Values | ForEach-Object { Join-Path $release "$_.sig" })
 Remove-Item (@($signatures) + (Join-Path $release 'latest.json')) -Force -ErrorAction SilentlyContinue

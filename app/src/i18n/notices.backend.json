@@ -250,6 +250,20 @@
       "path": "text"
     }
   },
+  "download.unpackHeld": {
+    "english": "Windows would not move the unpacked program to {target} for {seconds} seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more.",
+    "params": {
+      "target": "text",
+      "seconds": "text"
+    }
+  },
+  "download.unreachable": {
+    "english": "cannot reach {host}: {error}",
+    "params": {
+      "host": "text",
+      "error": "text"
+    }
+  },
   "download.unsafeLink": {
     "english": "unsafe link in archive: {name} -> {target}",
     "params": {
@@ -273,6 +287,14 @@
     "english": "unsupported entry in archive: {name}",
     "params": {
       "name": "text"
+    }
+  },
+  "download.waiting": {
+    "english": "No data is arriving ({reason}). Check the network connection. The app keeps trying (retry {attempt} of {max}).",
+    "params": {
+      "reason": "text",
+      "attempt": "text",
+      "max": "text"
     }
   },
   "download.writeFailed": {
@@ -340,13 +362,6 @@
       "path": "text"
     }
   },
-  "engine.nonAsciiPath": {
-    "english": "{engine} cannot open a path with non-ASCII characters: {path}",
-    "params": {
-      "engine": "text",
-      "path": "text"
-    }
-  },
   "engine.outputMissing": {
     "english": "engine output {file} was not written: {error}",
     "params": {
@@ -388,6 +403,13 @@
       "seconds": "text"
     }
   },
+  "engine.unopenablePath": {
+    "english": "{engine} cannot open this file; rename it and its folders using only English letters, digits and spaces: {path}",
+    "params": {
+      "engine": "text",
+      "path": "text"
+    }
+  },
   "fonts.missingGlyphs": {
     "english": "The font {font} has no glyphs for these characters: {chars}. The burned-in subtitles would show empty boxes. Install a font that has these characters, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "params": {
@@ -401,6 +423,18 @@
       "font": "text",
       "language": "language",
       "chars": "text"
+    }
+  },
+  "fonts.noChineseMac": {
+    "english": "This Mac has no font that can show Chinese subtitles (tried {fonts}), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as Heiti TC or Heiti SC) with Font Book, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "params": {
+      "fonts": "list"
+    }
+  },
+  "fonts.noChineseWindows": {
+    "english": "This computer has no font that can show Chinese subtitles (tried {fonts}), so burned-in Chinese would turn into empty boxes. Install a Chinese font (such as Microsoft JhengHei or Microsoft YaHei) in \"Settings > Personalization > Fonts\", or add the Chinese supplemental fonts in \"Settings > System > Optional features\", then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "params": {
+      "fonts": "list"
     }
   },
   "fonts.noJapaneseMac": {

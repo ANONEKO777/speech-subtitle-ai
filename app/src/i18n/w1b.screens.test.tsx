@@ -42,7 +42,7 @@ vi.mock("../api/backend", () => ({
 }));
 vi.mock("../manage/api", async (orig) => ({
   ...(await orig<typeof import("../manage/api")>()),
-  fetchModelStates: () => Promise.resolve([]),
+  fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing: [], downloadBytes: 0 }),
   fetchSettings: () => Promise.resolve({ uiLanguage: mocks.uiLanguage }),
   fetchLicenses: () => Promise.resolve(licenses),
   fetchFfmpegInApp: () => Promise.resolve(false),
@@ -167,7 +167,7 @@ type Screen = (shot: Shot, locale: Locale) => Promise<void>;
 
 const SCREENS: Record<string, Screen> = {
   "the title of the page": async (shot, locale) => {
-    document.title = "字幕翻譯";
+    document.title = "Yimu";
     render(wrap(locale, <p>x</p>));
     const holder = document.createElement("p");
     holder.setAttribute("title", document.title);
@@ -302,7 +302,7 @@ describe("what the English window says", () => {
 
   it("titles the page in English", () => {
     render(wrap("en", <p>x</p>));
-    expect(document.title).toBe("Video Subtitle Translator");
+    expect(document.title).toBe("Yimu");
   });
 });
 

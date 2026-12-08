@@ -24,6 +24,13 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
   "notice.refuse.keyForOtherAddress": "F1: a job does not send the key to an address it was not entered for",
 };
 
+/** Sentences of the first-run follow-ups. Main has no text for them, in either language. */
+const ADDED_BY_F6: Readonly<Record<string, string>> = {
+  "notice.download.unreachable": "F6: names the download host that cannot be reached",
+  "notice.download.waiting": "F6: said while a download retries and no data arrives",
+  "app.cpuRun": "F6: the progress screen says that the run uses the processor",
+};
+
 /** Keys main did not have, in both languages. */
 const ADDED: Readonly<Record<string, string>> = Object.fromEntries(
   [
@@ -60,6 +67,12 @@ const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.batch.badName": "F2: a name that cannot be stored is skipped",
 };
 
+/** F4 replaced a refusal that most of its causes no longer reach with one that says what to do. */
+const CHANGED_BY_F4: Readonly<Record<string, string>> = {
+  "notice.engine.nonAsciiPath": "F4: removed, a data folder in any script now works",
+  "notice.engine.unopenablePath": "F4: a file of the person's own whose name cannot be given to an engine",
+};
+
 /** Catalog keys that differ from main on purpose, each with the reason. W5 added no zh-TW or en text; P67 fixed these. */
 const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "notice.service.diskFull": "F5: a full disk is answered inside CORS and said",
@@ -78,26 +91,61 @@ const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "errors.backendLost": "F5: the app restarts the service by itself, so the message no longer asks for an app restart",
 };
 
+const ADDED_BY_FU1: Readonly<Record<string, string>> = Object.fromEntries(
+  ["errors.fileUnopenable", "errors.mediaUnreadable", "errors.audioUnextracted", "errors.componentsMissing", "errors.details", "errors.openSettings"].map((key) => [
+    key,
+    "FU1: new, the plain words for a technical import failure",
+  ]),
+);
+const ADDED_BY_FU1F: Readonly<Record<string, string>> = {
+  "errors.windowFailed": "FU1f: new, what a window whose screen failed shows instead of going blank",
+  "errors.reload": "FU1f: new, the button that reloads that window",
+};
+const ADDED_BY_FU3: Readonly<Record<string, string>> = {
+  "batch.state.noSummary": "FU3: new, a failed batch row whose subtitles are finished",
+  "summary.failed": "FU3: new, the summary tab says that making the summary failed",
+  "app.summaryNotMade": "FU3: new, the player says on opening that the summary failed",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    ...ADDED_BY_FU1,
+    ...ADDED_BY_FU1F,
+    "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
+    "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
+    ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F2,
     ...ADDED_BY_R3B,
     ...ADDED_BY_F5,
+    ...ADDED_BY_FU3,
+    ...CHANGED_BY_F4,
     "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
     "storage.confirm.body.one": "P67: no 它們 for a count of 1",
     "storage.confirm.body.other": "P67: the same neutral wording as the singular, so the count never decides the pronoun",
+    "setup.title": "F3: new, the home screen's card for a setup that did not finish",
+    "setup.hint": "F3: new, as above",
+    "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
+    "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
+    "download.heldHint": "F3: new, as above",
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
+    ...ADDED_BY_FU1,
+    ...ADDED_BY_FU1F,
+    "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
+    "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
+    ...ADDED_BY_F6,
     ...ADDED,
     ...ADDED_BY_F2,
     ...ADDED_BY_R3B,
     ...ADDED_BY_F5,
+    ...ADDED_BY_FU3,
+    ...CHANGED_BY_F4,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
@@ -110,6 +158,11 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.switch.lowVram": "P68: the profile's name is in quotes",
     "notice.switch.noGpu": "P68: the profile's name is in quotes",
     "notice.switch.unknownMemory": "P68: the profile's name is in quotes",
+    "setup.title": "F3: new, the home screen's card for a setup that did not finish",
+    "setup.hint": "F3: new, as above",
+    "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
+    "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
+    "download.heldHint": "F3: new, as above",
   },
 };
 
@@ -125,6 +178,30 @@ const JAPANESE_TEXT = 'font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "M
 
 /** Rules added for every window on purpose, each with the reason. They touch zh-TW and en only where a value exceeds what a real label needs. */
 const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: string }>> = {
+  ".error-body": {
+    body: "flex: 1; min-width: 0; overflow-wrap: anywhere;",
+    reason: "FU1: the text column of the import error, which can hold a long path",
+  },
+  ".error-body p": {
+    body: "margin: 0;",
+    reason: "FU1: its paragraphs",
+  },
+  ".error-body details": {
+    body: "margin-top: var(--space-2);",
+    reason: "FU1: the technical text under the message",
+  },
+  ".error-body details p": {
+    body: "max-height: 160px; overflow: auto;",
+    reason: "FU1: a tool's long output scrolls in place",
+  },
+  ".error-body > button": {
+    body: "margin-top: var(--space-2);",
+    reason: "FU1: the way to the settings",
+  },
+  ".window-failed": {
+    body: "height: 100%; justify-content: center;",
+    reason: "FU1f: the message a window shows when a screen failed, centered in the window",
+  },
   ".source-pick.target-pick select": {
     body: "max-width: 240px; text-overflow: ellipsis;",
     reason: "P67: a language name longer than any real one (92 characters) pushed the toolbar wider; the longest real label is about 220 px",

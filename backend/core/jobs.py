@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from backend.core.languages import DEFAULT_CODE
 from backend.core.model import DEFAULT_SOURCE, Step
 from backend.core.notices import Notice, from_json, notices_of, to_json
 from backend.core.pipeline import (
@@ -31,6 +30,7 @@ from backend.core.pipeline import (
     Settings,
     run,
 )
+from backend.core.source_langs import default_target
 from backend.core.translate import GlossaryEntry
 
 log = logging.getLogger(__name__)
@@ -139,8 +139,14 @@ class JobOptions:
     glossary: tuple[GlossaryEntry, ...]
     summary_en: bool
     batch_size: int
-    target_lang: str = DEFAULT_CODE
+    target_lang: str = ""
+    """Empty takes the source's own default, so after construction it is always a code."""
     source_lang: str = DEFAULT_SOURCE
+    keep_script: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.target_lang:
+            object.__setattr__(self, "target_lang", default_target(self.source_lang))
 
 
 class OptionsError(ValueError):
@@ -289,11 +295,21 @@ class JobBook:
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vst-job")
         self._submit_listeners: list[Callable[[], None]] = []
+        self._end_listeners: list[Callable[[str], None]] = []
 
     def on_submit(self, listener: Callable[[], None]) -> None:
         """Call `listener` after each job is registered, by any caller. It runs outside the book
         lock."""
         self._submit_listeners.append(listener)
+
+    def on_end(self, listener: Callable[[str], None]) -> None:
+        """Call `listener` with the project id after each job has ended. It runs outside the book
+        lock."""
+        self._end_listeners.append(listener)
+
+    def _ended(self, project_id: str) -> None:
+        for listener in self._end_listeners:
+            listener(project_id)
 
     def busy(self) -> bool:
         """Whether any job, of any project, has not finished."""
@@ -341,7 +357,8 @@ class JobBook:
                 raise ProjectBusy(busy.id)
             job = Job(project_id, ports.warnings, only)
             self._jobs[job.id] = job
-        self._pool.submit(_work, job, video, folder, settings, ports)
+        work = self._pool.submit(_work, job, video, folder, settings, ports)
+        work.add_done_callback(lambda _: self._ended(project_id))
         for listener in self._submit_listeners:
             listener()
         return job

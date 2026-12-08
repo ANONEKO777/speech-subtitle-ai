@@ -75,7 +75,12 @@ def selftest(request: Request, ctx: Context) -> dict[str, Any]:
     with ctx.selftest.run():
         active = resolve_active(ctx.settings.current, ctx.detect_hardware(), ctx.registry)
         report = run_selftest(
-            active.selection.profile, ctx.registry, ctx.storage, ctx.selftest, ctx.probe
+            active.selection.profile,
+            ctx.registry,
+            ctx.storage,
+            ctx.selftest,
+            ctx.probe,
+            local_llm=ctx.settings.current.llm.runs_in_app,
         )
     return asdict(report)
 

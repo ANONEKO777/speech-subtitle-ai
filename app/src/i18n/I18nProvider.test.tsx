@@ -52,18 +52,18 @@ describe("I18nProvider", () => {
         <Probe />
       </I18nProvider>,
     );
-    expect(document.title).toBe("字幕翻譯");
-    expect(setWindowTitle).toHaveBeenLastCalledWith("字幕翻譯");
+    expect(document.title).toBe("譯幕");
+    expect(setWindowTitle).toHaveBeenLastCalledWith("譯幕");
     fireEvent.click(screen.getByTestId("to-en"));
-    expect(document.title).toBe("Video Subtitle Translator");
-    expect(setWindowTitle).toHaveBeenLastCalledWith("Video Subtitle Translator");
+    expect(document.title).toBe("Yimu");
+    expect(setWindowTitle).toHaveBeenLastCalledWith("Yimu");
   });
 
   it.each([
-    ["zh-TW", "字幕翻譯"],
-    ["en", "Video Subtitle Translator"],
-    ["zh-CN", "字幕翻译"],
-    ["ja", "字幕翻訳"],
+    ["zh-TW", "譯幕"],
+    ["en", "Yimu"],
+    ["zh-CN", "译幕"],
+    ["ja", "Yimu"],
   ] as const)("names the window in %s", (language, title) => {
     render(
       <I18nProvider initial={language}>

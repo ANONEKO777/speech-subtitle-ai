@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from minisign_support import Signer, pubkey, sign
 
-from scripts.check_release_files import problems
+from scripts.check_release_files import mac_names, problems
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
@@ -314,6 +314,14 @@ def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:
     assert not any(re.search(r"set \+e|\|\||trap ", line) for line in run[: create + 1])
 
 
+def test_the_release_notes_name_the_mac_files_the_release_holds() -> None:
+    # Only a tag runs this step, so a pull request run does not show a name that no file has.
+    run = [line.strip() for line in _jobs()["draft"]]
+    names = mac_names("${VERSION}")
+    assert f'DMG="{names.dmg}"' in run
+    assert f'SOURCES="{names.sources}"' in run
+
+
 def test_the_workflow_runs_only_on_v_tags_and_pull_requests() -> None:
     triggers = _blocks(_blocks(_lines(), 0)["on"][1:], 2)
     assert set(triggers) == {"push", "pull_request"}
@@ -423,7 +431,7 @@ def test_the_latest_json_the_signing_writes_passes_the_release_check(
     assert POWERSHELL
     release = tmp_path / "release"
     release.mkdir()
-    asset = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
+    asset = "Yimu_1.2.3_x64-setup.exe"
     signer = Signer(b"\x02" * 32)
     signed = sign(signer, b"installer", "timestamp:1\tfile:x\tversion:1.2.3").text()
     (release / asset).write_bytes(b"installer")
@@ -464,7 +472,7 @@ def test_build_keeps_an_ffmpeg_zip_with_the_pinned_hash(tmp_path: Path) -> None:
     assert "ACCEPTED True" in out
 
 
-ASSET = "Video-Subtitle-Translator_1.2.3_x64-setup.exe"
+ASSET = "Yimu_1.2.3_x64-setup.exe"
 # Stands in for the Tauri CLI: it records its arguments and leaves the signature it was handed.
 FAKE_CLI = r"""
 const fs = require("fs");

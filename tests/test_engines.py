@@ -1,10 +1,12 @@
 import json
+import random
 import subprocess
 import sys
 import threading
 import time
 import wave
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -342,17 +344,6 @@ def test_a_binary_that_cannot_start_is_reported_as_unavailable(tmp_path: Path) -
         engine.transcribe(WAV_15S)
 
 
-def test_crispasr_needs_ascii_model_and_binary_paths(tmp_path: Path) -> None:
-    folder = tmp_path / "模型"
-    folder.mkdir()
-    engine = CrispAsrEngine(
-        touch(tmp_path / "crispasr.exe"), touch(folder / "qwen3.gguf"), touch(tmp_path / "a.gguf")
-    )
-    assert not engine.is_available()
-    with pytest.raises(EngineUnavailableError, match="non-ASCII"):
-        engine.transcribe(WAV_15S)
-
-
 def test_crispasr_gets_an_ascii_copy_of_a_chinese_named_wav(tmp_path: Path) -> None:
     wav = tmp_path / "演講 第1集.wav"
     wav.write_bytes(WAV_15S.read_bytes())
@@ -360,14 +351,6 @@ def test_crispasr_gets_an_ascii_copy_of_a_chinese_named_wav(tmp_path: Path) -> N
     engine.transcribe(wav)
     assert [str(p).isascii() for p in engine.inputs] == [True]
     assert engine.inputs[0] != wav
-
-
-def test_whisper_reads_a_chinese_named_wav_where_it_is(tmp_path: Path) -> None:
-    wav = tmp_path / "演講.wav"
-    wav.write_bytes(WAV_15S.read_bytes())
-    engine = FakeWhisper(tmp_path, "--json", recorded("whisper_15s.json"))
-    engine.transcribe(wav)
-    assert engine.inputs == [wav]
 
 
 def test_whisper_command_line(tmp_path: Path) -> None:
@@ -409,9 +392,6 @@ def test_engine_table_agrees_with_the_registry() -> None:
         assert reg.models[spec.model_id].engine == reg.runtimes[spec.runtime_id].engine
     assert spec_for_model("whisper-large-v3-turbo").id == "whispercpp-large-v3-turbo"
     assert spec_for_model("qwen3-asr-1.7b-q8_0").id == "crispasr-qwen3-asr-1.7b"
-    crisp = create_engine("crispasr-qwen3-asr-1.7b", Path("c.exe"), Path("m"), aligner=Path("a"))
-    assert reg.runtimes[spec_for(crisp.id).runtime_id].ascii_paths_only is crisp.ascii_paths_only
-    assert reg.runtimes[spec_for("whispercpp-large-v3-turbo").runtime_id].ascii_paths_only is False
 
 
 def test_engine_table_rejects_unknown_ids_and_a_missing_aligner() -> None:
@@ -564,7 +544,7 @@ def test_overlap_is_cut_at_its_middle_so_the_whole_word_wins() -> None:
 def test_chunks_that_do_not_overlap_keep_every_word() -> None:
     chunks = [Chunk(0, 5000), Chunk(5000, 9000), Chunk(12_000, 15_000)]
     per_chunk = [[w("a", 4900, 5100)], [w("b", 5200, 5300)], [w("c", 12_100, 12_200)]]
-    assert trim_overlaps(chunks, per_chunk) == per_chunk
+    assert trim_overlaps(chunks, per_chunk) == [[w("a", 4900, 5000)], *per_chunk[1:]]
 
 
 def spaced(count: int, gap_ms: int) -> list[Chunk]:
@@ -641,6 +621,114 @@ def test_question_marks_and_ellipses_at_an_edge_stay() -> None:
     for tail in ("why?", "wait...", "yes!"):
         words = [[w(tail, 0, 300)], [w("Next", 350, 600)]]
         assert repair_boundaries(spaced(2, 100), words) == words
+
+
+@pytest.mark.parametrize("language", ["en", "ja", "zh"])
+def test_a_last_word_timed_past_its_chunk_costs_the_next_chunk_no_word(language: str) -> None:
+    engine = StubEngine(
+        [
+            [w("not", 400, 720), w("fifty", 1970, 3470)],
+            [w("ask", 0, 306), w("your", 306, 506), w("neighbours", 506, 1226)],
+        ]
+    )
+    chunks = [Chunk(0, 2032), Chunk(2186, 5000)]
+    words = transcribe_chunks(engine, WAV_15S, chunks, language)
+    assert [(x.text, x.start_ms, x.end_ms) for x in words] == [
+        ("not", 400, 720),
+        ("fifty", 1970, 2186),
+        ("ask", 2186, 2492),
+        ("your", 2492, 2692),
+        ("neighbours", 2692, 3412),
+    ]
+
+
+def test_a_word_timed_past_its_chunk_into_silence_keeps_its_time() -> None:
+    engine = StubEngine([[w("one", 900, 1150)], [w("two", 0, 300)]])
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 1000), Chunk(2000, 3000)])
+    assert [(x.text, x.start_ms, x.end_ms) for x in words] == [
+        ("one", 900, 1150),
+        ("two", 2000, 2300),
+    ]
+
+
+@pytest.mark.parametrize("shared_audio", [False, True])
+@pytest.mark.parametrize("seed", range(200))
+def test_late_timestamps_never_lose_or_repeat_a_word_some_chunk_heard(
+    seed: int, shared_audio: bool
+) -> None:
+    rng = random.Random(seed)
+    talk: list[Word] = []
+    at = 0
+    for index in range(60):
+        spoken = rng.randint(60, 500)
+        talk.append(w(f"w{index}", at, at + spoken))
+        at += spoken + rng.choice([0, 40, 200])
+    chunks: list[Chunk] = []
+    heard: list[list[Word]] = []
+    start = 0
+    for _ in range(rng.randint(2, 4)):
+        end = start + rng.randint(1500, 2500)
+        words = [x for x in talk if x.start_ms >= start and x.end_ms <= end]
+        chunks.append(Chunk(start, end))
+        heard.append(
+            [replace(x, start_ms=x.start_ms - start, end_ms=x.end_ms - start) for x in words]
+        )
+        if words and rng.random() < 0.7:
+            heard[-1][-1] = replace(heard[-1][-1], end_ms=end - start + rng.randint(1, 3000))
+        start = end - rng.randint(1, 500) if shared_audio else end + rng.choice([0, 20, 154, 800])
+    audible = [
+        x.text
+        for x in talk
+        if any(x.start_ms >= c.start_ms and x.end_ms <= c.end_ms for c in chunks)
+    ]
+    merged = transcribe_chunks(StubEngine(heard), WAV_15S, chunks)
+    assert texts(merged) == audible
+    assert all(a.start_ms <= b.start_ms for a, b in zip(merged, merged[1:], strict=False))
+    assert all(x.start_ms <= x.end_ms for x in merged)
+
+
+def test_a_late_word_in_shared_audio_does_not_swallow_the_word_across_the_cut() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("beta", 2650, 4200)],
+            [w("beta", 50, 150), w("gamma", 300, 560)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "beta", "gamma"]
+
+
+def test_a_late_word_the_next_chunk_heard_just_past_the_middle_appears_once() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("beta", 2650, 4200)],
+            [w("beta", 210, 340), w("gamma", 500, 800)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "beta", "gamma"]
+
+
+def test_a_word_said_twice_across_a_hard_cut_keeps_both_when_the_first_is_timed_late() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("no", 2620, 4200)],
+            [w("no", 30, 150), w("no", 220, 400)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "no", "no"]
+
+
+def test_a_word_both_overlapping_chunks_heard_still_appears_once() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 2000, 2400), w("beta", 2650, 2950)],
+            [w("beta", 70, 360), w("gamma", 500, 800)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 3000), Chunk(2600, 6000)])
+    assert texts(words) == ["alpha", "beta", "gamma"]
 
 
 def test_empty_chunks_are_skipped_when_repairing_and_merging() -> None:

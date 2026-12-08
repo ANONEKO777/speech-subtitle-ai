@@ -89,6 +89,12 @@ try {
         Invoke-Checked 'packed Python' { uv run --no-sync @python python installer/check_python.py "$build/backend" }
     }
 } finally { Pop-Location }
+$app = Get-Content "$root/app/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+$version = $app.version
+$stamp = (Get-Item "$build/backend/vst-backend.exe").VersionInfo
+if ($stamp.ProductName -cne $app.productName -or $stamp.ProductVersion -cne $version) {
+    throw "vst-backend.exe says '$($stamp.ProductName)' '$($stamp.ProductVersion)', not '$($app.productName)' '$version' as tauri.conf.json does"
+}
 
 # 2. FFmpeg: download, check the hash, check it is really the LGPL build, keep what the app runs.
 $zip = Join-Path $cache $ffmpeg.file

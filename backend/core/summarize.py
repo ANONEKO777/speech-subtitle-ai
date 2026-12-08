@@ -116,6 +116,8 @@ class MapResult:
     end_ms: int
     topic: str
     points: tuple[Point, ...]
+    degraded: bool = False
+    """True when every reply broke the language check and the last was kept anyway."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -550,6 +552,7 @@ def _map_json(part: MapResult) -> dict[str, object]:
         "end_ms": part.end_ms,
         "topic": part.topic,
         "points": [{"at_ms": p.at_ms, "text": p.text} for p in part.points],
+        **({"degraded": True} if part.degraded else {}),
     }
 
 
@@ -585,6 +588,7 @@ def _load_map(raw: Mapping[str, object]) -> MapResult:
         cast("int", raw["end_ms"]),
         cast("str", raw["topic"]),
         tuple(Point(cast("int", p["at_ms"]), cast("str", p["text"])) for p in points),
+        raw.get("degraded") is True,
     )
 
 
@@ -682,7 +686,10 @@ class _Run:
             )
         except RepliesRejected as exc:
             log.warning("%s gave up after %d attempts: %s", label, exc.attempts, exc.reason)
-            return None
+            if (kept := self.kept_notes(window, exc.reply)) is None:
+                return None
+            log.warning("%s: keeping the notes of the last reply", label)
+            part = kept
         self.parts.maps[key] = part
         if self.checkpoint:
             self.checkpoint(self.parts)
@@ -690,6 +697,22 @@ class _Run:
             done = window.index + 1
             self.on_progress(Progress("map", done, total, time.monotonic() - started))
         return part
+
+    def kept_notes(self, window: Window, reply: str) -> MapResult | None:
+        """The notes of a reply that broke the language check, where the source says such notes
+        are still in the language of the summary. None leaves a gap."""
+        if (kept := self.source.kept_note) is None:
+            return None
+        normal = self.source.problem
+
+        def problem(text: str) -> str | None:
+            return kept(text) if normal(text) else None
+
+        try:
+            part = parse_map(reply, window, replace(self.source, problem=problem))
+        except ReplyError:
+            return None
+        return replace(part, degraded=True)
 
     def ask_reduce(self, job: ReduceInput, messages: Sequence[Message], label: str) -> ReduceResult:
         result, _ = ask(
@@ -813,7 +836,10 @@ def run(
     reduce_job = ReduceInput(
         lang, lines[0].start_ms, lines[-1].end_ms, maps, gaps, tuple(glossary), source
     )
-    return SummaryDoc(lang, job.reduce(reduce_job), gaps)
+    result = job.reduce(reduce_job)
+    if any(part.degraded for part in maps):
+        result = replace(result, degraded=True)
+    return SummaryDoc(lang, result, gaps)
 
 
 def summarize_file(

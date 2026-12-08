@@ -8,10 +8,13 @@ import storageProblem from "./i18n/notices.f1.fixture.json";
 
 const backend = { port: 1, token: "t" };
 let batch: Batch = EMPTY_BATCH;
-let models: { kind: string; state: string }[] = [];
+let missing: unknown[] = [];
 let problems: unknown[] = [];
 let importRefused = false;
-let summaryNow: { text: string | null; degraded: boolean } | null = null;
+let summaryNow: { text: string | null; degraded: boolean; failed: boolean } | null = null;
+/** The language steps of the project, when a test needs other than two finished translations. */
+let stored: Record<string, unknown> | null = null;
+let created: Record<string, unknown> | null = null;
 let jobView: JobView = { kind: "waiting" };
 let jobBodies: unknown[] = [];
 let unfinished: unknown[] = [];
@@ -35,7 +38,7 @@ vi.mock("./api/backend", () => ({
 }));
 vi.mock("./batch/useBatch", () => ({ useBatch: () => batch }));
 vi.mock("./batch/notify", () => ({ notifyWindows: () => Promise.resolve() }));
-vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchModelStates: () => Promise.resolve(models) }));
+vi.mock("./manage/api", async (orig) => ({ ...(await orig<typeof import("./manage/api")>()), fetchSetup: () => Promise.resolve({ profile: "gpu-24gb", missing, downloadBytes: 0 }) }));
 vi.mock("./summary/useSummary", () => ({ useSummary: () => summaryNow }));
 vi.mock("./progress/useJob", () => ({ useJob: () => jobView }));
 import { App } from "./App";
@@ -75,12 +78,13 @@ const reply = (path: string, method: string): unknown => {
   if (path === "/api/problems/dismiss") return { problems: (problems = []) };
   if (path === "/api/problems") return { problems };
   if (path.startsWith("/api/languages")) return languages;
+  if (path === "/api/projects" && method === "POST" && created) return { ...project("p1"), ...created };
   if (path === "/api/projects" && method === "POST") return translated ? project("p1") : { ...project("p1"), steps: {}, languages: {} };
   if (path === "/api/projects") return { projects: [], unfinished };
   if (/^\/api\/projects\/[^/]+\/subtitles/.test(path)) return { cues: [cue] };
   if (/^\/api\/projects\/[^/]+\/edits/.test(path)) return { ids: [] };
   if (/^\/api\/projects\/[^/]+\/playback/.test(path)) return { position_s: 0, duration_s: 10, offset_ms: 0 };
-  if (/^\/api\/projects\/[^/]+$/.test(path)) return project("p1");
+  if (/^\/api\/projects\/[^/]+$/.test(path)) return { ...project("p1"), ...stored };
   return {};
 };
 
@@ -88,7 +92,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   batch = EMPTY_BATCH;
-  models = [];
+  missing = [];
   problems = [];
   importRefused = false;
   summaryNow = null;
@@ -96,6 +100,8 @@ beforeEach(() => {
   jobBodies = [];
   unfinished = [];
   translated = true;
+  stored = null;
+  created = null;
   // jsdom has no IntersectionObserver; a card's thumbnail waits on one.
   vi.stubGlobal(
     "IntersectionObserver",
@@ -109,7 +115,7 @@ beforeEach(() => {
     vi.fn((url: string, init?: RequestInit) => {
       const path = new URL(url).pathname;
       const method = init?.method ?? "GET";
-      if (/\/jobs$/.test(path) && init?.method === "POST") jobBodies.push(JSON.parse(String(init.body)));
+      if (/\/jobs$/.test(path) && method === "POST") jobBodies.push(JSON.parse(String(init?.body)));
       const status = importRefused && path === "/api/projects" && method === "POST" ? 409 : 200;
       return Promise.resolve(new Response(JSON.stringify(status === 200 ? reply(path, method) : { detail: "refused" }), { status }));
     }),
@@ -163,7 +169,10 @@ describe("a file of the data folder that was set aside at the start", () => {
     ["the main window", true],
     ["the first-run wizard", false],
   ])("is said in %s, in the language of the window, until the person dismisses it", async (_where, skipped) => {
-    if (!skipped) localStorage.removeItem("vst.wizard.skipped");
+    if (!skipped) {
+      localStorage.removeItem("vst.wizard.skipped");
+      missing = [{ id: "whisper-large-v3-turbo", type: "model", sizeBytes: 1, localBuild: false }];
+    }
     problems = [reported];
     render(<App />);
 
@@ -245,7 +254,7 @@ describe("adding a subtitle language to the open project", () => {
 
 describe("a video whose summary never finished", () => {
   async function openSummary() {
-    summaryNow = { text: null, degraded: false };
+    summaryNow = { text: null, degraded: false, failed: false };
     await openProject();
     fireEvent.click(screen.getByTestId("tab-summary"));
     return screen.getByTestId("summary-make") as HTMLButtonElement;
@@ -273,6 +282,68 @@ describe("a video whose summary never finished", () => {
 
     expect((await openSummary()).disabled).toBe(true);
     expect(screen.getByTestId("summary-blocked").textContent).toBe(tZhTW("app.summaryBlocked"));
+  });
+});
+
+describe("a video whose summary alone failed", () => {
+  const finished = (summarize: Record<string, unknown>) => ({
+    languages: { "zh-TW": { translate: { status: "done" }, export: { status: "done" }, summarize } },
+  });
+  const failed = finished({ status: "failed", error: "SummaryError: invented" });
+  const reason = "summarize: invented reason";
+
+  async function importAndFail() {
+    translated = false;
+    jobView = { kind: "failed", error: { text: reason, notices: [] } };
+    summaryNow = { text: null, degraded: false, failed: true };
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("source-lang")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("video-path"), { target: { value: "C:/invented/p1.mp4" } });
+    fireEvent.click(screen.getByTestId("import"));
+  }
+
+  it("opens with its subtitles after a single import, says why, and offers to make the summary", async () => {
+    stored = failed;
+    await importAndFail();
+
+    await screen.findByTestId("side-panel");
+    expect(screen.getByTestId("tab-summary").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("side-status").textContent).toBe(tZhTW("app.summaryFailed", { reason }));
+    expect(screen.getByTestId("summary-empty").textContent).toContain(tZhTW("summary.failed"));
+    expect((screen.getByTestId("summary-make") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("error")).toBeNull();
+  });
+
+  it("stays on the error when the run left no finished subtitles", async () => {
+    stored = { languages: { "zh-TW": { translate: { status: "failed", error: "x" } } } };
+    await importAndFail();
+
+    expect((await screen.findByTestId("error")).textContent).toContain(reason);
+    expect(screen.queryByTestId("side-panel")).toBeNull();
+  });
+
+  it("opens from its failed batch row, and says the summary is missing", async () => {
+    stored = failed;
+    batch = { ...EMPTY_BATCH, loaded: true, items: [item({ state: "failed", lang: "zh-TW", subtitlesSummary: "missing" })] };
+    render(<App />);
+
+    fireEvent.click(await screen.findByTestId("qopen-i1"));
+
+    await screen.findByTestId("side-panel");
+    expect(screen.getByTestId("side-status").textContent).toBe(tZhTW("app.summaryNotMade"));
+    expect(jobBodies).toEqual([]);
+  });
+
+  it("opens from its batch row without a run when another language of the video is unfinished", async () => {
+    stored = failed;
+    created = { active_lang: "ko", steps: {}, ...failed };
+    batch = { ...EMPTY_BATCH, loaded: true, items: [item({ state: "failed", lang: "zh-TW", subtitlesSummary: "missing" })] };
+    render(<App />);
+
+    fireEvent.click(await screen.findByTestId("qopen-i1"));
+
+    await screen.findByTestId("side-panel");
+    expect(jobBodies).toEqual([]);
   });
 });
 
@@ -335,10 +406,6 @@ describe("a background service that died during a run", () => {
 
 describe("a window whose storage throws", () => {
   it("still opens, plays a project and changes the volume", async () => {
-    models = [
-      { kind: "asr", state: "installed" },
-      { kind: "llm", state: "installed" },
-    ];
     const blocked = () => {
       throw new DOMException("The operation is insecure.", "SecurityError");
     };

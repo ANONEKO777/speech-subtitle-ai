@@ -282,9 +282,9 @@ mod tests {
 
     #[test]
     fn a_translocated_or_read_only_mac_app_has_to_be_moved() {
-        let translocated = Path::new("/private/var/folders/a/T/AppTranslocation/1F2E/d/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator");
-        let installed = Path::new("/Applications/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator");
-        let on_the_image = Path::new("/Volumes/Video Subtitle Translator/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator");
+        let translocated = Path::new("/private/var/folders/a/T/AppTranslocation/1F2E/d/Yimu.app/Contents/MacOS/video-subtitle-translator");
+        let installed = Path::new("/Applications/Yimu.app/Contents/MacOS/video-subtitle-translator");
+        let on_the_image = Path::new("/Volumes/Yimu/Yimu.app/Contents/MacOS/video-subtitle-translator");
         assert!(must_move_to_applications(Os::MacOs, translocated, false));
         assert!(must_move_to_applications(Os::MacOs, on_the_image, true));
         assert!(!must_move_to_applications(Os::MacOs, installed, false));

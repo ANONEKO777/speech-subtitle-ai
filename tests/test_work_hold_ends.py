@@ -64,10 +64,11 @@ def test_a_failed_download_stops_holding(rig: Rig) -> None:
 
 
 def test_a_cancelled_download_stops_holding(rig: Rig) -> None:
-    rig.origin.pause_per_piece = 0.3
+    rig.origin.sending.clear()
     job = rig.client.post(f"/api/models/{WHISPER_TURBO}/download").json()
     assert _work(rig) == ["download"]
     rig.client.post(f"/api/downloads/{job['id']}/cancel")
+    rig.origin.sending.set()
     deadline = time.monotonic() + 20
     state = ""
     while time.monotonic() < deadline:
@@ -80,9 +81,21 @@ def test_a_cancelled_download_stops_holding(rig: Rig) -> None:
 
 
 def test_a_download_queued_behind_another_holds(rig: Rig) -> None:
-    rig.origin.pause_per_piece = 0.3
+    rig.origin.sending.clear()
     assert rig.client.post("/api/profile/download").status_code == 202
     assert _work(rig) == ["download"]
-    rig.origin.pause_per_piece = 0.0
+    rig.origin.sending.set()
     rig.wait_jobs()
+    assert _work(rig) == []
+
+
+def test_a_cancel_ends_a_download_whose_transfer_breaks_off(rig: Rig) -> None:
+    # A whole small file arrives in one read and completes the job despite a cancel.
+    rig.origin.cut_after, rig.origin.cuts_left = 1000, 1
+    rig.origin.sending.clear()
+    job = rig.client.post(f"/api/models/{WHISPER_TURBO}/download").json()
+    rig.client.post(f"/api/downloads/{job['id']}/cancel")
+    rig.origin.sending.set()
+    rig.wait_jobs()
+    assert rig.client.get(f"/api/downloads/{job['id']}").json()["state"] == "cancelled"
     assert _work(rig) == []

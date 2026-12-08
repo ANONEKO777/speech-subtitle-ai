@@ -42,7 +42,8 @@ import {
 } from "./model";
 import { baseName } from "./paths";
 import { LinkedText } from "../manage/LinkedText";
-import { said, word } from "../i18n/notice";
+import { explain } from "../i18n/explain";
+import { type Said, said, word } from "../i18n/notice";
 
 const STATE_LABEL: Record<ItemState, PlainKey> = {
   queued: "batch.state.queued",
@@ -265,6 +266,10 @@ function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, on
       : item.state === "queued" && item.attempts > 0
         ? t("batch.retryWaiting")
         : "";
+  /* the summary made since from the player leaves nothing of the failure to report */
+  const made = item.subtitlesSummary === "done";
+  const shown = made ? "done" : item.state;
+  const openable = item.state === "done" || item.subtitlesSummary !== undefined;
   return (
     <li className="batch-row" data-row-id={item.id} data-testid={`qrow-${item.id}`} data-state={item.state} data-next-target={nextTarget} data-dragging={dragging}>
       <button
@@ -287,8 +292,8 @@ function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, on
         type="button"
         className="ghost batch-name"
         data-testid={`qopen-${item.id}`}
-        title={item.state === "done" ? t("batch.openTitle", { path: item.videoPath }) : item.videoPath}
-        disabled={item.state !== "done"}
+        title={openable ? t("batch.openTitle", { path: item.videoPath }) : item.videoPath}
+        disabled={!openable}
         onClick={onOpen}
       >
         <b>{baseName(item.videoPath)}</b>
@@ -303,8 +308,8 @@ function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, on
         {isExperimental(item.lang, languages) && <span className="chip-exp">{t("targets.experimental")}</span>}
       </span>
       <span className="batch-status">
-        <span className="batch-state" data-testid={`qstate-${item.id}`} data-state={item.state}>
-          {t(STATE_LABEL[item.state])}
+        <span className="batch-state" data-testid={`qstate-${item.id}`} data-state={shown}>
+          {t(item.subtitlesSummary === "missing" ? "batch.state.noSummary" : STATE_LABEL[shown])}
         </span>
         <span className="batch-step" data-testid={`qstep-${item.id}`}>
           {detail}
@@ -350,15 +355,31 @@ function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, on
           <span>{word(warning, locale)}</span>
         </p>
       ))}
-      {item.error && (
-        <p className="batch-error" role="alert" data-testid={`qerror-${item.id}`}>
-          <TriangleAlert className="icon" aria-hidden />
-          <span>
-            <LinkedText text={word(item.error, locale)} />
-          </span>
-        </p>
-      )}
+      {item.error && !made && <ItemError id={item.id} error={item.error} />}
     </li>
+  );
+}
+
+function ItemError({ id, error }: { id: string; error: Said }) {
+  const { t, locale } = useT();
+  const { message, detail } = explain(error, locale);
+  return (
+    <div className="batch-error" role="alert" data-testid={`qerror-${id}`}>
+      <TriangleAlert className="icon" aria-hidden />
+      <div className="error-body">
+        <p data-testid={`qerror-message-${id}`}>
+          <LinkedText text={message} />
+        </p>
+        {detail !== null && (
+          <details>
+            <summary>{t("errors.details")}</summary>
+            <p>
+              <LinkedText text={detail} />
+            </p>
+          </details>
+        )}
+      </div>
+    </div>
   );
 }
 

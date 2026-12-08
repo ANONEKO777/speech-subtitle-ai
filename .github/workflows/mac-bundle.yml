@@ -107,7 +107,7 @@ jobs:
           (cd app/src-tauri && cargo test --locked --lib the_updater_replaces_an_installed_app -- --ignored) | tee "$work/test.log"
           grep -q "test result: ok. 1 passed" "$work/test.log"
           uv run --no-project --python 3.11 python scripts/mac/check_bundle.py \
-            --app "$work/installed/Video Subtitle Translator.app"
+            --app "$work/installed/Yimu.app"
       - name: Test videos with speech, made by a Homebrew FFmpeg that is removed again
         run: |
           brew install ffmpeg

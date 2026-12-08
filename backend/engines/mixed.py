@@ -21,8 +21,9 @@ from pathlib import Path
 from backend.core.model import Segment, Word
 from backend.core.segmenter import merge_words
 from backend.core.vad import Chunk
-from backend.engines.base import ASREngine, ProgressCb, ascii_temp_dir, segment_of
-from backend.engines.chunks import place, write_chunks
+from backend.engines.base import ASREngine, ProgressCb, segment_of
+from backend.engines.chunks import place, trim_overlaps, write_chunks
+from backend.engines.paths import ascii_temp_dir
 
 JAPANESE = "ja"
 ENGLISH = "en"
@@ -205,8 +206,9 @@ def tag_words(words: Sequence[Word]) -> list[Word]:
 def tag_pieces(pieces: Sequence[Piece]) -> list[Word]:
     """One time-ordered word list with a language on every word."""
     segments: list[Segment] = []
-    for piece in pieces:
-        words = tag_words(piece.words)
+    bounded = trim_overlaps([p.chunk for p in pieces], [list(p.words) for p in pieces])
+    for heard in bounded:
+        words = tag_words(heard)
         if words:
             segments.append(segment_of(words, words[0].start_ms, 0))
     return merge_words(segments)

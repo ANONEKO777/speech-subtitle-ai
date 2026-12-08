@@ -171,7 +171,7 @@ The window tells the backend where these folders are (`VST_BUNDLE_DIR`, `VST_FFM
 
 ## Build the app
 
-This makes `Video Subtitle Translator.app` and a `.dmg` disk image on your own Mac. Nothing here
+This makes `Yimu.app` and a `.dmg` disk image on your own Mac. Nothing here
 needs `sudo` or an Apple account.
 
 You only need this to change the app. A ready disk image is attached to each release that carries the
@@ -222,7 +222,7 @@ trust this app.
   the app again. This only affects the one app you name:
 
   ```
-  xattr -dr com.apple.quarantine "/Applications/Video Subtitle Translator.app"
+  xattr -dr com.apple.quarantine "/Applications/Yimu.app"
   ```
 
 An app you built yourself with the script is not marked as downloaded, so it normally opens with a
@@ -232,13 +232,13 @@ the wording of the buttons may differ.
 ### If the app will not open
 
 - "is damaged and can't be opened": the signature is broken. Run
-  `codesign --verify --deep --strict --verbose=2 "/Applications/Video Subtitle Translator.app"`. If
+  `codesign --verify --deep --strict --verbose=2 "/Applications/Yimu.app"`. If
   it fails, sign the app again with
-  `codesign --force --deep --sign - "/Applications/Video Subtitle Translator.app"` and send back
+  `codesign --force --deep --sign - "/Applications/Yimu.app"` and send back
   the output of both commands.
 - The window opens and stays empty, or says the backend did not start: run the app from Terminal to
   see the backend's messages:
-  `"/Applications/Video Subtitle Translator.app/Contents/MacOS/video-subtitle-translator"`.
+  `"/Applications/Yimu.app/Contents/MacOS/video-subtitle-translator"`.
 
 ### Updating
 
