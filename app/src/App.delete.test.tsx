@@ -217,7 +217,10 @@ describe("deleting a video from the library", () => {
     expect(sent).toEqual([]);
     expect(screen.getByTestId("delete-changed")).toBeTruthy();
     expect(screen.getByTestId("delete-lost").textContent).toContain("你手動修改過的 4 句字幕");
+    await press("delete-dialog-confirm");
+    expect(sent).toEqual([]);
 
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
     await press("delete-dialog-confirm");
 
     expect(sent.map((s) => s.url)).toEqual(["/api/projects/p1?seen=two"]);

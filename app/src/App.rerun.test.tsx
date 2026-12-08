@@ -234,6 +234,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Long enough after a question changed for a click to count as an answer to the new one. */
+const readIt = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
 const find = (id: string) => screen.findByTestId(id);
 const get = (id: string) => screen.getByTestId(id) as HTMLButtonElement;
 const there = (id: string) => screen.queryByTestId(id) !== null;
@@ -674,6 +676,7 @@ describe("a question left open while the project changes", () => {
     expect((await find("rerun-changed")).textContent).toBe(tZhTW("rerun.dialog.changed"));
     expect(there("rerun-has-backup")).toBe(true);
     expect(sent).toEqual([]);
+    await readIt();
     click("rerun-dialog-confirm");
     await find("rerun-progress");
     expect(rerunSent()).toHaveLength(1);
@@ -751,6 +754,7 @@ describe("a question left open while the project changes", () => {
     expect((await find("put-back-changed")).textContent).toBe(tZhTW("rerun.dialog.changed"));
     expect(get("put-back-lost").textContent).toContain("English");
     expect(sent).toEqual([]);
+    await readIt();
     click("put-back-dialog-confirm");
     await waitFor(() => expect(there("put-back-dialog")).toBe(false));
     expect(sent).toHaveLength(1);
@@ -897,4 +901,24 @@ describe("one rerun at a time, found again after the window reloads", () => {
     expect(get("put-back").disabled).toBe(true);
     expect(get("put-back").title).toBe(tZhTW("rerun.busyBatch"));
   });
+});
+
+describe("a question that cannot be answered by accident", () => {
+  it.each([
+    ["rerun-dialog", "rerun-changed", asked],
+    ["put-back-dialog", "put-back-changed", askedPutBack],
+  ])("takes no click that comes right after %s changed", async (dialog, changed, ask) => {
+    fake.previous = BACKUP;
+    await player();
+    await ask();
+    fake.previous = { ...BACKUP, made_at_ms: BACKUP.made_at_ms + 1000 };
+    click(`${dialog}-confirm`);
+    await find(changed);
+
+    await act(async () => void click(`${dialog}-confirm`));
+
+    expect(there(dialog)).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
 });

@@ -9,6 +9,7 @@ import { useT } from "../i18n/I18nProvider";
 import { SourceOptions } from "../import/ImportPanel";
 import { KeepScript } from "../import/KeepScript";
 import { heardOf, useDetections } from "../import/useDetections";
+import { useHold } from "../rerun/useHold";
 import { type AddEntry, type Skipped, addToQueue } from "./api";
 import { baseName, classifyPath } from "./paths";
 import { TargetChoice } from "./TargetChoice";
@@ -117,6 +118,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
   const [skipped, setSkipped] = useState<readonly Skipped[]>([]);
   /** The person was told once that a pick differs from what was heard. */
   const [warned, setWarned] = useState(false);
+  const { hold, held } = useHold();
 
   const earlier = (row: Row): SourceLang | null => (row.folder ? null : offered(processed.get(pathKey(row.path))));
   const book = useDetections(
@@ -164,8 +166,10 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
     if (path) append([{ path, langs: defaultLangs, source: defaultSource, folder: { recursive: true } }]);
   }
   async function submit() {
+    if (held()) return;
     if (differing && !warned) {
       setWarned(true);
+      hold();
       return;
     }
     const entries = standings.flatMap(({ row, source }): AddEntry[] =>
