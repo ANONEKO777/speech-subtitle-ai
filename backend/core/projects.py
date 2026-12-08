@@ -26,7 +26,7 @@ from backend.core.languages import ENGLISH, LANGUAGES, get
 from backend.core.line_breaks import to_screens
 from backend.core.model import Cue, FormatError, Project, Step, StepStatus
 from backend.core.notices import noticed
-from backend.core.pipeline import PROJECT_JSON, File, save_edited_cues
+from backend.core.pipeline import PROJECT_JSON, File, lost_record_refusal, save_edited_cues
 from backend.core.playback import Playback, read_playback, shift_cues, write_playback
 from backend.core.source_langs import SOURCES, get_source
 from backend.core.subtitle_io import (
@@ -71,7 +71,8 @@ class UnknownProject(LookupError):
 
 
 class UnreadableProject(UnknownProject):
-    """There is a `project.json` here that this version cannot use. It is left as it is."""
+    """The folder of this video holds a record that this version cannot use, or translations that
+    no record accounts for. It is left as it is."""
 
 
 def _is_damaged(path: Path) -> bool:
@@ -119,22 +120,34 @@ class ProjectStore:
         """Make the project for `video`, or find it. Returns the project and whether it is new.
 
         A `project.json` too damaged to read is moved aside, and a new project is started over the
-        files of the folder. One this version cannot use raises `UnreadableProject`."""
+        files of the folder. One this version cannot use raises `UnreadableProject`, and so does a
+        folder whose translations its record cannot account for (`lost_record_refusal`), before
+        anything in it is touched."""
         pid = project_id(video)
         folder = self.root / pid
         path = folder / PROJECT_JSON
         with self._creating:
-            if path.is_file() and _is_damaged(path):
-                self._set_aside(path)
-            created = not path.is_file()
+            damaged = path.is_file() and _is_damaged(path)
+            created = damaged or not path.is_file()
             if created:
+                self._refuse_lost(folder, None)
+                if damaged:
+                    self._set_aside(path)
                 folder.mkdir(parents=True, exist_ok=True)
                 write_text_file(path, render_project(Project(str(video.absolute()))))
         try:
-            return self.info(pid), created
+            info = self.info(pid)
         except UnknownProject as exc:
             said = notices.PROJECT_UNREADABLE(file=str(path), error=str(exc.__cause__))
             raise noticed(UnreadableProject, said) from exc
+        if not created:
+            self._refuse_lost(folder, info.project)
+        return info, created
+
+    @staticmethod
+    def _refuse_lost(folder: Path, project: Project | None) -> None:
+        if said := lost_record_refusal(folder, project):
+            raise noticed(UnreadableProject, said)
 
     def _set_aside(self, path: Path) -> None:
         said = notices.PROJECT_SET_ASIDE(file=str(path), moved=str(set_aside(path)))

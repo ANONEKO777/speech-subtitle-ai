@@ -105,6 +105,9 @@ class Step(StrEnum):
 LANG_STEPS = (Step.TRANSLATE, Step.EXPORT, Step.SUMMARIZE)
 """The steps whose outputs belong to one target language. Every other step is the same for all."""
 
+SPEECH_STEPS = tuple(step for step in Step if step not in LANG_STEPS)
+"""The steps that turn the video into the cues as said."""
+
 
 class StepStatus(StrEnum):
     PENDING = "pending"
@@ -158,6 +161,9 @@ class Project:
     keep_script: bool = False
     """The Chinese characters were kept as recognized. Only a source with a script conversion
     sets it."""
+    recognition: int = 0
+    """The revision of speech recognition (`backend.core.recognition`) that made the words, 0 when
+    none was recorded."""
 
     def __post_init__(self) -> None:
         if self.schema_version != SCHEMA_VERSION:
@@ -167,6 +173,8 @@ class Project:
             )
         if not self.video_path:
             raise ValueError("video_path is empty")
+        if self.recognition < 0:
+            raise ValueError(f"recognition must not be negative, got {self.recognition}")
         steps: dict[Step, StepState] = {step: self.steps.get(step, StepState()) for step in Step}
         object.__setattr__(self, "steps", MappingProxyType(steps))
         parked = {

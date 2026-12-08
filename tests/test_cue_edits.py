@@ -93,9 +93,11 @@ def test_a_rerun_that_retranslates_keeps_every_edit_and_reports_how_many(tmp_pat
 def test_an_edit_whose_english_line_is_gone_is_reported_and_stays_on_disk(tmp_path: Path) -> None:
     video, folder, _ = put_state(tmp_path)
     save(folder, {2: "人工"})
-    other = Fakes(mark="改", words=talk_words(8)[: len(talk_words(8)) // 2])
-    changed = replace(SETTINGS, asr_identity="whisper@2")
-    report = run(video, folder, changed, other.ports())
+    cues = parse_subs(read_text_file(folder / "subs.en.json"))
+    other = [replace(c, src=f"Other words {c.id}.") for c in cues[: len(cues) // 2]]
+    write_text_file(folder / "subs.en.json", render_subs(other))
+    changed = replace(SETTINGS, llm_identity="llm-b")
+    report = run(video, folder, changed, Fakes(mark="改").ports())
     kept = [c.id for c in cue_edits.edited(folder, LANG)]
     assert report.edits_kept + report.edits_unmatched == len(kept) == 1
 

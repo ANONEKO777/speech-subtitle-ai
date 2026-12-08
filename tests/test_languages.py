@@ -449,7 +449,7 @@ def test_a_project_that_never_left_the_default_language_serialises_as_before(
 ) -> None:
     run(video, folder, SETTINGS, Fakes().ports())
     raw = json.loads((folder / "project.json").read_text(encoding="utf-8"))
-    assert set(raw) == {"schema_version", "video_path", "steps"}
+    assert set(raw) == {"schema_version", "video_path", "steps", "recognition"}
     project = parse_project(read_text_file(folder / "project.json"))
     assert render_project(project) == (folder / "project.json").read_text(encoding="utf-8")
 
