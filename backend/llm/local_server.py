@@ -28,6 +28,12 @@ _KEY_ENV = "LLAMA_API_KEY"
 _NO_PAGE_ORIGIN = "http://llama.invalid"
 """The only web origin the server admits. No page can be served from it: `.invalid` resolves
 nowhere."""
+CACHE_RAM_MIB = 2400
+"""The RAM `llama-server` may use to keep the prompts of earlier requests; its own default is 8192.
+
+Not 0: a talk in two languages takes those prompts back, and without them its subtitles differ. A
+prompt that fills the 8192 token context is 1152 MiB with Qwen3-8B, a larger prompt than the limit
+is not kept, and one is put away before another is taken back, so the limit holds two."""
 
 
 class ServerError(RuntimeError):
@@ -83,11 +89,10 @@ class LlamaServer:
         vc_runtime.require(ServerError)
         self.port = free_port()
         self.api_key = secrets.token_urlsafe(32)
-        # By default llama-server keeps up to 8 GiB of earlier prompts in RAM. Requests here run
-        # one at a time, and the measured imports never restored one of those prompts.
         command = [
             str(self.exe), "-m", str(self.gguf), "--host", HOST, "--port", str(self.port),
-            "-ngl", str(self.gpu_layers), "-c", str(self.ctx), "-np", "1", "--cache-ram", "0",
+            "-ngl", str(self.gpu_layers), "-c", str(self.ctx), "-np", "1",
+            "--cache-ram", str(CACHE_RAM_MIB),
             "--no-webui", "--cors-origins", _NO_PAGE_ORIGIN, "--no-cors-credentials",
         ]  # fmt: skip
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
