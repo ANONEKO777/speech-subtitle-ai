@@ -1,0 +1,115 @@
+/* Running speech recognition again. Every rule here applies only where this feature draws something. */
+
+.rerun-notices,
+.rerun-progress {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 55%;
+  overflow-y: auto;
+}
+
+/* with this feature's text above it, the list keeps room and a long reason below it scrolls */
+.side:has(> .rerun-notices, > .rerun-progress) > :is(.cues, .side-body) {
+  min-height: 30%;
+}
+
+.side:has(> .rerun-notices, > .rerun-progress) > .side-foot {
+  flex: none;
+  max-height: 22%;
+  overflow-y: auto;
+}
+
+.rerun-block {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rerun-block p {
+  margin: 0;
+}
+
+.rerun-older {
+  background: var(--accent-soft);
+}
+
+.rerun-progress {
+  align-content: start;
+}
+
+.rerun-progress .percent {
+  font-size: var(--text-lg);
+}
+
+.rerun-progress strong {
+  font-size: var(--text-sm);
+}
+
+.rerun-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rerun-actions button,
+.rerun-backup button {
+  height: 26px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.rerun-backup {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.rerun-faint {
+  color: var(--text-faint);
+}
+
+.rerun-video {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.rerun-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.rerun-facts {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rerun-facts .note span {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.manage-dialog.rerun-dialog h2 {
+  word-break: normal;
+}
+
+.lib-card > .icon-button.lib-rerun {
+  right: 40px;
+}
+
+.chip.chip-older {
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+  color: var(--on-accent-light);
+}
+
+/* in the one-column list both buttons sit over the end of the title */
+@container (max-width: 520px) {
+  .lib-card:has(> .lib-rerun) .lib-title {
+    padding-right: 62px;
+  }
+}

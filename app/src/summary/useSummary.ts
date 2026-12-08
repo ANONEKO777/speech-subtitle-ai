@@ -9,8 +9,8 @@ export interface Summary {
   readonly failed: boolean;
 }
 
-/** The summary of `lang`: undefined while loading. */
-export function useSummary(backend: Backend, projectId: string, lang: string): Summary | undefined {
+/** The summary of `lang`: undefined while loading. It is read again when `cues` is a new object, as the project may have been replaced. */
+export function useSummary(backend: Backend, projectId: string, lang: string, cues?: object): Summary | undefined {
   const [loaded, setLoaded] = useState<{ key: string; summary: Summary } | null>(null);
   const key = `${projectId}:${lang}`;
   useEffect(() => {
@@ -21,6 +21,6 @@ export function useSummary(backend: Backend, projectId: string, lang: string): S
     return () => {
       current = false;
     };
-  }, [backend, projectId, lang, key]);
+  }, [backend, projectId, lang, key, cues]);
   return loaded?.key === key ? loaded.summary : undefined;
 }
