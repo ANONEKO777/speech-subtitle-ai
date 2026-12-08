@@ -341,7 +341,7 @@ def test_the_release_notes_name_the_mac_files_the_release_holds() -> None:
     ],
 )
 def test_a_taiwan_reader_is_told_the_gatekeeper_button_macos_shows(page: str) -> None:
-    # https://support.apple.com/zh-tw/102445. The zh-CN name differs by more than the script.
+    # https://support.apple.com/zh-tw/102445. It is not the zh-CN name in other characters.
     text = (ROOT / page).read_text(encoding="utf-8")
     assert "強制打開" in text
     assert "仍要打開" not in text
