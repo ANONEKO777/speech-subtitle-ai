@@ -291,9 +291,10 @@ def settle(live: Path) -> None:
     """Finish or undo what an interrupted swap left. It decides only from which folders exist, so
     a second call changes nothing. Raises `FilesInUse` when it cannot."""
     folders = Folders(live)
+    video = look_up(_marked_video(folders.deletion))
     with LOCK:
         if is_being_deleted(live):
-            finish_deletion(live)
+            finish_deletion(live, video)
             return
         try:
             _remove_linked_results(folders)
@@ -362,16 +363,38 @@ def _is_app_name(name: str) -> bool:
     return any(match and match["name"] in _app_files() for match in made_from)
 
 
-def _is_the_video(path: Path, video: str | None) -> bool:
-    if video is None:
+@dataclass(frozen=True, slots=True)
+class Video:
+    """The video of a project as the system answered for it, once. A video on a share that is
+    gone takes long to answer, so `look_up` is called before any lock and never under one."""
+
+    path: str | None = None
+    found: os.stat_result | None = None
+
+    @property
+    def is_file(self) -> bool:
+        return self.found is not None and stat.S_ISREG(self.found.st_mode)
+
+
+def look_up(path: str | None) -> Video:
+    if path is None:
+        return Video()
+    try:
+        return Video(path, os.stat(path))
+    except (OSError, ValueError):
+        return Video(path)
+
+
+def _is_the_video(path: Path, video: Video) -> bool:
+    if video.found is None:
         return False
     try:
-        return os.path.samefile(path, video)
+        return os.path.samestat(os.stat(path), video.found)
     except (OSError, ValueError):
         return False
 
 
-def _goes_with_the_project(path: Path, video: str | None) -> bool:
+def _goes_with_the_project(path: Path, video: Video) -> bool:
     """Whether a deletion removes `path`: a file or link under a name the app writes, that is not
     the video of the project."""
     if not _is_app_name(path.name) or (path.is_dir() and not is_link(path)):
@@ -388,7 +411,7 @@ def _entries(folder: Path) -> list[Path]:
         return []
 
 
-def files_that_stay(live: Path, video: str | None) -> list[Path]:
+def files_that_stay(live: Path, video: Video) -> list[Path]:
     """What a deletion of the project would leave where it is."""
     return [
         path
@@ -402,7 +425,7 @@ def files_that_stay(live: Path, video: str | None) -> list[Path]:
 def set_aside_copies(folder: Path) -> int:
     """How many copies of damaged files of the app a deletion would remove from `folder`."""
     return sum(
-        bool(_SET_ASIDE.fullmatch(path.name)) and _goes_with_the_project(path, None)
+        bool(_SET_ASIDE.fullmatch(path.name)) and _goes_with_the_project(path, Video())
         for path in _entries(folder)
     )
 
@@ -433,7 +456,7 @@ def _marked_video(marker: Path) -> str | None:
     return video if isinstance(video, str) else None
 
 
-def _remove_app_files(folder: Path, video: str | None) -> None:
+def _remove_app_files(folder: Path, video: Video) -> None:
     """Remove what the app wrote into `folder`, and the folder when that leaves it empty."""
     if is_link(folder):
         _remove_link(folder)
@@ -461,13 +484,15 @@ def unfinished(live: Path, exc: Exception) -> FilesInUse:
     return noticed(FilesInUse, notices.DELETE_UNFINISHED(folder=str(live), error=str(exc)))
 
 
-def finish_deletion(live: Path) -> None:
+def finish_deletion(live: Path, video: Video) -> None:
     """Remove the app's own files of a project that `mark_deleted` deleted, and then the marker.
     No link is followed. Raises `FilesInUse` when a file stays that should go, with the marker
-    still there for the next call."""
+    still there for the next call. `video` was looked up for the path the marker is to hold."""
     folders = Folders(live)
     with LOCK:
-        video = _marked_video(folders.deletion)
+        marked = _marked_video(folders.deletion)
+        if video.path != marked:
+            video = look_up(marked)
         try:
             for folder in folders.all:
                 _remove_app_files(folder, video)

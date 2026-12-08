@@ -839,6 +839,42 @@ def test_a_thumbnail_still_being_made_leaves_nothing_of_a_deleted_video(
         assert list(made.root.iterdir()) == []
 
 
+def test_a_video_is_never_looked_at_while_the_folders_are_locked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A video on a share that is gone answers after a long time, and nothing may wait with it."""
+    real = os.stat
+    free: list[bool] = []
+
+    def can_lock() -> None:
+        got = project_folders.LOCK.acquire(timeout=0.2)
+        if got:
+            project_folders.LOCK.release()
+        free.append(got)
+
+    def stat(path: Any, *args: Any, **kwargs: Any) -> os.stat_result:
+        if str(path) == str(tmp_path / "talk.mp4"):
+            other = threading.Thread(target=can_lock)
+            other.start()
+            other.join()
+        return real(path, *args, **kwargs)
+
+    with studio(tmp_path) as made:
+        worked_on(made)
+        monkeypatch.setattr(os, "stat", stat)
+        found = ask(made.client, made.pid)
+        _held(monkeypatch, "segments.json")
+        assert delete(made.client, made.pid, found["token"]).status_code == 200
+    monkeypatch.undo()
+    monkeypatch.setattr(os, "stat", stat)
+    with studio_service(tmp_path):
+        pass
+
+    assert free
+    assert all(free), free
+    assert list((tmp_path / "data" / "projects").iterdir()) == []
+
+
 def test_a_problem_about_a_deleted_video_goes_with_it(tmp_path: Path) -> None:
     with studio(tmp_path) as made:
         made.translate()

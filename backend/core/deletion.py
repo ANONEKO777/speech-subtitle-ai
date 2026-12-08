@@ -27,7 +27,7 @@ from backend.core.languages import LANGUAGES
 from backend.core.model import FormatError, Project
 from backend.core.notices import noticed
 from backend.core.pipeline import PROJECT_JSON, finished_languages, translate_draft
-from backend.core.project_folders import FilesInUse, Folders, is_link
+from backend.core.project_folders import FilesInUse, Folders, Video, is_link
 from backend.core.projects import ProjectStore
 from backend.core.queue_runner import QueueRunner
 from backend.core.queue_store import QueueItem
@@ -169,17 +169,15 @@ def _live(folder: Path, project: Project | None) -> _Live:
     )
 
 
-def contents(folder: Path, video: str | None, items: list[QueueItem]) -> Contents:
+def contents(folder: Path, video: Video, items: list[QueueItem]) -> Contents:
     folders = Folders(folder)
     project = _record(folder)
-    if project is not None:
-        video = project.video_path
     linked = is_link(folder)
     live = _Live() if linked else _live(folder, project)
     removed = [path for path in folders.all if not is_link(path)]
     return Contents(
-        video_path=video,
-        video_exists=video is not None and os.path.isfile(video),
+        video_path=video.path,
+        video_exists=video.is_file,
         readable=project is not None,
         **asdict(live),
         set_aside=sum(project_folders.set_aside_copies(path) for path in removed),
@@ -204,9 +202,11 @@ class Library:
     problems: ProblemLog
 
     @contextmanager
-    def _held(self, pid: str) -> Generator[tuple[Path, Contents]]:
-        """The project's folder and contents, with nothing able to start on it or change it until
-        the caller is done. Raises `Refused` while something uses it, and `UnknownProject`."""
+    def _held(self, pid: str) -> Generator[tuple[Path, Video, Contents]]:
+        """The project's folder, video and contents, with nothing able to start on it or change it
+        until the caller is done. Raises `Refused` while something uses it, and
+        `UnknownProject`."""
+        video = project_folders.look_up(self.store.recorded_video(pid))
         with (
             self.queue.holding(pid) as items,
             self.jobs.exclusive(pid) as job,
@@ -220,17 +220,17 @@ class Library:
                 raise noticed(Refused, notices.DELETE_JOB_ACTIVE())
             if burning:
                 raise noticed(Refused, notices.DELETE_BURNING())
-            yield folder, contents(folder, self.store.recorded_video(pid), items)
+            yield folder, video, contents(folder, video, items)
 
     def ask(self, pid: str) -> Contents:
-        with self._held(pid) as (_, found):
+        with self._held(pid) as (_, _, found):
             return found
 
     def delete(self, pid: str, token: str) -> FilesInUse | None:
         """Delete the video's data, if it still holds what `ask` answered with `token`. Returns
         None when all of it is gone, else why some of it waits for the next start. Either way no
         list holds the video."""
-        with self._held(pid) as (folder, found):
+        with self._held(pid) as (folder, video, found):
             if found.token != token:
                 raise noticed(Refused, notices.DELETE_CHANGED())
             project_folders.mark_deleted(folder, found.video_path)
@@ -238,7 +238,7 @@ class Library:
             try:
                 self.queue.forget_project(pid)
                 self.problems.forget(folder)
-                project_folders.finish_deletion(folder)
+                project_folders.finish_deletion(folder, video)
             except FilesInUse as exc:
                 log.warning("%s", exc)
                 return exc
