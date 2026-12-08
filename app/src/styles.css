@@ -3265,3 +3265,8 @@ header:has(.settings) .field input {
 .update-held > p + button + p {
   order: 1;
 }
+
+.window-failed {
+  height: 100%;
+  justify-content: center;
+}

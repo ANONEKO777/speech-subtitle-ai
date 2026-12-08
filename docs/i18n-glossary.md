@@ -272,3 +272,9 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | --- | --- | --- | --- | --- | --- |
 | a setup that did not finish | 尚未完成設定 | 尚未完成设置 | セットアップが終わっていません | Setup is not finished | The home screen's card. It lists the missing items with the words of the hardware page. |
 | waiting to move the files | 等待移入檔案 | 等待移动文件 | ファイルの移動を待機中 | Waiting to move the files | A download whose unpacked files another program still reads. |
+
+## FU1f (a screen that failed)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| reload the window | 重新載入視窗 | 重新加载窗口 | ウィンドウを再読み込み | Reload the window | The way back when a screen fails. The button reads 重新載入, 重新加载, 再読み込み, Reload. |

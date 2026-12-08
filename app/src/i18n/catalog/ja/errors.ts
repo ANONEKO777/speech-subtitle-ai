@@ -12,4 +12,6 @@ export const errors = {
   "errors.componentsMissing": "必要なコンポーネントがインストールされていません。不足しているか、ダウンロード中の可能性があります。「設定」を開いて確認し、ダウンロードしてください。",
   "errors.details": "技術的な詳細",
   "errors.openSettings": "設定を開く",
+  "errors.windowFailed": "この画面で問題が発生しました。完了した作業は保存されています。ウィンドウを再読み込みすると続けられます。",
+  "errors.reload": "再読み込み",
 } satisfies Record<keyof typeof en, string>;

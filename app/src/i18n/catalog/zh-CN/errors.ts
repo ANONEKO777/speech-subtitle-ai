@@ -12,4 +12,6 @@ export const errors = {
   "errors.componentsMissing": "所需组件尚未安装，可能缺失或仍在下载中。请打开“设置”查看并下载。",
   "errors.details": "技术详情",
   "errors.openSettings": "打开设置",
+  "errors.windowFailed": "这个界面出了问题。已完成的结果都已保存，重新加载窗口即可继续。",
+  "errors.reload": "重新加载",
 } satisfies Record<keyof typeof en, string>;

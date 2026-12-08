@@ -9,4 +9,6 @@ export const errors = {
   "errors.componentsMissing": "Some components this needs are not installed. They may be missing or still downloading. Open Settings to check and download them.",
   "errors.details": "Technical details",
   "errors.openSettings": "Open Settings",
+  "errors.windowFailed": "Something went wrong on this screen. Your finished work is saved. Reload the window to go on.",
+  "errors.reload": "Reload",
 } as const;
