@@ -6,7 +6,7 @@ export const appicon = {
   "appicon.hint": "選擇 App 圖示的顏色。選了立刻套用，重新啟動或更新之後也維持不變。",
   "appicon.label": "圖示顏色",
   "appicon.default": "預設",
-  "appicon.noteWindows": "視窗、工作列按鈕，以及安裝程式建立的「開始」功能表捷徑和桌面捷徑會用這個顏色。釘選在工作列的圖示和程式檔本身維持預設顏色。",
+  "appicon.noteWindows": "視窗、工作列按鈕，以及安裝程式建立的「開始」功能表捷徑和桌面捷徑會用這個顏色。你釘選在工作列的圖示不會跟著改，即使 App 開著，也可能顯示別的顏色。程式檔本身維持預設顏色。",
   "appicon.noteMac": "App 開啟時，Dock 會顯示這個顏色。Finder 裡的 App，以及 App 關閉時留在 Dock 的圖示，維持預設顏色。",
   "appicon.saved": "已套用。",
   "appicon.partly": "顏色已儲存，但有些地方沒有改成功：",

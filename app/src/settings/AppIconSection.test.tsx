@@ -119,7 +119,7 @@ describe("AppIconSection", () => {
 
   it("says on Windows what keeps the default color, and says the Mac's own rule on a Mac", () => {
     show("en", false);
-    expect(screen.getByTestId("icon-note").textContent).toContain("A pinned taskbar icon and the program file keep the default color.");
+    expect(screen.getByTestId("icon-note").textContent).toContain("An icon you pinned to the taskbar is not changed");
     cleanup();
     show("en", true);
     expect(screen.getByTestId("icon-note").textContent).toContain("The Dock shows this color while the app is open.");

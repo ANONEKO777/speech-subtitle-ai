@@ -4,7 +4,7 @@ export const appicon = {
   "appicon.hint": "Choose the color of the app icon. It changes at once and stays after a restart or an update.",
   "appicon.label": "Icon color",
   "appicon.default": "Default",
-  "appicon.noteWindows": "The window, the taskbar button, and the Start menu and desktop shortcuts that the installer made use this color. A pinned taskbar icon and the program file keep the default color.",
+  "appicon.noteWindows": "The window, the taskbar button, and the Start menu and desktop shortcuts that the installer made use this color. An icon you pinned to the taskbar is not changed, so it may show another color, even while the app is open. The program file keeps the default color.",
   "appicon.noteMac": "The Dock shows this color while the app is open. The app in Finder, and its Dock icon when the app is closed, keep the default color.",
   "appicon.saved": "Applied.",
   "appicon.partly": "The color is saved, but not everything could be changed:",
