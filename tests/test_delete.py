@@ -19,7 +19,7 @@ import pytest
 from rerun_support import Engines, Studio, codes, studio
 from test_api import GUARD, Client, open_client
 
-from backend.core import damaged, notices, project_folders
+from backend.core import damaged, notices, project_folders, render
 from backend.core.deletion import Library
 from backend.core.jobs import Job, JobBook
 from backend.core.queue_store import QueueStore
@@ -815,6 +815,27 @@ def test_a_cue_save_that_loses_to_a_delete_is_told_the_video_is_gone(
 
         assert deleted == [200]
         assert (response.status_code, codes(response)) == (404, ["player.unknownProject"])
+        assert list(made.root.iterdir()) == []
+
+
+def test_a_thumbnail_still_being_made_leaves_nothing_of_a_deleted_video(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        answers: list[Any] = []
+
+        def slow(video: Path, at_s: float, out: Path) -> None:
+            with out.open("wb") as writing:
+                answers.append(delete(made.client, made.pid).json())
+                writing.write(b"a late picture")
+
+        monkeypatch.setattr(render, "thumbnail", slow)
+
+        response = made.client.get(f"/api/projects/{made.pid}/thumbnail")
+
+        assert answers == [{"unfinished": None}]
+        assert response.status_code == 404, response.text
         assert list(made.root.iterdir()) == []
 
 

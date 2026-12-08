@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -312,15 +313,27 @@ def get_media(pid: str, request: Request) -> dict[str, Any]:
 def get_thumbnail(pid: str, request: Request) -> Response:
     store, video = _known(request, pid)
     cached = store.folder(pid) / THUMB
-    if not cached.is_file():
-        at = min(max(store.length_s(pid) * 0.1, 1.0), 60.0)
+    if cached.is_file():
+        return _picture(cached.read_bytes())
+    at = min(max(store.length_s(pid) * 0.1, 1.0), 60.0)
+    # Made outside the project folder: a deletion must not meet a file that ffmpeg has open.
+    with TemporaryDirectory(prefix="vst-thumb-", ignore_cleanup_errors=True) as work:
+        made = Path(work) / THUMB
         try:
-            render.thumbnail(_video(video), at, cached)
+            render.thumbnail(_video(video), at, made)
         except AudioError as exc:
             raise HTTPException(500, str(exc)) from exc
-    return Response(
-        cached.read_bytes(), media_type="image/jpeg", headers={"cache-control": "max-age=86400"}
-    )
+        picture = made.read_bytes()
+    try:
+        store.save_thumbnail(pid, picture)
+    except UnknownProject:
+        said = notices.UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
+    return _picture(picture)
+
+
+def _picture(jpeg: bytes) -> Response:
+    return Response(jpeg, media_type="image/jpeg", headers={"cache-control": "max-age=86400"})
 
 
 @router.post("/projects/{pid}/screenshot")
