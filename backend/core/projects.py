@@ -12,22 +12,22 @@ import hashlib
 import logging
 import os
 import re
-import threading
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 from typing import Literal
 
-from backend.core import cue_edits, notices
+from backend.core import cue_edits, notices, project_folders
 from backend.core.cue_edits import CueProblem
 from backend.core.damaged import ProblemLog, set_aside
 from backend.core.jsontext import parse_json
 from backend.core.languages import ENGLISH, LANGUAGES, get
 from backend.core.line_breaks import to_screens
 from backend.core.model import Cue, FormatError, Project, Step, StepStatus
-from backend.core.notices import noticed
+from backend.core.notices import noticed, notices_of
 from backend.core.pipeline import PROJECT_JSON, File, lost_record_refusal, save_edited_cues
 from backend.core.playback import Playback, read_playback, shift_cues, write_playback
+from backend.core.project_folders import FilesInUse
 from backend.core.source_langs import SOURCES, get_source
 from backend.core.subtitle_io import (
     RenderLang,
@@ -114,7 +114,6 @@ class ProjectStore:
     def __init__(self, root: Path, problems: ProblemLog | None = None) -> None:
         self.root = root
         self._problems = problems
-        self._creating = threading.Lock()
 
     def create(self, video: Path) -> tuple[ProjectInfo, bool]:
         """Make the project for `video`, or find it. Returns the project and whether it is new.
@@ -122,11 +121,16 @@ class ProjectStore:
         A `project.json` too damaged to read is moved aside, and a new project is started over the
         files of the folder. One this version cannot use raises `UnreadableProject`, and so does a
         folder whose translations its record cannot account for (`lost_record_refusal`), before
-        anything in it is touched."""
+        anything in it is touched. A readable record with a finished translation of its own is
+        found all the same, so that the person can open it: a run on it still refuses.
+
+        A swap that stopped with no live project is finished first."""
         pid = project_id(video)
         folder = self.root / pid
         path = folder / PROJECT_JSON
-        with self._creating:
+        with project_folders.LOCK:
+            if not path.is_file():
+                self._settle(folder)
             damaged = path.is_file() and _is_damaged(path)
             created = damaged or not path.is_file()
             if created:
@@ -140,9 +144,20 @@ class ProjectStore:
         except UnknownProject as exc:
             said = notices.PROJECT_UNREADABLE(file=str(path), error=str(exc.__cause__))
             raise noticed(UnreadableProject, said) from exc
-        if not created:
+        translated = any(
+            states[Step.TRANSLATE].status is StepStatus.DONE
+            for states in info.project.languages().values()
+        )
+        if not created and not translated:
             self._refuse_lost(folder, info.project)
         return info, created
+
+    @staticmethod
+    def _settle(folder: Path) -> None:
+        try:
+            project_folders.settle(folder)
+        except FilesInUse as exc:
+            raise noticed(UnreadableProject, notices_of(exc)[0]) from exc
 
     @staticmethod
     def _refuse_lost(folder: Path, project: Project | None) -> None:
@@ -162,12 +177,13 @@ class ProjectStore:
         return folder
 
     def info(self, pid: str) -> ProjectInfo:
-        folder = self.folder(pid)
-        try:
-            project = parse_project(read_text_file(folder / PROJECT_JSON))
-        except FormatError as exc:
-            raise UnknownProject(f"{pid}: {exc}") from exc
-        files = {name: folder / name for name in _KNOWN_FILES if (folder / name).is_file()}
+        with project_folders.LOCK:
+            folder = self.folder(pid)
+            try:
+                project = parse_project(read_text_file(folder / PROJECT_JSON))
+            except FormatError as exc:
+                raise UnknownProject(f"{pid}: {exc}") from exc
+            files = {name: folder / name for name in _KNOWN_FILES if (folder / name).is_file()}
         return ProjectInfo(pid, folder, project, files)
 
     @staticmethod
@@ -250,6 +266,7 @@ class ProjectStore:
         problems = cue_edits.check(self.cues(pid, lang.code), cues)
         if problems:
             raise BadCues(f"{len(problems)} cues cannot be saved", problems)
+        project_folders.claim(info.folder)
         cue_edits.record(info.folder, lang, self.cues(pid, lang.code), cues)
         save_edited_cues(info.folder, sorted(cues, key=lambda c: c.id), lang)
 
@@ -264,13 +281,15 @@ class ProjectStore:
         """The id of every project on disk."""
         if not self.root.is_dir():
             return []
-        return [d.name for d in self.root.iterdir() if _ID.fullmatch(d.name)]
+        with project_folders.LOCK:
+            return [d.name for d in self.root.iterdir() if _ID.fullmatch(d.name)]
 
     def playback(self, pid: str) -> Playback:
         return read_playback(self.folder(pid))
 
     def save_playback(self, pid: str, state: Playback) -> None:
-        write_playback(self.folder(pid), state)
+        with project_folders.LOCK:
+            write_playback(self.folder(pid), state)
 
     def translated_langs(self, pid: str) -> list[str]:
         info = self.info(pid)

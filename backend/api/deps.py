@@ -98,6 +98,12 @@ def _is_disk_full(exc: Exception) -> bool:
     )
 
 
+def files_in_use_response(_: Request, exc: Exception) -> JSONResponse:
+    """A request that could not move a project folder, such as a save while a swap that stopped
+    cannot be set aside. 409 with the notice that names the folder."""
+    return _said_response(409, str(exc), notices_of(exc))
+
+
 def os_error_response(_: Request, exc: Exception) -> JSONResponse:
     """The one mapping for a file, system or database operation that failed in any route. A file
     that is read-only or that another program holds is a 409 that names the path, a full disk is a

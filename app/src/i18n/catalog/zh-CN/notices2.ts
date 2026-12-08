@@ -115,6 +115,8 @@ export const notices2 = {
   "notice.queue.setAside": "处理队列 {file} 已损坏，已把它移到 {moved}，并新建了一个空队列。项目和字幕不受影响；还在等待的视频请重新添加。原因：{error}",
   "notice.run.folderNotAProject": "{folder} 里没有 project.json，却已经有 {files}，运行时会把它们替换掉，所以什么都没有做。请选择空文件夹或项目文件夹。",
   "notice.run.sourceSubsMissing": "找不到 {file}。这个视频已经有译文，所以没有重新识别语音，什么都没有改动。请把这个文件放回去，或对这个视频重新识别语音。",
+  "notice.rerun.filesInUse": "字幕没有被替换，因为 {folder} 里有文件正被其他程序打开，或无法移动。目前的字幕保持原样。请关闭那个程序后再试一次。（{error}）",
+  "notice.rerun.noSpace": "可用空间不足，无法重新识别语音：存放项目的磁盘大约需要 {needed} MB，目前只剩 {free} MB。什么都没有改动。请清出一些空间后再试一次。",
   "notice.run.inputIsOutput": "{input} 是这次运行会在 {folder} 里写入的文件之一，所以什么都没有做。请选择其他项目文件夹。",
   "notice.refuse.keyForOtherAddress": "已保存的云端 API 密钥不是为 {url} 输入的，所以不会发送到那里；请到“设置”里为这个网址重新输入密钥",
   "notice.settings.keyNoAddress": "已保存的 API 密钥没有记录是为哪个网址输入的，因此不会发送，请重新输入 API 密钥",

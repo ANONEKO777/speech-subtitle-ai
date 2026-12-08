@@ -37,8 +37,8 @@ from backend.api import (
 )
 from backend.api import problems as problems_api
 from backend.api.auth import Guard, GuardConfig, app_origins, local_hosts, new_token
-from backend.api.deps import noticed_http_error, os_error_response
-from backend.core import parent_watch
+from backend.api.deps import files_in_use_response, noticed_http_error, os_error_response
+from backend.core import parent_watch, project_folders
 from backend.core.audio import probe_duration_s
 from backend.core.damaged import ProblemLog
 from backend.core.data_lock import DataFolderLock, DataFolderUnusable
@@ -150,6 +150,8 @@ def create_app(config: AppConfig) -> FastAPI:
     problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)
+    for stuck in project_folders.recover(projects_store.root):
+        problems.add(*notices_of(stuck))
     queue_store = open_queue(config.user_data / "queue.db", problems)
     set_aside_unreadable_config(config.user_data, problems)
     burns = BurnBook(config.user_data / "unfinished-burns")
@@ -184,12 +186,14 @@ def create_app(config: AppConfig) -> FastAPI:
     )
     app.add_exception_handler(OSError, os_error_response)
     app.add_exception_handler(sqlite3.Error, os_error_response)
+    app.add_exception_handler(project_folders.FilesInUse, files_in_use_response)
     app.add_exception_handler(StarletteHTTPException, noticed_http_error)
     app.state.manager = config.manager or build_context(config.user_data)
     app.state.detector = config.detector or real_detector(app.state.manager, config.user_data)
     app.state.projects = projects_store
     app.state.burns = burns
     app.state.user_data = config.user_data
+    app.state.probe = config.probe
     app.state.problems = problems
     app.state.jobs = jobs_book
     app.state.queue = runner

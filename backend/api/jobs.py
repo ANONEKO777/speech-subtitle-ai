@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import AsyncIterator
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -11,10 +13,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from backend.api.deps import refused
 from backend.api.projects import jobs_of, store_of
+from backend.core import rerecognize
 from backend.core.jobs import (
     EventLog,
     Job,
     JobEvent,
+    JobKind,
     JobOptions,
     OptionsError,
     ProjectBusy,
@@ -22,10 +26,19 @@ from backend.core.jobs import (
 )
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Step, StepStatus
-from backend.core.notices import CUES_NO_TRANSLATION, UNKNOWN_PROJECT, VIDEO_GONE, noticed
-from backend.core.pipeline import source_refusal
-from backend.core.projects import UnknownProject
+from backend.core.notices import (
+    CUES_NO_TRANSLATION,
+    RERUN_NO_SPACE,
+    UNKNOWN_PROJECT,
+    VIDEO_GONE,
+    noticed,
+    unique,
+)
+from backend.core.pipeline import Ports, Settings, lost_record_refusal, source_refusal
+from backend.core.project_folders import Folders
+from backend.core.projects import ProjectInfo, UnknownProject
 from backend.core.source_langs import default_engine, default_target, get_source
+from backend.core.summarize import ENGLISH_SUMMARY_FILE
 from backend.core.translate import BATCH_SIZE, GlossaryEntry
 from backend.manager.profiles import QWEN3_8B
 
@@ -106,6 +119,19 @@ class ProjectJobBody(JobBody):
     made again for it. The video's own language is used, whatever `source_lang` says."""
 
 
+class RerunBody(BaseModel):
+    """What a rerun of speech recognition may change. `rerecognize.plan` says what None means."""
+
+    model_config = ConfigDict(extra="forbid")
+    source_lang: str | None = None
+    keep_script: bool | None = None
+
+    @field_validator("source_lang")
+    @classmethod
+    def _known_source(cls, code: str | None) -> str | None:
+        return None if code is None else get_source(code).code
+
+
 def resolver_of(request: Request) -> Resolver:
     return request.app.state.resolver
 
@@ -153,6 +179,93 @@ def create_job(pid: str, body: ProjectJobBody, request: Request) -> dict[str, An
         raise HTTPException(422, str(exc)) from exc
     try:
         job = jobs.submit(pid, video, info.folder, settings, ports, only)
+    except ProjectBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return job.describe()
+
+
+def _rerun_plan(
+    pid: str, request: Request, asked: RerunBody
+) -> tuple[ProjectInfo, rerecognize.Plan]:
+    """The project and what a rerun of it would make, or the refusal that the window can show
+    before it asks the person to confirm."""
+    try:
+        info = store_of(request).info(pid)
+    except UnknownProject:
+        said = UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
+    if busy := jobs_of(request).active(pid):
+        raise HTTPException(409, f"job {busy.id} is already running on this project")
+    if said := lost_record_refusal(info.folder, info.project):
+        raise refused(409, said)
+    made = rerecognize.plan(info.project, info.folder, asked.source_lang, asked.keep_script)
+    if made is None:
+        raise refused(409, CUES_NO_TRANSLATION(lang=get_language(info.project.active_lang)))
+    video = Path(info.project.video_path)
+    if not video.is_file():
+        raise refused(422, VIDEO_GONE(video=str(video)))
+    return info, made
+
+
+@router.get("/projects/{pid}/rerecognize")
+def plan_rerun(
+    pid: str, request: Request, source_lang: str | None = None, keep_script: bool | None = None
+) -> dict[str, Any]:
+    """What running recognition again would make, for the window to say before the person
+    confirms. Nothing is started or changed."""
+    try:
+        asked = RerunBody(source_lang=source_lang, keep_script=keep_script)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    _, made = _rerun_plan(pid, request, asked)
+    return {
+        "source_lang": made.source_lang,
+        "keep_script": made.keep_script,
+        "targets": list(made.targets),
+        "dropped": list(made.dropped),
+        "added": list(made.added),
+    }
+
+
+def _check_space(request: Request, info: ProjectInfo, video: Path) -> None:
+    seconds = request.app.state.probe(video) or store_of(request).length_s(info.id)
+    needed = rerecognize.space_needed(info.folder, seconds)
+    free = shutil.disk_usage(info.folder).free
+    if free < needed:
+        raise refused(
+            507, RERUN_NO_SPACE(needed=str(needed // 1_000_000), free=str(free // 1_000_000))
+        )
+
+
+@router.post("/projects/{pid}/rerecognize", status_code=202)
+def rerecognize_project(
+    pid: str, request: Request, body: RerunBody | None = None
+) -> dict[str, Any]:
+    """Run speech recognition again, then translate and summarize into each target of the plan,
+    with the settings saved now. The project stays as it is until all of it is whole, and is then
+    kept as the backup. Every language is resolved before the job starts, so a missing model
+    refuses the request and nothing is written."""
+    info, made = _rerun_plan(pid, request, body or RerunBody())
+    video = Path(info.project.video_path)
+    english = (info.folder / ENGLISH_SUMMARY_FILE).is_file()
+    staging = Folders(info.folder).staging
+    parts: list[tuple[Settings, Ports]] = []
+    for target in made.targets:
+        options = JobBody(
+            source_lang=made.source_lang,
+            keep_script=made.keep_script,
+            target_lang=target,
+            summary_en=english and target == made.targets[-1],
+        ).options()
+        try:
+            parts.append(resolver_of(request)(options, staging))
+        except OptionsError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    _check_space(request, info, video)
+    warnings = unique(w for _, ports in parts for w in ports.warnings)
+    job = Job(pid, warnings, kind=JobKind.RERECOGNIZE)
+    try:
+        jobs_of(request).start(job, partial(rerecognize.run_again, video, info.folder, parts))
     except ProjectBusy as exc:
         raise HTTPException(409, str(exc)) from exc
     return job.describe()

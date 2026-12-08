@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -8,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.api.deps import refused
-from backend.core import cue_failures, notices, recognition
+from backend.core import cue_failures, notices, recognition, rerecognize
 from backend.core.cue_edits import CueProblem
 from backend.core.jobs import JobBook
 from backend.core.languages import UnknownLanguage
@@ -98,6 +99,18 @@ def _recognition_json(info: ProjectInfo) -> dict[str, Any]:
     }
 
 
+def _previous_json(info: ProjectInfo) -> dict[str, Any] | None:
+    """The backup that running recognition again left."""
+    backup = rerecognize.previous(info.folder)
+    return None if backup is None else asdict(backup)
+
+
+def _rerun_json(info: ProjectInfo, busy: bool) -> dict[str, Any] | None:
+    """A rerun of recognition that did not end in a swap. None while a job is on the project."""
+    left = None if busy else rerecognize.pending(info.folder)
+    return None if left is None else asdict(left)
+
+
 def project_json(info: ProjectInfo, jobs: JobBook) -> dict[str, Any]:
     """`steps` is every step as it stands for `active_lang`, the language last worked on.
     `languages` has the translate, export and summarize steps of every language the project
@@ -116,6 +129,9 @@ def project_json(info: ProjectInfo, jobs: JobBook) -> dict[str, Any]:
         },
         "files": {name: str(path) for name, path in info.files.items()},
         "active_job": active.id if active else None,
+        "active_job_kind": active.kind.value if active else None,
+        "previous": _previous_json(info),
+        "rerun": _rerun_json(info, active is not None),
         "failed_cues": _failed_cues_json(info),
         "recognition": _recognition_json(info),
     }

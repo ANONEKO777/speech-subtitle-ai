@@ -806,6 +806,22 @@ RUN_SOURCE_SUBS_MISSING = _template(
     "video.",
     file="text",
 )
+RERUN_FILES_IN_USE = _template(
+    "rerun.filesInUse",
+    "The subtitles were not replaced, because a file in {folder} is open in another program or "
+    "cannot be moved. The current subtitles are as they were. Close that program, then try again. "
+    "({error})",
+    folder="text",
+    error="text",
+)
+RERUN_NO_SPACE = _template(
+    "rerun.noSpace",
+    "There is not enough free space to run speech recognition again: about {needed} MB are needed "
+    "on the disk that holds your projects, and {free} MB are free. Nothing was changed. Free some "
+    "space, then try again.",
+    needed="text",
+    free="text",
+)
 RUN_INPUT_IS_OUTPUT = _template(
     "run.inputIsOutput",
     "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another "
