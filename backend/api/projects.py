@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.api.deps import refused
-from backend.core import cue_failures, notices
+from backend.core import cue_failures, notices, recognition
 from backend.core.cue_edits import CueProblem
 from backend.core.jobs import JobBook
 from backend.core.languages import UnknownLanguage
@@ -16,6 +16,7 @@ from backend.core.languages import get as get_language
 from backend.core.media import accepted_extensions, is_media
 from backend.core.model import Cue, Step, StepState
 from backend.core.notices import UNKNOWN_PROJECT, noticed
+from backend.core.playback import read_playback
 from backend.core.projects import (
     MEDIA_TYPES,
     BadCues,
@@ -85,6 +86,18 @@ def _failed_cues_json(info: ProjectInfo) -> dict[str, Any]:
     }
 
 
+def _recognition_json(info: ProjectInfo) -> dict[str, Any]:
+    """`revision` made the project's words and `current` is what a run would use now. The notice
+    about `older` words is due while `dismissed` is below `current`."""
+    revision = info.project.recognition
+    return {
+        "revision": revision,
+        "current": recognition.REVISION,
+        "older": recognition.is_older(revision),
+        "dismissed": read_playback(info.folder).recognition_dismissed,
+    }
+
+
 def project_json(info: ProjectInfo, jobs: JobBook) -> dict[str, Any]:
     """`steps` is every step as it stands for `active_lang`, the language last worked on.
     `languages` has the translate, export and summarize steps of every language the project
@@ -104,6 +117,7 @@ def project_json(info: ProjectInfo, jobs: JobBook) -> dict[str, Any]:
         "files": {name: str(path) for name, path in info.files.items()},
         "active_job": active.id if active else None,
         "failed_cues": _failed_cues_json(info),
+        "recognition": _recognition_json(info),
     }
 
 

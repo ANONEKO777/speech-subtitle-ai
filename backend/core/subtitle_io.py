@@ -607,8 +607,9 @@ def _render_steps(steps: Mapping[Step, StepState]) -> dict[str, object]:
 
 
 def render_project(project: Project) -> str:
-    """`active_lang`, `parked`, `source_lang` and `keep_script` are written only when the project
-    has left the default, so a project that never did reads the same as before they existed."""
+    """`active_lang`, `parked`, `source_lang`, `keep_script` and `recognition` are written only
+    when the project has left the default, so a project that never did reads the same as before
+    they existed."""
     doc: dict[str, object] = {
         "schema_version": project.schema_version,
         "video_path": project.video_path,
@@ -620,6 +621,8 @@ def render_project(project: Project) -> str:
         doc["source_lang"] = project.source_lang
     if project.keep_script:
         doc["keep_script"] = True
+    if project.recognition:
+        doc["recognition"] = project.recognition
     if project.parked:
         doc["parked"] = {lang: _render_steps(states) for lang, states in project.parked.items()}
     return _dump_json(doc)
@@ -674,7 +677,7 @@ def parse_project(text: str) -> Project:
         doc,
         {"schema_version", "video_path", "steps"},
         "project.json",
-        optional={"active_lang", "parked", "source_lang", "keep_script"},
+        optional={"active_lang", "parked", "source_lang", "keep_script", "recognition"},
     )
     steps = _parse_steps(doc["steps"], "steps")
     active = _language(doc.get("active_lang", DEFAULT_CODE), "active_lang")
@@ -691,6 +694,7 @@ def parse_project(text: str) -> Project:
             parked,
             _source(doc.get("source_lang", DEFAULT_SOURCE)),
             _json_bool(doc.get("keep_script", False), "keep_script"),
+            _json_int(doc.get("recognition", 0), "recognition"),
         )
     except ValueError as exc:
         raise FormatError(f"project.json: {exc}") from exc

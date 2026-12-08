@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.api.deps import refused
 from backend.api.projects import store_of
 from backend.api.queue import queue_of
-from backend.core import notices, render
+from backend.core import notices, recognition, render
 from backend.core.audio import AudioError, probe_duration_s
 from backend.core.fonts import FontMissing, burn_font, target_font
 from backend.core.languages import Language, UnknownLanguage, get
@@ -42,6 +42,8 @@ class PlaybackBody(BaseModel):
     duration_s: float | None = Field(default=None, ge=0, le=1e7)
     offset_ms: int | None = Field(default=None, ge=-MAX_OFFSET_MS, le=MAX_OFFSET_MS)
     opened: bool = False
+    dismiss_recognition: bool = False
+    """Dismiss the notice about older speech recognition, until the revision rises again."""
 
 
 class Look(BaseModel):
@@ -224,7 +226,8 @@ def list_projects(request: Request) -> dict[str, Any]:
                     unfinished.append(found)
                 continue
             state = store.playback(pid)
-            video = Path(store.info(pid).project.video_path)
+            project = store.info(pid).project
+            video = Path(project.video_path)
             items.append(
                 {
                     "id": pid,
@@ -232,7 +235,10 @@ def list_projects(request: Request) -> dict[str, Any]:
                     "title": video.stem,
                     "exists": video.is_file(),
                     "langs": langs,
-                    "source_lang": store.info(pid).project.source_lang,
+                    "source_lang": project.source_lang,
+                    "older_recognition": recognition.notice_due(
+                        project.recognition, state.recognition_dismissed
+                    ),
                     "duration_s": store.length_s(pid),
                     "position_s": state.position_s,
                     "opened_at_ms": state.opened_at_ms,
@@ -254,11 +260,12 @@ def get_playback(pid: str, request: Request) -> dict[str, Any]:
 @router.put("/projects/{pid}/playback")
 def put_playback(pid: str, body: PlaybackBody, request: Request) -> dict[str, Any]:
     store, _ = _known(request, pid)
-    changes: dict[str, float | int] = {
-        k: v for k, v in body.model_dump(exclude={"opened"}).items() if v is not None
-    }
+    sent = body.model_dump(exclude={"opened", "dismiss_recognition"})
+    changes: dict[str, float | int] = {k: v for k, v in sent.items() if v is not None}
     if body.opened:
         changes["opened_at_ms"] = time.time_ns() // 1_000_000
+    if body.dismiss_recognition:
+        changes["recognition_dismissed"] = recognition.REVISION
     state = with_changes(store.playback(pid), **changes)
     store.save_playback(pid, state)
     return _playback_json(state)
