@@ -156,6 +156,15 @@ def _remove_file(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
+def _remove_folder(folder: Path) -> None:
+    """Remove an empty folder, read-only or not. One that is not empty stays and raises."""
+    try:
+        folder.rmdir()
+    except PermissionError:
+        _make_writable(folder)
+        folder.rmdir()
+
+
 def _remove_tree(folder: Path) -> None:
     """Remove `folder` with all it holds, read-only or not. A link, `folder` itself or one inside
     it, is removed and never followed."""
@@ -173,11 +182,7 @@ def _remove_tree(folder: Path) -> None:
             _remove_tree(path)
         else:
             _remove_file(path)
-    try:
-        folder.rmdir()
-    except PermissionError:
-        _make_writable(folder)
-        folder.rmdir()
+    _remove_folder(folder)
 
 
 def _remove_linked_results(folders: Folders) -> None:
@@ -431,7 +436,7 @@ def _remove_app_files(folder: Path, video: str | None) -> None:
         if _goes_with_the_project(path, video):
             _remove_file(path)
     if not _entries(folder):
-        _remove_tree(folder)
+        _remove_folder(folder)
 
 
 def _set_apart(folder: Path) -> None:

@@ -252,6 +252,32 @@ def test_what_stays_never_comes_back_as_a_backup_or_a_result(tmp_path: Path) -> 
         assert not (again.live / "mine.txt").exists()
 
 
+def test_a_file_saved_while_the_folder_is_being_emptied_stays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with studio(tmp_path) as made:
+        made.translate()
+        real = project_folders._remove_folder  # pyright: ignore[reportPrivateUsage]
+
+        def saved_just_now(folder: Path) -> None:
+            if folder == made.live:
+                (folder / "just-saved.srt").write_bytes(b"mine")
+            real(folder)
+
+        monkeypatch.setattr(project_folders, "_remove_folder", saved_just_now)
+        response = delete(made.client, made.pid)
+
+        assert response.json()["unfinished"] is not None
+        assert (made.live / "just-saved.srt").read_bytes() == b"mine"
+        assert listed(made.client) == NOTHING
+
+        monkeypatch.undo()
+
+    with studio_service(tmp_path) as client:
+        assert listed(client) == NOTHING
+    assert tree(made.root) == {f"{made.pid}/just-saved.srt": b"mine"}
+
+
 def test_a_video_that_lies_in_the_data_folder_stays(tmp_path: Path) -> None:
     root = tmp_path / "data" / "projects"
     app = create_app(AppConfig(tmp_path / "data", GUARD, Engines().resolve))
@@ -348,7 +374,7 @@ def _dies_after(monkeypatch: pytest.MonkeyPatch, steps: int) -> Callable[[], boo
 
         return act
 
-    for name in ("_remove_file", "_remove_tree", "_set_apart", "_remove_link"):
+    for name in ("_remove_file", "_remove_folder", "_set_apart", "_remove_link"):
         monkeypatch.setattr(project_folders, name, counted(getattr(project_folders, name)))
     return lambda: bool(died)
 
