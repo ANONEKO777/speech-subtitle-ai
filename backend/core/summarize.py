@@ -6,7 +6,7 @@ import logging
 import math
 import re
 import time
-import unicodedata
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from importlib.resources import files
@@ -15,9 +15,10 @@ from typing import Literal, cast
 
 from backend.core import notices
 from backend.core.language_prompts import EN_SUMMARY, SummaryText
-from backend.core.languages import CHARACTER_NUMBER, DEFAULT_CODE, ENGLISH, get
+from backend.core.languages import DEFAULT_CODE, ENGLISH, get
 from backend.core.model import Cue, FormatError
 from backend.core.notices import noticed
+from backend.core.repair_checks import TRANSLATABLE, translation_problem
 from backend.core.source_langs import ENGLISH_SOURCE, SourceLanguage
 from backend.core.subtitle_io import parse_subs, read_text_file, write_text_file
 from backend.core.translate import GlossaryEntry, glossary_block
@@ -37,8 +38,6 @@ log = logging.getLogger(__name__)
 Lang = str
 """A language code from `backend.core.languages`, or "en" for the English summary."""
 Stage = Literal["map", "reduce"]
-Mend = Callable[[str, int, bool], str | None]
-"""(text, most characters, is a title) -> the text translated so that it passes, or None."""
 
 WINDOW_TOKENS = 3000
 OVERLAP_TOKENS = 200
@@ -46,7 +45,6 @@ CONTEXT_TOKENS = 8192
 MAX_REQUEST_FRACTION = 0.75
 REPLY_MAX_TOKENS = 2048
 _ECHO_CHARS = 1800
-REPAIR_RETRIES = 1
 CHARS_PER_TOKEN = 3.5
 ASCII_CHARS_PER_TOKEN = 3
 WORDS_PER_POINT = 25
@@ -62,10 +60,14 @@ _MAX_TITLE_CHARS = 100
 _MAX_LINE_CHARS = 500
 _MAX_KEY_POINTS = 10
 _MAX_TAKEAWAYS = 5
+_REPAIR_LINES = 6
+"""How many lines of the transcript go with a note that is translated."""
+_REPAIR_CHECKS = 1
+"""Raised when the rules a translation must pass change, so what an older rule let through is made
+again."""
 _STATE_VERSION = 1
 _GLOSSARY_MARK = "<<GLOSSARY>>"
 _LANGUAGE_MARK = "<<LANGUAGE>>"
-_DIGITS = re.compile(r"\d+")
 _CLOCK = re.compile(r"\[?(?:(\d+):)?(\d{1,2}):(\d{2})\]?")
 CHAPTER_LINK = re.compile(r"\[(?:\d+:)?\d{2}:\d{2}\]\(#t=(\d+)\)")
 
@@ -124,6 +126,8 @@ class MapResult:
     points: tuple[Point, ...]
     degraded: bool = False
     """True when a note that broke the language check was kept as written."""
+    repaired: bool = field(default=False, compare=False)
+    """Whether a note was translated. The key the part is saved under says so."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +145,9 @@ class ReduceResult:
     takeaways: tuple[str, ...]
     degraded: bool = False
     """True when the reply broke the language check and was kept anyway, so its text may be in
-    the wrong script or language."""
+    the wrong script or language, or when a line too long to show was left out of it."""
+    repaired: bool = field(default=False, compare=False)
+    """Whether a line was translated. The key the summary is saved under says so."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,7 +166,8 @@ class SummaryDoc:
 @dataclass(slots=True)
 class Parts:
     """Finished model calls kept between runs. A map result is keyed by the digest of its request
-    and a reduce result by language, with the digest of its request."""
+    and a reduce result by language, with the digest of its request. Either digest of a result that
+    holds a translated line ends with `repair_tag`."""
 
     maps: dict[str, MapResult] = field(default_factory=dict[str, MapResult])
     reduces: dict[Lang, tuple[str, ReduceResult]] = field(
@@ -411,9 +418,6 @@ class ReduceInput:
     check_language: bool = True
     snap_last: bool = False
     """Move a last chapter that starts too early to the first note that is late enough."""
-    mend: Mend | None = None
-    """Translates a line of the reply that broke the language check. A key point or takeaway it
-    cannot translate is left out."""
 
     @property
     def note_times(self) -> list[int]:
@@ -483,25 +487,27 @@ def _language_problem(lang: Lang, source: SourceLanguage, text: str, title: bool
     return found or source.problem(text)
 
 
-def _digits(text: str) -> set[str]:
-    return set(_DIGITS.findall(unicodedata.normalize("NFKC", text).replace(",", "")))
+_REPAIR_SOURCE = "The note was written from these lines:"
+_REPAIR_NOTE = "The note:"
 
 
-def _same_numbers(before: str, after: str) -> bool:
-    """Whether `after` holds the numbers `before` writes in digits, and no others. A `before` that
-    writes a number in characters (4万) may rightly come back in other digits and is not judged."""
-    if CHARACTER_NUMBER.search(before):
-        return True
-    had, has = _digits(before), _digits(after)
-    return has <= had and (had <= has or CHARACTER_NUMBER.search(after) is not None)
-
-
-def repair_messages(text: str, lang: Lang) -> tuple[Message, ...]:
+def repair_messages(text: str, lang: Lang, context: str) -> tuple[Message, ...]:
     language = get(lang)
     system = _template("summarize_repair.md").replace(_LANGUAGE_MARK, _summary_text(lang).rule)
     note = json.dumps({"text": text}, ensure_ascii=False)
-    user = f"Translate into {language.name} ({language.native}).\n{note}"
+    user = (
+        f"Translate into {language.name} ({language.native}).\n"
+        f"{_REPAIR_SOURCE}\n{context}\n\n{_REPAIR_NOTE}\n{note}"
+    )
     return (Message(role="system", content=system), Message(role="user", content=user))
+
+
+def repair_tag(lang: Lang) -> str:
+    """What ends the key of a saved result that holds a line translated into `lang`. It changes
+    with the repair prompt and the rules a translation must pass, and with nothing else, so a
+    change to either makes those results again and no others."""
+    checks = Message(role="user", content=str(_REPAIR_CHECKS))
+    return "+" + _digest((*repair_messages("", lang, ""), checks))
 
 
 def parse_repair(
@@ -513,25 +519,27 @@ def parse_repair(
     if problem := source.problem(new):
         raise ReplyError(f'"text" {problem}')
     new = _worded(lang, source, new)
-    if problem := _language_problem(lang, source, new, title):
+    against = source.against_source
+    if problem := _language_problem(lang, source, new, title) or translation_problem(
+        original, new, lang, title=title, against_source=against
+    ):
         raise ReplyError(f'"text" {problem}')
-    if not _same_numbers(original, new):
-        raise ReplyError('"text" must keep every number as it is written')
     return new
 
 
 def _localised(
     job: ReduceInput, value: object, name: str, limit: int, *, prose: bool = True
 ) -> str:
-    written = _text(value, name, limit)
+    text = _text(value, name, limit)
     if job.lang == ENGLISH:
-        return written
-    text = _worded(job.lang, job.source, written)
+        return text
+    language = get(job.lang)
+    text = _worded(job.lang, job.source, text)
     if not job.check_language:
         return text
-    if problem := _language_problem(job.lang, job.source, text, title=not prose):
-        if job.mend and (mended := job.mend(written, limit, not prose)):
-            return mended
+    if problem := language.prose_problem(text) if prose else language.title_problem(text):
+        raise ReplyError(f'"{name}" {problem}')
+    if problem := job.source.problem(text):
         raise ReplyError(f'"{name}" {problem}')
     return text
 
@@ -540,16 +548,7 @@ def _strings(job: ReduceInput, value: object, name: str, low: int, high: int) ->
     items = _list(value, name)
     if not low <= len(items) <= high:
         raise ReplyError(f'"{name}" must hold {low} to {high} entries, but holds {len(items)}')
-    lines: list[str] = []
-    for item in items:
-        try:
-            lines.append(_localised(job, item, name, _MAX_LINE_CHARS))
-        except ReplyError:
-            if job.mend is None:
-                raise
-    if len(lines) < low:
-        raise ReplyError(f'"{name}" has no usable entry')
-    return tuple(lines)
+    return tuple(_localised(job, item, name, _MAX_LINE_CHARS) for item in items)
 
 
 def parse_reduce(text: str, job: ReduceInput) -> ReduceResult:
@@ -635,6 +634,56 @@ def reprompt(reason: str) -> str:
 
 def _digest(messages: Sequence[Message]) -> str:
     return hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def _pairs(text: str) -> set[str]:
+    chars = [char for char in text if char.isalnum()]
+    return {first + second for first, second in zip(chars, chars[1:], strict=False)}
+
+
+def _lines_of_note(window: Window, note: str, at_ms: int) -> str:
+    """The lines `note` was most likely written from: the stretch that shares the most with it, a
+    pair of characters that few lines hold counting for more. A note's own time cannot tell, as the
+    model gives the times it was asked to take notes at. Where nothing is shared, the stretch at
+    that time is the guess left."""
+    wanted = _pairs(note)
+    held = [wanted & _pairs(line.text) for line in window.lines]
+    spread = Counter(pair for found in held for pair in found)
+
+    def worth(first: int) -> tuple[float, int]:
+        shared = set[str]().union(*held[first : first + _REPAIR_LINES])
+        score = sum(1 / spread[pair] for pair in shared)
+        return score, -abs(window.lines[first].start_ms - at_ms)
+
+    last = max(1, len(window.lines) - _REPAIR_LINES + 1)
+    first = max(range(last), key=worth)
+    return "\n".join(map(render_line, window.lines[first : first + _REPAIR_LINES]))
+
+
+def _note_lines(job: ReduceInput, from_ms: int = 0, until_ms: int | None = None) -> str:
+    return "\n".join(
+        f"[{clock(point.at_ms)}] {point.text}"
+        for part in job.maps
+        for point in part.points
+        if from_ms <= point.at_ms and (until_ms is None or point.at_ms < until_ms)
+    )
+
+
+def _without_extras(reply: str) -> tuple[dict[str, object], bool]:
+    """A final reply without the lines it can do without: a key point or takeaway too long to show,
+    and the takeaways over the most there may be. The flag says a line was too long."""
+    doc = _object(parse_json_reply(reply), '"one_liner", "chapters", "key_points", "takeaways"')
+    too_long = False
+    for name in ("key_points", "takeaways"):
+        items = _list(doc.get(name, []), name)
+        kept = [
+            item
+            for item in items
+            if not (isinstance(item, str) and len(" ".join(item.split())) > _MAX_LINE_CHARS)
+        ]
+        too_long = too_long or len(kept) < len(items)
+        doc[name] = kept[:_MAX_TAKEAWAYS] if name == "takeaways" else kept
+    return doc, too_long
 
 
 def _map_json(part: MapResult) -> dict[str, object]:
@@ -758,7 +807,8 @@ class _Run:
         self, window: Window, messages: Sequence[Message], total: int
     ) -> MapResult | None:
         key = _digest(messages)
-        if cached := self.parts.maps.get(key):
+        repaired_key = key + repair_tag(self.source.notes_lang)
+        if cached := self.parts.maps.get(key) or self.parts.maps.get(repaired_key):
             return cached
         label = f"map {window.index + 1}/{total}"
         self.check_size(messages, label)
@@ -785,7 +835,7 @@ class _Run:
             if (kept := self.salvaged(window, replies, label)) is None:
                 return None
             part = kept
-        self.parts.maps[key] = part
+        self.parts.maps[repaired_key if part.repaired else key] = part
         if self.checkpoint:
             self.checkpoint(self.parts)
         if self.on_progress:
@@ -795,10 +845,10 @@ class _Run:
 
     def salvaged(self, window: Window, replies: Sequence[str], label: str) -> MapResult | None:
         """What is kept of a part when no reply passed the check of its language, from the reply
-        with the most notes to keep. Only a note that broke the check is translated, or left out
-        when no translation passes. A note the source's `kept_note` accepts stays as written and
-        marks the part `degraded`. None leaves a gap: no reply could be read that broke this check,
-        or no note is left."""
+        with the most notes to keep. A note that broke the check is left out. Only when that leaves
+        no note is each one translated, from the lines it was written from. A note the source's
+        `kept_note` accepts stays as written and marks the part `degraded`. None leaves a gap: no
+        reply could be read that broke this check, or no note could be translated."""
         source = self.source
 
         def refused(text: str) -> bool:
@@ -819,42 +869,50 @@ class _Run:
         topic, points = max(
             reversed(broken), key=lambda read: sum(not refused(point.text) for point in read[1])
         )
-        degraded = False
-
-        def mended(text: str, limit: int, title: bool) -> str | None:
-            nonlocal degraded
-            if refused(text):
-                lang = source.notes_lang
-                return self.translated(text, lang, limit, title, f"{label} repair")
-            degraded = degraded or source.problem(text) is not None
-            return text
-
-        kept = [
-            replace(point, text=new)
-            for point in points
-            if (new := mended(point.text, _MAX_POINT_CHARS, False))
-        ]
+        limit = max_points(window, source)
+        kept = [point for point in points if not refused(point.text)]
+        repaired = not kept
+        if repaired:
+            for point in thin(points, limit):
+                new = self.translated(
+                    point.text,
+                    source.notes_lang,
+                    _lines_of_note(window, point.text, point.at_ms),
+                    _MAX_POINT_CHARS,
+                    False,
+                    f"{label} repair",
+                )
+                if new:
+                    kept.append(replace(point, text=new))
         if not kept:
             return None
         log.warning("%s: kept %d of %d notes", label, len(kept), len(points))
+        topic = "" if refused(topic) else topic
+        as_written = (topic, *(point.text for point in kept))
         return MapResult(
             window.start_ms,
             window.end_ms,
-            mended(topic, _MAX_TITLE_CHARS, True) or "",
-            thin(kept, max_points(window, source)),
-            degraded,
+            topic,
+            thin(kept, limit),
+            not repaired and any(source.problem(text) for text in as_written),
+            repaired,
         )
 
-    def translated(self, text: str, lang: Lang, limit: int, title: bool, label: str) -> str | None:
-        """`text` in `lang`, asked for on its own, or None when no answer passes."""
+    def translated(
+        self, text: str, lang: Lang, context: str, limit: int, title: bool, label: str
+    ) -> str | None:
+        """`text` in `lang`, asked for on its own, or None when no answer passes or `lang` is one
+        whose translations cannot be checked."""
+        if lang not in TRANSLATABLE:
+            return None
         try:
             new, _ = ask(
                 self.chat,
-                repair_messages(text, lang),
+                repair_messages(text, lang, context),
                 lambda reply: parse_repair(reply, text, lang, self.source, limit, title),
                 reprompt=reprompt,
                 label=label,
-                retries=min(self.max_retries, REPAIR_RETRIES),
+                retries=self.max_retries,
                 echo_limit=_ECHO_CHARS,
                 sleep=self.sleep,
             )
@@ -864,20 +922,72 @@ class _Run:
         return new
 
     def mended_reduce(self, job: ReduceInput, reply: str, label: str) -> ReduceResult | None:
-        """`reply` with only the lines that broke the language check translated, or left out of the
-        key points and takeaways. A talk whose notes are never checked is left as it was."""
+        """`reply` made usable without asking for the summary again. A key point or takeaway that
+        broke the language check is left out. A line is translated only when the summary would
+        have nothing in its place: the one-line summary, the title or summary of a chapter, or the
+        key points when every one broke the check. None when that cannot be done, and for a talk
+        whose notes are never checked."""
         if not self.source.checks_notes:
             return None
-
-        def mend(text: str, limit: int, title: bool) -> str | None:
-            return self.translated(text, job.lang, limit, title, f"{label} repair")
-
         try:
-            result = parse_reduce(reply, replace(job, snap_last=True, mend=mend))
+            doc, too_long = _without_extras(reply)
+            read = parse_reduce(
+                json.dumps(doc, ensure_ascii=False),
+                replace(job, snap_last=True, check_language=False),
+            )
         except ReplyError:
             return None
-        log.warning("%s: repaired the last reply line by line", label)
-        return result
+        repaired = False
+
+        def passes(text: str, title: bool = False) -> bool:
+            return job.lang == ENGLISH or not _language_problem(job.lang, job.source, text, title)
+
+        def translation(written: object, context: str, limit: int, title: bool) -> str | None:
+            nonlocal repaired
+            new = self.translated(
+                " ".join(str(written).split()), job.lang, context, limit, title, f"{label} repair"
+            )
+            repaired = repaired or new is not None
+            return new
+
+        def line(
+            text: str,
+            written: object,
+            context: str,
+            limit: int = _MAX_LINE_CHARS,
+            title: bool = False,
+        ) -> str | None:
+            return text if passes(text, title) else translation(written, context, limit, title)
+
+        if (one_liner := line(read.one_liner, doc["one_liner"], _note_lines(job))) is None:
+            return None
+        entries = cast("list[dict[str, object]]", doc["chapters"])
+        ends = [*(chapter.start_ms for chapter in read.chapters[1:]), None]
+        chapters: list[Chapter] = []
+        for chapter, entry, end in zip(read.chapters, entries, ends, strict=True):
+            context = _note_lines(job, chapter.start_ms, end)
+            title = line(chapter.title, entry["title"], context, _MAX_TITLE_CHARS, True)
+            if title is None:
+                return None
+            if (summary := line(chapter.summary, entry["summary"], context)) is None:
+                return None
+            chapters.append(Chapter(chapter.start_ms, title, summary))
+        key_points = [text for text in read.key_points if passes(text)] or [
+            new
+            for written in cast("list[object]", doc["key_points"])
+            if (new := translation(written, _note_lines(job), _MAX_LINE_CHARS, False))
+        ]
+        if not key_points:
+            return None
+        log.warning("%s: using the last reply, repaired", label)
+        return ReduceResult(
+            one_liner,
+            tuple(chapters),
+            tuple(key_points),
+            tuple(text for text in read.takeaways if passes(text)),
+            too_long,
+            repaired,
+        )
 
     def ask_reduce(self, job: ReduceInput, messages: Sequence[Message], label: str) -> ReduceResult:
         result, _ = ask(
@@ -897,12 +1007,12 @@ class _Run:
     ) -> ReduceResult:
         """Ask for the summary; when no reply passes, give up chapters before giving up the
         summary. First the last reply with its last chapter moved to the first late enough note,
-        for a model that keeps starting it a few seconds early. Then that reply with only its
-        lines in the wrong language repaired. Then one chapter, which needs no placement, repaired
-        the same way. Then the last reply as it is, with its language checks waived: a summary
-        with one wrong glyph in a transliterated name serves the reader better than none, and the
-        model repeats such a glyph however it is told. That result is marked `degraded`, and never
-        passes for a normal one."""
+        for a model that keeps starting it a few seconds early. Then, for a talk whose notes are
+        checked, that reply as `mended_reduce` makes it. Then one chapter, which needs no
+        placement, mended the same way. Then the last reply as it is, with its language checks
+        waived: a summary with one wrong glyph in a transliterated name serves the reader better
+        than none, and the model repeats such a glyph however it is told. That result is marked
+        `degraded`, and never passes for a normal one."""
         try:
             return self.ask_reduce(job, messages, label)
         except RepliesRejected as exc:
@@ -958,13 +1068,14 @@ class _Run:
         job = self.fitted(job)
         messages = reduce_messages(job)
         key = _digest(messages)
+        repaired_key = key + repair_tag(job.lang)
         cached = self.parts.reduces.get(job.lang)
-        if cached and cached[0] == key:
+        if cached and cached[0] in (key, repaired_key):
             return cached[1]
         self.check_size(messages, f"reduce {job.lang}")
         started = time.monotonic()
         result = self.ask_reduce_or_fall_back(job, messages, f"reduce {job.lang}")
-        self.parts.reduces[job.lang] = (key, result)
+        self.parts.reduces[job.lang] = (repaired_key if result.repaired else key, result)
         if self.checkpoint:
             self.checkpoint(self.parts)
         if self.on_progress:
@@ -990,10 +1101,10 @@ def run(
 ) -> SummaryDoc:
     """Summarise `lines` in `lang`: a map call per window, then one reduce call over the notes.
 
-    A note that keeps failing the check of its language is translated or left out. A window with
-    no usable note is listed as a gap in the document. A server that stays down raises its
-    `LlmError`. Every finished call is in `parts` and was passed to `checkpoint`, and a call
-    whose request is unchanged is not asked again.
+    A note that keeps failing the check of its language is left out, or translated when its
+    window would otherwise have none. A window with no usable note is listed as a gap in the
+    document. A server that stays down raises its `LlmError`. Every finished call is in `parts` and
+    was passed to `checkpoint`, and a call whose request is unchanged is not asked again.
     """
     if not lines:
         raise noticed(SummaryError, notices.SUMMARY_NO_TEXT())
@@ -1009,7 +1120,8 @@ def run(
         source=source,
     )
     requests = [map_messages(window, len(windows), source) for window in windows]
-    live = {_digest(messages) for messages in requests}
+    tag = repair_tag(source.notes_lang)
+    live = {_digest(messages) + end for messages in requests for end in ("", tag)}
     job.parts.maps = {key: part for key, part in job.parts.maps.items() if key in live}
     results = [
         job.map_window(window, messages, len(windows))
@@ -1030,6 +1142,20 @@ def run(
     if any(part.degraded for part in maps):
         result = replace(result, degraded=True)
     return SummaryDoc(lang, result, gaps)
+
+
+def holds_stale_repairs(state: Path, notes_lang: Lang) -> bool:
+    """Whether the saved parts hold a translated line that an older repair prompt or older rules
+    made, so the summary they are part of is to be made again."""
+    try:
+        parts = parse_parts(read_text_file(state))
+    except (OSError, FormatError):
+        return False
+    saved = [
+        *((key, notes_lang) for key in parts.maps),
+        *((digest, lang) for lang, (digest, _) in parts.reduces.items()),
+    ]
+    return any("+" in key and not key.endswith(repair_tag(lang)) for key, lang in saved)
 
 
 def summarize_file(

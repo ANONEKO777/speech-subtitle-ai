@@ -132,7 +132,8 @@ class SourceLanguage:
     """What is wrong with a translation that only its source text shows, given both."""
     kept_note: Callable[[str], str | None] | None = None
     """What is wrong with a note that broke `problem`, when no reply passed. A note it accepts is
-    kept as written. Any other is translated again or left out, as every one is when None."""
+    kept as written. Any other is left out, as every one is when None, unless its part would be
+    left with no note."""
     script: Conversion | None = None
     """The characters the recognised text is rewritten in before it is cut into cues, unless the
     job keeps the recogniser's own. None leaves it as it was recognised."""

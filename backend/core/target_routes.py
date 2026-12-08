@@ -86,6 +86,7 @@ class TargetRoute:
     languages that share characters, where the translation alone cannot tell."""
     kept_note: Callable[[str], str | None] | None = None
     """What is wrong with a note that broke `problem`, when no reply passed. A note it accepts is
-    kept as written. Any other is translated again or left out, as every one is when None."""
+    kept as written. Any other is left out, as every one is when None, unless its part would be
+    left with no note."""
     screen: Screen | None = None
     """None leaves each cue as one block of text, wrapped as the file format does."""
