@@ -215,6 +215,14 @@ fn one(shortcut: &Path, this: &[PathBuf], wanted: Option<&Path>, icons: &Path) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Com::STGM_READWRITE;
+    use windows::Win32::Storage::FileSystem::{LockFileEx, FILE_SHARE_READ, FILE_SHARE_WRITE, LOCKFILE_EXCLUSIVE_LOCK};
+    use windows::Win32::System::IO::OVERLAPPED;
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
@@ -373,6 +381,114 @@ mod tests {
         permissions.set_readonly(false);
         fs::set_permissions(&shortcut, permissions).unwrap();
         assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+    }
+
+    #[test]
+    fn a_shortcut_that_another_program_holds_to_itself_is_named() {
+        let (desktop, data) = (Place::new("held-desktop"), Place::new("held-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(&shortcut).unwrap();
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&data.0.join("a.ico")), &data.0);
+
+        drop(held);
+        assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+    }
+
+    #[test]
+    fn a_write_that_fails_part_way_leaves_the_old_shortcut() {
+        let (desktop, data) = (Place::new("cut-desktop"), Place::new("cut-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let padding = (3900 - fs::metadata(&shortcut).unwrap().len() as usize) / 2;
+        unsafe {
+            let _com = Com::new();
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            let file: IPersistFile = link.cast().unwrap();
+            file.Load(PCWSTR(wide(shortcut.as_os_str()).as_ptr()), STGM_READWRITE).unwrap();
+            link.SetArguments(PCWSTR(wide("a".repeat(padding).as_ref()).as_ptr())).unwrap();
+            file.Save(PCWSTR(wide(shortcut.as_os_str()).as_ptr()), true).unwrap();
+        }
+        let before = fs::read(&shortcut).unwrap();
+        assert!(before.len() < 4096, "{}", before.len());
+        // Another program may read and write the file but has locked it from 4096 bytes on, so a
+        // write that grows it in place stops there.
+        let held = fs::OpenOptions::new().read(true).write(true).share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0).open(&shortcut).unwrap();
+        let mut from = OVERLAPPED::default();
+        from.Anonymous.Anonymous.Offset = 4096;
+        unsafe {
+            LockFileEx(HANDLE(held.as_raw_handle()), LOCKFILE_EXCLUSIVE_LOCK, None, 1 << 20, 0, &mut from).unwrap();
+        }
+        let long = data.0.join(format!("{}.ico", "a".repeat(120)));
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&long), &data.0);
+
+        drop(held);
+        assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+        assert_eq!(fs::read(&shortcut).unwrap(), before);
+        assert_eq!(names(&desktop.0), ["Yimu.lnk"]);
+    }
+
+    fn names(dir: &Path) -> Vec<OsString> {
+        let mut names: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        names
+    }
+
+    const WRITER: &str = "VST_TEST_SHORTCUT_WRITER";
+
+    /// The test below runs this one in a process of its own, to kill it while it writes.
+    #[test]
+    fn writer_to_be_killed() {
+        let Some(root) = std::env::var_os(WRITER).map(PathBuf::from) else { return };
+        let (desktop, icons) = ([root.join("desk")], root.join("icons"));
+        for wanted in [Some(icons.join("sky-yellow.ico")), None].iter().cycle() {
+            follow(&desktop, &root.join("yimu.exe"), wanted.as_deref(), &icons);
+        }
+    }
+
+    #[test]
+    fn a_process_killed_while_it_writes_leaves_every_shortcut_whole() {
+        let root = Place::new("killed");
+        let desktop = Place(root.0.join("desk"));
+        fs::create_dir_all(&desktop.0).unwrap();
+        let exe = program(&root, "yimu.exe");
+        let shortcuts: Vec<_> = (0..4).map(|i| desktop.shortcut(&format!("{i}.lnk"), &exe, None)).collect();
+        let before = read(&shortcuts[0]);
+        let icons = root.0.join("icons");
+        let coloured = icons.join("sky-yellow.ico");
+        let written = || shortcuts.iter().map(|p| fs::metadata(p).and_then(|m| m.modified()).ok()).collect::<Vec<_>>();
+
+        for round in 0..150 {
+            let untouched = written();
+            let mut writer = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "appicon::windows::tests::writer_to_be_killed"])
+                .env(WRITER, &root.0)
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let started = Instant::now();
+            while written() == untouched {
+                assert!(started.elapsed() < Duration::from_secs(30), "the writer never wrote");
+                std::thread::yield_now();
+            }
+            let somewhere = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().subsec_nanos() % 20_000;
+            std::thread::sleep(Duration::from_micros(somewhere.into()));
+            writer.kill().unwrap();
+            writer.wait().unwrap();
+
+            for shortcut in &shortcuts {
+                let length = fs::metadata(shortcut).map(|m| m.len()).ok();
+                assert!(length.is_some_and(|l| l > 0), "round {round}: {} has length {length:?}", shortcut.display());
+                let now = read(shortcut);
+                assert!(now.icon == PathBuf::new() || now.icon == coloured, "round {round}: {now:?}");
+                assert_eq!(Read { icon: before.icon.clone(), ..now }, before, "round {round}");
+            }
+        }
+
+        follow(std::slice::from_ref(&desktop.0), &exe, None, &icons);
+        assert_eq!(names(&desktop.0), ["0.lnk", "1.lnk", "2.lnk", "3.lnk"]);
     }
 
     #[test]
