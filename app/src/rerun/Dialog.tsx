@@ -21,7 +21,19 @@ interface Props {
   readonly phase?: string;
 }
 
-const FOCUSABLE = "button:not(:disabled), select:not(:disabled), input:not(:disabled)";
+const FOCUSABLE = ":is(button, select, input):not(:disabled)";
+
+const isRadio = (el: Element | null): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === "radio";
+
+/** Where Tab stops. A group of radio buttons is one stop: the focused one, else the checked one, else the end it is entered from. */
+function tabStops(root: HTMLElement, back: boolean): HTMLElement[] {
+  const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  return all.filter((el) => {
+    if (!isRadio(el)) return true;
+    const group = all.filter(isRadio).filter((other) => other.name === el.name);
+    return el === (group.find((o) => o === document.activeElement) ?? group.find((o) => o.checked) ?? group.at(back ? -1 : 0));
+  });
+}
 
 /**
  * A question before something is done. The focus starts on Cancel, stays inside, and goes back
@@ -51,8 +63,8 @@ export function Dialog({ title, testid, busy, onClose, confirm, canConfirm, onCo
       e.preventDefault();
       onClose();
     }
-    if (e.key !== "Tab") return;
-    const all = [...(root.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    if (e.key !== "Tab" || !root.current) return;
+    const all = tabStops(root.current, e.shiftKey);
     const next = e.shiftKey ? all.at(-1) : all[0];
     const edge = e.shiftKey ? all[0] : all.at(-1);
     if (document.activeElement === edge || !all.includes(document.activeElement as HTMLElement)) {

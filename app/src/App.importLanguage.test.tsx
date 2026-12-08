@@ -83,12 +83,17 @@ const guess = (code: string | null, over: object = {}) => ({
 });
 
 let jobs: unknown[] = [];
+/** Videos whose project the backend is slow to open, by path, each with how to make it fail. */
+let slow: Map<string, () => void>;
+let holdProjects: string[];
 let detections: { path: string; answer: (body: unknown, status?: number) => void; signal: AbortSignal }[] = [];
 
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("vst.wizard.skipped", "1");
   jobs = [];
+  slow = new Map();
+  holdProjects = [];
   detections = [];
   vi.stubGlobal(
     "IntersectionObserver",
@@ -119,7 +124,11 @@ beforeEach(() => {
         jobs.push(JSON.parse(String(init?.body)));
         return reply({ id: "j1" });
       }
-      if (path === "/api/projects" && method === "POST") return reply(project(JSON.parse(String(init?.body)).video_path));
+      if (path === "/api/projects" && method === "POST") {
+        const video = JSON.parse(String(init?.body)).video_path;
+        if (!holdProjects.includes(video)) return reply(project(video));
+        return new Promise<Response>((resolve) => slow.set(video, () => resolve(new Response(JSON.stringify({ detail: "cannot open it" }), { status: 409 }))));
+      }
       if (path === "/api/projects") return reply({ projects: [], unfinished: [] });
       if (/\/subtitles/.test(path)) return reply({ cues: [] });
       if (/\/edits/.test(path)) return reply({ ids: [] });
@@ -474,4 +483,42 @@ describe("the language a new import will use", () => {
 
     expect(picker().value).toBe("");
   });
+});
+
+const gate = () => screen.queryByTestId("language-gate");
+const tab = (shiftKey: boolean) => fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey });
+
+describe("the question about the language", () => {
+  async function asked() {
+    await home();
+    importPath(NEW);
+    await answer({}, 503);
+    await screen.findByTestId("gate-lang-ja");
+  }
+
+  it.each([
+    ["no language chosen yet", () => undefined],
+    ["one chosen", () => press("gate-lang-ja")],
+  ])("keeps Shift+Tab inside from any of its choices, with %s", async (_what, choose) => {
+    await asked();
+    choose();
+    screen.getByTestId("gate-lang-ja").focus();
+
+    const moved = !tab(true);
+
+    expect(moved).toBe(true);
+    expect(gate()!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).toBe("BUTTON");
+  });
+
+  it("goes from the last button to the chosen language, not the first one", async () => {
+    await asked();
+    press("gate-lang-ja");
+    screen.getByTestId("language-gate-confirm").focus();
+
+    tab(false);
+
+    expect(document.activeElement).toBe(screen.getByTestId("gate-lang-ja"));
+  });
+
 });
