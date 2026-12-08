@@ -230,7 +230,7 @@ def plan_rerun(
 def _check_space(request: Request, info: ProjectInfo, video: Path) -> None:
     seconds = request.app.state.probe(video) or store_of(request).length_s(info.id)
     needed = rerecognize.space_needed(info.folder, seconds)
-    free = shutil.disk_usage(info.folder).free
+    free = shutil.disk_usage(info.folder.parent).free
     if free < needed:
         raise refused(
             507, RERUN_NO_SPACE(needed=str(needed // 1_000_000), free=str(free // 1_000_000))

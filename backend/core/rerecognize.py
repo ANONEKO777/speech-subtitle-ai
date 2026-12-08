@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass
@@ -33,6 +32,7 @@ from backend.core.pipeline import (
     RunReport,
     Settings,
     finished_languages,
+    forget_other_languages,
     keeps_script,
     run,
     speech_key,
@@ -93,7 +93,8 @@ def space_needed(live: Path, video_s: float) -> int:
     """The free bytes a rerun asks for: its audio and a fifth more, less the staged audio, plus
     `SPARE_BYTES`. `video_s` is the length of the video as far as known."""
     audio = max(_size(live / File.AUDIO), int(video_s * AUDIO_BYTES_PER_S))
-    held = _size(Folders(live).staging / File.AUDIO)
+    staging = Folders(live).staging
+    held = _size(staging / File.AUDIO) if _own(staging) else 0
     return max(0, audio * 6 // 5 - held) + SPARE_BYTES
 
 
@@ -128,12 +129,19 @@ def pending(live: Path) -> Pending | None:
         return _pending(Folders(live))
 
 
+def _own(folder: Path) -> bool:
+    """Whether `folder` is there and is no link, so that this code may have made it."""
+    return folder.is_dir() and not project_folders.is_link(folder)
+
+
 def _pending(folders: Folders) -> Pending | None:
-    if folders.ready.is_dir():
+    if _own(folders.ready):
         project = _project_in(folders.ready)
         if project is None:
             return None
         return Pending("ready", None, project.source_lang, project.keep_script)
+    if not _own(folders.staging):
+        return None
     marker = _marker(folders.staging)
     source, keep = marker.get("source_lang"), marker.get("keep_script")
     if not isinstance(source, str) or not isinstance(keep, bool):
@@ -192,9 +200,9 @@ def put_back(live: Path, made_at_ms: int) -> None:
 def _drop(staging: Path) -> None:
     """Remove what a cancelled rerun built, as far as the system allows. The marker goes first, so
     that what stays is never taken up again."""
-    with suppress(OSError):
+    with suppress(OSError, project_folders.FilesInUse):
         (staging / RERUN_JSON).unlink(missing_ok=True)
-        shutil.rmtree(staging)
+        project_folders.remove(staging)
 
 
 def _resumable(staging: Path, speech: str) -> bool:
@@ -211,13 +219,15 @@ def _resumable(staging: Path, speech: str) -> bool:
     return spoken.is_file() or not finished_languages(project, staging)
 
 
-def _prepare(folders: Folders, video: Path, settings: Settings) -> None:
+def _prepare(folders: Folders, video: Path, parts: Sequence[Settings]) -> None:
     """Take up the staging folder of an earlier attempt at the same speech, else start a new
-    one."""
+    one. Of an earlier attempt only the languages of `parts` are kept."""
+    settings = parts[0]
     speech = speech_key(settings, video)
     if folders.staging.exists() and not _resumable(folders.staging, speech):
         project_folders.remove(folders.staging)
     folders.staging.mkdir(parents=True, exist_ok=True)
+    forget_other_languages(folders.staging, parts)
     marker = {
         "speech": speech,
         "revision": recognition.REVISION,
@@ -262,7 +272,7 @@ def run_again(
     old = parse_project(read_text_file(live / PROJECT_JSON))
     report = RunReport((), 0.0)
     try:
-        _prepare(folders, video, parts[0][0])
+        _prepare(folders, video, [settings for settings, _ in parts])
         for part, (settings, ports) in enumerate(parts):
             progress = partial(_report, job, part, len(parts), settings.target_lang)
             try:

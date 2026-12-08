@@ -15,13 +15,19 @@ to the live name. Putting the backup back first renames `previous` to `restore`,
 incoming folder, so the live project becomes the backup. Each is one rename, so which folders
 exist says where a swap stopped, and `settle` goes on from there. No file of a project is ever
 written over by a swap, apart from the watching state it carries to the incoming folder.
+
+A person may have moved a project folder elsewhere and left a link or a junction in its place, so
+`previous`, `restore` and `discard` can each be one. Nothing is ever removed through a link: only
+the link goes. This code makes `rerun` and `ready` itself, so a link of either name is not one of
+its folders and is removed as soon as it is seen.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import re
-import shutil
+import stat
 import threading
 from contextlib import suppress
 from dataclasses import dataclass
@@ -31,7 +37,7 @@ from backend.core import notices
 from backend.core.notices import noticed
 from backend.core.pipeline import LLM_LOG, PROJECT_JSON, File
 from backend.core.playback import PLAYBACK_JSON
-from backend.core.subtitle_io import rename_with_retry, write_bytes_file
+from backend.core.subtitle_io import is_disk_full, rename_with_retry, write_bytes_file
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +48,7 @@ LOCK = threading.RLock()
 """Held while folders move, and by whatever must not see a project between two renames."""
 
 _BESIDE = re.compile(r"([0-9a-f]{16})\.(?:rerun|ready|previous|restore|discard)")
+_JUNCTION_TAG = 0xA0000003
 
 
 class FilesInUse(Exception):
@@ -77,13 +84,74 @@ class Folders:
 
 
 def _in_use(folder: Path, exc: OSError) -> FilesInUse:
+    if is_disk_full(exc):
+        return noticed(FilesInUse, notices.RERUN_SWAP_NO_SPACE(error=str(exc)))
     said = notices.RERUN_FILES_IN_USE(folder=str(folder), error=str(exc))
     return noticed(FilesInUse, said)
 
 
-def _remove_tree(folder: Path) -> None:
+def is_link(path: Path) -> bool:
+    """Whether `path` is a symlink or a junction, wherever it leads and even if nowhere."""
+    try:
+        found = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    junction = getattr(found, "st_reparse_tag", 0) == _JUNCTION_TAG
+    return junction or stat.S_ISLNK(found.st_mode)
+
+
+def _remove_link(link: Path) -> None:
+    log.warning("removing the link %s and leaving what it leads to, %s", link, os.readlink(link))
+    link.unlink()
+
+
+def _make_writable(path: Path) -> None:
+    """Clear the read-only mark of a file or folder that is about to be removed or replaced. A
+    link is left alone, and so is what it leads to."""
+    if is_link(path):
+        return
     with suppress(FileNotFoundError):
-        shutil.rmtree(folder)
+        mode = os.lstat(path).st_mode
+        if not mode & stat.S_IWRITE:
+            path.chmod(mode | stat.S_IWRITE)
+
+
+def _remove_file(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except PermissionError:
+        _make_writable(path)
+        path.unlink(missing_ok=True)
+
+
+def _remove_tree(folder: Path) -> None:
+    """Remove `folder` with all it holds, read-only or not. A link, `folder` itself or one inside
+    it, is removed and never followed."""
+    if is_link(folder):
+        _remove_link(folder)
+        return
+    try:
+        with os.scandir(folder) as found:
+            entries = list(found)
+    except FileNotFoundError:
+        return
+    for entry in entries:
+        path = Path(entry.path)
+        if is_link(path) or entry.is_dir(follow_symlinks=False):
+            _remove_tree(path)
+        else:
+            _remove_file(path)
+    try:
+        folder.rmdir()
+    except PermissionError:
+        _make_writable(folder)
+        folder.rmdir()
+
+
+def _remove_linked_results(folders: Folders) -> None:
+    for path in (folders.staging, folders.ready):
+        if is_link(path):
+            _remove_link(path)
 
 
 def remove(folder: Path) -> None:
@@ -129,7 +197,7 @@ def _swap(folders: Folders, incoming: Path) -> None:
     try:
         if live.exists():
             _carry_over(live, incoming)
-            if previous.exists():
+            if os.path.lexists(previous):
                 _remove_tree(discard)
                 rename_with_retry(previous, discard)
             rename_with_retry(live, previous)
@@ -145,6 +213,7 @@ def _carry_over(live: Path, incoming: Path) -> None:
     The thumbnail is not carried: it is made again from the video, which may have changed."""
     state = live / PLAYBACK_JSON
     if state.is_file():
+        _make_writable(incoming / PLAYBACK_JSON)
         write_bytes_file(incoming / PLAYBACK_JSON, state.read_bytes())
 
 
@@ -163,7 +232,7 @@ def _keep_backup(folders: Folders) -> None:
     """A swap that did not happen must not cost the backup it moved aside, whether that one was on
     its way back in or an older one on its way out."""
     for aside in (folders.restore, folders.discard):
-        if aside.exists() and not folders.previous.exists():
+        if os.path.lexists(aside) and not os.path.lexists(folders.previous):
             rename_with_retry(aside, folders.previous)
 
 
@@ -171,12 +240,14 @@ def _tidy(folders: Folders) -> None:
     """Remove what a finished swap no longer needs: the older backup, and the files of the new
     backup that a translated project never reads again. What stays is removed by a later call."""
     if folders.previous.exists():
-        shutil.rmtree(folders.discard, ignore_errors=True)
-        for name in (File.AUDIO.value, LLM_LOG):
-            with suppress(OSError):
-                (folders.previous / name).unlink(missing_ok=True)
+        with suppress(OSError):
+            _remove_tree(folders.discard)
+        if not is_link(folders.previous):
+            for name in (File.AUDIO.value, LLM_LOG):
+                with suppress(OSError):
+                    _remove_file(folders.previous / name)
     with suppress(OSError):
-        (folders.live / RERUN_JSON).unlink(missing_ok=True)
+        _remove_file(folders.live / RERUN_JSON)
 
 
 def settle(live: Path) -> None:
@@ -184,6 +255,10 @@ def settle(live: Path) -> None:
     a second call changes nothing. Raises `FilesInUse` when it cannot."""
     folders = Folders(live)
     with LOCK:
+        try:
+            _remove_linked_results(folders)
+        except OSError as exc:
+            raise _in_use(live, exc) from exc
         for incoming in (folders.restore, folders.ready):
             if incoming.is_dir():
                 _swap(folders, incoming)
@@ -205,6 +280,7 @@ def hold_back(live: Path) -> None:
     folders = Folders(live)
     with LOCK:
         try:
+            _remove_linked_results(folders)
             if folders.ready.is_dir():
                 _remove_tree(folders.staging)
                 rename_with_retry(folders.ready, folders.staging)

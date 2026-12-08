@@ -121,6 +121,13 @@ def _replace_with_retry(src: Path, dst: Path) -> None:
             raise _write_refused(exc, dst, f"cannot replace {dst}: {why}") from exc
 
 
+_WINDOWS_DISK_FULL = frozenset({39, 112})
+
+
+def is_disk_full(exc: OSError) -> bool:
+    return exc.errno == errno.ENOSPC or getattr(exc, "winerror", None) in _WINDOWS_DISK_FULL
+
+
 def rename_with_retry(src: Path, dst: Path) -> None:
     """Rename a folder to a name that is free, waiting out a program that holds a file in it for a
     moment. Raises `OSError` when it cannot."""
