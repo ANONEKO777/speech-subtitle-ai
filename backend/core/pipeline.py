@@ -681,13 +681,14 @@ def _plan(
         state = store.project.steps[spec.step]
         outputs = spec.outputs(settings)
         if state.key != key:
+            # First: a run killed below must not leave the old key over a draft that is gone.
+            if state.status is not StepStatus.PENDING or state.key is not None:
+                store.reset(spec.step)
             for stale in spec.partials(settings):
                 (folder / stale).unlink(missing_ok=True)
             if spec.step is Step.TRANSLATE and (folder / settings.lang.files.subs).is_file():
                 # An empty draft: nothing of the older translation is resumed from.
                 write_text_file(folder / translate_draft(settings.lang), render_subs([]))
-            if state.status is not StepStatus.PENDING or state.key is not None:
-                store.reset(spec.step)
         fresh[spec.step] = (
             state.key == key
             and state.status is StepStatus.DONE

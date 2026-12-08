@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-# Video Subtitle Translator
+# Yimu: video subtitle translator
 
 **Turn a long English or Japanese talk into well-timed bilingual subtitles and a key-points summary, on your own PC and your own GPU.**
 
@@ -75,7 +75,7 @@ Queue many videos and let them run, overnight if you like. Add several files at 
 
 ### Settings and first-run setup
 
-The first time you start the app with no speech or translation model installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
+When you start the app and a model or a program that your profile needs is not installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
 
 The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
 
@@ -156,7 +156,7 @@ npm --prefix app ci                       # frontend dependencies
 cd app; npx tauri build --no-bundle; cd ..   # builds app/src-tauri/target/release/video-subtitle-translator.exe
 ```
 
-The speech and language models and their runtimes are not part of the repository. Start `app/src-tauri/target/release/video-subtitle-translator.exe`. When no model is installed, the setup wizard offers to download the ones your hardware needs from their public hosts. That takes a network connection and, for the default profile, about 12 GB of disk. You can skip it and download later from the settings page.
+The speech and language models and their runtimes are not part of the repository. Start `app/src-tauri/target/release/video-subtitle-translator.exe`. While a model or a program that your profile needs is not installed, the setup wizard offers to download what your hardware needs from the public hosts. That takes a network connection and, for the default profile, about 12 GB of disk. You can skip it. The home screen then lists what is missing and fetches it with one button, and so does the hardware page in the settings.
 
 Files land in `%LOCALAPPDATA%\video-subtitle-translator` (set `VST_USER_DATA` to use another folder). The window starts the Python backend from `.venv` and stops it when you close the window.
 
@@ -198,11 +198,21 @@ In the project folder the original-language subtitles are `src.srt` and the tran
 
 ## Privacy
 
-Speech recognition and translation run on your machine by default. The video, the audio and the transcript never leave it, and the local API listens on `127.0.0.1` only, behind a per-run token.
+Speech recognition, translation and the summary run on your machine by default. The video and its audio are never uploaded, and the local API listens on `127.0.0.1` only, behind a per-run token.
 
-A cloud language model is optional and off by default. If you choose it, the backend refuses to save the setting until you explicitly agree, because the text of your video leaves your PC. The API key is encrypted with Windows DPAPI, can be written but not read back through the API, and does not appear in config files or logs. You choose it on the settings page, where the window asks for your agreement first.
+This is what leaves your PC, and when:
 
-Apart from the optional cloud model, the app uses the network only to download the models and runtimes and to check for updates. On Windows it checks at startup, at most once a day, unless you turn off "Check for updates at startup" on the settings page (section "Check for updates"). The check asks GitHub for the `latest.json` file of this project's latest release. GitHub answers with a redirect to its own download server, so the app sends one more request there. Neither request sends a video, file name, setting or app version. GitHub sees your IP address, the time, and the name and version of the updater library (`tauri-plugin-updater`) as the user agent. A new version is only offered: the installer is downloaded from GitHub only when you click to install it. Pressing "Check for updates" sends the same requests.
+- **To a cloud language model, if you choose one.** It is off by default, and the backend refuses to save the setting until you explicitly agree. From then on, translating and summarizing send the service you entered the text of your video (the transcript, the translations and notes made from it, and any glossary terms) together with your API key. The key is encrypted with Windows DPAPI, can be written but not read back through the API, and does not appear in config files or logs.
+- **To Ollama on another machine, if you point the app at one.** With the Ollama choice, that text goes to the address in "Ollama URL". The default, `http://127.0.0.1:11434`, is your own PC. If you enter the address of another machine, that machine receives the text of your video, and an `http://` address carries it unencrypted.
+- **To a server you name yourself.** From the command line or the local API, `--llm` (in the API, `llm`) with a server address sends the text there without asking first. The command line also sends your API key there, without asking, if the environment variable `VST_LLM_API_KEY` holds one (`--llm-key-env` names a different variable); rather than send a key to another machine over plain `http://`, it stops with an error. A job that names an address through the local API sends no key.
+- **When you press "Test connection".** The app asks the Ollama or cloud address for its list of models. No video text is sent. The cloud test sends your API key.
+- **When you download models and runtimes**, in the setup wizard or on the settings page. The files come from `huggingface.co` and `github.com`, which may redirect to their own download servers. Those servers see your IP address, the time, the file you ask for and the user agent `video-subtitle-translator/0`. If `mirrors` is set in `storage.json` (the local API can set it too), those downloads go to the host named there instead, and a mirror may be an `http://` address, which carries the request unencrypted.
+- **When the app checks for a new version.** On Windows it checks at startup, at most once a day, unless you turn off "Check for updates at startup" on the settings page (section "Check for updates"). The check asks GitHub for the `latest.json` file of this project's latest release. GitHub answers with a redirect to its own download server, so the app sends one more request there. Neither request sends a video, file name, setting or app version. GitHub sees your IP address, the time, and the name and version of the updater library (`tauri-plugin-updater`) as the user agent. A new version is only offered: the installer is downloaded from GitHub only when you click to install it. Pressing "Check for updates" in that section sends the same requests. The "Check for updates" button on the models page compares with the list that ships with the app and connects nowhere, unless you have put a `registry_url` into `settings.json`, which it then fetches.
+- **When you run the Windows installer** on a PC that lacks Microsoft's WebView2 runtime, the installer downloads it from Microsoft.
+
+**ONNX Runtime telemetry.** Voice detection uses Microsoft's ONNX Runtime, whose official builds have telemetry on by default. When the app loads it, it turns off what ONNX Runtime lets an application turn off. On Windows, a few start-up events are still written to Windows event tracing before that is possible. When we measured version 1.31.1, they held the processor name and number of logical processors, the amount of memory, the graphics card names and driver versions, the runtime's version and processor backend, and a few technical flags, and nothing from the video. Windows may collect these events and, depending on your Windows diagnostic data settings, send them to Microsoft. If a Windows trace session enables ONNX Runtime's event provider again, or asks it for its state, while voice detection is running, more than the start-up events can be written: in our test, entries for the runs of the voice detector with their number and total time, and, on the state request, also the model's file name (`silero_vad.onnx`) and technical details of the model.
+
+**WebView2.** The window itself is drawn by Microsoft's WebView2 runtime, which connects to Microsoft on its own while the app is open. In a test run with an idle window it fetched configuration from `config.edge.skype.com`, asked `edge.microsoft.com` about component updates and downloaded a file from `msedge.b.tlu.dl.delivery.mp.microsoft.com`. This app does not control those connections, and we did not examine what they carry. WebView2's diagnostic data follows your Windows settings and [Microsoft's description of it](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy).
 
 ## Target languages
 

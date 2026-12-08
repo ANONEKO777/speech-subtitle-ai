@@ -58,7 +58,7 @@ from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
 from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
-from backend.engines.base import clear_abandoned_work
+from backend.engines.paths import clear_abandoned_work
 from backend.manager.active import Compute, compute_for
 from backend.manager.context import ManagerContext, build_context
 from backend.manager.detect import Detector, real_detector

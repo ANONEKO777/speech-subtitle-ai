@@ -23,6 +23,7 @@ USER_DATA_ENV = "VST_USER_DATA"
 CONFIG_FILE = "storage.json"
 APP_DIR = "video-subtitle-translator"
 _SCHEMES = ("https://", "http://")
+_USERINFO = re.compile(r"[a-z][a-z0-9+.-]*://[^/?#]*@", re.IGNORECASE)
 
 
 class StorageError(ValueError):
@@ -56,9 +57,16 @@ def _usable_folder(value: object) -> bool:
     return isinstance(value, str) and Path(value).is_absolute()
 
 
+def _names_a_user(url: object) -> bool:
+    """Download notes and failures name a host with whatever precedes its "@"."""
+    return isinstance(url, str) and _USERINFO.match(url) is not None
+
+
 def _usable_mirror(origin: object, target: object) -> bool:
     return (
-        isinstance(origin, str)
+        not _names_a_user(origin)
+        and not _names_a_user(target)
+        and isinstance(origin, str)
         and isinstance(target, str)
         and origin.startswith("https://")
         and target.startswith(_SCHEMES)
@@ -79,6 +87,8 @@ def parse_config(raw: object) -> StorageConfig:
         raise StorageError("mirrors must map an origin prefix to a replacement prefix")
     checked: dict[str, str] = {}
     for origin, target in cast(dict[object, object], mirrors).items():
+        if _names_a_user(origin) or _names_a_user(target):
+            raise StorageError("bad mirror: an address must not hold a user name or password")
         if not _usable_mirror(origin, target):
             raise StorageError(f"bad mirror {origin!r} -> {target!r}: need https:// -> http(s)://")
         checked[cast(str, origin)] = cast(str, target)
@@ -135,7 +145,7 @@ def salvage(content: bytes) -> Salvage:
             if _usable_mirror(origin, target):
                 kept[origin] = cast(str, target)
             else:
-                dropped.append(f"mirrors: {origin}")
+                dropped.append("mirrors" if _names_a_user(origin) else f"mirrors: {origin}")
     config = StorageConfig(Path(cast(str, folder)) if folder else None, MappingProxyType(kept))
     return Salvage(config, tuple(dropped), lost)
 

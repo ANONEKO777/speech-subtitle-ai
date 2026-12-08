@@ -36,7 +36,7 @@
  "wizard: a PC that is short of everything": [
   {
    "no vc runtime, tight disk, unknown memory": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090記憶體 — · 磁碟可用 0.98 GB這台電腦缺少 Microsoft Visual C++ 可轉散發套件（x64），語音辨識和翻譯程式無法啟動。請先到 Microsoft 下載並安裝 vc_redist.x64.exe，裝好後再按「下載並開始」。建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。這台電腦可能不夠用8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 0.98 GB磁碟空間可能不夠，下載可能會失敗。下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090記憶體 — · 磁碟可用 0.98 GB這台電腦缺少 Microsoft Visual C++ 可轉散發套件（x64），語音辨識和翻譯程式無法啟動。請先到 Microsoft 下載並安裝 vc_redist.x64.exe，裝好後再按「下載並開始」。建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。這台電腦可能不夠用8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 0.98 GB磁碟空間可能不夠，下載可能會失敗。共 1.95 GB，磁碟可用 0.98 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
@@ -90,7 +90,7 @@
     "attrs": []
    },
    "cancelled": {
-    "text": "第一次使用準備好翻譯需要的模型已取消。已下載的部分會保留，按「繼續下載」會從中斷處續傳。總進度 42%（839 MB / 1.95 GB） · 4.77 MB/s繼續下載返回略過whisper-large-v3-turbo下載中（已續傳）25%381 MB / 1.49 GB4.77 MB/s從 95.4 MB 續傳重試 2 次whispercpp-b5454-win-cuda檢查 SHA256100%458 MB / 458 MB—whispercpp-b5454-win-cpu等待中0%0 B / 8.58 MB—",
+    "text": "第一次使用準備好翻譯需要的模型已取消。已下載的部分會保留，按「繼續下載」會從中斷處續傳。總進度 42%（839 MB / 1.95 GB）繼續下載返回略過whisper-large-v3-turbo已取消25%381 MB / 1.49 GB從 95.4 MB 續傳whispercpp-b5454-win-cuda已取消100%458 MB / 458 MBwhispercpp-b5454-win-cpu已取消0%0 B / 8.58 MB",
     "attrs": []
    },
    "failed": {

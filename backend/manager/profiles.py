@@ -287,10 +287,14 @@ class Assets:
     runtimes: tuple[str, ...]
 
 
-def required_assets(selection: Selection) -> Assets:
-    stages = [selection.profile.asr, selection.profile.llm]
+def required_assets(selection: Selection, *, local_llm: bool = True) -> Assets:
+    """What the selection runs. `local_llm` is False when translation goes to a server outside
+    the app, which leaves the built-in model and its program out."""
+    stages = [selection.profile.asr]
     if selection.asr_fallback is not None:
-        stages.insert(1, selection.asr_fallback)
+        stages.append(selection.asr_fallback)
+    if local_llm:
+        stages.append(selection.profile.llm)
     models = dict.fromkeys([VAD_MODEL, *(stage.model for stage in stages)])
     runtimes = dict.fromkeys(stage.runtime for stage in stages)
     return Assets(tuple(models), tuple(runtimes))

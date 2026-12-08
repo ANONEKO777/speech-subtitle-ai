@@ -55,7 +55,9 @@ export function CutName({ name, before = "", after = "", className, tip, onCut }
     return () => watch.disconnect();
   }, [name, before, after]);
 
-  useLayoutEffect(() => onCut?.(fit.cut), [fit.cut, onCut]);
+  useLayoutEffect(() => {
+    onCut?.(fit.cut);
+  }, [fit.cut, onCut]);
 
   const widths = { "--name-kept": `${KEPT_EM}em`, "--name-rest": `${fit.rest}px` } as CSSProperties;
   return (

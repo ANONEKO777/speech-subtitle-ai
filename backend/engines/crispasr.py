@@ -22,10 +22,7 @@ ENGINE_ID = "crispasr-qwen3-asr-1.7b"
 
 
 class CrispAsrEngine(SubprocessEngine):
-    """v0.8.49 cannot open a non-ASCII path, so a wav at one is copied to an ASCII work folder."""
-
     id = ENGINE_ID
-    ascii_paths_only = True
 
     def __init__(
         self,

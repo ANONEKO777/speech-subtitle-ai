@@ -248,13 +248,14 @@ def test_a_failing_encoder_asks_for_homebrew_only_when_homebrew_could_help(
 
 
 def test_the_folder_the_shell_names_for_ffmpeg_is_used_before_path(
-    app_folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
-    shipped, other = put(app_folder / "ffmpeg" / name), put(tmp_path / "other" / name)
-    shipped.chmod(0o755)
+    named = put(tmp_path / "Resources" / "ffmpeg" / name)
+    other = put(tmp_path / "bin" / name)
+    named.chmod(0o755)
     other.chmod(0o755)
-    monkeypatch.setenv("VST_FFMPEG_DIR", str(shipped.parent))
+    monkeypatch.setenv("VST_FFMPEG_DIR", str(named.parent))
     monkeypatch.setenv("PATH", str(other.parent))
 
-    assert find_tool("ffmpeg", system="darwin") == shipped
+    assert find_tool("ffmpeg", system="darwin") == named

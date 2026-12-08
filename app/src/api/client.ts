@@ -15,6 +15,8 @@ export interface ProjectView {
   readonly translated: boolean;
   readonly activeJob: string | null;
   readonly activeLang: string;
+  /** The languages whose subtitles are finished and whose summary failed. */
+  readonly summaryFailed: readonly string[];
   /** Codes of the languages whose translation is finished, the active one first. */
   readonly translatedLangs: readonly string[];
   /** How the speech of the video was taken. */
@@ -93,6 +95,17 @@ async function callText(b: Backend, path: string): Promise<string> {
   return res.text();
 }
 
+/**
+ * The summary of a language whose subtitles are finished was tried and failed. A summary the person cancelled is
+ * not a failure.
+ */
+function summaryFailedIn(steps: unknown): boolean {
+  const s = asRecord(steps);
+  const done = (step: string) => asRecord(s?.[step])?.["status"] === "done";
+  const summary = asRecord(s?.["summarize"]);
+  return done("translate") && done("export") && summary?.["status"] === "failed" && summary["error"] !== "cancelled";
+}
+
 function projectView(body: unknown): ProjectView {
   const o = asRecord(body);
   const translate = asRecord(asRecord(o?.["steps"])?.["translate"]);
@@ -113,6 +126,7 @@ function projectView(body: unknown): ProjectView {
     activeJob: typeof job === "string" ? job : null,
     activeLang: active,
     translatedLangs,
+    summaryFailed: Object.entries(languages).flatMap(([code, steps]) => (summaryFailedIn(steps) ? [code] : [])),
     source: { lang: parseSourceCode(o["source_lang"]), keepScript: o["keep_script"] === true },
     failedCues: parseFailedCues(o["failed_cues"]),
   };
@@ -290,10 +304,16 @@ export async function fetchSummary(b: Backend, projectId: string, lang: string):
   }
 }
 
-/** Whether the summary of `lang` was written from a fallback (a degraded summarize step), which the reader should not trust as normal. */
-export async function fetchSummaryDegraded(b: Backend, projectId: string, lang: string): Promise<boolean> {
+export interface SummaryState {
+  /** The summary was written from a fallback (a degraded summarize step), which the reader should not trust as normal. */
+  readonly degraded: boolean;
+  /** Making it failed, over subtitles that are finished. */
+  readonly failed: boolean;
+}
+
+export async function fetchSummaryState(b: Backend, projectId: string, lang: string): Promise<SummaryState> {
   const steps = asRecord(asRecord(asRecord(await call(b, `/api/projects/${projectId}`))?.["languages"])?.[lang]);
-  return asRecord(steps?.["summarize"])?.["degraded"] === true;
+  return { degraded: asRecord(steps?.["summarize"])?.["degraded"] === true, failed: summaryFailedIn(steps) };
 }
 
 export interface SubtitleRequest {

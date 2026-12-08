@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 from backend.core import audio, language_detect, vad
-from backend.engines.base import ascii_temp_dir
+from backend.engines.paths import ascii_temp_dir
 from backend.engines.whispercpp import name_languages
 from backend.manager.profiles import Device
 

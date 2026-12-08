@@ -1,6 +1,6 @@
 # Third-party components of the Mac app
 
-Video Subtitle Translator is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The full text is in `LICENSE`, next to this file.
+Yimu is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). The full text is in `LICENSE`, next to this file.
 
 **Source code of this application:** https://github.com/ANONEKO777/speech-subtitle-ai
 
@@ -44,7 +44,7 @@ Every license text is in `ffmpeg/LICENSES.txt`.
 
 ## Python backend (inside `backend/`)
 
-Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), click (BSD-3-Clause), opentelemetry-api (Apache-2.0), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it. The license texts of click and opentelemetry-api are in their `.dist-info` folders in `backend/_internal/`.
+Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), click (BSD-3-Clause), opentelemetry-api (Apache-2.0), opencc-purepy (MIT; its OpenCC dictionaries are Apache-2.0, see THIRD-PARTY-NOTICES.md), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it. The license texts of click and opentelemetry-api are in their `.dist-info` folders in `backend/_internal/`.
 
 The Python build it is packed from brings OpenSSL 3 (Apache-2.0; `libcrypto.3.dylib`, `libssl.3.dylib`) and ncurses 5 (MIT-style; `libncursesw.5.dylib`). Their license texts are in `licenses/LICENSES-backend-libraries.txt`. Other code compiled into Python's own modules is listed at https://docs.python.org/3.11/license.html.
 

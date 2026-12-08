@@ -62,8 +62,9 @@ export async function startMirror({ modelsDir, zipDir, bytesPerSec = 0 }) {
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const port = server.address().port;
+  /* a program built on the machine has no download address, and the backend refuses a mirror of nothing */
   const mirrors = Object.fromEntries(
-    [...byId.values()].map(({ entry }) => [entry.url, `http://127.0.0.1:${port}/files/${encodeURIComponent(entry.id)}`]),
+    [...byId.values()].filter(({ entry }) => entry.url !== null).map(({ entry }) => [entry.url, `http://127.0.0.1:${port}/files/${encodeURIComponent(entry.id)}`]),
   );
   return {
     port,

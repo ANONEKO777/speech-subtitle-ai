@@ -41,6 +41,7 @@ interface Props {
   readonly failed: ReadonlyMap<number, FailedKind>;
   readonly summary: string | null | undefined;
   readonly summaryDegraded: boolean;
+  readonly summaryFailed?: boolean;
   readonly onMakeSummary: () => void;
   /** Why the summary cannot be made now, or null. */
   readonly summaryBlocked: string | null;
@@ -167,7 +168,7 @@ export function SidePanel(p: Props) {
                   {t("player.summaryDegraded")}
                 </p>
               )}
-              <SummaryView markdown={p.summary} lang={p.lang} onSeek={p.onSeekSeconds} onMake={p.onMakeSummary} blocked={p.summaryBlocked} />
+              <SummaryView markdown={p.summary} failed={p.summaryFailed ?? false} lang={p.lang} onSeek={p.onSeekSeconds} onMake={p.onMakeSummary} blocked={p.summaryBlocked} />
             </>
           )}
         </div>

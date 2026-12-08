@@ -476,6 +476,15 @@ LOCKED_WHILE_MOVING = _template(
 LOCKED_SOMEWHERE = _template(
     "download.lockedUnknown", "a file or folder of the runtime or model" + _IS_LOCKED
 )
+UNPACK_HELD = _template(
+    "download.unpackHeld",
+    "Windows would not move the unpacked program to {target} for {seconds} seconds, because "
+    "another program, such as a virus scanner, still had one of the new files open. Wait a "
+    "minute, then download it again. The downloaded file is kept, so it is not fetched twice. "
+    "If it fails again, restart the computer and download it once more.",
+    target="text",
+    seconds="text",
+)
 READ_ONLY = _template(
     "download.readOnly",
     "{path} is read-only. Clear the read-only setting in its properties, then try again.",
@@ -488,6 +497,17 @@ DOWNLOAD_INTERRUPTED = _template(
     "file is kept; start the download again to continue.",
     retries="text",
     reason="text",
+)
+DOWNLOAD_UNREACHABLE = _template(
+    "download.unreachable", "cannot reach {host}: {error}", host="text", error="text"
+)
+DOWNLOAD_WAITING = _template(
+    "download.waiting",
+    "No data is arriving ({reason}). Check the network connection. The app keeps trying "
+    "(retry {attempt} of {max}).",
+    reason="text",
+    attempt="text",
+    max="text",
 )
 RESUME_REFUSED = _template("download.rangeRefused", "server refused the resume range, restarting")
 CONNECTION_CUT = _template("download.cutShort", "connection closed before the whole file arrived")
@@ -597,9 +617,10 @@ ENGINE_FILE_MISSING: Mapping[str, Template] = MappingProxyType(
     }
 )  # fmt: skip
 """By the name of the file in `SubprocessEngine.required_files`."""
-ENGINE_NON_ASCII_PATH = _template(
-    "engine.nonAsciiPath",
-    "{engine} cannot open a path with non-ASCII characters: {path}",
+ENGINE_UNOPENABLE_PATH = _template(
+    "engine.unopenablePath",
+    "{engine} cannot open this file; rename it and its folders using only English letters, "
+    "digits and spaces: {path}",
     engine="text",
     path="text",
 )

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Video Subtitle Translator",
+  "productName": "Yimu",
   "version": "0.1.0",
   "identifier": "app.videosubtitletranslator",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Video Subtitle Translator",
+        "title": "Yimu",
         "width": 1360,
         "height": 860,
         "minWidth": 960,

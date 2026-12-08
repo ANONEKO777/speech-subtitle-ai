@@ -250,6 +250,20 @@
       "path": "text"
     }
   },
+  "download.unpackHeld": {
+    "english": "Windows would not move the unpacked program to {target} for {seconds} seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more.",
+    "params": {
+      "target": "text",
+      "seconds": "text"
+    }
+  },
+  "download.unreachable": {
+    "english": "cannot reach {host}: {error}",
+    "params": {
+      "host": "text",
+      "error": "text"
+    }
+  },
   "download.unsafeLink": {
     "english": "unsafe link in archive: {name} -> {target}",
     "params": {
@@ -273,6 +287,14 @@
     "english": "unsupported entry in archive: {name}",
     "params": {
       "name": "text"
+    }
+  },
+  "download.waiting": {
+    "english": "No data is arriving ({reason}). Check the network connection. The app keeps trying (retry {attempt} of {max}).",
+    "params": {
+      "reason": "text",
+      "attempt": "text",
+      "max": "text"
     }
   },
   "download.writeFailed": {
@@ -340,13 +362,6 @@
       "path": "text"
     }
   },
-  "engine.nonAsciiPath": {
-    "english": "{engine} cannot open a path with non-ASCII characters: {path}",
-    "params": {
-      "engine": "text",
-      "path": "text"
-    }
-  },
   "engine.outputMissing": {
     "english": "engine output {file} was not written: {error}",
     "params": {
@@ -386,6 +401,13 @@
     "params": {
       "engine": "text",
       "seconds": "text"
+    }
+  },
+  "engine.unopenablePath": {
+    "english": "{engine} cannot open this file; rename it and its folders using only English letters, digits and spaces: {path}",
+    "params": {
+      "engine": "text",
+      "path": "text"
     }
   },
   "fonts.missingGlyphs": {

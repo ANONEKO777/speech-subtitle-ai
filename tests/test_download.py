@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import threading
 import time
+import urllib.error
+import urllib.request
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from download_support import (
@@ -25,9 +29,12 @@ from backend.manager.download import (
     InstallState,
     Item,
     Job,
+    JobRunner,
     JobState,
+    JobStatus,
     Outcome,
     Plan,
+    RetryPolicy,
     part_of,
     staging_of,
 )
@@ -215,6 +222,55 @@ def test_a_cancelled_job_leaves_only_the_part_file(tmp_path: Path) -> None:
     assert final is not None
     assert final.state is JobState.CANCELLED
     assert sorted(p.name for p in dest.parent.iterdir()) == ["m.bin.part"]
+
+
+class _Body:
+    """A reply whose last read happens only after `before_the_end` has run."""
+
+    status = 200
+    headers: dict[str, str] = {}
+
+    def __init__(self, data: bytes, before_the_end: Callable[[], None]) -> None:
+        self._data = data
+        self._before_the_end = before_the_end
+
+    def __enter__(self) -> _Body:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return
+
+    def readinto(self, view: memoryview) -> int:
+        self._before_the_end()
+        got = len(self._data)
+        view[:got] = self._data
+        self._data = b""
+        return got
+
+
+def test_a_cancel_during_the_last_read_ends_the_job_and_keeps_the_bytes(tmp_path: Path) -> None:
+    data = blob(1000)
+    submitted = threading.Event()
+    ids: list[str] = []
+
+    def cancel() -> None:
+        assert submitted.wait(5)
+        downloads.cancel(ids[0])
+
+    downloads = JobRunner(policy=RetryPolicy(), opener=lambda request, timeout: _Body(data, cancel))
+    dest = tmp_path / "m.bin"
+    plan = Plan("m", (Item("http://offline.invalid/m.bin", dest, sha(data), len(data)),))
+    ids.append(downloads.submit(plan).id)
+    submitted.set()
+    final = downloads.wait(ids[0], 10)
+    held = part_of(dest).read_bytes() if part_of(dest).exists() else None
+
+    assert final is not None
+    assert final.state is JobState.CANCELLED
+    assert not dest.exists()
+    assert held == data
+    assert settle(downloads, plan).state is JobState.DONE
+    assert dest.read_bytes() == data
 
 
 def test_a_queued_job_cancels_at_once_and_never_runs(tmp_path: Path) -> None:
@@ -556,3 +612,53 @@ def test_progress_read_from_another_thread_stays_within_the_total(tmp_path: Path
     assert final.state is JobState.DONE
     assert JobState.DOWNLOADING in seen
     assert bad == []
+
+
+def wait_for(downloads: JobRunner, job_id: str, seen: Callable[[JobStatus], bool]) -> JobStatus:
+    found: list[JobStatus] = []
+
+    def check() -> bool:
+        status = downloads.status(job_id)
+        assert status is not None
+        found[:] = [status]
+        return seen(status)
+
+    wait_until(check)
+    return found[0]
+
+
+def test_an_unreachable_server_is_said_while_the_job_still_retries(tmp_path: Path) -> None:
+    def refused(request: urllib.request.Request, timeout: float) -> Any:
+        raise urllib.error.URLError("getaddrinfo failed")
+
+    slow = RetryPolicy(max_failures=10, backoff_s=30, max_backoff_s=30, timeout_s=5)
+    downloads = JobRunner(policy=slow, opener=refused)
+    item = Item("http://offline.invalid/m.bin", tmp_path / "m.bin", sha(b"x"), 10)
+
+    job = downloads.submit(Plan("m", (item,)))
+    waiting = wait_for(downloads, job.id, lambda s: s.note is not None)
+    downloads.cancel(job.id)
+
+    assert waiting.state is JobState.DOWNLOADING
+    assert [n.code for n in waiting.note_notices] == ["download.waiting", "download.unreachable"]
+    assert waiting.note is not None
+    assert "offline.invalid" in waiting.note
+    assert "getaddrinfo failed" in waiting.note
+    assert waiting.note_notices[0].params["attempt"] == "1"
+
+
+def test_the_waiting_note_goes_as_soon_as_data_arrives_again(tmp_path: Path) -> None:
+    with serve() as origin:
+        data = blob(SIZE)
+        origin.files["/m.bin"] = data
+        origin.statuses = [503]
+        origin.pause_per_piece = 0.2
+        downloads = runner()
+
+        job = downloads.submit(plan_for(origin, "/m.bin", tmp_path / "m.bin"))
+        flowing = wait_for(downloads, job.id, lambda s: s.retries == 1 and s.bytes_done > 0)
+        downloads.cancel(job.id)
+
+    assert flowing.state is JobState.DOWNLOADING
+    assert flowing.note is None
+    assert flowing.note_notices == ()

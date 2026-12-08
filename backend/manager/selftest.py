@@ -2,7 +2,8 @@
 
 The ASR check transcribes one second of silence with the real model, so a broken CUDA install or
 driver shows up here and not an hour into a job. The LLM check asks `llama-server` for its device
-list, which loads the CUDA backend but not the 5 GB model, to stay near five seconds.
+list, which loads the CUDA backend but not the 5 GB model, to stay near five seconds. With
+translation outside the app there is no LLM check: the settings page tests that connection.
 
 `VST_SIMULATE_CUDA_FAILURE=1` makes every CUDA check fail the way a broken driver would, so the
 fallback can be tested without touching a real file."""
@@ -12,7 +13,6 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import tempfile
 import time
 import wave
 from collections.abc import Callable, Sequence
@@ -22,6 +22,7 @@ from backend.core import notices as sentences
 from backend.core import vc_runtime
 from backend.core.notices import Notice, noticed, notices_of, unique
 from backend.core.process_guard import adopt
+from backend.engines.paths import launch
 from backend.manager.profiles import Device, Profile, Stage, runtime_set
 from backend.manager.registry import Registry
 from backend.manager.runtimes import runtime_executable
@@ -42,12 +43,13 @@ Probe = Callable[[str, Path, Path, Device, float], str | Notice]
 window can word is a `Notice`."""
 
 
-def _run(command: list[str], timeout_s: float) -> str:
+def _run(command: list[str], timeout_s: float, cwd: Path | None = None) -> str:
     vc_runtime.require(ProbeFailed)
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
         proc = subprocess.Popen(
             command,
+            cwd=cwd,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -81,8 +83,8 @@ def real_probe(stage: str, program: Path, model: Path, device: Device, timeout_s
     if device is Device.CUDA and os.environ.get(FAULT_ENV):
         raise noticed(ProbeFailed, sentences.SIMULATED_CUDA_FAILURE(variable=FAULT_ENV))
     if stage == _ASR:
-        with tempfile.TemporaryDirectory(prefix="vst-selftest-") as folder:
-            wav = Path(folder) / "silence.wav"
+        with launch([model], []) as ready:
+            wav = ready.work / "silence.wav"
             with wave.open(str(wav), "wb") as sink:
                 sink.setnchannels(1)
                 sink.setsampwidth(2)
@@ -91,7 +93,7 @@ def real_probe(stage: str, program: Path, model: Path, device: Device, timeout_s
             command = [str(program), "-m", str(model), "-l", "en", "-nt", "-f", str(wav)]
             if device is Device.CPU:
                 command += ["-ng", "-ac", "128"]
-            text = _run(command, timeout_s)
+            text = _run(ready.command(command, [wav]), timeout_s, ready.folder)
         if device is Device.CUDA and "CUDA0" not in text:
             raise noticed(ProbeFailed, sentences.WHISPER_USED_THE_CPU())
         return sentences.HEARD_SILENCE()
@@ -104,18 +106,15 @@ def real_probe(stage: str, program: Path, model: Path, device: Device, timeout_s
     return sentences.LLAMA_STARTS()
 
 
-def _stages(profile: Profile, device: Device) -> list[tuple[str, str, str]]:
-    """(stage, runtime id, model id) for each main stage on `device`."""
-    if device is not Device.CPU:
-        return [
-            (_ASR, profile.asr.runtime, profile.asr.model),
-            (_LLM, profile.llm.runtime, profile.llm.model),
-        ]
+def main_stages(profile: Profile, device: Device, *, local_llm: bool) -> list[tuple[str, str, str]]:
+    """(stage, runtime id, model id) for each main stage the app runs itself on `device`.
+    `local_llm` is False when translation goes to a server outside the app."""
+    cpu = device is Device.CPU
     twins = runtime_set(profile.platform)
-    return [
-        (_ASR, twins.whisper_cpu, profile.asr.model),
-        (_LLM, twins.llama_cpu, profile.llm.model),
-    ]
+    stages = [(_ASR, twins.whisper_cpu if cpu else profile.asr.runtime, profile.asr.model)]
+    if local_llm:
+        stages.append((_LLM, twins.llama_cpu if cpu else profile.llm.runtime, profile.llm.model))
+    return stages
 
 
 def _attempt(
@@ -124,9 +123,10 @@ def _attempt(
     registry: Registry,
     storage: Storage,
     probe: Probe,
+    local_llm: bool,
 ) -> list[StageResult]:
     results: list[StageResult] = []
-    for stage, runtime_id, model_id in _stages(profile, device):
+    for stage, runtime_id, model_id in main_stages(profile, device, local_llm=local_llm):
         program = runtime_executable(runtime_id, registry, storage)
         model = storage.model_file(registry.models[model_id])
         missing = [
@@ -194,10 +194,12 @@ def run_selftest(
     storage: Storage,
     store: SelfTestStore,
     probe: Probe = real_probe,
+    *,
+    local_llm: bool = True,
 ) -> SelfTestReport:
     started = time.monotonic()
     wanted: Stage = profile.asr
-    first = _attempt(profile, wanted.device, registry, storage, probe)
+    first = _attempt(profile, wanted.device, registry, storage, probe, local_llm)
     fallback: Fallback | None = None
     device = wanted.device
     stages = first
@@ -206,7 +208,7 @@ def run_selftest(
     elif wanted.device is Device.CPU or not all(r.installed for r in first):
         summary = sentences.SELFTEST_FAILED(failures=_names(first))
     else:
-        cpu = _attempt(profile, Device.CPU, registry, storage, probe)
+        cpu = _attempt(profile, Device.CPU, registry, storage, probe, local_llm)
         if all(r.installed for r in cpu):
             failed = tuple(r for r in first if not r.ok)
             reason = sentences.GPU_FELL_BACK(failures=_names(first))

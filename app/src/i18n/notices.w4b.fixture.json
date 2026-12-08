@@ -2204,6 +2204,21 @@
     ],
     "zh": "/vst/llama-server.exe 是唯讀檔案。請在檔案的「內容」中取消勾選「唯讀」，然後再試一次。"
   },
+  "download.unpackHeld": {
+    "before": "Windows would not move the unpacked program to /vst/runtime for 0 seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more.",
+    "text": "Windows would not move the unpacked program to /vst/runtime for 0 seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more.",
+    "notices": [
+      {
+        "code": "download.unpackHeld",
+        "params": {
+          "target": "/vst/runtime",
+          "seconds": "0"
+        },
+        "message": "Windows would not move the unpacked program to /vst/runtime for 0 seconds, because another program, such as a virus scanner, still had one of the new files open. Wait a minute, then download it again. The downloaded file is kept, so it is not fetched twice. If it fails again, restart the computer and download it once more."
+      }
+    ],
+    "zh": "Windows 在 0 秒內一直不讓解壓縮好的程式移到 /vst/runtime，因為還有其他程式（例如防毒軟體）開著其中的新檔案。請等一分鐘再下載一次。已下載的檔案會保留，不會重新下載。如果仍然失敗，請重新開機後再下載一次。"
+  },
   "download.writeFailed": {
     "before": "disk write failed: [Errno 28] No space left on device",
     "text": "disk write failed: [Errno 28] No space left on device",
@@ -2586,20 +2601,20 @@
     ],
     "zh": "crispasr-qwen3-asr-1.7b：找不到對齊模型：gone"
   },
-  "engine.nonAsciiPath": {
+  "engine.unopenablePath": {
     "before": "crispasr-qwen3-asr-1.7b cannot open a path with non-ASCII characters: modèle.bin",
-    "text": "crispasr-qwen3-asr-1.7b cannot open a path with non-ASCII characters: modèle.bin",
+    "text": "crispasr-qwen3-asr-1.7b cannot open this file; rename it and its folders using only English letters, digits and spaces: modèle.bin",
     "notices": [
       {
-        "code": "engine.nonAsciiPath",
+        "code": "engine.unopenablePath",
         "params": {
           "engine": "crispasr-qwen3-asr-1.7b",
           "path": "modèle.bin"
         },
-        "message": "crispasr-qwen3-asr-1.7b cannot open a path with non-ASCII characters: modèle.bin"
+        "message": "crispasr-qwen3-asr-1.7b cannot open this file; rename it and its folders using only English letters, digits and spaces: modèle.bin"
       }
     ],
-    "zh": "crispasr-qwen3-asr-1.7b 無法開啟含有中文或其他非 ASCII 字元的路徑：modèle.bin"
+    "zh": "crispasr-qwen3-asr-1.7b 無法開啟這個檔案；請把檔案和它所在的資料夾改成只用英文字母、數字和空格的名稱：modèle.bin"
   },
   "engine.cannotStart": {
     "before": "whispercpp-large-v3-turbo: cannot start whisper: Access is denied",

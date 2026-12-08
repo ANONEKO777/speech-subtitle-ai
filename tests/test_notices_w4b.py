@@ -27,6 +27,7 @@ FIXTURE = ROOT / "app/src/i18n/notices.w4b.fixture.json"
 
 REWORDED = {
     "batch.crashed": 'said "queue" where the window says "batch"',
+    "engine.unopenablePath": "refused every non-ASCII path and did not say what to do",
     **{
         f"selftest.exitsSilently.{part}": "left a colon with nothing after it"
         for part in ("message", "stage0", "stage1")

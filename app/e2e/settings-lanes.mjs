@@ -1,10 +1,10 @@
 // Drives the settings page, model management and the first-run wizard in the real window (P13 UI).
-// node app/e2e/settings-lanes.mjs <shots-dir> [--only existing,views,full,fallback,retry]
+// node app/e2e/settings-lanes.mjs <shots-dir> [--only existing,views,full,fallback,retry,quit]
 // Env: P13U_WORK (scratch folder, default .work/p13u-run), P13U_UD_SOURCE (user data to copy, default .work/p08-ud),
 // P13U_CACHE (runtime zips, default .work/p13u-cache), P13U_PORT (DevTools port, default 9317).
 // Everything goes through CDP: no OS mouse or keyboard input. The source user data is only read.
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync, closeSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync, closeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { REGISTRY, startMirror, writeMirrors } from "./mirror.mjs";
@@ -79,6 +79,8 @@ async function closeApp(app) {
 }
 
 const text = (p, sel) => p.textContent(sel).then((t) => (t ?? "").trim());
+/** The first size written in a line, such as "11.5 GB". */
+const sizeIn = (line) => /[\d.]+ (B|KB|MB|GB|TB)/.exec(line)?.[0] ?? null;
 const visible = (p, sel) => p.isVisible(sel).catch(() => false);
 
 async function waitRowState(p, id, state, timeout = 60000) {
@@ -449,8 +451,12 @@ async function runWizard(name, env, { rate = 0, interrupt = false, shotsPrefix, 
   try {
     await waitGpuFree();
     if (profile) await p.click(T(`wizard-profile-${profile}`));
+    const listed = sizeIn(await text(p, T("wizard-total")));
     await p.click(T("wizard-start"));
     await p.waitForSelector(T("wizard-download"));
+    await p.waitForSelector(T("wizard-overall"), { timeout: 60000 });
+    const overallLine = await text(p, T("wizard-overall"));
+    check(listed !== null && sizeIn(overallLine.split("/")[1] ?? "") === listed, `${name}: the overall progress counts the same bytes as the listed total`, `listed ${listed}, overall "${overallLine}"`);
     if (interrupt) {
       await p.waitForFunction(() => /（[1-9][\d.]* (KB|MB|GB) \//.test(document.querySelector('[data-testid="wizard-overall"]')?.textContent ?? "") , null, { timeout: 60000 });
       await sleep(2500);
@@ -549,6 +555,82 @@ async function retry() {
   }
 }
 
+/**
+ * The window is closed while the first run is still downloading, after the first models have arrived. The next start must say
+ * so, offer one click that fetches the rest, and call itself ready only when nothing is missing.
+ */
+async function quit() {
+  console.log("== quit during the download, then finish it from the home screen");
+  const early = ["qwen3-8b-q4_k_m", "qwen3-asr-1.7b-q8_0", "qwen3-forced-aligner-0.6b-q8_0", "silero-vad-ggml-v6.2.0"];
+  /* its own window profile: this lane leaves the wizard on purpose, and the other lanes expect to see it */
+  const own = { WEBVIEW2_USER_DATA_FOLDER: newDir("webview-quit") };
+  const first = await wizardApp("quit", own, 20 * 1024 * 1024, early);
+  const { mirror, ud } = first;
+  try {
+    await first.p.click(T("wizard-start"));
+    await first.p.waitForSelector(T("wizard-job-whisper-large-v3-turbo") + '[data-state="downloading"]', { timeout: 600000 });
+    await sleep(4000);
+    await first.app.shot("quit-1-downloading.png");
+    await closeApp(first.app);
+    const part = join(ud, "models", "whisper-large-v3-turbo", "ggml-large-v3-turbo.bin.part");
+    check(existsSync(part) && statSync(part).size > 0, "quit: closing mid-download leaves a partial file", existsSync(part) ? `${statSync(part).size} bytes` : "none");
+
+    const projects = newDir("projects-quit-2");
+    let app = await openWindow({ projects, env: { VST_USER_DATA: ud, ...own }, ready: `${T("wizard-choose")}, ${T("ready")}` });
+    let p = app.page;
+    check(await visible(p, T("wizard-choose")), "quit: the next start opens the setup wizard again");
+    const rows = await p.$$eval("[data-testid='wizard-assets'] tbody tr", (r) => r.map((x) => x.dataset.testid.replace("wizard-asset-", "")));
+    check(rows.includes("whisper-large-v3-turbo") && rows.includes("whispercpp-b5454-win-cuda12.4") && !rows.includes("qwen3-8b-q4_k_m"), "quit: the wizard lists what is still missing, programs included", rows.join(", "));
+    await app.shot("quit-2-wizard-again.png");
+    await p.click(T("wizard-skip"));
+    await p.waitForSelector(T("setup-card"));
+    const home = await text(p, T("ready"));
+    check(!home.includes("後端已就緒"), "quit: after leaving the wizard the home screen does not say it is ready", home);
+    await app.shot("quit-3-home-incomplete.png");
+    await p.click(T("settings-open"));
+    await p.click(T("section-hardware"));
+    await p.waitForSelector(T("active-download"));
+    check(true, "quit: the hardware page offers the missing items with one button", await text(p, T("active-missing-title")));
+    await app.shot("quit-4-hardware.png");
+    await closeApp(app);
+
+    app = await openWindow({ projects, env: { VST_USER_DATA: ud, ...own } });
+    p = app.page;
+    await p.waitForSelector(T("setup-card"));
+    check(!(await visible(p, T("wizard"))), "quit: a person who left the wizard is not asked again");
+    const before = mirror.state.requests.length;
+    await p.click(T("setup-download"));
+    await p.waitForSelector(T("setup-jobs"));
+    await sleep(1500);
+    await app.shot("quit-5-home-downloading.png");
+    mirror.setRate(0);
+    await p.waitForSelector(T("setup-card"), { state: "detached", timeout: 2700000 });
+    check((await text(p, T("ready"))).includes("後端已就緒"), "quit: when nothing is missing the home screen says it is ready");
+    const resumed = mirror.state.requests.slice(before).filter((r) => r.start > 0);
+    check(resumed.some((r) => r.id === "whisper-large-v3-turbo"), "quit: the one click resumed from the kept partial file", resumed.map((r) => `${r.id}@${r.start}`).join(", "));
+    await app.shot("quit-6-home-ready.png");
+
+    const clip = join(WORK, "quit-clip.mp4");
+    makeSpeechClip(clip);
+    await waitGpuFree();
+    await p.fill(T("video-path"), clip);
+    await p.click(T("import"));
+    await p.waitForSelector(`${T("cue-list")} li, ${T("error")}`, { timeout: 600000 });
+    check(!(await visible(p, T("error"))), "quit: an import then works", (await visible(p, T("error"))) ? await text(p, T("error")) : await text(p, `${T("cue-list")} li`));
+    await app.shot("quit-7-imported.png");
+    await closeApp(app);
+  } finally {
+    await mirror.close();
+    rmSync(ud, { recursive: true, force: true });
+  }
+}
+
+/** A short English talk read by the Windows voice, on a plain picture. Nothing of anyone's. */
+function makeSpeechClip(target) {
+  const wav = `${target}.wav`;
+  powershell(`Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SelectVoice(($s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -eq 'en-US' } | Select-Object -First 1).VoiceInfo.Name); $s.SetOutputToWaveFile('${wav}'); $s.Speak('This is a short test of the subtitle translator. The first run was stopped in the middle of the download. After one click everything that was missing arrived, and now the import works.'); $s.Dispose()`);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=navy:s=640x360:r=25", "-i", wav, "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", target]);
+}
 
 // ---------- perf: cold start of an existing user, trunk against head, and the self-test ----------
 async function perf() {
@@ -604,6 +686,7 @@ try {
   if (wants("full")) await full();
   if (wants("fallback")) await fallback();
   if (wants("retry")) await retry();
+  if (wants("quit")) await quit();
   if (only?.includes("perf")) await perf();
 } catch (e) {
   check(false, "driver", e?.stack ?? String(e));

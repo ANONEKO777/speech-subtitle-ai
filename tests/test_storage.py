@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from backend.manager.storage import (
     StorageError,
     default_user_data,
     parse_config,
+    salvage,
 )
 
 REGISTRY = registry.load()
@@ -87,6 +89,47 @@ def test_the_longest_matching_mirror_prefix_wins_and_other_urls_are_untouched(
 def test_bad_settings_are_refused(raw: object) -> None:
     with pytest.raises(StorageError):
         parse_config(raw)
+
+
+@pytest.mark.parametrize(
+    "mirrors",
+    [
+        {"https://a/": "https://SECRET@mirror.example/"},
+        {"https://a/": "http://user:SECRET@mirror.example/"},
+        {"https://SECRET@a/": "https://mirror.example/"},
+        {"http://SECRET@a/": "https://mirror.example/"},
+        {"https://a/": "ftp://SECRET@mirror.example/"},
+    ],
+)
+def test_a_mirror_with_a_user_name_is_refused_without_repeating_it(mirrors: object) -> None:
+    with pytest.raises(StorageError) as refused:
+        parse_config({"mirrors": mirrors})
+
+    assert "user name or password" in str(refused.value)
+    assert "SECRET" not in str(refused.value)
+
+
+def test_repairing_a_settings_file_drops_a_mirror_with_a_user_name_and_keeps_the_folder(
+    tmp_path: Path,
+) -> None:
+    content = json.dumps(
+        {
+            "models_dir": str(tmp_path / "m"),
+            "mirrors": {"https://SECRET@a/": "https://b/", "https://c/": "https://SECRET@d/"},
+        }
+    ).encode()
+
+    found = salvage(content)
+
+    assert found.config.models_dir == tmp_path / "m"
+    assert dict(found.config.mirrors) == {}
+    assert "SECRET" not in " ".join(found.dropped)
+
+
+def test_an_at_sign_after_the_host_is_not_a_user_name() -> None:
+    mirrors = {"https://a/": "https://mirror.example/@org/"}
+
+    assert dict(parse_config({"mirrors": mirrors}).mirrors) == mirrors
 
 
 def test_a_corrupt_settings_file_is_reported_not_ignored(tmp_path: Path) -> None:

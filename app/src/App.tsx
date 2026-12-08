@@ -1,4 +1,4 @@
-import { Captions, Film, Home, Layers, ListPlus, LoaderCircle, Settings, TriangleAlert, X } from "lucide-react";
+import { Captions, Cpu, Film, Home, Layers, ListPlus, LoaderCircle, Settings, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDetection, preselect } from "./api/detect";
 import { planImport } from "./api/importPlan";
@@ -31,10 +31,12 @@ import { useBatch } from "./batch/useBatch";
 import { type LibraryItem, NO_PLAYBACK, NO_PROJECTS, type Playback, type Projects, type UnfinishedItem, fetchLibrary, fetchPlayback } from "./api/library";
 import type { Loaded } from "./editor/useCueEditing";
 import type { Translate } from "./i18n";
+import { type Explained, explain } from "./i18n/explain";
 import { useT } from "./i18n/I18nProvider";
 import { type Said, said, word } from "./i18n/notice";
 import { languageName } from "./i18n/languageName";
 import type { Locale } from "./i18n/locale";
+import { ImportErrorBox } from "./import/ImportErrorBox";
 import { ImportPanel } from "./import/ImportPanel";
 import { SourceBar } from "./import/SourceBar";
 import { useDetections, useSettledPath } from "./import/useDetections";
@@ -49,7 +51,9 @@ import { ProgressBar } from "./progress/ProgressBar";
 import type { RunKind } from "./progress/job";
 import type { EditsReport } from "./progress/job";
 import { useJob } from "./progress/useJob";
-import { fetchModelStates } from "./manage/api";
+import { fetchSetup } from "./manage/api";
+import { SetupCard } from "./manage/SetupCard";
+import type { Setup, ProfileId } from "./manage/types";
 import { SettingsPage } from "./settings/SettingsPage";
 import { ProblemBanner } from "./settings/ProblemBanner";
 import { UpdateBanner } from "./settings/UpdateBanner";
@@ -59,22 +63,18 @@ import { useUiLanguageSync } from "./settings/useUiLanguageSync";
 import { SettingsBar } from "./settings/SettingsBar";
 import { SKIPPED_KEY, needsWizard } from "./wizard/firstRun";
 import { Wizard } from "./wizard/Wizard";
-import { LinkedText } from "./manage/LinkedText";
 import { KEY, parseSettings } from "./settings/settings";
 import { readStored, writeStored } from "./storage";
 
-/**
- * Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection,
- * under whose message the home stays: the video is gone on with from its lists.
- */
+/** Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection. */
 interface ImportError {
   readonly processing: boolean;
   readonly reason: Said | null;
 }
 
-const importErrorText = ({ processing, reason }: ImportError, t: Translate, locale: Locale): string => {
-  const worded = reason === null ? t("errors.backendLost") : word(reason, locale);
-  return processing ? t("app.processingFailed", { reason: worded }) : worded;
+const explainImport = ({ processing, reason }: ImportError, t: Translate, locale: Locale): Explained => {
+  const shown = reason === null ? { message: t("errors.backendLost"), detail: null, settings: false } : explain(reason, locale);
+  return processing ? { ...shown, message: t("app.processingFailed", { reason: shown.message }) } : shown;
 };
 
 const failedImport = (error: unknown): Screen => ({ kind: "idle", error: { processing: false, reason: said(error) } });
@@ -123,6 +123,7 @@ function Importing({
   backend,
   screen,
   targetLabel,
+  cpu,
   onDone,
   onStop,
 }: {
@@ -130,6 +131,8 @@ function Importing({
   screen: Extract<Screen, { kind: "importing" }>;
   /** The name of the language the run translates into. */
   targetLabel: string;
+  /** The profile id when jobs run on the processor, else null. */
+  cpu: ProfileId | null;
   onDone: (edits: EditsReport) => void;
   onStop: (error?: ImportError) => void;
 }) {
@@ -154,6 +157,12 @@ function Importing({
           </div>
         </div>
         <ProgressBar view={view} target={targetLabel} run={screen.run} />
+        {cpu && (
+          <p className="note cloud" data-testid="importing-cpu">
+            <Cpu className="icon" aria-hidden />
+            {t("app.cpuRun")}
+          </p>
+        )}
         <button type="button" className="ghost" onClick={() => void cancelJob(backend, screen.jobId)}>
           <X className="icon" aria-hidden />
           {t("common.cancel")}
@@ -187,6 +196,8 @@ export function App() {
   const [batchRequest, setBatchRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
   const [firstRun, setFirstRun] = useState<"checking" | "wizard" | "done">("checking");
+  /** What the active profile still lacks, or null while that is not known. Not known is not ready. */
+  const [setup, setSetup] = useState<Setup | null>(null);
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -194,24 +205,36 @@ export function App() {
     return () => stop?.();
   }, []);
 
-  useEffect(() => writeStored(KEY, JSON.stringify(settings)), [settings]);
-  useEffect(() => writeStored(QUEUE_KEY, JSON.stringify(queue)), [queue]);
+  useEffect(() => {
+    writeStored(KEY, JSON.stringify(settings));
+  }, [settings]);
+  useEffect(() => {
+    writeStored(QUEUE_KEY, JSON.stringify(queue));
+  }, [queue]);
 
   const backend = status.kind === "ready" ? status.backend : null;
   useUiLanguageSync(backend);
   useEffect(() => {
     if (!backend) return;
     let alive = true;
-    fetchModelStates(backend).then(
-      (models) => alive && setFirstRun(needsWizard(models, readStored(SKIPPED_KEY) === "1") ? "wizard" : "done"),
+    fetchSetup(backend).then(
+      (found) => {
+        if (!alive) return;
+        setSetup(found);
+        setFirstRun(needsWizard(found, readStored(SKIPPED_KEY) === "1") ? "wizard" : "done");
+      },
       () => alive && setFirstRun("done"),
     );
     return () => {
       alive = false;
     };
   }, [backend]);
+  const refreshSetup = useCallback(() => {
+    if (backend) fetchSetup(backend).then(setSetup, () => setSetup(null));
+  }, [backend]);
   const leaveWizard = useCallback((how: "finished" | "skipped") => {
     if (how === "skipped") writeStored(SKIPPED_KEY, "1");
+    setSetup(null);
     setFirstRun("done");
   }, []);
   const batch = useBatch(backend);
@@ -256,12 +279,12 @@ export function App() {
         failedCues: project.failedCues,
         loaded: await load(b, projectId, lang),
         playback,
-        notice,
+        notice: notice ?? (project.summaryFailed.includes(lang) ? t("app.summaryNotMade") : null),
         openTab,
       });
       setQueue((q) => playing(q, projectId));
     },
-    [load],
+    [load, t],
   );
 
   const showLang = useCallback(
@@ -287,10 +310,12 @@ export function App() {
         // A language list that has not arrived yet would let a pick through that the video language cannot be translated into.
         const known = languageSet.languages.length > 0 ? languageSet : await fetchLanguageSet(backend, t).catch(() => languageSet);
         const plan = planImport(project, chosen, wanted, known);
-        if (plan.kind === "play") {
+        /* a batch row names a language the video has, which opens whatever another language of it lacks */
+        const has = prefer !== null && project.activeJob === null && project.translatedLangs.includes(prefer);
+        if (has || plan.kind === "play") {
           const differs = chosen !== null && chosen.lang !== project.source.lang;
           const notice = differs ? t("app.playedDirectly", { source: sourceLabel(project.source.lang, t) }) : null;
-          await show(backend, videoPath, project.id, notice, prefer ?? plan.prefer);
+          await show(backend, videoPath, project.id, notice, prefer ?? (plan.kind === "play" ? plan.prefer : null));
           return;
         }
         const jobId = project.activeJob ?? (await startJob(backend, project.id, plan.source, plan.target, t));
@@ -341,6 +366,14 @@ export function App() {
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
+  /* settings can delete, download or switch the profile, and the wizard downloads: ask again on the way back home,
+     and when a run starts straight from the settings, because its screen says whether the processor does the work */
+  useEffect(() => {
+    if ((screenKind === "idle" || screenKind === "importing") && firstRun === "done") refreshSetup();
+  }, [screenKind, firstRun, refreshSetup]);
+  const incomplete = setup !== null && setup.missing.length > 0 ? setup : null;
+  const complete = setup !== null && setup.missing.length === 0;
+  const setupCard = backend && incomplete && <SetupCard backend={backend} setup={incomplete} onChanged={refreshSetup} />;
   /** Changes when the queue takes up, lets go of or ends a video, which moves it in the lists. */
   const queueStates = batch.items.map((i) => `${i.id}:${i.state}`).join();
   useEffect(() => {
@@ -430,6 +463,7 @@ export function App() {
 
   const finishedN = batch.finished?.n ?? 0;
   const seenFinished = useRef(finishedN);
+  const pathBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (finishedN === seenFinished.current) return;
     seenFinished.current = finishedN;
@@ -444,6 +478,7 @@ export function App() {
     void notifyWindows(t("queue.notifyTitle"), text);
   }, [finishedN, batch.finished, showToast, showQueue, t]);
 
+  const failure = screen.kind === "idle" && screen.error ? { error: screen.error, ...explainImport(screen.error, t, locale) } : null;
   const importing = screen.kind === "importing" ? screen : null;
   const finishImport = useCallback(
     (edits: EditsReport) => {
@@ -455,7 +490,25 @@ export function App() {
     },
     [backend, importing, show, texts],
   );
-  const stopImport = useCallback((error?: ImportError) => setScreen({ kind: "idle", ...(error ? { error } : {}) }), []);
+  /* a run whose summary alone failed has its subtitles, so it ends in the player and not on the home screen */
+  const stopImport = useCallback(
+    (error?: ImportError) => {
+      const home = () => setScreen({ kind: "idle", ...(error ? { error } : {}) });
+      const reason = error?.reason;
+      if (!backend || !importing || !reason) {
+        home();
+        return;
+      }
+      const open = async () => {
+        const project = await fetchProject(backend, importing.projectId);
+        const lang = importing.target ?? project.activeLang;
+        if (!project.summaryFailed.includes(lang)) return home();
+        await show(backend, importing.videoPath, importing.projectId, t("app.summaryFailed", { reason: word(reason, locale) }), lang, "summary");
+      };
+      open().catch(home);
+    },
+    [backend, importing, show, t, locale],
+  );
 
   if (backend && firstRun === "wizard") {
     return (
@@ -539,6 +592,7 @@ export function App() {
             withPicker={screen.kind !== "playing"}
             onImport={(p) => void startImport(p, null, picked, target)}
             onPath={setTypedPath}
+            pathBox={pathBox}
           />
           {screen.kind === "playing" && (
             <SettingsBar langName={playingName(screen, locale)} settings={settings} onChange={setSettings} />
@@ -576,15 +630,19 @@ export function App() {
           </div>
         )}
         {backend && screen.kind === "settings" && <SettingsPage backend={backend} updates={updates} />}
-        {screen.kind === "idle" && screen.error && (
-          <p className="error" role="alert" data-testid="error">
-            <TriangleAlert className="icon" aria-hidden />
-            <span>
-              <LinkedText text={importErrorText(screen.error, t, locale)} />
-            </span>
-          </p>
+        {failure && (
+          <ImportErrorBox
+            occasion={failure.error}
+            message={failure.message}
+            detail={failure.detail}
+            onSettings={failure.settings ? () => setScreen({ kind: "settings" }) : null}
+            onClose={() => {
+              setScreen({ kind: "idle" });
+              pathBox.current?.focus();
+            }}
+          />
         )}
-        {screen.kind === "idle" && (!screen.error || screen.error.reason === null) && backend && firstRun === "done" && (
+        {screen.kind === "idle" && backend && firstRun === "done" && (
           <div className="home">
             <div className="empty" data-testid="ready">
               <span className="empty-mark">
@@ -592,11 +650,14 @@ export function App() {
               </span>
               <h1>{t("app.importHeading")}</h1>
               <p>{t("app.importHint")}</p>
-              <span className="status-pill">
-                <span className="dot" />
-                {t("app.ready")}
-              </span>
+              {complete && (
+                <span className="status-pill">
+                  <span className="dot" />
+                  {t("app.ready")}
+                </span>
+              )}
             </div>
+            {setupCard}
             <div className="home-batch">{batchView}</div>
             {library.length + projects.unfinished.length > 0 && <div className="home-library">{libraryView}</div>}
           </div>
@@ -606,6 +667,7 @@ export function App() {
             backend={backend}
             screen={importing}
             targetLabel={languageName(locale, targetLanguage(languageSet, importing.source.lang, importing.target ?? languageSet.defaultCode))}
+            cpu={setup?.onCpu ? setup.profile : null}
             onDone={finishImport}
             onStop={stopImport}
           />
