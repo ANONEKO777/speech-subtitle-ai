@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api import (
+    deletion,
     downloads,
     inventory,
     jobs,
@@ -150,9 +151,13 @@ def create_app(config: AppConfig) -> FastAPI:
     problems = ProblemLog(config.user_data)
     jobs_book = JobBook()
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)
+    queue_store = open_queue(config.user_data / "queue.db", problems)
+    # Before `recover`, which finishes these deletions and then no longer says which they were.
+    for pid in project_folders.being_deleted(projects_store.root):
+        queue_store.drop_project(pid)
+        problems.forget(projects_store.root / pid)
     for stuck in project_folders.recover(projects_store.root):
         problems.add(*notices_of(stuck))
-    queue_store = open_queue(config.user_data / "queue.db", problems)
     set_aside_unreadable_config(config.user_data, problems)
     burns = BurnBook(config.user_data / "unfinished-burns")
     runner = QueueRunner(
@@ -199,6 +204,7 @@ def create_app(config: AppConfig) -> FastAPI:
     app.state.queue = runner
     app.state.resolver = config.resolver
     for module in (
+        deletion,
         downloads,
         models,
         runtimes,

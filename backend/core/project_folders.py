@@ -9,12 +9,18 @@ All of them sit directly under the projects root, and nothing that lists project
 - `<id>.previous`: the one backup, a live project that was swapped out.
 - `<id>.restore`: the backup on its way back to being the live project.
 - `<id>.discard`: an older backup, removed once the swap that replaces it has succeeded.
+- `<id>.delete`: a file, not a folder. The person deleted the project: it is gone from every list,
+  and `finish_deletion` removes what is left of it, however often it has to be called.
 
 A swap renames `previous` to `discard`, the live folder to `previous`, then the incoming folder
 to the live name. Putting the backup back first renames `previous` to `restore`, which is then the
 incoming folder, so the live project becomes the backup. Each is one rename, so which folders
 exist says where a swap stopped, and `settle` goes on from there. No file of a project is ever
 written over by a swap, apart from the watching state it carries to the incoming folder.
+
+A deletion removes the files the app writes and no other file, so what a person saved into one of
+these folders stays. A folder beside the live one that keeps such a file is renamed to
+`<name>.kept-<n>`, which nothing reads.
 
 A person may have moved a project folder elsewhere and left a link or a junction in its place, so
 `previous`, `restore` and `discard` can each be one. Nothing is ever removed through a link: only
@@ -24,30 +30,47 @@ its folders and is removed as soon as it is seen.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import stat
 import threading
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
+from functools import cache
 from pathlib import Path
 
-from backend.core import notices
+from backend.core import cue_edits, cue_failures, notices
+from backend.core.audio import partial_name
+from backend.core.languages import LANGUAGES
 from backend.core.notices import noticed
-from backend.core.pipeline import LLM_LOG, PROJECT_JSON, File
+from backend.core.pipeline import LLM_LOG, PROJECT_JSON, File, translate_draft
 from backend.core.playback import PLAYBACK_JSON
-from backend.core.subtitle_io import is_disk_full, rename_with_retry, write_bytes_file
+from backend.core.source_langs import SOURCES
+from backend.core.subtitle_io import (
+    is_disk_full,
+    rename_with_retry,
+    write_bytes_file,
+    write_text_file,
+)
 
 log = logging.getLogger(__name__)
 
 RERUN_JSON = "rerun.json"
 """In `<id>.rerun`, what a rerun needs to know to resume it. A swap removes it."""
 
+THUMB = "thumb.jpg"
+
 LOCK = threading.RLock()
 """Held while folders move, and by whatever must not see a project between two renames."""
 
-_BESIDE = re.compile(r"([0-9a-f]{16})\.(?:rerun|ready|previous|restore|discard)")
+_BESIDE = re.compile(r"([0-9a-f]{16})\.(?:rerun|ready|previous|restore|discard|delete)")
+_MARKER = re.compile(r"([0-9a-f]{16})\.delete")
+_WRITING = re.compile(r"\.(?P<name>.+)\.[0-9a-f]{32}\.tmp")
+_SET_ASIDE = re.compile(r"(?P<name>.+)\.damaged-\d{8}-\d{6}(?:-\d+)?")
+_HALF_THUMB = re.compile(r"\.vst-[0-9a-f]{12}\.tmp\.jpg")
+_SYSTEM_CACHES = (".DS_Store", "Thumbs.db")
 _JUNCTION_TAG = 0xA0000003
 
 
@@ -81,6 +104,15 @@ class Folders:
     @property
     def discard(self) -> Path:
         return self._beside("discard")
+
+    @property
+    def deletion(self) -> Path:
+        return self._beside("delete")
+
+    @property
+    def all(self) -> tuple[Path, ...]:
+        """Every folder the project can have, the live one last."""
+        return (self.staging, self.ready, self.previous, self.restore, self.discard, self.live)
 
 
 def _in_use(folder: Path, exc: OSError) -> FilesInUse:
@@ -255,6 +287,9 @@ def settle(live: Path) -> None:
     a second call changes nothing. Raises `FilesInUse` when it cannot."""
     folders = Folders(live)
     with LOCK:
+        if is_being_deleted(live):
+            finish_deletion(live)
+            return
         try:
             _remove_linked_results(folders)
         except OSError as exc:
@@ -300,12 +335,142 @@ def claim(live: Path) -> None:
             settle(live)
 
 
-def recover(root: Path) -> list[FilesInUse]:
-    """`settle` every project under `root` that has a folder beside it, and return what could not
-    be finished."""
+@cache
+def _app_files() -> frozenset[str]:
+    """The name of every file the app keeps in a project folder."""
+    names = {PROJECT_JSON, LLM_LOG, RERUN_JSON, PLAYBACK_JSON, THUMB, partial_name(File.AUDIO)}
+    names.update(f.value for f in File)
+    for lang in LANGUAGES.values():
+        names.update(astuple(lang.files))
+        names.update(
+            (translate_draft(lang), cue_failures.failures_file(lang), cue_edits.edits_file(lang))
+        )
+    for source in SOURCES.values():
+        names.update(astuple(source.files))
+    return frozenset(names)
+
+
+def _is_app_name(name: str) -> bool:
+    if name in _app_files() or name in _SYSTEM_CACHES or _HALF_THUMB.fullmatch(name):
+        return True
+    made_from = (pattern.fullmatch(name) for pattern in (_WRITING, _SET_ASIDE))
+    return any(match and match["name"] in _app_files() for match in made_from)
+
+
+def _is_the_video(path: Path, video: str | None) -> bool:
+    if video is None:
+        return False
+    try:
+        return os.path.samefile(path, video)
+    except (OSError, ValueError):
+        return False
+
+
+def _goes_with_the_project(path: Path, video: str | None) -> bool:
+    """Whether a deletion removes `path`: a file or link under a name the app writes, that is not
+    the video of the project."""
+    if not _is_app_name(path.name) or (path.is_dir() and not is_link(path)):
+        return False
+    return not _is_the_video(path, video)
+
+
+def _entries(folder: Path) -> list[Path]:
+    """What is in `folder`, which may be absent or be no folder."""
+    try:
+        with os.scandir(folder) as found:
+            return [Path(entry.path) for entry in found]
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+
+
+def files_that_stay(live: Path, video: str | None) -> list[Path]:
+    """What a deletion of the project would leave where it is."""
+    return [
+        path
+        for folder in Folders(live).all
+        if not is_link(folder)
+        for path in _entries(folder)
+        if not _goes_with_the_project(path, video)
+    ]
+
+
+def is_being_deleted(live: Path) -> bool:
+    return Folders(live).deletion.is_file()
+
+
+def being_deleted(root: Path) -> list[str]:
+    """The ids of the projects under `root` whose deletion has not finished."""
     if not root.is_dir():
         return []
-    found = (_BESIDE.fullmatch(path.name) for path in root.iterdir() if path.is_dir())
+    found = (_MARKER.fullmatch(path.name) for path in root.iterdir() if path.is_file())
+    return sorted(match.group(1) for match in found if match)
+
+
+def mark_deleted(live: Path, video: str | None) -> None:
+    """The one step that deletes a project: from here on no list holds it. The marker keeps the
+    video's path, so that a later `finish_deletion` knows it after the record is gone."""
+    write_text_file(Folders(live).deletion, json.dumps({"video": video}) + "\n")
+
+
+def _marked_video(marker: Path) -> str | None:
+    try:
+        video = json.loads(marker.read_text(encoding="utf-8"))["video"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return video if isinstance(video, str) else None
+
+
+def _remove_app_files(folder: Path, video: str | None) -> None:
+    """Remove what the app wrote into `folder`, and the folder when that leaves it empty."""
+    if is_link(folder):
+        _remove_link(folder)
+        return
+    if not folder.is_dir():
+        return
+    for path in _entries(folder):
+        if _goes_with_the_project(path, video):
+            _remove_file(path)
+    if not _entries(folder):
+        _remove_tree(folder)
+
+
+def _set_apart(folder: Path) -> None:
+    """Rename a folder beside a deleted project, so that nothing takes it for results of a rerun
+    or for a backup."""
+    number = 1
+    while os.path.lexists(apart := folder.with_name(f"{folder.name}.kept-{number}")):
+        number += 1
+    rename_with_retry(folder, apart)
+
+
+def finish_deletion(live: Path) -> None:
+    """Remove the app's own files of a project that `mark_deleted` deleted, and then the marker.
+    No link is followed. Raises `FilesInUse` when a file stays that should go, with the marker
+    still there for the next call."""
+    folders = Folders(live)
+    with LOCK:
+        video = _marked_video(folders.deletion)
+        try:
+            for folder in folders.all:
+                _remove_app_files(folder, video)
+                if folder != live and folder.is_dir():
+                    _set_apart(folder)
+            _remove_file(folders.deletion)
+        except OSError as exc:
+            said = notices.DELETE_UNFINISHED(folder=str(live), error=str(exc))
+            raise noticed(FilesInUse, said) from exc
+
+
+def recover(root: Path) -> list[FilesInUse]:
+    """`settle` every project under `root` that has a folder beside it or a deletion to finish,
+    and return what could not be finished."""
+    if not root.is_dir():
+        return []
+    found = (
+        _BESIDE.fullmatch(path.name)
+        for path in root.iterdir()
+        if path.is_dir() or _MARKER.fullmatch(path.name)
+    )
     failed: list[FilesInUse] = []
     for pid in sorted({match.group(1) for match in found if match}):
         try:

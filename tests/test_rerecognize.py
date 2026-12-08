@@ -22,7 +22,7 @@ from test_speech_pin import replaced_by_an_earlier_build
 
 from backend.api.jobs import JobBody
 from backend.core import project_folders, recognition, rerecognize
-from backend.core.jobs import Job
+from backend.core.jobs import Admit, Job
 from backend.core.pipeline import RunReport
 from backend.core.projects import ProjectStore
 
@@ -365,7 +365,7 @@ def run_the_job_in_this_thread(made: Studio, patch: pytest.MonkeyPatch, number: 
     """A rerun killed after `number` renames, as `JobBook` would run it."""
     queued: list[tuple[Job, Callable[[Job], RunReport]]] = []
 
-    def hold(job: Job, body: Callable[[Job], RunReport]) -> Job:
+    def hold(job: Job, body: Callable[[Job], RunReport], admit: Admit | None = None) -> Job:
         queued.append((job, body))
         return job
 
@@ -609,9 +609,9 @@ def test_a_cancel_counts_until_the_new_results_are_whole(
         started: list[Job] = []
         real_start, real_rename, real_run = jobs.start, os.rename, rerecognize.run
 
-        def start(job: Job, body: Callable[[Job], RunReport]) -> Job:
+        def start(job: Job, body: Callable[[Job], RunReport], admit: Admit | None = None) -> Job:
             started.append(job)
-            return real_start(job, body)
+            return real_start(job, body, admit)
 
         def rename(src: str, dst: str) -> None:
             if str(dst).endswith(at):

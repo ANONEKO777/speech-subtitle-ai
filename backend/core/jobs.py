@@ -171,6 +171,7 @@ class ProjectBusy(Exception):
 
 
 Resolver = Callable[[JobOptions, Path], tuple[Settings, Ports]]
+Admit = Callable[[], object]
 
 
 def _now_ms() -> int:
@@ -375,17 +376,23 @@ class JobBook:
         settings: Settings,
         ports: Ports,
         only: Step | None = None,
+        admit: Admit | None = None,
     ) -> Job:
         job = Job(project_id, ports.warnings, only)
-        return self.start(job, partial(_pipeline, video, folder, settings, ports))
+        return self.start(job, partial(_pipeline, video, folder, settings, ports), admit)
 
-    def start(self, job: Job, body: Callable[[Job], RunReport]) -> Job:
+    def start(self, job: Job, body: Callable[[Job], RunReport], admit: Admit | None = None) -> Job:
         """Register `job` and queue `body` to do its work on the one worker. Raises `ProjectBusy`
-        while its project has a job that is not finished."""
+        while its project has a job that is not finished.
+
+        `admit` runs with the book held, so it and `exclusive` never overlap. It raises when the
+        project is no longer one a job may start on."""
         with self._lock:
             busy = self._active(job.project_id)
             if busy is not None:
                 raise ProjectBusy(busy.id)
+            if admit is not None:
+                admit()
             self._jobs[job.id] = job
         work = self._pool.submit(_work, job, body)
         work.add_done_callback(lambda _: self._ended(job.project_id))

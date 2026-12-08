@@ -14,7 +14,8 @@ import os
 import stat
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -578,15 +579,15 @@ class QueueRunner:
                 skipped.append((str(path), *_said(locked)))
                 continue
             probe_now = time.monotonic() < deadline
+            audio_s = self._probe(path) if probe_now else None
             try:
-                item = self._store.add(
-                    str(path.absolute()),
-                    info.id,
-                    options,
-                    self._probe(path) if probe_now else None,
-                    _now_ms(),
-                )
-            except QueueError as exc:
+                with self._lock:
+                    # The video may have been deleted from the library since the first look.
+                    self._projects.create(path)
+                    item = self._store.add(
+                        str(path.absolute()), info.id, options, audio_s, _now_ms()
+                    )
+            except (QueueError, UnknownProject, OSError) as exc:
                 skipped.append((str(path), str(exc), notices_of(exc)))
                 continue
             added.append(item)
@@ -695,6 +696,19 @@ class QueueRunner:
         if gone:
             self._emit("removed", {"ids": gone})
         return gone
+
+    @contextmanager
+    def holding(self, project_id: str) -> Generator[list[QueueItem]]:
+        """Hold off every change to the queue while the caller works on the project's files.
+        Yields the project's items."""
+        with self._lock:
+            yield [i for i in self._store.items() if i.project_id == project_id]
+
+    def forget_project(self, project_id: str) -> None:
+        """Drop the rows of a project that is being deleted. The caller holds it (`holding`) and
+        has seen that none of its items is unfinished."""
+        if gone := self._store.drop_project(project_id):
+            self._emit("removed", {"ids": gone})
 
     def remove_finished(self) -> list[str]:
         return self.remove([i.id for i in self._store.items() if i.state.finished])

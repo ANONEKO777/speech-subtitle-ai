@@ -1,6 +1,7 @@
 import { appicon } from "./appicon";
 import { autoUpdate } from "./autoUpdate";
 import { batch } from "./batch";
+import { deletion } from "./deletion";
 import { editor } from "./editor";
 import { errors } from "./errors";
 import { exports } from "./export";
@@ -21,4 +22,4 @@ import { summary } from "./summary";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const en = { ...appicon, ...autoUpdate, ...batch, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } as const;
+export const en = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } as const;

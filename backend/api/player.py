@@ -8,6 +8,7 @@ import sys
 import time
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
@@ -25,13 +26,13 @@ from backend.core.languages import Language, UnknownLanguage, get
 from backend.core.model import Cue, Step, StepStatus
 from backend.core.notices import noticed, to_json
 from backend.core.playback import MAX_OFFSET_MS, Playback, with_changes
+from backend.core.project_folders import THUMB
 from backend.core.projects import NotReady, ProjectInfo, ProjectStore, UnknownProject
 from backend.core.render import BurnBook, BurnBusy, SubtitleLook
 from backend.core.source_langs import get_source
 from backend.core.target_routes import Screen
 
 router = APIRouter(prefix="/api", tags=["player"])
-THUMB = "thumb.jpg"
 PICKED_FOLDERS = "output-folders.txt"
 
 
@@ -214,6 +215,7 @@ def list_projects(request: Request) -> dict[str, Any]:
     """`projects`: every project with a finished translation, most recently opened first.
     `unfinished`: every other one that a run started on, most recently worked on first, except
     those the batch still holds, which it shows itself.
+    `unreadable`, only when there are any: the projects whose record cannot be used.
 
     `rerun_job` is the job running recognition again on a project, so that a window that has
     reloaded can follow it again."""
@@ -221,6 +223,7 @@ def list_projects(request: Request) -> dict[str, Any]:
     held = queue_of(request).held_projects()
     items: list[dict[str, Any]] = []
     unfinished: list[tuple[int, dict[str, Any]]] = []
+    unreadable: list[dict[str, Any]] = []
     for pid in store.ids():
         try:
             langs = store.translated_langs(pid)
@@ -250,11 +253,28 @@ def list_projects(request: Request) -> dict[str, Any]:
                     "rerun_job": job.id if job and job.kind is JobKind.RERECOGNIZE else None,
                 }
             )
-        except (UnknownProject, OSError):
+        except UnknownProject:
+            if (shown := _unreadable(store, pid)) is not None:
+                unreadable.append(shown)
+        except OSError:
             continue
     items.sort(key=lambda i: (-i["opened_at_ms"], i["title"]))
     unfinished.sort(key=lambda found: (-found[0], found[1]["title"]))
-    return {"projects": items, "unfinished": [shown for _, shown in unfinished]}
+    reply: dict[str, Any] = {"projects": items, "unfinished": [shown for _, shown in unfinished]}
+    if unreadable:
+        reply["unreadable"] = sorted(unreadable, key=lambda i: i["id"])
+    return reply
+
+
+def _unreadable(store: ProjectStore, pid: str) -> dict[str, Any] | None:
+    """How the list shows a project whose record cannot be used, so that it can still be deleted.
+    None when there is no record."""
+    try:
+        store.folder(pid)
+    except UnknownProject:
+        return None
+    video = store.recorded_video(pid)
+    return {"id": pid, "video_path": video, "title": Path(video).stem if video else pid}
 
 
 @router.get("/projects/{pid}/playback")
@@ -272,8 +292,12 @@ def put_playback(pid: str, body: PlaybackBody, request: Request) -> dict[str, An
         changes["opened_at_ms"] = time.time_ns() // 1_000_000
     if body.dismiss_recognition:
         changes["recognition_dismissed"] = recognition.REVISION
-    state = with_changes(store.playback(pid), **changes)
-    store.save_playback(pid, state)
+    try:
+        state = with_changes(store.playback(pid), **changes)
+        store.save_playback(pid, state)
+    except UnknownProject:
+        said = notices.UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
     return _playback_json(state)
 
 
@@ -373,9 +397,14 @@ def start_burn(pid: str, body: BurnBody, request: Request) -> dict[str, Any]:
             offset_ms=store.playback(pid).offset_ms,
             start_s=body.start_s,
             duration_s=duration,
+            project_id=pid,
+            admit=partial(store.folder, pid),
         )
     except BurnBusy as exc:
         raise HTTPException(409, str(exc)) from exc
+    except UnknownProject:
+        said = notices.UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
     return _burn_json(job)
 
 

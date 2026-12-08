@@ -19,7 +19,8 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -360,6 +361,7 @@ class BurnJob:
     id: str
     output: Path
     state: BurnState = "running"
+    project_id: str = ""
     percent: float = 0.0
     error: str | None = None
     error_notices: tuple[Notice, ...] = ()
@@ -421,13 +423,20 @@ class BurnBook:
         start_s: float,
         duration_s: float,
         on_done: Callable[[BurnJob], None] | None = None,
+        project_id: str = "",
+        admit: Callable[[], object] | None = None,
     ) -> BurnJob:
         """Begin burning `duration_s` seconds from `start_s` into `out`. Refuses while another burn
-        runs. The caller has chosen a free `out` name."""
+        runs. The caller has chosen a free `out` name. `admit` runs with the book held, so it and
+        `holding` never overlap, and raises when the project may no longer be burned."""
         with self._lock:
             if any(j.state == "running" for j in self._jobs.values()):
                 raise noticed(BurnBusy, PLAYER_BURN_BUSY())
-            job = BurnJob(uuid.uuid4().hex[:12], out, started=time.monotonic())
+            if admit is not None:
+                admit()
+            job = BurnJob(
+                uuid.uuid4().hex[:12], out, project_id=project_id, started=time.monotonic()
+            )
             self._jobs[job.id] = job
             for old in [j for j in self._jobs.values() if j.state != "running"][:-20]:
                 del self._jobs[old.id]
@@ -439,6 +448,15 @@ class BurnBook:
             self._threads.append(thread)
         thread.start()
         return job
+
+    @contextmanager
+    def holding(self, project_id: str) -> Generator[bool]:
+        """Hold off new burns while the caller works on the project's files. Yields whether a
+        burn of that project is running."""
+        with self._lock:
+            yield any(
+                j.state == "running" and j.project_id == project_id for j in self._jobs.values()
+            )
 
     def cancel(self, job_id: str) -> bool:
         job = self.get(job_id)
