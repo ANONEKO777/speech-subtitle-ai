@@ -141,6 +141,8 @@ const item = (over: Partial<LibraryItem>): LibraryItem => ({
   exists: true,
   langs: ["zh-TW"],
   sourceLang: "ja",
+  olderRecognition: false,
+  rerunJob: null,
   durationS: 600,
   positionS: 0,
   openedAtMs: 0,

@@ -5,6 +5,7 @@ import { I18nProvider } from "./i18n/I18nProvider";
 import { WindowErrorBoundary } from "./WindowErrorBoundary";
 import "./styles.css";
 import "./manage.css";
+import "./rerun/rerun.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");

@@ -114,6 +114,27 @@ def test_the_old_subtitles_are_served_and_protected_while_the_rerun_runs(tmp_pat
     assert reloaded != shown
 
 
+def test_the_library_names_the_running_rerun_so_that_a_window_can_find_it(tmp_path: Path) -> None:
+    def listed(made: Studio) -> list[str | None]:
+        return [p["rerun_job"] for p in made.client.get("/api/projects").json()["projects"]]
+
+    with studio(tmp_path) as made:
+        made.translate()
+        before = listed(made)
+        made.engines.hears_new_words()
+        made.engines.hold_asr = True
+        made.engines.in_asr.clear()
+        job = made.rerun()
+        assert made.engines.in_asr.wait(10)
+
+        during = listed(made)
+        made.engines.hold_asr = False
+        events(made.client, job["id"])
+        after = listed(made)
+
+    assert (before, during, after) == ([None], [job["id"]], [None])
+
+
 def test_progress_names_the_language_and_never_goes_back(tmp_path: Path) -> None:
     with studio(tmp_path) as made:
         made.translate(target_lang="ko")
