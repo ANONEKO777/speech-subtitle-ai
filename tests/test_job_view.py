@@ -39,3 +39,12 @@ def test_a_job_that_waits_already_says_which_languages_it_takes(tmp_path: Path) 
 
         assert (view["active_job"], view["source_lang"]) == (job, "en")
         assert (view["active_job_source"], view["active_job_target"]) == ("ja", "en")
+
+
+def test_the_library_names_the_video_that_a_job_is_working_on(tmp_path: Path) -> None:
+    """So that a window that has reloaded can follow it."""
+    with studio(tmp_path) as made:
+        assert "running" not in made.client.get("/api/projects").json()
+        with waiting_job(made, source_lang="ja", target_lang="en"):
+            assert made.client.get("/api/projects").json()["running"] == str(made.video)
+        assert made.client.get("/api/projects").json().get("running") is None

@@ -271,6 +271,8 @@ export function App() {
   const [gate, setGate] = useState<Gate | null>(null);
   /** Counts the imports asked for, so that one that was replaced or cancelled asks nothing. */
   const importTurn = useRef(0);
+  /** Until the library has been read once, which is when a job from before a reload is found. */
+  const firstLook = useRef(true);
   const gateRef = useRef(gate);
   gateRef.current = gate;
   const [adding, setAdding] = useState<readonly Draft[] | null>(null);
@@ -491,6 +493,26 @@ export function App() {
     [backend, show, languageSet, t, showToast],
   );
 
+  /** Goes to the progress of a job that was running before this window loaded, unless the person has moved on. */
+  const followRunning = useCallback(
+    async (videoPath: string) => {
+      if (!backend) return;
+      const turn = importTurn.current;
+      try {
+        await allowVideo(videoPath);
+        const project = await createProject(backend, videoPath);
+        const { id: projectId, activeJob: jobId, activeJobLangs: langs } = project;
+        if (turn !== importTurn.current || jobId === null || !langs) return;
+        const source = { ...project.source, lang: langs.source };
+        const run: RunKind = project.activeJobKind === "summary" ? "summary" : project.translatedLangs.length > 0 ? "target" : "full";
+        setScreen((s) => (s.kind === "idle" && !s.error ? { kind: "importing", videoPath, projectId, jobId, source, target: langs.target, run, detected: false } : s));
+      } catch {
+        /* the lists still show the video */
+      }
+    },
+    [backend],
+  );
+
   const addTarget = useCallback(
     async (code: string) => {
       if (!backend || screen.kind !== "playing") return;
@@ -566,13 +588,15 @@ export function App() {
         setLanguageNames(new Map(set.languages.map((l) => [l.code, languageName(locale, l)])));
         setQueue((q) => pruned(q, new Set(found.items.map((i) => i.id))));
         for (const item of found.items) if (item.rerunJob !== null) find(item.id, item.videoPath, item.rerunJob);
+        if (firstLook.current && found.running && importTurn.current === 0) void followRunning(found.running);
+        firstLook.current = false;
       },
       () => undefined,
     );
     return () => {
       alive = false;
     };
-  }, [backend, screenKind, playingId, queueStates, libraryTick, running?.jobId, find, t, locale]);
+  }, [backend, screenKind, playingId, queueStates, libraryTick, running?.jobId, find, followRunning, t, locale]);
 
   useDrops(
     backend !== null,

@@ -84,11 +84,13 @@ const guess = (code: string | null, over: object = {}) => ({
 });
 
 let jobs: unknown[] = [];
-/** Videos whose project the backend is slow to open, by path, each with how to make it fail. */
-let slow: Map<string, () => void>;
+/** Videos whose project the backend is slow to open, by path, each with how to answer at last: a failure unless it opens. */
+let slow: Map<string, (opens?: boolean) => void>;
 let holdProjects: string[];
 /** What the project of `NEW` says about a job that is already on it. */
 let running: object;
+/** The video that the library says a job is working on. */
+let listedRunning: string | undefined;
 let detections: { path: string; answer: (body: unknown, status?: number) => void; signal: AbortSignal }[] = [];
 
 beforeEach(() => {
@@ -98,6 +100,7 @@ beforeEach(() => {
   slow = new Map();
   holdProjects = [];
   running = {};
+  listedRunning = undefined;
   detections = [];
   vi.stubGlobal(
     "IntersectionObserver",
@@ -131,9 +134,13 @@ beforeEach(() => {
       if (path === "/api/projects" && method === "POST") {
         const video = JSON.parse(String(init?.body)).video_path;
         if (!holdProjects.includes(video)) return reply({ ...project(video), ...(video === NEW ? running : {}) });
-        return new Promise<Response>((resolve) => slow.set(video, () => resolve(new Response(JSON.stringify({ detail: "cannot open it" }), { status: 409 }))));
+        return new Promise<Response>((resolve) =>
+          slow.set(video, (opens) =>
+            resolve(opens ? new Response(JSON.stringify({ ...project(video), ...running })) : new Response(JSON.stringify({ detail: "cannot open it" }), { status: 409 })),
+          ),
+        );
       }
-      if (path === "/api/projects") return reply({ projects: [], unfinished: [] });
+      if (path === "/api/projects") return reply({ projects: [], unfinished: [], running: listedRunning });
       if (/\/subtitles/.test(path)) return reply({ cues: [] });
       if (/\/edits/.test(path)) return reply({ ids: [] });
       if (/\/playback/.test(path)) return reply({ position_s: 0, duration_s: 10, offset_ms: 0 });
@@ -428,6 +435,32 @@ describe("a language the person picked by hand", () => {
 });
 
 describe("a run that was started before this window asked", () => {
+  const job = { active_job: "j7", active_job_kind: "run", active_job_source: "ja", active_job_target: "en" };
+
+  it("is followed when the window loads while it runs", async () => {
+    [listedRunning, running] = [NEW, job];
+
+    render(<App />);
+
+    expect((await screen.findByTestId("importing-source")).textContent).toBe("影片語言：日文，字幕：English");
+    expect(jobs).toEqual([]);
+  });
+
+  it("is not followed once the person has asked for something else", async () => {
+    [listedRunning, running] = [NEW, job];
+    holdProjects = [NEW];
+    await home();
+
+    await waitFor(() => expect(slow.has(NEW)).toBe(true));
+    act(() => drop(["C:/invented/another.mp4"]));
+    await screen.findByTestId("language-gate");
+
+    await act(async () => slow.get(NEW)!(true));
+    await settled();
+
+    expect(screen.queryByTestId("importing-source")).toBeNull();
+  });
+
   it("names the languages of the job, not the ones the project still records", async () => {
     running = { active_job: "j7", active_job_kind: "run", active_job_source: "ja", active_job_target: "en" };
     await home();

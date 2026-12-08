@@ -219,14 +219,19 @@ def list_projects(request: Request) -> dict[str, Any]:
     `unreadable`, only when there are any: the projects whose record cannot be used.
 
     `rerun_job` is the job running recognition again on a project, so that a window that has
-    reloaded can follow it again."""
+    reloaded can follow it again. `running`, only when there is one, is the video of any other
+    job outside the batch, for the same reason."""
     store, jobs = store_of(request), jobs_of(request)
     held = queue_of(request).held_projects()
     items: list[dict[str, Any]] = []
     unfinished: list[tuple[int, dict[str, Any]]] = []
     unreadable: list[dict[str, Any]] = []
+    running: str | None = None
     for pid in store.ids():
         try:
+            job = jobs.active(pid)
+            if job and job.kind is not JobKind.RERECOGNIZE and pid not in held:
+                running = str(Path(store.info(pid).project.video_path))
             langs = store.translated_langs(pid)
             if not langs:
                 found = None if pid in held else _unfinished(store.info(pid))
@@ -235,7 +240,6 @@ def list_projects(request: Request) -> dict[str, Any]:
                 continue
             state = store.playback(pid)
             project = store.info(pid).project
-            job = jobs.active(pid)
             video = Path(project.video_path)
             items.append(
                 {
@@ -262,6 +266,8 @@ def list_projects(request: Request) -> dict[str, Any]:
     items.sort(key=lambda i: (-i["opened_at_ms"], i["title"]))
     unfinished.sort(key=lambda found: (-found[0], found[1]["title"]))
     reply: dict[str, Any] = {"projects": items, "unfinished": [shown for _, shown in unfinished]}
+    if running is not None:
+        reply["running"] = running
     if unreadable:
         reply["unreadable"] = sorted(unreadable, key=lambda i: i["id"])
     return reply

@@ -44,6 +44,8 @@ export interface Projects {
   readonly items: readonly LibraryItem[];
   readonly unfinished: readonly UnfinishedItem[];
   readonly unreadable: readonly UnreadableItem[];
+  /** The video that a job outside the batch works on, or waits to work on. */
+  readonly running?: string | null;
 }
 
 export const NO_PROJECTS: Projects = { items: [], unfinished: [], unreadable: [] };
@@ -65,6 +67,7 @@ export async function fetchLibrary(b: Backend): Promise<Projects> {
   const unfinished = Array.isArray(body?.["unfinished"]) ? (body["unfinished"] as unknown[]) : [];
   const unreadable = Array.isArray(body?.["unreadable"]) ? (body["unreadable"] as unknown[]) : [];
   return {
+    running: typeof body?.["running"] === "string" ? body["running"] : null,
     items: list.flatMap((item): LibraryItem[] => {
       const o = asRecord(item);
       if (typeof o?.["id"] !== "string" || typeof o["video_path"] !== "string") return [];
