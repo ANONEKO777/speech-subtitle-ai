@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import socket
 import sys
 import time
@@ -10,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from backend.llm.local_server import HOST, LlamaServer, ServerError
+from backend.manager.resolve import LLM_CONTEXT
 
 FAKE = Path(__file__).parent / "fixtures" / "fake_llama_server.py"
 
@@ -98,3 +100,24 @@ def test_the_server_stops_when_the_job_object_step_is_interrupted(
     with pytest.raises(KeyboardInterrupt):
         server.__enter__()
     assert server._proc is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_the_prompt_cache_has_a_limit_that_holds_two_full_prompts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dump = tmp_path / "dump.json"
+    monkeypatch.setenv("VST_FAKE_LLAMA_DUMP", str(dump))
+
+    with LlamaServer(
+        make_exe(tmp_path), make_gguf(tmp_path), log_path=tmp_path / "s.log", ctx=LLM_CONTEXT
+    ):
+        argv = json.loads(dump.read_text(encoding="utf-8"))["argv"]
+
+    limits = [int(v) for flag, v in zip(argv, argv[1:], strict=False) if flag == "--cache-ram"]
+    assert len(limits) == 1, "without a limit llama-server keeps up to 8 GiB of earlier prompts"
+    qwen3_8b_bytes_per_token = 36 * 8 * (128 + 128) * 2  # layers, KV heads, key and value, f16
+    full_prompt_mib = LLM_CONTEXT * qwen3_8b_bytes_per_token / 2**20
+    assert 2 * full_prompt_mib < limits[0] < 8192, (
+        "a talk in two languages puts one prompt away while it takes the other back; "
+        "a lower limit drops it, and then the subtitles change"
+    )
