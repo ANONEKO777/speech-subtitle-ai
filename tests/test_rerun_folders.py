@@ -330,3 +330,20 @@ def test_a_full_disk_while_putting_back_is_said_as_such(
     assert (answer.status_code, codes(answer)) == (409, ["rerun.swapNoSpace"])
     assert contents(made.live) == old
     assert made.folders() == ["live", "previous"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to remove an open file")
+def test_one_file_in_use_does_not_keep_the_rest_of_an_old_backup(tmp_path: Path) -> None:
+    live = tmp_path / "p"
+    folders = project_folders.Folders(live)
+    for folder in (live, folders.previous, folders.discard, folders.discard / "b-folder"):
+        folder.mkdir()
+    for name in ("a-open.bin", "b-folder/c.txt", "d.wav"):
+        (folders.discard / name).write_bytes(b"old")
+
+    with (folders.discard / "a-open.bin").open("rb"):
+        project_folders.settle(live)
+
+        assert [p.name for p in folders.discard.iterdir()] == ["a-open.bin"]
+    project_folders.settle(live)
+    assert not folders.discard.exists()

@@ -167,7 +167,8 @@ def _remove_folder(folder: Path) -> None:
 
 def _remove_tree(folder: Path) -> None:
     """Remove `folder` with all it holds, read-only or not. A link, `folder` itself or one inside
-    it, is removed and never followed."""
+    it, is removed and never followed. What cannot be removed keeps nothing else from going, and
+    the first refusal is raised at the end."""
     if is_link(folder):
         _remove_link(folder)
         return
@@ -176,12 +177,18 @@ def _remove_tree(folder: Path) -> None:
             entries = list(found)
     except FileNotFoundError:
         return
+    refused: OSError | None = None
     for entry in entries:
         path = Path(entry.path)
-        if is_link(path) or entry.is_dir(follow_symlinks=False):
-            _remove_tree(path)
-        else:
-            _remove_file(path)
+        try:
+            if is_link(path) or entry.is_dir(follow_symlinks=False):
+                _remove_tree(path)
+            else:
+                _remove_file(path)
+        except OSError as exc:
+            refused = refused or exc
+    if refused is not None:
+        raise refused
     _remove_folder(folder)
 
 
