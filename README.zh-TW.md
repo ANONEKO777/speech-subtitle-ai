@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-# Video Subtitle Translator（字幕翻譯）
+# 譯幕：影片字幕翻譯
 
 **在自己的電腦與顯示卡上，把英文或日文的長演講變成時間準確的雙語字幕與重點整理。**
 

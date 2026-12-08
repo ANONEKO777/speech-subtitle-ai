@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Mac app (Video Subtitle Translator.app) and its disk image on this Mac.
+# Build the Mac app (Yimu.app) and its disk image on this Mac.
 #
 # Run it from anywhere:   bash scripts/mac/build_app.sh
 #

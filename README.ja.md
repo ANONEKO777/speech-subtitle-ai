@@ -2,7 +2,7 @@
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md) | **日本語**
 
-# Video Subtitle Translator
+# Yimu（訳幕）：動画字幕翻訳
 
 **英語または日本語の長い講演を、自分のPCとGPUだけで、タイミングの合った二言語字幕と要約にします。**
 

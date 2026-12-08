@@ -88,10 +88,10 @@ export function Wizard({
     };
   }, [starting, backend]);
 
-  const running = state.step === "download" && state.phase === "running";
+  const listening = state.step === "download" && state.phase !== "starting";
   useEffect(() => {
-    if (running) dispatch({ type: "polled", jobs: downloads.list });
-  }, [downloads.list, running]);
+    if (listening) dispatch({ type: "polled", jobs: downloads.list });
+  }, [downloads.list, listening]);
 
   const selfTesting = state.step === "selftest";
   useEffect(() => {
@@ -109,7 +109,8 @@ export function Wizard({
 
   const cancel = () => {
     if (state.step !== "download") return;
-    for (const job of state.jobs.filter(isActive)) void cancelDownload(backend, job.id);
+    const over = new Set(state.jobs.filter((j) => !isActive(j)).map((j) => j.id));
+    for (const id of state.jobIds.filter((id) => !over.has(id))) void cancelDownload(backend, id);
     dispatch({ type: "cancelDownload" });
   };
 

@@ -112,7 +112,7 @@ def test_each_language_file_uses_the_nsis_product_name_not_a_template_variable(
     text = custom_file(language).read_text(encoding="utf-8")
 
     assert "{{" not in text
-    assert "Video Subtitle Translator" not in text
+    assert json.loads(CONFIG.read_text(encoding="utf-8"))["productName"] not in text
 
 
 @pytest.mark.parametrize("language", ["TradChinese", "SimpChinese", "Japanese"])

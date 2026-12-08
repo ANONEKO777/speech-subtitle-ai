@@ -65,7 +65,7 @@ function card(name, seconds, title, line, small) {
 const i = marksImport;
 const sped = Math.max(4, i.player - 0.4 - (i.click + 0.9));
 const speed = Math.max(2, Math.round(sped / 9));
-card("title", 3, "Video Subtitle Translator", "English talks in, well-timed subtitles out", "Runs on your own GPU. Nothing leaves this PC by default.");
+card("title", 3, "Yimu", "English talks in, well-timed subtitles out", "Runs on your own GPU. Nothing leaves this PC by default.");
 piece("import-a", importVideo, 0.8, i.click + 0.9, "Pick a talk video");
 piece("import-b", importVideo, i.click + 0.9, i.player - 0.4, "Speech, translation and summary run locally (sped up)", speed);
 const t = marksTour;

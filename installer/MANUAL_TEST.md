@@ -6,10 +6,10 @@
 
 - 測試機要乾淨：沒有 Python、沒有開發工具、沒有 Visual Studio、沒有 CUDA Toolkit。最好是全新的 Windows 10 或 11 虛擬機器或備用電腦。
 - 要有網路。第一次啟動時精靈會從 GitHub 與 Hugging Face 下載模型和執行環境，總共數 GB。
-- 安裝程式：`Video Subtitle Translator_0.1.0_x64-setup.exe`（由 `installer/build.ps1` 產生，約 83 MB）。
+- 安裝程式：`Yimu_0.1.0_x64-setup.exe`（由 `installer/build.ps1` 產生，約 83 MB）。
 - 一支短的英文演講影片（1 到 3 分鐘即可），放在測試機上。
 - 測試前先記下這些路徑，之後要用：
-  - 安裝資料夾，預設 `%LOCALAPPDATA%\Video Subtitle Translator`
+  - 安裝資料夾，預設 `%LOCALAPPDATA%\Yimu`
   - 使用者資料夾 `%LOCALAPPDATA%\video-subtitle-translator`（模型、執行環境、專案都在這裡）
 - 每一項請記錄「通過」或「失敗」，失敗時附上截圖和你看到的訊息。
 
@@ -21,17 +21,17 @@
 預期結果：
 
 - 全程沒有出現 UAC（使用者帳戶控制）要求輸入系統管理員密碼的視窗。
-- 安裝完成後，程式位於 `%LOCALAPPDATA%\Video Subtitle Translator`，不在 `C:\Program Files`。
+- 安裝完成後，程式位於 `%LOCALAPPDATA%\Yimu`，不在 `C:\Program Files`。
 - 沒有出現 SmartScreen 以外的警告。SmartScreen 會因為安裝程式沒有程式碼簽章而警告，按「其他資訊」再按「仍要執行」即可，這是已知情況。
 
 ## 項目 2：安裝與開始功能表
 
 1. 開始計時（見最後一節「記錄安裝時間」），執行安裝程式到出現「完成」。
-2. 勾選「執行 Video Subtitle Translator」並按完成，或從開始功能表開啟。
+2. 勾選「執行 Yimu」並按完成，或從開始功能表開啟。
 
 預期結果：
 
-- 開始功能表有「Video Subtitle Translator」，點下去能開啟程式。
+- 開始功能表有「Yimu」，點下去能開啟程式。
 - 桌面捷徑依安裝選項而定，有的話能開啟。
 - 程式視窗出現，沒有彈出命令提示字元或錯誤對話框。
 - 設定中的「已安裝的應用程式」有這個程式，大小與版本 0.1.0 合理。
@@ -54,7 +54,7 @@
 
 ## 項目 10：路徑含中文與空格
 
-1. 用中文使用者名稱的 Windows 帳號（例如 `王小明`）重做項目 2 和項目 3。沒有這種帳號時，在安裝程式的「選擇安裝位置」頁改成 `D:\測試 安裝\Video Subtitle Translator`（含中文和空格）。
+1. 用中文使用者名稱的 Windows 帳號（例如 `王小明`）重做項目 2 和項目 3。沒有這種帳號時，在安裝程式的「選擇安裝位置」頁改成 `D:\測試 安裝\Yimu`（含中文和空格）。
 2. 匯入一支放在含中文和空格資料夾裡的影片（例如 `D:\我的 影片\演講 一.mp4`）。
 
 預期結果：
