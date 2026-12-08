@@ -85,7 +85,7 @@ class TargetRoute:
     """What is wrong with a translation that only its source text shows, given both. For a pair of
     languages that share characters, where the translation alone cannot tell."""
     kept_note: Callable[[str], str | None] | None = None
-    """What is wrong with a note that broke `problem` in the last reply, when no reply passed. A
-    note it accepts is kept. None keeps no such reply, and the part it was taken from is a gap."""
+    """What is wrong with a note that broke `problem`, when no reply passed. A note it accepts is
+    kept as written. Any other is left out, as every one is when None."""
     screen: Screen | None = None
     """None leaves each cue as one block of text, wrapped as the file format does."""
