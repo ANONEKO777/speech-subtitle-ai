@@ -351,7 +351,7 @@ class QueueRunner:
         if not self._worked or not self._idle() or self._book.busy():
             return
         self._worked = False
-        self._emit("done", {"counts": self._counts()})
+        self._emit("done", {"counts": self._finished_counts()})
         settings = self._store.settings()
         if settings.on_done is not OnDone.NOTIFY:
             self._power.start(PowerAction(settings.on_done.value))
@@ -455,11 +455,23 @@ class QueueRunner:
             if s["ran"] and s["seconds"] > 0
         )
 
-    def _counts(self) -> dict[str, int]:
+    def _counts(self, items: Sequence[QueueItem]) -> dict[str, int]:
         counts = {state.value: 0 for state in ItemState}
-        for item in self._store.items():
+        for item in items:
             counts[item.state.value] += 1
         return counts
+
+    def _finished_counts(self) -> dict[str, int]:
+        """The counts of the "queue finished" report. An item whose subtitles are finished is done
+        there even when its summary step failed, and `no_summary` says how many of the done lack
+        one."""
+        items = self._store.items()
+        summaries = [self._subtitles_summary(i) for i in items]
+        finished = sum(s is not None for s in summaries)
+        counts = self._counts(items)
+        counts["done"] += finished
+        counts["failed"] -= finished
+        return {**counts, "no_summary": summaries.count("missing")}
 
     def held_projects(self) -> frozenset[str]:
         """The projects with an item the batch has not finished."""
@@ -522,7 +534,7 @@ class QueueRunner:
             "countdown": self._power.active,
             "running": self._current,
             "eta_s": max(known) if known else None,
-            "counts": self._counts(),
+            "counts": self._counts(items),
             "items": [self._item_json(i, eta) for i in items],
         }
 

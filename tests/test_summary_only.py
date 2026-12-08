@@ -184,6 +184,37 @@ def test_a_summary_made_by_hand_is_told_to_the_batch_item_that_lacked_it(
     assert (item["state"], item["subtitles_summary"]) == ("failed", "done")
 
 
+def _finished_counts(client: Any, reports: int = 1) -> dict[str, int]:
+    """The counts of the latest "queue finished" report, once there are `reports` of them."""
+    deadline = time.monotonic() + 15
+    while True:
+        done = [e for e in client.app.state.queue.events.snapshot() if e.kind == "done"]
+        if len(done) >= reports:
+            counts = done[-1].data["counts"]
+            return {key: counts.get(key, 0) for key in ("done", "failed", "no_summary")}
+        assert time.monotonic() < deadline, done
+        time.sleep(0.02)
+
+
+def test_the_finished_report_counts_finished_subtitles_as_done_and_names_the_missing_summary(
+    client: Any, rig: Summarizing, tmp_path: Path
+) -> None:
+    first, second = tmp_path / "talk.mp4", tmp_path / "other.mp4"
+    first.write_bytes(b"not a real video")
+    second.write_bytes(b"another one")
+    rig.fail_summary = True
+    pid = _queued(client, first)["project_id"]
+
+    assert _finished_counts(client) == {"done": 1, "failed": 0, "no_summary": 1}
+
+    rig.fail_summary = False
+    job = start_job(client, pid, summary_only=True, target_lang="zh-TW")
+    wait_status(client, job["id"], "done")
+    _queued(client, second)
+
+    assert _finished_counts(client, 2) == {"done": 2, "failed": 0, "no_summary": 0}
+
+
 class NoTranslation(Summarizing):
     def translate(self, messages: Sequence[Message], temperature: float) -> str:
         raise LlmError("the server went away", retryable=False)
@@ -199,3 +230,4 @@ def test_a_batch_item_that_failed_before_its_subtitles_offers_none(
     _queued(client, video)
 
     assert _item_when(client, "failed")["subtitles_summary"] is None
+    assert _finished_counts(client) == {"done": 0, "failed": 1, "no_summary": 0}

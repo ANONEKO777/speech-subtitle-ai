@@ -485,11 +485,11 @@ const APP_SCREENS: Record<string, Screen> = {
     expect(screen.getByTestId("detect-note")).toBeTruthy();
     expect(screen.queryByTestId("detect-hint")).toBeNull();
     shot("home with a detected language", container);
-    mocks.batch = { ...(mocks.batch as Batch), items: [queueItem({ etaS: null })], finished: { n: 1, counts: { done: 2, failed: 1, cancelled: 1 } } };
+    mocks.batch = { ...(mocks.batch as Batch), items: [queueItem({ etaS: null })], finished: { n: 1, counts: { done: 2, failed: 1, cancelled: 1, noSummary: 0 } } };
     rerender(wrap(locale, <App />));
     await screen.findByTestId("toast");
     shot("queue finished", container);
-    mocks.batch = { ...(mocks.batch as Batch), finished: { n: 2, counts: { done: 1, failed: 0, cancelled: 0 } } };
+    mocks.batch = { ...(mocks.batch as Batch), finished: { n: 2, counts: { done: 1, failed: 0, cancelled: 0, noSummary: 0 } } };
     rerender(wrap(locale, <App />));
     shot("queue finished, one", container);
     click("batch-open-add");

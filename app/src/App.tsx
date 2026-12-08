@@ -24,7 +24,7 @@ import { AddDialog, rowsFor } from "./batch/AddDialog";
 import { type AddEntry, cancelPower } from "./batch/api";
 import { BatchPanel } from "./batch/BatchPanel";
 import { CountdownModal } from "./batch/CountdownModal";
-import { type BatchItem, formatEta, overall } from "./batch/model";
+import { type BatchItem, finishedText, formatEta, overall } from "./batch/model";
 import { notifyWindows } from "./batch/notify";
 import { classifyPath } from "./batch/paths";
 import { useBatch } from "./batch/useBatch";
@@ -469,11 +469,7 @@ export function App() {
     seenFinished.current = finishedN;
     const c = batch.finished?.counts;
     if (!c) return;
-    const text = [
-      t("queue.finished", { done: c.done }),
-      c.failed > 0 ? t("queue.finishedFailed", { n: c.failed }) : "",
-      c.cancelled > 0 ? t("queue.finishedCancelled", { n: c.cancelled }) : "",
-    ].join("");
+    const text = finishedText(c, t);
     showToast({ text, action: { label: t("queue.view"), run: showQueue } });
     void notifyWindows(t("queue.notifyTitle"), text);
   }, [finishedN, batch.finished, showToast, showQueue, t]);
