@@ -7,12 +7,14 @@ All of them sit directly under the projects root, and nothing that lists project
   removes them.
 - `<id>.ready`: such results once they are whole. They are to be swapped in.
 - `<id>.previous`: the one backup, a live project that was swapped out.
+- `<id>.restore`: the backup on its way back to being the live project.
 - `<id>.discard`: an older backup, removed once the swap that replaces it has succeeded.
 
 A swap renames `previous` to `discard`, the live folder to `previous`, then the incoming folder
-to the live name. Each is one rename, so which folders exist says where a swap stopped, and
-`settle` goes on from there. No file of a project is ever written over by a swap, apart from the
-watching state it carries to the incoming folder.
+to the live name. Putting the backup back first renames `previous` to `restore`, which is then the
+incoming folder, so the live project becomes the backup. Each is one rename, so which folders
+exist says where a swap stopped, and `settle` goes on from there. No file of a project is ever
+written over by a swap, apart from the watching state it carries to the incoming folder.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ RERUN_JSON = "rerun.json"
 LOCK = threading.RLock()
 """Held while folders move, and by whatever must not see a project between two renames."""
 
-_BESIDE = re.compile(r"([0-9a-f]{16})\.(?:rerun|ready|previous|discard)")
+_BESIDE = re.compile(r"([0-9a-f]{16})\.(?:rerun|ready|previous|restore|discard)")
 
 
 class FilesInUse(Exception):
@@ -64,6 +66,10 @@ class Folders:
     @property
     def previous(self) -> Path:
         return self._beside("previous")
+
+    @property
+    def restore(self) -> Path:
+        return self._beside("restore")
 
     @property
     def discard(self) -> Path:
@@ -106,6 +112,18 @@ def swap_in(folders: Folders) -> None:
         _swap(folders, folders.ready)
 
 
+def put_back(folders: Folders) -> None:
+    """Make the backup the live project, and the live project the backup. Raises `FilesInUse` with
+    both put back as far as the system allows. A call that is cut off after its first rename is
+    finished by the next `settle`."""
+    with LOCK:
+        try:
+            rename_with_retry(folders.previous, folders.restore)
+        except OSError as exc:
+            raise _in_use(folders.previous, exc) from exc
+        _swap(folders, folders.restore)
+
+
 def _swap(folders: Folders, incoming: Path) -> None:
     live, previous, discard = folders.live, folders.previous, folders.discard
     try:
@@ -142,9 +160,11 @@ def _undo(folders: Folders) -> None:
 
 
 def _keep_backup(folders: Folders) -> None:
-    """A swap that did not happen must not cost the backup it moved aside."""
-    if folders.discard.exists() and not folders.previous.exists():
-        rename_with_retry(folders.discard, folders.previous)
+    """A swap that did not happen must not cost the backup it moved aside, whether that one was on
+    its way back in or an older one on its way out."""
+    for aside in (folders.restore, folders.discard):
+        if aside.exists() and not folders.previous.exists():
+            rename_with_retry(aside, folders.previous)
 
 
 def _tidy(folders: Folders) -> None:
@@ -164,9 +184,10 @@ def settle(live: Path) -> None:
     a second call changes nothing. Raises `FilesInUse` when it cannot."""
     folders = Folders(live)
     with LOCK:
-        if folders.ready.is_dir():
-            _swap(folders, folders.ready)
-            return
+        for incoming in (folders.restore, folders.ready):
+            if incoming.is_dir():
+                _swap(folders, incoming)
+                return
         try:
             if not live.exists() and folders.previous.is_dir():
                 rename_with_retry(folders.previous, live)
@@ -178,8 +199,9 @@ def settle(live: Path) -> None:
 
 
 def hold_back(live: Path) -> None:
-    """The person goes on with the live project, so results that are ready but not yet in are no
-    longer swapped in on their own. They stay for the next rerun to take up."""
+    """The person goes on with the live project, so nothing that is not yet in is swapped in on its
+    own. Ready results stay for the next rerun to take up, and a backup on its way back is the
+    backup again."""
     folders = Folders(live)
     with LOCK:
         try:

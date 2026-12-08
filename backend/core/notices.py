@@ -822,6 +822,15 @@ RERUN_NO_SPACE = _template(
     needed="text",
     free="text",
 )
+RERUN_NO_BACKUP = _template(
+    "rerun.noBackup",
+    "There are no earlier subtitles to put back for this video. Nothing was changed.",
+)
+RERUN_BACKUP_CHANGED = _template(
+    "rerun.backupChanged",
+    "The earlier subtitles are not the ones that were shown, for example because they were already "
+    "put back. Nothing was changed. Open the video again to see what it has now.",
+)
 RUN_INPUT_IS_OUTPUT = _template(
     "run.inputIsOutput",
     "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another "

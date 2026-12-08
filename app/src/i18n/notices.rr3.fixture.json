@@ -26,5 +26,27 @@
       }
     ],
     "zh": "可用空間不足，無法重新辨識語音：存放專案的磁碟大約需要 120 MB，目前只剩 49 MB。什麼都沒有變動。請清出一些空間後再試一次。"
+  },
+  "rerun.noBackup": {
+    "text": "There are no earlier subtitles to put back for this video. Nothing was changed.",
+    "notices": [
+      {
+        "code": "rerun.noBackup",
+        "params": {},
+        "message": "There are no earlier subtitles to put back for this video. Nothing was changed."
+      }
+    ],
+    "zh": "這部影片沒有可以還原的先前字幕。什麼都沒有變動。"
+  },
+  "rerun.backupChanged": {
+    "text": "The earlier subtitles are not the ones that were shown, for example because they were already put back. Nothing was changed. Open the video again to see what it has now.",
+    "notices": [
+      {
+        "code": "rerun.backupChanged",
+        "params": {},
+        "message": "The earlier subtitles are not the ones that were shown, for example because they were already put back. Nothing was changed. Open the video again to see what it has now."
+      }
+    ],
+    "zh": "先前的字幕和畫面上顯示的不是同一份，例如已經還原過了。什麼都沒有變動。請重新開啟這部影片，查看目前的字幕。"
   }
 }

@@ -26,4 +26,15 @@ def collect(tmp: Path) -> dict[str, Entry]:
     def too_little_space() -> None:
         raise noticed(ValueError, notices.RERUN_NO_SPACE(needed="120", free="49"))
 
-    return {"rerun.filesInUse": in_use, "rerun.noSpace": _raised(too_little_space, tmp)}
+    def nothing_to_put_back() -> None:
+        raise noticed(ValueError, notices.RERUN_NO_BACKUP())
+
+    def another_backup() -> None:
+        raise noticed(ValueError, notices.RERUN_BACKUP_CHANGED())
+
+    return {
+        "rerun.filesInUse": in_use,
+        "rerun.noSpace": _raised(too_little_space, tmp),
+        "rerun.noBackup": _raised(nothing_to_put_back, tmp),
+        "rerun.backupChanged": _raised(another_backup, tmp),
+    }
