@@ -50,6 +50,7 @@ templates! {
     LINK_NOT_PLAIN: "shell.link.notPlain", ["address"], "{address} is not a plain https address in its canonical form";
     LINK_HOST_NOT_ALLOWED: "shell.link.hostNotAllowed", ["host"], "{host} is not a host this app opens links to";
     ICON_NOT_SAVED: "shell.icon.notSaved", ["error"], "Couldn't save the icon color: {error}";
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     ICON_NOT_SHOWN: "shell.icon.notShown", ["error"], "Couldn't change the app icon: {error}";
     #[cfg_attr(not(windows), allow(dead_code))]
     ICON_SHORTCUT: "shell.icon.shortcut", ["path", "error"], "Couldn't change the icon of the shortcut {path}: {error}";

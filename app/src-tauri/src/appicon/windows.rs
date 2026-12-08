@@ -172,16 +172,19 @@ fn from_wide(buffer: &[u16]) -> PathBuf {
 /// should have changed and could not.
 fn follow(dirs: &[PathBuf], exe: &Path, wanted: Option<&Path>, icons: &Path) -> Vec<(PathBuf, String)> {
     let _com = Com::new();
+    // A shortcut keeps the long name of its target, and a program may be started under a short one.
+    // Only this program's path is looked up: a shortcut's target is compared as it is written.
+    let this = [exe.to_path_buf(), exe.canonicalize().unwrap_or_else(|_| exe.to_path_buf())];
     dirs.iter()
         .filter_map(|dir| fs::read_dir(dir).ok())
         .flatten()
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) && path.is_file())
-        .filter_map(|path| one(&path, exe, wanted, icons).err().map(|e| (path, e.message())))
+        .filter_map(|path| one(&path, &this, wanted, icons).err().map(|e| (path, e.message())))
         .collect()
 }
 
-fn one(shortcut: &Path, exe: &Path, wanted: Option<&Path>, icons: &Path) -> windows::core::Result<()> {
+fn one(shortcut: &Path, this: &[PathBuf], wanted: Option<&Path>, icons: &Path) -> windows::core::Result<()> {
     let name = wide(shortcut.as_os_str());
     // SAFETY: COM calls on this thread, with buffers that outlive them. Nothing here calls
     // `Resolve`, so a shortcut's target is never searched for.
@@ -192,12 +195,13 @@ fn one(shortcut: &Path, exe: &Path, wanted: Option<&Path>, icons: &Path) -> wind
         let read = file
             .Load(PCWSTR(name.as_ptr()), STGM_READ)
             .and_then(|()| link.GetPath(&mut target, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32));
-        if read.is_err() || folders::spelled(&from_wide(&target)) != folders::spelled(exe) {
+        let target = from_wide(&target);
+        if read.is_err() || !this.iter().any(|exe| folders::spelled(exe) == folders::spelled(&target)) {
             return Ok(());
         }
         let (mut location, mut index) = ([0u16; 1024], 0);
         link.GetIconLocation(&mut location, &mut index)?;
-        let Some(next) = relocation(&from_wide(&location), wanted, exe, icons) else {
+        let Some(next) = relocation(&from_wide(&location), wanted, &target, icons) else {
             return Ok(());
         };
         let next = wide(next.as_os_str());
@@ -296,6 +300,21 @@ mod tests {
 
         assert_eq!(failed, []);
         assert_eq!(read(&shortcut), Read { icon: wanted, ..before });
+    }
+
+    #[test]
+    fn a_program_started_under_another_spelling_still_owns_its_shortcut() {
+        let (desktop, data) = (Place::new("spelled-desktop"), Place::new("spelled-data"));
+        let exe = program(&data, "yimu.exe");
+        fs::create_dir_all(data.0.join("sub")).unwrap();
+        // As a short 8.3 name would, this names the same file in other letters than the shortcut keeps.
+        let started_as = data.0.join("sub").join("..").join("yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let wanted = data.0.join("icons").join("sky-yellow.ico");
+
+        follow(std::slice::from_ref(&desktop.0), &started_as, Some(&wanted), &data.0.join("icons"));
+
+        assert_eq!(read(&shortcut).icon, wanted);
     }
 
     #[test]
