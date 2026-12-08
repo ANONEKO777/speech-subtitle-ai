@@ -790,6 +790,14 @@ QUEUE_SET_ASIDE = _template(
     moved="text",
     error="text",
 )
+QUEUE_ROWS_UNREADABLE = _template(
+    "queue.rowsUnreadable",
+    "Entries in the processing queue {file} that could not be read: {count}. They are not listed "
+    "and will not run. They stay in the file as they are, and projects and subtitles are not "
+    "touched. Add any video that is missing from the queue again.",
+    file="text",
+    count="text",
+)
 
 
 RUN_FOLDER_NOT_A_PROJECT = _template(
@@ -830,6 +838,12 @@ RERUN_BACKUP_CHANGED = _template(
     "rerun.backupChanged",
     "The earlier subtitles are not the ones that were shown, for example because they were already "
     "put back. Nothing was changed. Open the video again to see what it has now.",
+)
+RERUN_SWAP_NO_SPACE = _template(
+    "rerun.swapNoSpace",
+    "The disk that holds your projects is full, so the change was not made and the current "
+    "subtitles are as they were. Free some space, then try again. ({error})",
+    error="text",
 )
 RUN_INPUT_IS_OUTPUT = _template(
     "run.inputIsOutput",
@@ -1327,6 +1341,23 @@ def to_json(notices: Iterable[Notice]) -> list[dict[str, Any]]:
     return [asdict(notice) for notice in notices]
 
 
+def _is_text(value: object) -> bool:
+    """A string that can be sent on: half of a surrogate pair cannot."""
+    if not isinstance(value, str):
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _is_param(value: object) -> bool:
+    if isinstance(value, list):
+        return all(_is_text(item) for item in cast("list[object]", value))
+    return _is_text(value)
+
+
 def from_json(raw: object) -> tuple[Notice, ...]:
     """Notices read back from a file. A value that is not one is left out, and the text beside it
     is then shown as it was stored, so a damaged or older file never fails to load for this."""
@@ -1338,8 +1369,15 @@ def from_json(raw: object) -> tuple[Notice, ...]:
             continue
         entry = cast("dict[str, object]", item)
         code, message, params = entry.get("code"), entry.get("message"), entry.get("params")
-        if isinstance(code, str) and isinstance(message, str) and isinstance(params, dict):
-            found.append(Notice(code, cast("dict[str, ParamValue]", params), message))
+        if not _is_text(code) or not _is_text(message) or not isinstance(params, dict):
+            continue
+        values = cast("dict[object, object]", params)
+        if all(_is_text(name) and _is_param(value) for name, value in values.items()):
+            found.append(
+                Notice(
+                    cast("str", code), cast("dict[str, ParamValue]", values), cast("str", message)
+                )
+            )
     return tuple(found)
 
 

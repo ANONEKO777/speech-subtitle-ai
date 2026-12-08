@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import errno
 import functools
 import logging
 import sqlite3
@@ -14,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.core import notices
 from backend.core.notices import Notice, Template, noticed, notices_of, to_json
+from backend.core.subtitle_io import is_disk_full
 from backend.manager.context import ManagerContext
 from backend.manager.download import JobStatus, is_locked, os_error_said
 from backend.manager.maintain import Refused
@@ -86,16 +86,13 @@ async def noticed_http_error(request: Request, exc: Exception) -> Response:
     return JSONResponse(body, status_code=exc.status_code, headers=exc.headers)
 
 
-_WINDOWS_DISK_FULL = frozenset({39, 112})
 _SQLITE_FULL = "SQLITE_FULL"
 
 
 def _is_disk_full(exc: Exception) -> bool:
     if isinstance(exc, sqlite3.Error):
         return getattr(exc, "sqlite_errorname", None) == _SQLITE_FULL
-    return isinstance(exc, OSError) and (
-        exc.errno == errno.ENOSPC or getattr(exc, "winerror", None) in _WINDOWS_DISK_FULL
-    )
+    return isinstance(exc, OSError) and is_disk_full(exc)
 
 
 def files_in_use_response(_: Request, exc: Exception) -> JSONResponse:

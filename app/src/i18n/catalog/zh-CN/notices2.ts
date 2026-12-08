@@ -119,6 +119,8 @@ export const notices2 = {
   "notice.rerun.noSpace": "可用空间不足，无法重新识别语音：存放项目的磁盘大约需要 {needed} MB，目前只剩 {free} MB。什么都没有改动。请清出一些空间后再试一次。",
   "notice.rerun.noBackup": "这个视频没有可以还原的先前字幕。什么都没有改动。",
   "notice.rerun.backupChanged": "先前的字幕和界面上显示的不是同一份，例如已经还原过了。什么都没有改动。请重新打开这个视频，查看目前的字幕。",
+  "notice.rerun.swapNoSpace": "存放项目的磁盘已满，所以更改没有完成，目前的字幕保持原样。请清出一些空间后再试一次。（{error}）",
+  "notice.queue.rowsUnreadable": "处理队列 {file} 中有无法读取的项目，共 {count} 个。这些项目不会列出，也不会运行。它们仍原样保留在文件里，项目和字幕不受影响。如果队列里少了某个视频，请重新添加。",
   "notice.run.inputIsOutput": "{input} 是这次运行会在 {folder} 里写入的文件之一，所以什么都没有做。请选择其他项目文件夹。",
   "notice.refuse.keyForOtherAddress": "已保存的云端 API 密钥不是为 {url} 输入的，所以不会发送到那里；请到“设置”里为这个网址重新输入密钥",
   "notice.settings.keyNoAddress": "已保存的 API 密钥没有记录是为哪个网址输入的，因此不会发送，请重新输入 API 密钥",

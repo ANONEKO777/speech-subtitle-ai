@@ -4,28 +4,37 @@ One SQLite file holds the items, the queue settings and the step timings the ETA
 SQLite and not a JSON file because a reorder, a claim or a requeue touches several rows and must
 land whole or not at all, and a crash in the middle of a write must leave the last good state.
 Nothing here runs a pipeline or knows about HTTP. `QueueStore` is thread safe.
+
+The file may hold anything, so a row is an item only when what decides its place and its work is
+of the kind this version writes. What only reports on it, its last error and the length of its
+video, reads as unknown instead.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import math
 import sqlite3
 import threading
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from types import NoneType
+from typing import Any, cast, get_args, get_type_hints
 
 from backend.core.damaged import ProblemLog, set_aside
 from backend.core.data_lock import DataFolderUnusable
 from backend.core.jobs import JobOptions
+from backend.core.jsontext import parse_json
+from backend.core.model import Step
 from backend.core.notices import (
     BATCH_ALREADY_IN,
     BATCH_BAD_ORDER,
     QUEUE_CANNOT_SET_ASIDE,
+    QUEUE_ROWS_UNREADABLE,
     QUEUE_SET_ASIDE,
     Notice,
     from_json,
@@ -141,6 +150,8 @@ _ADDED_COLUMNS = {"last_error_notices": "TEXT"}
 """Columns that a `queue.db` of an earlier version lacks. Each is added when the file opens."""
 _OWN_ENGINES = 1
 """The `user_version` of a queue file whose items hold the speech engine of their own source."""
+_TOLD = "told_unreadable"
+"""The `meta` key of the row numbers of the unreadable rows that the person was told of."""
 
 
 def options_json(options: JobOptions) -> str:
@@ -152,39 +163,107 @@ def options_json(options: JobOptions) -> str:
     return json.dumps(doc, ensure_ascii=False)
 
 
+_OPTION_TYPES: dict[str, tuple[type, ...]] = {
+    name: get_args(hint) or (hint,)
+    for name, hint in get_type_hints(JobOptions).items()
+    if name != "glossary"
+}
+
+
+def _checked(name: str, value: object, kinds: tuple[type, ...]) -> Any:
+    """`value`, when it is of one of `kinds` exactly and can be sent on. Raises `ValueError`."""
+    if type(value) not in kinds:
+        raise ValueError(f"{name} is a {type(value).__name__}")
+    if isinstance(value, str):
+        value.encode("utf-8")
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{name} is not a finite number")
+    return cast("Any", value)
+
+
+def _known(value: object, kind: type) -> Any:
+    """`value` when `_checked` takes it as a `kind`, else None."""
+    try:
+        return _checked("", value, (kind,))
+    except ValueError:
+        return None
+
+
 def options_from_json(text: str) -> JobOptions:
-    raw: dict[str, Any] = json.loads(text)
-    glossary = tuple(GlossaryEntry(g["term"], g["zh"]) for g in raw.pop("glossary"))
+    raw = cast("dict[str, Any]", parse_json(text))
+    glossary = tuple(
+        GlossaryEntry(_checked("term", g["term"], (str,)), _checked("zh", g["zh"], (str,)))
+        for g in raw.pop("glossary")
+    )
+    for name in raw.keys() & _OPTION_TYPES.keys():
+        _checked(name, raw[name], _OPTION_TYPES[name])
     return JobOptions(glossary=glossary, **raw)
 
 
 def _stored_notices(text: str | None) -> tuple[Notice, ...]:
     try:
-        return () if text is None else from_json(json.loads(text))
-    except ValueError:
+        return () if text is None else from_json(parse_json(text))
+    except (TypeError, ValueError):
         return ()
 
 
 def _item(row: Sequence[Any]) -> QueueItem:
+    def text(name: str, value: object) -> str:
+        return _checked(name, value, (str,))
+
+    def whole(name: str, value: object) -> int:
+        return _checked(name, value, (int,))
+
     return QueueItem(
-        id=row[0],
-        position=row[1],
-        video_path=row[2],
-        project_id=row[3],
-        options=options_from_json(row[4]),
-        state=ItemState(row[5]),
-        created_at_ms=row[6],
-        started_at_ms=row[7],
-        finished_at_ms=row[8],
-        attempts=row[9],
-        last_error=row[10],
-        audio_s=row[11],
+        id=text("id", row[0]),
+        position=whole("position", row[1]),
+        video_path=text("video_path", row[2]),
+        project_id=text("project_id", row[3]),
+        options=options_from_json(text("options", row[4])),
+        state=ItemState(text("state", row[5])),
+        created_at_ms=whole("created_at_ms", row[6]),
+        started_at_ms=_checked("started_at_ms", row[7], (int, NoneType)),
+        finished_at_ms=_checked("finished_at_ms", row[8], (int, NoneType)),
+        attempts=whole("attempts", row[9]),
+        last_error=_known(row[10], str),
+        audio_s=_known(row[11], float),
         last_error_notices=_stored_notices(row[12]),
     )
 
 
+def _text_or_bytes(raw: bytes) -> str | bytes:
+    """Stored text that is not UTF-8 stays bytes, so the row that holds it is told apart. Left to
+    itself, SQLite refuses the whole query."""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw
+
+
+def _timing(row: Sequence[Any]) -> StepTiming | None:
+    step, audio_s, seconds = row
+    numbers = (audio_s, seconds)
+    if step not in tuple(Step) or not all(
+        isinstance(n, float) and math.isfinite(n) for n in numbers
+    ):
+        return None
+    return StepTiming(step, audio_s, seconds)
+
+
 def open_queue(path: Path, problems: ProblemLog) -> QueueStore:
-    """The queue in `path`. A damaged file is set aside and an empty queue takes its place."""
+    """The queue in `path`. A damaged file is set aside and an empty queue takes its place. Rows
+    that cannot be read stay in the file, and `problems` says so once."""
+    store = _open_or_set_aside(path, problems)
+    try:
+        store.tell_unreadable(
+            lambda count: problems.add(QUEUE_ROWS_UNREADABLE(file=str(path), count=str(count)))
+        )
+    except (OSError, sqlite3.Error):
+        log.warning("the unreadable rows of %s were not recorded", path, exc_info=True)
+    return store
+
+
+def _open_or_set_aside(path: Path, problems: ProblemLog) -> QueueStore:
     try:
         return QueueStore(path)
     except sqlite3.OperationalError:
@@ -204,6 +283,7 @@ class QueueStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db.text_factory = _text_or_bytes
         try:
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.execute("PRAGMA synchronous=FULL")
@@ -290,12 +370,30 @@ class QueueStore:
                     )
         return found
 
+    def tell_unreadable(self, say: Callable[[int], None]) -> None:
+        """Call `say` with how many rows are no item and were not told of before, if any."""
+        with self._lock:
+            rows = self._rows(f"SELECT rowid, {_COLUMNS} FROM items")
+            unreadable = [row[0] for row in rows if not self._readable([row[1:]])]
+            try:
+                told = set(cast("list[int]", parse_json(self._meta(_TOLD) or "[]")))
+            except (TypeError, ValueError):
+                told = set[int]()
+            if new := [row for row in unreadable if row not in told]:
+                say(len(new))
+                self._set_meta(_TOLD, json.dumps(unreadable))
+
     def items(self) -> list[QueueItem]:
         return self._readable(self._rows(f"SELECT {_COLUMNS} FROM items ORDER BY position"))
 
     def get(self, item_id: str) -> QueueItem | None:
         rows = self._rows(f"SELECT {_COLUMNS} FROM items WHERE id = ?", (item_id,))
         return next(iter(self._readable(rows)), None)
+
+    def _end(self) -> int:
+        """The position behind every item. A row whose position is no number has no say."""
+        sql = "SELECT COALESCE(MAX(position), -1) + 1 FROM items WHERE typeof(position) = 'integer'"
+        return self._rows(sql)[0][0]
 
     def add(
         self,
@@ -317,7 +415,7 @@ class QueueStore:
                     raise noticed(
                         QueueError, BATCH_ALREADY_IN(item=item.id, state=item.state.value)
                     )
-            row = self._rows("SELECT COALESCE(MAX(position), -1) + 1 FROM items")[0][0]
+            row = self._end()
             item = QueueItem(
                 uuid.uuid4().hex,
                 row,
@@ -416,7 +514,7 @@ class QueueStore:
     def to_end(self, item_id: str) -> None:
         """Retry: queue a finished item again, behind every other item."""
         with self._lock:
-            end = self._rows("SELECT COALESCE(MAX(position), -1) + 1 FROM items")[0][0]
+            end = self._end()
             self._tx(
                 [
                     (
@@ -457,7 +555,7 @@ class QueueStore:
         if raw is None:
             return QueueSettings()
         try:
-            data = json.loads(raw)
+            data = cast("dict[str, Any]", parse_json(raw))
             return QueueSettings(OnDone(data["on_done"]), bool(data["allow_power"]))
         except (ValueError, KeyError, TypeError):
             log.warning("queue settings in the queue file are invalid; using the safe default")
@@ -499,4 +597,4 @@ class QueueStore:
             "SELECT seq FROM timings WHERE step = t.step ORDER BY seq DESC LIMIT ?)",
             (TIMING_WINDOW,),
         )
-        return [StepTiming(*r) for r in rows]
+        return [timing for row in rows if (timing := _timing(row))]

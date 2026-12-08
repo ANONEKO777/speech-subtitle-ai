@@ -1,0 +1,29 @@
+{
+  "queue.rowsUnreadable": {
+    "text": "Entries in the processing queue <tmp>/queue.db that could not be read: 1. They are not listed and will not run. They stay in the file as they are, and projects and subtitles are not touched. Add any video that is missing from the queue again.",
+    "notices": [
+      {
+        "code": "queue.rowsUnreadable",
+        "params": {
+          "file": "<tmp>/queue.db",
+          "count": "1"
+        },
+        "message": "Entries in the processing queue <tmp>/queue.db that could not be read: 1. They are not listed and will not run. They stay in the file as they are, and projects and subtitles are not touched. Add any video that is missing from the queue again."
+      }
+    ],
+    "zh": "處理佇列 <tmp>/queue.db 中有無法讀取的項目，共 1 個。這些項目不會列出，也不會執行。它們仍原樣保留在檔案裡，專案和字幕沒有受影響。如果佇列中少了某部影片，請重新加入。"
+  },
+  "rerun.swapNoSpace": {
+    "text": "The disk that holds your projects is full, so the change was not made and the current subtitles are as they were. Free some space, then try again. ([Errno 28] No space left on device)",
+    "notices": [
+      {
+        "code": "rerun.swapNoSpace",
+        "params": {
+          "error": "[Errno 28] No space left on device"
+        },
+        "message": "The disk that holds your projects is full, so the change was not made and the current subtitles are as they were. Free some space, then try again. ([Errno 28] No space left on device)"
+      }
+    ],
+    "zh": "存放專案的磁碟已滿，所以變更沒有完成，目前的字幕維持原狀。請清出一些空間後再試一次。（[Errno 28] No space left on device）"
+  }
+}

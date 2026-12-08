@@ -117,6 +117,8 @@ export const notices2 = {
   "notice.rerun.noSpace": "There is not enough free space to run speech recognition again: about {needed} MB are needed on the disk that holds your projects, and {free} MB are free. Nothing was changed. Free some space, then try again.",
   "notice.rerun.noBackup": "There are no earlier subtitles to put back for this video. Nothing was changed.",
   "notice.rerun.backupChanged": "The earlier subtitles are not the ones that were shown, for example because they were already put back. Nothing was changed. Open the video again to see what it has now.",
+  "notice.rerun.swapNoSpace": "The disk that holds your projects is full, so the change was not made and the current subtitles are as they were. Free some space, then try again. ({error})",
+  "notice.queue.rowsUnreadable": "Entries in the processing queue {file} that could not be read: {count}. They are not listed and will not run. They stay in the file as they are, and projects and subtitles are not touched. Add any video that is missing from the queue again.",
   "notice.run.inputIsOutput": "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another project folder.",
   "notice.refuse.keyForOtherAddress": "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key for this address again in Settings",
   "notice.settings.keyNoAddress": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again",
