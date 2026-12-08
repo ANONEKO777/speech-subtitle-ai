@@ -58,7 +58,7 @@ fn real(path: &Path) -> Option<PathBuf> {
 }
 
 /// A path as text that two spellings of one address share.
-fn spelled(path: &Path) -> String {
+pub fn spelled(path: &Path) -> String {
     let text = path.to_string_lossy().replace('/', "\\").to_lowercase();
     let text = match text.strip_prefix(r"\\?\unc\") {
         Some(rest) => format!(r"\\{rest}"),
@@ -68,7 +68,7 @@ fn spelled(path: &Path) -> String {
 }
 
 /// Whether `asked` is one of `chosen`, or lies below one, judged by the spelling alone.
-fn within(asked: &Path, chosen: &[PathBuf]) -> bool {
+pub fn within(asked: &Path, chosen: &[PathBuf]) -> bool {
     let asked = spelled(asked);
     !asked.split('\\').any(|part| part == "..")
         && chosen.iter().map(|c| spelled(c)).any(|c| {

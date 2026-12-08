@@ -4553,6 +4553,9 @@ name = "video-subtitle-translator"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "serde",
  "serde_json",
  "tauri",
@@ -4563,6 +4566,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "url",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

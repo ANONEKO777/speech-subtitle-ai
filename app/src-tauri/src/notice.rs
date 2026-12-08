@@ -17,8 +17,8 @@ pub struct Template {
 
 /// Declares each template as a constant and lists it in `ALL`, so none can be left out of the JSON.
 macro_rules! templates {
-    ($($name:ident: $code:literal, [$($param:literal),*], $english:literal;)*) => {
-        $(pub const $name: Template = Template { code: $code, english: $english, params: &[$($param),*] };)*
+    ($($(#[$meta:meta])* $name:ident: $code:literal, [$($param:literal),*], $english:literal;)*) => {
+        $($(#[$meta])* pub const $name: Template = Template { code: $code, english: $english, params: &[$($param),*] };)*
         #[cfg(test)]
         const ALL: &[&Template] = &[$(&$name),*];
     };
@@ -49,6 +49,10 @@ templates! {
     FOLDER_MISSING: "shell.folder.missing", ["path"], "{path} does not exist";
     LINK_NOT_PLAIN: "shell.link.notPlain", ["address"], "{address} is not a plain https address in its canonical form";
     LINK_HOST_NOT_ALLOWED: "shell.link.hostNotAllowed", ["host"], "{host} is not a host this app opens links to";
+    ICON_NOT_SAVED: "shell.icon.notSaved", ["error"], "Couldn't save the icon color: {error}";
+    ICON_NOT_SHOWN: "shell.icon.notShown", ["error"], "Couldn't change the app icon: {error}";
+    #[cfg_attr(not(windows), allow(dead_code))]
+    ICON_SHORTCUT: "shell.icon.shortcut", ["path", "error"], "Couldn't change the icon of the shortcut {path}: {error}";
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

@@ -1,0 +1,405 @@
+//! On Windows the window gets the icon itself, and the shortcuts to this program are pointed at an
+//! `.ico` file in the app data folder. A pinned taskbar item and the program file are not touched.
+
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Manager};
+use windows::core::{Interface, PCWSTR};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED, STGM_READ,
+};
+use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
+use windows::Win32::UI::Shell::{
+    FOLDERID_Desktop, FOLDERID_Programs, IShellLinkW, SHChangeNotify, SHGetKnownFolderPath, ShellLink,
+    KF_FLAG_DEFAULT, SHCNE_UPDATEITEM, SHCNF_PATHW, SLGP_RAWPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    DestroyIcon, LoadImageW, SendMessageW, HICON, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE,
+    SM_CXICON, SM_CXSMICON, WM_SETICON,
+};
+
+use super::Palette;
+use crate::folders;
+use crate::notice::{self, Said};
+
+/// Where the shortcuts' icon files go, below the app data folder.
+const ICONS_DIR: &str = "app-icons";
+
+pub fn show(app: &AppHandle, user_data: &Path, palette: &Palette, changed: bool, held: &mut WindowIcons) -> Vec<Said> {
+    let not_shown = |error: String| notice::ICON_NOT_SHOWN.with(&[("error", &error)]);
+    let icons = user_data.join(ICONS_DIR);
+    let file = match icon_file(&icons, palette) {
+        Ok(file) => file,
+        Err(error) => return vec![not_shown(error.to_string())],
+    };
+    let mut problems = Vec::new();
+    if let Some(window) = app.get_webview_window("main") {
+        let set = window.hwnd().map_err(|e| e.to_string()).and_then(|hwnd| held.set(hwnd, &file));
+        problems.extend(set.err().map(not_shown));
+    }
+    match std::env::current_exe() {
+        Ok(exe) => {
+            let dirs = shortcut_dirs(cfg!(ships_backend), std::env::var_os("VST_SHORTCUT_DIRS"), known_dirs);
+            let wanted = changed.then_some(file.as_path());
+            problems.extend(follow(&dirs, &exe, wanted, &icons).into_iter().map(|(path, error)| {
+                notice::ICON_SHORTCUT.with(&[("path", &path.display().to_string()), ("error", &error)])
+            }));
+        }
+        Err(error) => problems.push(not_shown(error.to_string())),
+    }
+    problems
+}
+
+fn icon_file(icons: &Path, palette: &Palette) -> io::Result<PathBuf> {
+    let file = icons.join(format!("{}.ico", palette.id));
+    if !fs::read(&file).is_ok_and(|there| there == palette.art) {
+        fs::create_dir_all(icons)?;
+        folders::write_whole(&file, palette.art)?;
+    }
+    Ok(file)
+}
+
+/// The icons this process gave its window, which Windows draws from but does not own.
+#[derive(Default)]
+pub struct WindowIcons(Vec<isize>);
+
+impl WindowIcons {
+    /// Sets the title bar's icon and the taskbar button's from the frames of `file` that fit the
+    /// window's scale.
+    fn set(&mut self, window: HWND, file: &Path) -> Result<(), String> {
+        let file = wide(file.as_os_str());
+        // SAFETY: `window` is this process's window and `file` ends in a zero.
+        let loaded = unsafe {
+            let dpi = GetDpiForWindow(window);
+            [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)].map(|(kind, metric)| {
+                let size = GetSystemMetricsForDpi(metric, dpi);
+                LoadImageW(None, PCWSTR(file.as_ptr()), IMAGE_ICON, size, size, LR_LOADFROMFILE)
+                    .map(|handle| (kind, handle.0 as isize))
+                    .map_err(|e| e.message())
+            })
+        };
+        if let Some(error) = loaded.iter().find_map(|l| l.as_ref().err()) {
+            let error = error.clone();
+            loaded.into_iter().flatten().for_each(|(_, handle)| destroy(handle));
+            return Err(error);
+        }
+        let replaced = std::mem::take(&mut self.0);
+        for (kind, handle) in loaded.into_iter().flatten() {
+            // SAFETY: the handle is an icon loaded above, kept alive in `self` while the window draws it.
+            unsafe { SendMessageW(window, WM_SETICON, Some(WPARAM(kind as usize)), Some(LPARAM(handle))) };
+            self.0.push(handle);
+        }
+        replaced.into_iter().for_each(destroy);
+        Ok(())
+    }
+}
+
+fn destroy(icon: isize) {
+    // SAFETY: only handles that `WindowIcons` loaded and no window draws any more come here.
+    let _ = unsafe { DestroyIcon(HICON(icon as *mut _)) };
+}
+
+/// The folders whose shortcuts follow the choice. The installed app has the person's desktop and
+/// Start menu, where the installer puts them. A developer build has only the folders named in
+/// `VST_SHORTCUT_DIRS`, so a test run cannot reach a real shortcut.
+fn shortcut_dirs(installed: bool, named: Option<OsString>, known: impl FnOnce() -> Vec<PathBuf>) -> Vec<PathBuf> {
+    if installed {
+        return known();
+    }
+    named.map(|list| std::env::split_paths(&list).filter(|d| !d.as_os_str().is_empty()).collect()).unwrap_or_default()
+}
+
+fn known_dirs() -> Vec<PathBuf> {
+    [&FOLDERID_Desktop, &FOLDERID_Programs]
+        .into_iter()
+        .filter_map(|id| {
+            // SAFETY: the returned text is read once and freed as the call documents.
+            unsafe {
+                let text = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
+                let path = PathBuf::from(OsString::from_wide(text.as_wide()));
+                CoTaskMemFree(Some(text.0 as *const _));
+                Some(path)
+            }
+        })
+        .collect()
+}
+
+/// The icon location to give a shortcut to this program, or None to leave it as it is. `wanted` is
+/// the file of a palette other than the default. An icon the person set on the shortcut stays.
+fn relocation(now: &Path, wanted: Option<&Path>, exe: &Path, icons: &Path) -> Option<PathBuf> {
+    let ours = folders::within(now, &[icons.to_path_buf()]);
+    let untouched = now.as_os_str().is_empty() || folders::spelled(now) == folders::spelled(exe);
+    match wanted {
+        Some(wanted) => (ours || untouched).then(|| wanted.to_path_buf()).filter(|w| folders::spelled(w) != folders::spelled(now)),
+        None => ours.then(PathBuf::new),
+    }
+}
+
+struct Com(bool);
+
+impl Com {
+    fn new() -> Self {
+        // SAFETY: balanced by `drop` when it succeeded.
+        Com(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok())
+    }
+}
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: this thread's successful `CoInitializeEx` above.
+            unsafe { CoUninitialize() }
+        }
+    }
+}
+
+fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
+    text.encode_wide().chain([0]).collect()
+}
+
+fn from_wide(buffer: &[u16]) -> PathBuf {
+    let end = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    PathBuf::from(OsString::from_wide(&buffer[..end]))
+}
+
+/// Gives every shortcut directly in `dirs` that opens `exe` the icon `wanted`, or its own icon back.
+/// A shortcut that opens something else, or cannot be read, is not written. Returns the ones that
+/// should have changed and could not.
+fn follow(dirs: &[PathBuf], exe: &Path, wanted: Option<&Path>, icons: &Path) -> Vec<(PathBuf, String)> {
+    let _com = Com::new();
+    dirs.iter()
+        .filter_map(|dir| fs::read_dir(dir).ok())
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) && path.is_file())
+        .filter_map(|path| one(&path, exe, wanted, icons).err().map(|e| (path, e.message())))
+        .collect()
+}
+
+fn one(shortcut: &Path, exe: &Path, wanted: Option<&Path>, icons: &Path) -> windows::core::Result<()> {
+    let name = wide(shortcut.as_os_str());
+    // SAFETY: COM calls on this thread, with buffers that outlive them. Nothing here calls
+    // `Resolve`, so a shortcut's target is never searched for.
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        let file: IPersistFile = link.cast()?;
+        let mut target = [0u16; 1024];
+        let read = file
+            .Load(PCWSTR(name.as_ptr()), STGM_READ)
+            .and_then(|()| link.GetPath(&mut target, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32));
+        if read.is_err() || folders::spelled(&from_wide(&target)) != folders::spelled(exe) {
+            return Ok(());
+        }
+        let (mut location, mut index) = ([0u16; 1024], 0);
+        link.GetIconLocation(&mut location, &mut index)?;
+        let Some(next) = relocation(&from_wide(&location), wanted, exe, icons) else {
+            return Ok(());
+        };
+        let next = wide(next.as_os_str());
+        link.SetIconLocation(PCWSTR(next.as_ptr()), 0)?;
+        file.Save(PCWSTR(name.as_ptr()), true)?;
+        SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, Some(name.as_ptr() as *const _), None);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+    use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+    use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
+
+    /// A temporary folder that stands in for a desktop or a Start menu, removed afterwards.
+    struct Place(PathBuf);
+
+    impl Place {
+        fn new(name: &str) -> Place {
+            let dir = std::env::temp_dir().join(format!("vst-lnk-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Place(dir)
+        }
+
+        /// A shortcut as the installer makes one: a target, an app id and no icon of its own.
+        fn shortcut(&self, name: &str, target: &Path, icon: Option<&Path>) -> PathBuf {
+            let path = self.0.join(name);
+            let _com = Com::new();
+            unsafe {
+                let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+                link.SetPath(PCWSTR(wide(target.as_os_str()).as_ptr())).unwrap();
+                link.SetDescription(windows::core::w!("kept")).unwrap();
+                if let Some(icon) = icon {
+                    link.SetIconLocation(PCWSTR(wide(icon.as_os_str()).as_ptr()), 0).unwrap();
+                }
+                let store: IPropertyStore = link.cast().unwrap();
+                store.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from("app.example")).unwrap();
+                store.Commit().unwrap();
+                let file: IPersistFile = link.cast().unwrap();
+                file.Save(PCWSTR(wide(path.as_os_str()).as_ptr()), true).unwrap();
+            }
+            path
+        }
+    }
+
+    impl Drop for Place {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Read {
+        target: PathBuf,
+        icon: PathBuf,
+        description: PathBuf,
+        app_id: String,
+    }
+
+    fn read(shortcut: &Path) -> Read {
+        let _com = Com::new();
+        unsafe {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            let file: IPersistFile = link.cast().unwrap();
+            file.Load(PCWSTR(wide(shortcut.as_os_str()).as_ptr()), STGM_READ).unwrap();
+            let (mut target, mut icon, mut description, mut index) = ([0u16; 1024], [0u16; 1024], [0u16; 1024], 0);
+            link.GetPath(&mut target, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32).unwrap();
+            link.GetIconLocation(&mut icon, &mut index).unwrap();
+            link.GetDescription(&mut description).unwrap();
+            let store: IPropertyStore = link.cast().unwrap();
+            let app_id = store.GetValue(&PKEY_AppUserModel_ID).unwrap().to_string();
+            Read { target: from_wide(&target), icon: from_wide(&icon), description: from_wide(&description), app_id }
+        }
+    }
+
+    /// A file that stands in for a program, since a shortcut stores what its target is.
+    fn program(place: &Place, name: &str) -> PathBuf {
+        let path = place.0.join(name);
+        fs::write(&path, b"x").unwrap();
+        path
+    }
+
+    #[test]
+    fn our_shortcut_takes_the_colour_and_keeps_everything_else() {
+        let (desktop, data) = (Place::new("ours-desktop"), Place::new("ours-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let before = read(&shortcut);
+        let wanted = data.0.join("icons").join("sky-yellow.ico");
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&wanted), &data.0.join("icons"));
+
+        assert_eq!(failed, []);
+        assert_eq!(read(&shortcut), Read { icon: wanted, ..before });
+    }
+
+    #[test]
+    fn the_default_gives_our_shortcut_its_own_icon_back() {
+        let (desktop, data) = (Place::new("back-desktop"), Place::new("back-data"));
+        let exe = program(&data, "yimu.exe");
+        let icons = data.0.join("icons");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, Some(&icons.join("sky-yellow.ico")));
+
+        follow(std::slice::from_ref(&desktop.0), &exe, None, &icons);
+
+        assert_eq!(read(&shortcut).icon, PathBuf::new());
+        assert_eq!(read(&shortcut).app_id, "app.example");
+    }
+
+    #[test]
+    fn a_foreign_shortcut_a_chosen_icon_and_other_files_are_not_written() {
+        let (desktop, data) = (Place::new("left-desktop"), Place::new("left-data"));
+        let exe = program(&data, "yimu.exe");
+        let other = program(&data, "other.exe");
+        let mine = program(&data, "mine.ico");
+        let icons = data.0.join("icons");
+        let below = Place(desktop.0.join("below"));
+        fs::create_dir_all(&below.0).unwrap();
+        let broken = desktop.0.join("Broken.lnk");
+        fs::write(&broken, b"not a shortcut").unwrap();
+        let left = [
+            desktop.shortcut("Other.lnk", &other, None),
+            desktop.shortcut("Other with our icon.lnk", &other, Some(&icons.join("sky-yellow.ico"))),
+            desktop.shortcut("Yimu, my icon.lnk", &exe, Some(&mine)),
+            below.shortcut("Yimu in a folder below.lnk", &exe, None),
+            broken,
+        ];
+        let before: Vec<_> = left.iter().map(|p| fs::read(p).unwrap()).collect();
+
+        for wanted in [Some(icons.join("coral-gold.ico")), None] {
+            let failed = follow(&[desktop.0.clone(), data.0.join("no such folder")], &exe, wanted.as_deref(), &icons);
+            assert_eq!(failed, []);
+            // After each step: a write that the next one undoes must not pass.
+            assert_eq!(left.iter().map(|p| fs::read(p).unwrap()).collect::<Vec<_>>(), before);
+        }
+    }
+
+    #[test]
+    fn a_shortcut_that_cannot_be_written_is_named() {
+        let (desktop, data) = (Place::new("locked-desktop"), Place::new("locked-data"));
+        let exe = program(&data, "yimu.exe");
+        let shortcut = desktop.shortcut("Yimu.lnk", &exe, None);
+        let mut permissions = fs::metadata(&shortcut).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&shortcut, permissions.clone()).unwrap();
+
+        let failed = follow(std::slice::from_ref(&desktop.0), &exe, Some(&data.0.join("a.ico")), &data.0);
+
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(&shortcut, permissions).unwrap();
+        assert_eq!(failed.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&shortcut]);
+    }
+
+    #[test]
+    fn a_location_is_written_only_over_the_programs_own_or_ours() {
+        let (exe, icons) = (Path::new(r"C:\App\yimu.exe"), Path::new(r"C:\Data\app-icons"));
+        let sky = Path::new(r"C:\Data\app-icons\sky-yellow.ico");
+        let coral = Path::new(r"C:\Data\app-icons\coral-gold.ico");
+        let to = |now: &str, wanted: Option<&Path>| relocation(Path::new(now), wanted, exe, icons);
+
+        assert_eq!(to("", Some(sky)), Some(sky.into()));
+        assert_eq!(to(r"c:\app\YIMU.exe", Some(sky)), Some(sky.into()));
+        assert_eq!(to(coral.to_str().unwrap(), Some(sky)), Some(sky.into()));
+        assert_eq!(to(sky.to_str().unwrap(), Some(sky)), None, "already shown");
+        assert_eq!(to(r"C:\Pictures\mine.ico", Some(sky)), None);
+        assert_eq!(to(coral.to_str().unwrap(), None), Some(PathBuf::new()));
+        assert_eq!(to("", None), None, "never changed");
+        assert_eq!(to(r"C:\Pictures\mine.ico", None), None);
+    }
+
+    #[test]
+    fn a_developer_build_reaches_only_the_folders_it_is_given() {
+        let never = || -> Vec<PathBuf> { panic!("a developer build asked for the person's folders") };
+        assert_eq!(shortcut_dirs(false, None, never), Vec::<PathBuf>::new());
+        assert_eq!(shortcut_dirs(false, Some("".into()), never), Vec::<PathBuf>::new());
+        assert_eq!(shortcut_dirs(false, Some(r"C:\t\desk;C:\t\menu".into()), never), [PathBuf::from(r"C:\t\desk"), PathBuf::from(r"C:\t\menu")]);
+
+        let theirs = vec![PathBuf::from(r"C:\Users\x\Desktop")];
+        assert_eq!(shortcut_dirs(true, Some(r"C:\t\desk".into()), || theirs.clone()), theirs, "the installed app ignores the variable");
+    }
+
+    #[test]
+    fn the_installed_app_looks_on_the_desktop_and_in_the_start_menu() {
+        let found = known_dirs();
+
+        assert_eq!(found.len(), 2);
+        assert!(found.iter().all(|d| d.is_dir()), "{found:?}");
+        assert!(found[1].ends_with("Programs"), "{found:?}");
+    }
+
+    #[test]
+    fn every_palette_file_has_the_sizes_windows_asks_for() {
+        for palette in &super::super::PALETTES {
+            let count = u16::from_le_bytes([palette.art[4], palette.art[5]]) as usize;
+            let mut sizes: Vec<u32> = (0..count).map(|i| match palette.art[6 + 16 * i] { 0 => 256, n => u32::from(n) }).collect();
+            sizes.sort_unstable();
+            assert_eq!(sizes, [16, 24, 32, 48, 64, 256], "{}", palette.id);
+        }
+    }
+}

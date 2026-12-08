@@ -99,6 +99,9 @@ const SHELL_ZH: Readonly<Record<string, string>> = {
   "shell.folder.missing": "C:\videos\talk.mp4 不存在",
   "shell.link.notPlain": "http://example.com/x 不是標準格式的 https 網址，所以不會開啟",
   "shell.link.hostNotAllowed": "這個 App 不會開啟 example.com 的連結",
+  "shell.icon.notSaved": "無法儲存圖示顏色：The system cannot find the file specified. (os error 2)",
+  "shell.icon.notShown": "無法更換 App 圖示：The system cannot find the file specified. (os error 2)",
+  "shell.icon.shortcut": "無法更換捷徑 C:\videos\talk.mp4 的圖示：The system cannot find the file specified. (os error 2)",
 };
 
 /** A shell rejection as `notice.rs` makes it: the template filled, and itself as the one notice. */
