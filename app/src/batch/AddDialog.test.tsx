@@ -225,6 +225,7 @@ describe("the add dialog and the video language", () => {
       expect(rowSource()).toBe("");
       expect(submit().disabled).toBe(true);
       expect(screen.getByTestId("add-language-status").textContent).toBe("請先為標示的項目選擇影片語言");
+      expect(screen.getByTestId("add-row-source").getAttribute("aria-invalid")).toBe("true");
       fireEvent.change(screen.getByTestId("add-row-source"), { target: { value: "ja" } });
       expect(submit().disabled).toBe(false);
       fireEvent.click(submit());
