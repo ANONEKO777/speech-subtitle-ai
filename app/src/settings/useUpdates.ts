@@ -150,7 +150,9 @@ export function useUpdates(windowWork: Work, startDelayMs: number | null = null,
     return () => window.clearInterval(timer);
   }, [watching, askNow]);
 
-  useEffect(() => writeStored(UPDATES_KEY, JSON.stringify(state.prefs)), [state.prefs]);
+  useEffect(() => {
+    writeStored(UPDATES_KEY, JSON.stringify(state.prefs));
+  }, [state.prefs]);
 
   useEffect(() => {
     let alive = true;

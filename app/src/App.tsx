@@ -1,4 +1,4 @@
-import { Captions, Cpu, Film, Home, Layers, ListPlus, LoaderCircle, Settings, TriangleAlert, X } from "lucide-react";
+import { Captions, Cpu, Film, Home, Layers, ListPlus, LoaderCircle, Settings, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isDetection, preselect } from "./api/detect";
 import { planImport } from "./api/importPlan";
@@ -31,10 +31,12 @@ import { useBatch } from "./batch/useBatch";
 import { type LibraryItem, NO_PLAYBACK, NO_PROJECTS, type Playback, type Projects, type UnfinishedItem, fetchLibrary, fetchPlayback } from "./api/library";
 import type { Loaded } from "./editor/useCueEditing";
 import type { Translate } from "./i18n";
+import { type Explained, explain } from "./i18n/explain";
 import { useT } from "./i18n/I18nProvider";
 import { type Said, said, word } from "./i18n/notice";
 import { languageName } from "./i18n/languageName";
 import type { Locale } from "./i18n/locale";
+import { ImportErrorBox } from "./import/ImportErrorBox";
 import { ImportPanel } from "./import/ImportPanel";
 import { SourceBar } from "./import/SourceBar";
 import { useDetections, useSettledPath } from "./import/useDetections";
@@ -61,22 +63,18 @@ import { useUiLanguageSync } from "./settings/useUiLanguageSync";
 import { SettingsBar } from "./settings/SettingsBar";
 import { SKIPPED_KEY, needsWizard } from "./wizard/firstRun";
 import { Wizard } from "./wizard/Wizard";
-import { LinkedText } from "./manage/LinkedText";
 import { KEY, parseSettings } from "./settings/settings";
 import { readStored, writeStored } from "./storage";
 
-/**
- * Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection,
- * under whose message the home stays: the video is gone on with from its lists.
- */
+/** Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection. */
 interface ImportError {
   readonly processing: boolean;
   readonly reason: Said | null;
 }
 
-const importErrorText = ({ processing, reason }: ImportError, t: Translate, locale: Locale): string => {
-  const worded = reason === null ? t("errors.backendLost") : word(reason, locale);
-  return processing ? t("app.processingFailed", { reason: worded }) : worded;
+const explainImport = ({ processing, reason }: ImportError, t: Translate, locale: Locale): Explained => {
+  const shown = reason === null ? { message: t("errors.backendLost"), detail: null, settings: false } : explain(reason, locale);
+  return processing ? { ...shown, message: t("app.processingFailed", { reason: shown.message }) } : shown;
 };
 
 const failedImport = (error: unknown): Screen => ({ kind: "idle", error: { processing: false, reason: said(error) } });
@@ -203,8 +201,12 @@ export function App() {
     return () => stop?.();
   }, []);
 
-  useEffect(() => writeStored(KEY, JSON.stringify(settings)), [settings]);
-  useEffect(() => writeStored(QUEUE_KEY, JSON.stringify(queue)), [queue]);
+  useEffect(() => {
+    writeStored(KEY, JSON.stringify(settings));
+  }, [settings]);
+  useEffect(() => {
+    writeStored(QUEUE_KEY, JSON.stringify(queue));
+  }, [queue]);
 
   const backend = status.kind === "ready" ? status.backend : null;
   useUiLanguageSync(backend);
@@ -455,6 +457,7 @@ export function App() {
 
   const finishedN = batch.finished?.n ?? 0;
   const seenFinished = useRef(finishedN);
+  const pathBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (finishedN === seenFinished.current) return;
     seenFinished.current = finishedN;
@@ -469,6 +472,7 @@ export function App() {
     void notifyWindows(t("queue.notifyTitle"), text);
   }, [finishedN, batch.finished, showToast, showQueue, t]);
 
+  const failure = screen.kind === "idle" && screen.error ? { error: screen.error, ...explainImport(screen.error, t, locale) } : null;
   const importing = screen.kind === "importing" ? screen : null;
   const finishImport = useCallback(
     (edits: EditsReport) => {
@@ -582,6 +586,7 @@ export function App() {
             withPicker={screen.kind !== "playing"}
             onImport={(p) => void startImport(p, null, sourceLang, target)}
             onPath={setTypedPath}
+            pathBox={pathBox}
           />
           {screen.kind === "playing" && (
             <SettingsBar langName={playingName(screen, locale)} settings={settings} onChange={setSettings} />
@@ -617,15 +622,19 @@ export function App() {
           </div>
         )}
         {backend && screen.kind === "settings" && <SettingsPage backend={backend} updates={updates} />}
-        {screen.kind === "idle" && screen.error && (
-          <p className="error" role="alert" data-testid="error">
-            <TriangleAlert className="icon" aria-hidden />
-            <span>
-              <LinkedText text={importErrorText(screen.error, t, locale)} />
-            </span>
-          </p>
+        {failure && (
+          <ImportErrorBox
+            occasion={failure.error}
+            message={failure.message}
+            detail={failure.detail}
+            onSettings={failure.settings ? () => setScreen({ kind: "settings" }) : null}
+            onClose={() => {
+              setScreen({ kind: "idle" });
+              pathBox.current?.focus();
+            }}
+          />
         )}
-        {screen.kind === "idle" && (!screen.error || screen.error.reason === null) && backend && firstRun === "done" && (
+        {screen.kind === "idle" && backend && firstRun === "done" && (
           <div className="home">
             <div className="empty" data-testid="ready">
               <span className="empty-mark">
@@ -645,7 +654,6 @@ export function App() {
             {library.length + projects.unfinished.length > 0 && <div className="home-library">{libraryView}</div>}
           </div>
         )}
-        {screen.kind === "idle" && screen.error && screen.error.reason !== null && firstRun === "done" && setupCard}
         {backend && importing && (
           <Importing
             backend={backend}

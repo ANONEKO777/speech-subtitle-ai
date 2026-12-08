@@ -279,3 +279,9 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | --- | --- | --- | --- | --- | --- |
 | product name | 譯幕 | 译幕 | Yimu | Yimu | The window title, the page title and the queue notification. ja docs write 「Yimu（訳幕）」 at the first mention and 「Yimu」 after it; the interface writes 「Yimu」. A string that must serve every language before the catalog loads (`index.html`, the native window title, the installer, the Start menu, the macOS bundle `Yimu.app`) is `Yimu`. The old name stays only where a note describes the past. |
 | short description | 影片字幕翻譯 | 视频字幕翻译 | 動画字幕翻訳 | video subtitle translator | After the name where a reader needs to know what it is, as in the README titles. |
+
+## FU1f (a screen that failed)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| reload the window | 重新載入視窗 | 重新加载窗口 | ウィンドウを再読み込み | Reload the window | The way back when a screen fails. The button reads 重新載入, 重新加载, 再読み込み, Reload. |

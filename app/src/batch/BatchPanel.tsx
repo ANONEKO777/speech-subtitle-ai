@@ -42,7 +42,8 @@ import {
 } from "./model";
 import { baseName } from "./paths";
 import { LinkedText } from "../manage/LinkedText";
-import { said, word } from "../i18n/notice";
+import { explain } from "../i18n/explain";
+import { type Said, said, word } from "../i18n/notice";
 
 const STATE_LABEL: Record<ItemState, PlainKey> = {
   queued: "batch.state.queued",
@@ -354,15 +355,31 @@ function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, on
           <span>{word(warning, locale)}</span>
         </p>
       ))}
-      {item.error && !made && (
-        <p className="batch-error" role="alert" data-testid={`qerror-${item.id}`}>
-          <TriangleAlert className="icon" aria-hidden />
-          <span>
-            <LinkedText text={word(item.error, locale)} />
-          </span>
-        </p>
-      )}
+      {item.error && !made && <ItemError id={item.id} error={item.error} />}
     </li>
+  );
+}
+
+function ItemError({ id, error }: { id: string; error: Said }) {
+  const { t, locale } = useT();
+  const { message, detail } = explain(error, locale);
+  return (
+    <div className="batch-error" role="alert" data-testid={`qerror-${id}`}>
+      <TriangleAlert className="icon" aria-hidden />
+      <div className="error-body">
+        <p data-testid={`qerror-message-${id}`}>
+          <LinkedText text={message} />
+        </p>
+        {detail !== null && (
+          <details>
+            <summary>{t("errors.details")}</summary>
+            <p>
+              <LinkedText text={detail} />
+            </p>
+          </details>
+        )}
+      </div>
+    </div>
   );
 }
 

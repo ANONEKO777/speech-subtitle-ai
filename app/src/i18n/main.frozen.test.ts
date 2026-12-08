@@ -87,6 +87,16 @@ const ADDED_BY_F5: Readonly<Record<string, string>> = {
   "errors.backendLost": "F5: the app restarts the service by itself, so the message no longer asks for an app restart",
 };
 
+const ADDED_BY_FU1: Readonly<Record<string, string>> = Object.fromEntries(
+  ["errors.fileUnopenable", "errors.mediaUnreadable", "errors.audioUnextracted", "errors.componentsMissing", "errors.details", "errors.openSettings"].map((key) => [
+    key,
+    "FU1: new, the plain words for a technical import failure",
+  ]),
+);
+const ADDED_BY_FU1F: Readonly<Record<string, string>> = {
+  "errors.windowFailed": "FU1f: new, what a window whose screen failed shows instead of going blank",
+  "errors.reload": "FU1f: new, the button that reloads that window",
+};
 const ADDED_BY_FU3: Readonly<Record<string, string>> = {
   "batch.state.noSummary": "FU3: new, a failed batch row whose subtitles are finished",
   "summary.failed": "FU3: new, the summary tab says that making the summary failed",
@@ -95,6 +105,8 @@ const ADDED_BY_FU3: Readonly<Record<string, string>> = {
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    ...ADDED_BY_FU1,
+    ...ADDED_BY_FU1F,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
@@ -117,6 +129,8 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
+    ...ADDED_BY_FU1,
+    ...ADDED_BY_FU1F,
     "notice.fonts.noChineseMac": "Z1: new, a burn of Chinese speech on a Mac with no Chinese font",
     "notice.fonts.noChineseWindows": "Z1: new, the same on Windows",
     ...ADDED_BY_F1,
@@ -158,6 +172,30 @@ const JAPANESE_TEXT = 'font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "M
 
 /** Rules added for every window on purpose, each with the reason. They touch zh-TW and en only where a value exceeds what a real label needs. */
 const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: string }>> = {
+  ".error-body": {
+    body: "flex: 1; min-width: 0; overflow-wrap: anywhere;",
+    reason: "FU1: the text column of the import error, which can hold a long path",
+  },
+  ".error-body p": {
+    body: "margin: 0;",
+    reason: "FU1: its paragraphs",
+  },
+  ".error-body details": {
+    body: "margin-top: var(--space-2);",
+    reason: "FU1: the technical text under the message",
+  },
+  ".error-body details p": {
+    body: "max-height: 160px; overflow: auto;",
+    reason: "FU1: a tool's long output scrolls in place",
+  },
+  ".error-body > button": {
+    body: "margin-top: var(--space-2);",
+    reason: "FU1: the way to the settings",
+  },
+  ".window-failed": {
+    body: "height: 100%; justify-content: center;",
+    reason: "FU1f: the message a window shows when a screen failed, centered in the window",
+  },
   ".source-pick.target-pick select": {
     body: "max-width: 240px; text-overflow: ellipsis;",
     reason: "P67: a language name longer than any real one (92 characters) pushed the toolbar wider; the longest real label is about 220 px",
