@@ -257,6 +257,15 @@ def test_the_workflow_installs_the_uv_that_knows_the_pinned_python() -> None:
     assert any(re.fullmatch(r"          checksum: [0-9a-f]{64}", line) for line in step)
 
 
+def test_the_mac_workflow_checks_the_uv_it_downloads() -> None:
+    text = (WORKFLOW.parent / "mac-bundle.yml").read_text(encoding="utf-8")
+    jobs = _blocks(_blocks(_lines(text), 0)["jobs"][1:], 2)
+    steps = [s for job in jobs.values() for s in _steps(job) if any("setup-uv@" in x for x in s)]
+    assert steps
+    for step in steps:
+        assert any(re.fullmatch(r"          checksum: [0-9a-f]{64}", line) for line in step)
+
+
 USES_KEY = r"""(?<![\w-])["']?uses["']?[ \t]*:[ \t]*([^\s,}]*)"""
 
 
@@ -320,6 +329,22 @@ def test_the_release_notes_name_the_mac_files_the_release_holds() -> None:
     names = mac_names("${VERSION}")
     assert f'DMG="{names.dmg}"' in run
     assert f'SOURCES="{names.sources}"' in run
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        "README.zh-TW.md",
+        "installer/release-notes.md",
+        "docs/MAC-CHECK.zh-TW.md",
+        "docs/RELEASE-PLAN.zh-TW.md",
+    ],
+)
+def test_a_taiwan_reader_is_told_the_gatekeeper_button_macos_shows(page: str) -> None:
+    # https://support.apple.com/zh-tw/102445. The zh-CN name differs by more than the script.
+    text = (ROOT / page).read_text(encoding="utf-8")
+    assert "強制打開" in text
+    assert "仍要打開" not in text
 
 
 def test_the_workflow_runs_only_on_v_tags_and_pull_requests() -> None:
