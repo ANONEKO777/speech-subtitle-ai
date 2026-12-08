@@ -195,6 +195,30 @@ def get_subtitles(
     return Response(text.encode("utf-8"), media_type=f"{MEDIA_TYPES[format]}; charset=utf-8")
 
 
+class PutBackBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    made_at_ms: int
+    """`previous.made_at_ms` of the project as the caller saw it."""
+
+
+@router.post("/{pid}/previous/restore")
+def restore_previous(pid: str, body: PutBackBody, request: Request) -> dict[str, Any]:
+    """Put back the subtitles that running recognition again replaced, and keep the ones they
+    replace as the backup. It needs no model and not the video."""
+    store, jobs = store_of(request), jobs_of(request)
+    info = _known(store, pid)
+    with jobs.exclusive(pid) as busy:
+        if busy:
+            raise refused(409, notices.CUES_JOB_USING(job=busy))
+        try:
+            rerecognize.put_back(info.folder, body.made_at_ms)
+        except rerecognize.NoBackup as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except rerecognize.BackupChanged as exc:
+            raise HTTPException(409, str(exc)) from exc
+    return project_json(store.info(pid), jobs)
+
+
 @router.put("/{pid}/subtitles")
 def put_subtitles(
     pid: str,

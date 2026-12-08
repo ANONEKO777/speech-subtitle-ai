@@ -18,10 +18,11 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from backend.core import project_folders, recognition
+from backend.core import notices, project_folders, recognition
 from backend.core.jobs import BEFORE, STEP_WEIGHTS, Job
 from backend.core.languages import get as get_language
 from backend.core.model import LANG_STEPS, FormatError, Project, Step, StepStatus
+from backend.core.notices import noticed
 from backend.core.pipeline import (
     PROJECT_JSON,
     Cancelled,
@@ -164,6 +165,28 @@ def previous(live: Path) -> Backup | None:
     parked = (state for states in project.parked.values() for state in states.values())
     made = max((s.updated_at_ms or 0 for s in (*project.steps.values(), *parked)), default=0)
     return Backup(made, langs, project.source_lang, project.keep_script)
+
+
+class NoBackup(Exception):
+    """There are no earlier results that can be put back."""
+
+
+class BackupChanged(Exception):
+    """The backup is not the one the caller saw."""
+
+
+def put_back(live: Path, made_at_ms: int) -> None:
+    """Swap the backup made at `made_at_ms` back in. The results it replaces become the backup, so
+    putting that back undoes this. Naming the backup makes a request that is sent twice put back
+    once."""
+    with project_folders.LOCK:
+        project_folders.hold_back(live)
+        backup = previous(live)
+        if backup is None:
+            raise noticed(NoBackup, notices.RERUN_NO_BACKUP())
+        if backup.made_at_ms != made_at_ms:
+            raise noticed(BackupChanged, notices.RERUN_BACKUP_CHANGED())
+        project_folders.put_back(Folders(live))
 
 
 def _drop(staging: Path) -> None:

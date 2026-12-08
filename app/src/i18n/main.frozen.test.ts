@@ -71,6 +71,8 @@ const ADDED_BY_F2: Readonly<Record<string, string>> = {
 const ADDED_BY_RR3: Readonly<Record<string, string>> = {
   "notice.rerun.filesInUse": "RR3: the swap of a rerun that a held file stops",
   "notice.rerun.noSpace": "RR3: a rerun that the disk has no room for",
+  "notice.rerun.noBackup": "RR3b: putting back where no rerun left a backup",
+  "notice.rerun.backupChanged": "RR3b: putting back a backup that is no longer the one shown",
 };
 
 /** Sentences added with the speech pin. */
