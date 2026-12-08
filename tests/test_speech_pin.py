@@ -57,6 +57,7 @@ CHANGES: dict[str, Change] = {
     "vad-model": lambda s, v: replace(s, vad_identity="silero@2"),
     "cue-rules": lambda s, v: replace(s, cues=replace(s.cue_rules, max_line_chars=30)),
     "video-time": lambda s, v: (touched(v), s)[1],
+    "video-content": lambda s, v: (v.write_bytes(b"another video, and a longer one"), s)[1],
 }
 
 

@@ -67,6 +67,12 @@ const ADDED_BY_F2: Readonly<Record<string, string>> = {
   "notice.batch.badName": "F2: a name that cannot be stored is skipped",
 };
 
+/** Sentences added with running speech recognition again. */
+const ADDED_BY_RR3: Readonly<Record<string, string>> = {
+  "notice.rerun.filesInUse": "RR3: the swap of a rerun that a held file stops",
+  "notice.rerun.noSpace": "RR3: a rerun that the disk has no room for",
+};
+
 /** Sentences added with the speech pin. */
 const ADDED_BY_RR1: Readonly<Record<string, string>> = {
   "notice.project.recordLost": "RR1: a folder whose record cannot account for its translations is left as it is",
@@ -143,6 +149,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F6,
     ...ADDED_BY_Z2,
     ...ADDED_BY_RR1,
+    ...ADDED_BY_RR3,
     ...ADDED,
     ...ADDED_BY_F2,
     ...ADDED_BY_R3B,
@@ -177,6 +184,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...CHANGED_BY_F4,
     ...ADDED_BY_Z2,
     ...ADDED_BY_RR1,
+    ...ADDED_BY_RR3,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",

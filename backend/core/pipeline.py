@@ -752,15 +752,27 @@ def _refuse_to_destroy(video: Path, folder: Path, settings: Settings) -> None:
     _refuse(said)
 
 
-def _holds_translation(project: Project, folder: Path) -> bool:
-    """Whether any language of the project was ever translated to the end. A later run of the same
-    language that stopped halfway leaves its step unfinished and the older translation in place,
-    and only a finished translation is exported as `.ass`."""
-    return any(
-        states[Step.TRANSLATE].status is StepStatus.DONE
-        or (folder / get_language(lang).files.ass).is_file()
+def finished_languages(project: Project, folder: Path) -> list[str]:
+    """The languages of the project that were ever translated to the end, the active one first.
+    A later run of the same language that stopped halfway leaves its step unfinished and the
+    older translation in place, and only a finished translation is exported as `.ass`."""
+    return [
+        lang
         for lang, states in project.languages().items()
-    )
+        if states[Step.TRANSLATE].status is StepStatus.DONE
+        or (folder / get_language(lang).files.ass).is_file()
+    ]
+
+
+def speech_key(settings: Settings, video: Path) -> str:
+    """What the cues as said of `video` would be made from now: the video file, the speech models,
+    the video language and the cue rules."""
+    fingerprint = _video_fingerprint(video)
+    keys: dict[Step, str] = {}
+    for spec in STEPS:
+        if spec.step in SPEECH_STEPS:
+            keys[spec.step] = derive_key(spec, settings, fingerprint, keys)
+    return keys[Step.SEGMENT]
 
 
 def _has_translated_lines(path: Path) -> bool:
@@ -812,7 +824,7 @@ def source_refusal(
     keep = keeps_script(source_lang, keep_script)
     if (source_lang, keep) == (project.source_lang, project.keep_script):
         return None
-    if not _holds_translation(project, folder):
+    if not finished_languages(project, folder):
         return None
     if source_lang == project.source_lang:
         return notices.JOB_SCRIPT_LOCKED()
@@ -871,7 +883,7 @@ def run(
         _refuse(said)
     if said := source_refusal(store.project, folder, settings.source_lang, settings.keep_script):
         _refuse(said)
-    pinned = SPEECH_STEPS if _holds_translation(store.project, folder) else ()
+    pinned = SPEECH_STEPS if finished_languages(store.project, folder) else ()
     spoken = folder / settings.source.files.subs
     if pinned and not spoken.is_file():
         _refuse(notices.RUN_SOURCE_SUBS_MISSING(file=str(spoken)), Step.SEGMENT)

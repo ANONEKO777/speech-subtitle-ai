@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import html
 import itertools
 import json
@@ -118,6 +119,20 @@ def _replace_with_retry(src: Path, dst: Path) -> None:
                 time.sleep(delay)
                 continue
             raise _write_refused(exc, dst, f"cannot replace {dst}: {why}") from exc
+
+
+def rename_with_retry(src: Path, dst: Path) -> None:
+    """Rename a folder to a name that is free, waiting out a program that holds a file in it for a
+    moment. Raises `OSError` when it cannot."""
+    if dst.exists():
+        raise FileExistsError(errno.EEXIST, f"cannot rename {src}: {dst} already exists")
+    for delay in _REPLACE_DELAYS_S:
+        try:
+            os.rename(src, dst)
+            return
+        except PermissionError:
+            time.sleep(delay)
+    os.rename(src, dst)
 
 
 def write_text_file(path: Path, text: str) -> None:

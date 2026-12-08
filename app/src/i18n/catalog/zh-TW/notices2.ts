@@ -114,6 +114,8 @@ export const notices2 = {
   "notice.queue.setAside": "處理佇列 {file} 已損壞，已把它移到 {moved}，並建立一個空的新佇列。專案和字幕沒有受影響；還在等候的影片請重新加入。原因：{error}",
   "notice.run.folderNotAProject": "{folder} 沒有 project.json，裡面卻已經有 {files}，執行時會把它們取代，所以沒有做任何事。請選擇空資料夾或專案資料夾。",
   "notice.run.sourceSubsMissing": "找不到 {file}。這部影片已經有翻譯，所以沒有重新辨識語音，什麼都沒有變動。請把這個檔案放回去，或對這部影片重新辨識語音。",
+  "notice.rerun.filesInUse": "字幕沒有被取代，因為 {folder} 裡有檔案正被其他程式開啟，或無法搬移。目前的字幕維持原狀。請關閉那個程式後再試一次。（{error}）",
+  "notice.rerun.noSpace": "可用空間不足，無法重新辨識語音：存放專案的磁碟大約需要 {needed} MB，目前只剩 {free} MB。什麼都沒有變動。請清出一些空間後再試一次。",
   "notice.run.inputIsOutput": "{input} 是這次執行會在 {folder} 裡寫入的檔案之一，所以沒有做任何事。請選擇其他專案資料夾。",
   "notice.refuse.keyForOtherAddress": "已儲存的雲端 API 金鑰不是為 {url} 輸入的，所以不會送到那裡；請到「設定」為這個網址重新輸入金鑰",
   "notice.settings.keyNoAddress": "已儲存的 API 金鑰沒有記錄是為哪個網址輸入的，因此不會送出，請重新輸入 API 金鑰",

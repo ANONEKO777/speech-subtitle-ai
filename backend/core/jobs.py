@@ -17,8 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 
+from backend.core import project_folders
 from backend.core.model import DEFAULT_SOURCE, Step
 from backend.core.notices import Notice, from_json, notices_of, to_json
 from backend.core.pipeline import (
@@ -30,6 +32,7 @@ from backend.core.pipeline import (
     Settings,
     run,
 )
+from backend.core.project_folders import FilesInUse
 from backend.core.source_langs import default_target
 from backend.core.translate import GlossaryEntry
 
@@ -62,6 +65,12 @@ class JobStatus(StrEnum):
     @property
     def finished(self) -> bool:
         return self in (JobStatus.DONE, JobStatus.FAILED, JobStatus.CANCELLED)
+
+
+class JobKind(StrEnum):
+    RUN = "run"
+    SUMMARY = "summary"
+    RERECOGNIZE = "rerecognize"
 
 
 class EventKind(StrEnum):
@@ -193,11 +202,18 @@ def warned(warnings: tuple[Notice, ...]) -> dict[str, object]:
 
 class Job:
     def __init__(
-        self, project_id: str, warnings: tuple[Notice, ...] = (), only: Step | None = None
+        self,
+        project_id: str,
+        warnings: tuple[Notice, ...] = (),
+        only: Step | None = None,
+        kind: JobKind | None = None,
     ) -> None:
         self.warnings = warnings
         self.only = only
         """The one step this job runs, or None for a whole run."""
+        self.kind = kind or (JobKind.RUN if only is None else JobKind.SUMMARY)
+        self.interrupted = False
+        """Set when the service closes on a job nobody cancelled, so what it built is kept."""
         self.id = uuid.uuid4().hex
         self.project_id = project_id
         self.created_at_ms = _now_ms()
@@ -223,6 +239,7 @@ class Job:
             return {
                 "id": self.id,
                 "project_id": self.project_id,
+                "kind": self.kind.value,
                 "status": self._status.value,
                 "cancel_requested": self.cancel.is_set(),
                 "step": self._step.value if self._step else None,
@@ -242,13 +259,20 @@ class Job:
             self.log.append(EventKind.STATUS, {"status": JobStatus.RUNNING.value})
             return True
 
-    def on_progress(self, progress: Progress) -> None:
-        """Overall progress never goes back, even where a step restarts its own counter."""
+    def on_progress(
+        self,
+        progress: Progress,
+        *,
+        overall: float | None = None,
+        about: Mapping[str, object] | None = None,
+    ) -> None:
+        """Overall progress never goes back, even where a step restarts its own counter. A job of
+        several runs says how far it is as a whole (`overall`) and which one this is (`about`)."""
         with self._lock:
             if self._status is not JobStatus.RUNNING:
                 return
-            share = progress.fraction
-            if self.only is None:
+            share = progress.fraction if overall is None else overall
+            if overall is None and self.only is None:
                 share = BEFORE[progress.step] + STEP_WEIGHTS[progress.step] * progress.fraction
             self._overall = max(self._overall, round(share, 4))
             self._step = progress.step
@@ -259,6 +283,7 @@ class Job:
                     "fraction": progress.fraction,
                     "overall": self._overall,
                     "message": progress.message,
+                    **(about or {}),
                 },
             )
 
@@ -351,14 +376,19 @@ class JobBook:
         ports: Ports,
         only: Step | None = None,
     ) -> Job:
+        job = Job(project_id, ports.warnings, only)
+        return self.start(job, partial(_pipeline, video, folder, settings, ports))
+
+    def start(self, job: Job, body: Callable[[Job], RunReport]) -> Job:
+        """Register `job` and queue `body` to do its work on the one worker. Raises `ProjectBusy`
+        while its project has a job that is not finished."""
         with self._lock:
-            busy = self._active(project_id)
+            busy = self._active(job.project_id)
             if busy is not None:
                 raise ProjectBusy(busy.id)
-            job = Job(project_id, ports.warnings, only)
             self._jobs[job.id] = job
-        work = self._pool.submit(_work, job, video, folder, settings, ports)
-        work.add_done_callback(lambda _: self._ended(project_id))
+        work = self._pool.submit(_work, job, body)
+        work.add_done_callback(lambda _: self._ended(job.project_id))
         for listener in self._submit_listeners:
             listener()
         return job
@@ -368,6 +398,7 @@ class JobBook:
         with self._lock:
             jobs = list(self._jobs.values())
         for job in jobs:
+            job.interrupted = not job.cancel.is_set()
             job.request_cancel()
         self._pool.shutdown(wait=True, cancel_futures=True)
         for job in jobs:
@@ -378,24 +409,31 @@ def _failure(error: str, exc: Exception) -> dict[str, object]:
     return {"error": error, "error_notices": to_json(notices_of(exc, error))}
 
 
-def _work(job: Job, video: Path, folder: Path, settings: Settings, ports: Ports) -> None:
+def _pipeline(video: Path, folder: Path, settings: Settings, ports: Ports, job: Job) -> RunReport:
+    project_folders.claim(folder)
+    return run(
+        video,
+        folder,
+        settings,
+        ports,
+        progress=job.on_progress,
+        cancel=job.cancel,
+        only=job.only,
+    )
+
+
+def _work(job: Job, body: Callable[[Job], RunReport]) -> None:
     if not job.start():
         return
     try:
-        report = run(
-            video,
-            folder,
-            settings,
-            ports,
-            progress=job.on_progress,
-            cancel=job.cancel,
-            only=job.only,
-        )
+        report = body(job)
     except Cancelled:
         job.finish(JobStatus.CANCELLED, EventKind.CANCELLED, {})
     except PipelineError as exc:
         data = _failure(str(exc), exc) | {"step": exc.step.value}
         job.finish(JobStatus.FAILED, EventKind.FAILED, data)
+    except FilesInUse as exc:
+        job.finish(JobStatus.FAILED, EventKind.FAILED, _failure(str(exc), exc))
     except Exception as exc:
         log.exception("job %s crashed", job.id)
         data = _failure(f"{type(exc).__name__}: {exc}", exc)

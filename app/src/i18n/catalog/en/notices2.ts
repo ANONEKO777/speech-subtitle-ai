@@ -113,6 +113,8 @@ export const notices2 = {
   "notice.queue.setAside": "the processing queue {file} was damaged, so it was moved to {moved} and a new, empty queue was started. Projects and subtitles are not touched; add any video that was still waiting again. The reason: {error}",
   "notice.run.folderNotAProject": "{folder} has no project.json and already holds {files}, which a run would replace, so nothing was done. Choose an empty folder or a project folder.",
   "notice.run.sourceSubsMissing": "{file} is missing. This video already has a translation, so speech recognition was not run again and nothing was changed. Put the file back, or run speech recognition again on this video.",
+  "notice.rerun.filesInUse": "The subtitles were not replaced, because a file in {folder} is open in another program or cannot be moved. The current subtitles are as they were. Close that program, then try again. ({error})",
+  "notice.rerun.noSpace": "There is not enough free space to run speech recognition again: about {needed} MB are needed on the disk that holds your projects, and {free} MB are free. Nothing was changed. Free some space, then try again.",
   "notice.run.inputIsOutput": "{input} is one of the files a run writes in {folder}, so nothing was done. Choose another project folder.",
   "notice.refuse.keyForOtherAddress": "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key for this address again in Settings",
   "notice.settings.keyNoAddress": "there is no record of the address the saved API key was entered for, so it is not sent; enter the API key again",

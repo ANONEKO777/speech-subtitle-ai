@@ -1,0 +1,218 @@
+"""The folders a project can have beside its live one, and the only code that moves them.
+
+All of them sit directly under the projects root, and nothing that lists projects sees them.
+
+- `<id>`: the live project.
+- `<id>.rerun`: new results being built. Nothing serves them, and a later rerun resumes or
+  removes them.
+- `<id>.ready`: such results once they are whole. They are to be swapped in.
+- `<id>.previous`: the one backup, a live project that was swapped out.
+- `<id>.discard`: an older backup, removed once the swap that replaces it has succeeded.
+
+A swap renames `previous` to `discard`, the live folder to `previous`, then the incoming folder
+to the live name. Each is one rename, so which folders exist says where a swap stopped, and
+`settle` goes on from there. No file of a project is ever written over by a swap, apart from the
+watching state it carries to the incoming folder.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import shutil
+import threading
+from contextlib import suppress
+from dataclasses import dataclass
+from pathlib import Path
+
+from backend.core import notices
+from backend.core.notices import noticed
+from backend.core.pipeline import LLM_LOG, PROJECT_JSON, File
+from backend.core.playback import PLAYBACK_JSON
+from backend.core.subtitle_io import rename_with_retry, write_bytes_file
+
+log = logging.getLogger(__name__)
+
+RERUN_JSON = "rerun.json"
+"""In `<id>.rerun`, what a rerun needs to know to resume it. A swap removes it."""
+
+LOCK = threading.RLock()
+"""Held while folders move, and by whatever must not see a project between two renames."""
+
+_BESIDE = re.compile(r"([0-9a-f]{16})\.(?:rerun|ready|previous|discard)")
+
+
+class FilesInUse(Exception):
+    """A swap, or the moving or removing of a project folder, failed."""
+
+
+@dataclass(frozen=True, slots=True)
+class Folders:
+    live: Path
+
+    def _beside(self, suffix: str) -> Path:
+        return self.live.with_name(f"{self.live.name}.{suffix}")
+
+    @property
+    def staging(self) -> Path:
+        return self._beside("rerun")
+
+    @property
+    def ready(self) -> Path:
+        return self._beside("ready")
+
+    @property
+    def previous(self) -> Path:
+        return self._beside("previous")
+
+    @property
+    def discard(self) -> Path:
+        return self._beside("discard")
+
+
+def _in_use(folder: Path, exc: OSError) -> FilesInUse:
+    said = notices.RERUN_FILES_IN_USE(folder=str(folder), error=str(exc))
+    return noticed(FilesInUse, said)
+
+
+def _remove_tree(folder: Path) -> None:
+    with suppress(FileNotFoundError):
+        shutil.rmtree(folder)
+
+
+def remove(folder: Path) -> None:
+    """Delete a folder that nothing needs, or raise `FilesInUse` when part of it stays."""
+    try:
+        _remove_tree(folder)
+    except OSError as exc:
+        raise _in_use(folder, exc) from exc
+
+
+def commit(folders: Folders) -> None:
+    """Mark the staged results as whole. The caller or the next `settle` swaps them in, unless
+    `hold_back` sets them aside first."""
+    with LOCK:
+        try:
+            rename_with_retry(folders.staging, folders.ready)
+        except OSError as exc:
+            raise _in_use(folders.staging, exc) from exc
+
+
+def swap_in(folders: Folders) -> None:
+    """Make the ready results the live project, and the live project the backup. Raises
+    `FilesInUse` with the results still ready, and the live project and the backup put back as far
+    as the system allows."""
+    with LOCK:
+        _swap(folders, folders.ready)
+
+
+def _swap(folders: Folders, incoming: Path) -> None:
+    live, previous, discard = folders.live, folders.previous, folders.discard
+    try:
+        if live.exists():
+            _carry_over(live, incoming)
+            if previous.exists():
+                _remove_tree(discard)
+                rename_with_retry(previous, discard)
+            rename_with_retry(live, previous)
+        rename_with_retry(incoming, live)
+    except OSError as exc:
+        _undo(folders)
+        raise _in_use(live, exc) from exc
+    _tidy(folders)
+
+
+def _carry_over(live: Path, incoming: Path) -> None:
+    """Where the person stopped, the subtitle offset and what they dismissed stay with the video.
+    The thumbnail is not carried: it is made again from the video, which may have changed."""
+    state = live / PLAYBACK_JSON
+    if state.is_file():
+        write_bytes_file(incoming / PLAYBACK_JSON, state.read_bytes())
+
+
+def _undo(folders: Folders) -> None:
+    """Put the folders of a swap that stopped back as they were before it. What cannot be moved
+    stays for the next `settle`."""
+    try:
+        if not folders.live.exists() and folders.previous.exists():
+            rename_with_retry(folders.previous, folders.live)
+        _keep_backup(folders)
+    except OSError:
+        log.warning("a stopped swap of %s was not undone", folders.live, exc_info=True)
+
+
+def _keep_backup(folders: Folders) -> None:
+    """A swap that did not happen must not cost the backup it moved aside."""
+    if folders.discard.exists() and not folders.previous.exists():
+        rename_with_retry(folders.discard, folders.previous)
+
+
+def _tidy(folders: Folders) -> None:
+    """Remove what a finished swap no longer needs: the older backup, and the files of the new
+    backup that a translated project never reads again. What stays is removed by a later call."""
+    if folders.previous.exists():
+        shutil.rmtree(folders.discard, ignore_errors=True)
+        for name in (File.AUDIO.value, LLM_LOG):
+            with suppress(OSError):
+                (folders.previous / name).unlink(missing_ok=True)
+    with suppress(OSError):
+        (folders.live / RERUN_JSON).unlink(missing_ok=True)
+
+
+def settle(live: Path) -> None:
+    """Finish or undo what an interrupted swap left. It decides only from which folders exist, so
+    a second call changes nothing. Raises `FilesInUse` when it cannot."""
+    folders = Folders(live)
+    with LOCK:
+        if folders.ready.is_dir():
+            _swap(folders, folders.ready)
+            return
+        try:
+            if not live.exists() and folders.previous.is_dir():
+                rename_with_retry(folders.previous, live)
+            if live.exists():
+                _keep_backup(folders)
+                _tidy(folders)
+        except OSError as exc:
+            raise _in_use(live, exc) from exc
+
+
+def hold_back(live: Path) -> None:
+    """The person goes on with the live project, so results that are ready but not yet in are no
+    longer swapped in on their own. They stay for the next rerun to take up."""
+    folders = Folders(live)
+    with LOCK:
+        try:
+            if folders.ready.is_dir():
+                _remove_tree(folders.staging)
+                rename_with_retry(folders.ready, folders.staging)
+            _keep_backup(folders)
+        except OSError as exc:
+            raise _in_use(live, exc) from exc
+
+
+def claim(live: Path) -> None:
+    """Make the live folder safe to change. When there is no live project, finish the swap that
+    stopped, so that no run starts an empty project in its place. Else hold back a swap that did
+    not happen."""
+    with LOCK:
+        if (live / PROJECT_JSON).is_file():
+            hold_back(live)
+        else:
+            settle(live)
+
+
+def recover(root: Path) -> list[FilesInUse]:
+    """`settle` every project under `root` that has a folder beside it, and return what could not
+    be finished."""
+    if not root.is_dir():
+        return []
+    found = (_BESIDE.fullmatch(path.name) for path in root.iterdir() if path.is_dir())
+    failed: list[FilesInUse] = []
+    for pid in sorted({match.group(1) for match in found if match}):
+        try:
+            settle(root / pid)
+        except FilesInUse as exc:
+            log.warning("%s", exc)
+            failed.append(exc)
+    return failed
