@@ -59,7 +59,6 @@ export const hardware = {
   "hw.cloudAdvice": "We suggest a cloud LLM: translation is fast and the quality is good. The catch is that the video's transcript and subtitle text are sent to a cloud service and leave this computer. The built-in model and Ollama run entirely on this computer and send nothing out.",
   "hw.cpuNotice.apple": "This profile uses the processor only, not the GPU (Metal), so the built-in local LLM will be much slower. {advice}",
   "hw.cpuNotice.cpu": "The CPU profile has no GPU acceleration, so the built-in local LLM will be much slower. {advice}",
-  "hw.cpuMeasured": "Measured once with the CPU profile on an 8-core desktop processor (AMD Ryzen 7 9700X) and a 45-second English video: speech recognition took about 80 seconds, and translation had not finished 2 minutes 20 seconds after the start. Your computer and video can differ.",
   "localBuild.text": "built on this Mac by running {script}; see docs/MACOS.md",
   "localBuild.elsewhere": "Not built by the app. It was found in a PATH or Homebrew folder. The app will not delete it; remove it yourself if you want it gone.",
   "localBuild.noUpdate": "Runtimes you build yourself have no update check. To get a newer version, run {script} again.",

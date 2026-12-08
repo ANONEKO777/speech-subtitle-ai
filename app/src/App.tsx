@@ -50,7 +50,6 @@ import type { RunKind } from "./progress/job";
 import type { EditsReport } from "./progress/job";
 import { useJob } from "./progress/useJob";
 import { fetchSetup } from "./manage/api";
-import { CpuMeasured } from "./settings/HardwareSection";
 import { SetupCard } from "./manage/SetupCard";
 import type { Setup, ProfileId } from "./manage/types";
 import { SettingsPage } from "./settings/SettingsPage";
@@ -161,10 +160,7 @@ function Importing({
         {cpu && (
           <p className="note cloud" data-testid="importing-cpu">
             <Cpu className="icon" aria-hidden />
-            <span>
-              {t("app.cpuRun")}
-              <CpuMeasured id={cpu} />
-            </span>
+            {t("app.cpuRun")}
           </p>
         )}
         <button type="button" className="ghost" onClick={() => void cancelJob(backend, screen.jobId)}>

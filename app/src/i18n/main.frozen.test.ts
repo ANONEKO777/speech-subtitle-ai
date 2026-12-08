@@ -28,7 +28,6 @@ const ADDED_BY_F1: Readonly<Record<string, string>> = {
 const ADDED_BY_F6: Readonly<Record<string, string>> = {
   "notice.download.unreachable": "F6: names the download host that cannot be reached",
   "notice.download.waiting": "F6: said while a download retries and no data arrives",
-  "hw.cpuMeasured": "F6: the one CPU run that was timed",
   "app.cpuRun": "F6: the progress screen says that the run uses the processor",
 };
 
