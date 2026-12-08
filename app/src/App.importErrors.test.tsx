@@ -81,7 +81,7 @@ const refused = (code: string, params: Record<string, string>, message: string) 
 const said = () => screen.getByTestId("error-message").textContent ?? "";
 
 describe("an import that is refused", () => {
-  it("leaves the home screen and its lists in place, under a message that can be closed", async () => {
+  it("leaves the home screen and its lists in place, under a message that can be closed back to the path box", async () => {
     refusal = refused("shell.file.notMedia", { path: "C:/invented/readme.txt" }, "C:/invented/readme.txt is not a video or audio file");
 
     await importPath("C:/invented/readme.txt");
@@ -92,6 +92,7 @@ describe("an import that is refused", () => {
     fireEvent.click(screen.getByTestId("error-close"));
     await waitFor(() => expect(screen.queryByTestId("error")).toBeNull());
     expect(screen.getByTestId("ready")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByTestId("video-path"));
   });
 
   it("says a missing file in plain words and keeps the system's text under the details", async () => {

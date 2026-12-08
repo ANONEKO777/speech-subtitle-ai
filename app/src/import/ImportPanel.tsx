@@ -1,5 +1,5 @@
 import { ArrowDownToLine, FileVideo, FolderOpen } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { pickVideo } from "../api/backend";
 import { SOURCE_LANGS, type SourceLang, type Unavailable, parseSourceLang } from "../api/sourceLang";
 import type { Target } from "../api/targets";
@@ -108,9 +108,11 @@ interface Props extends PickProps, TargetProps {
   readonly onImport: (videoPath: string) => void;
   /** The path in the box as it changes, and an empty one when it is imported: the box then keeps the path but it has been used. */
   readonly onPath: (videoPath: string) => void;
+  /** The path box, for a caller that hands focus back to it. */
+  readonly pathBox?: Ref<HTMLInputElement>;
 }
 
-export function ImportPanel({ busy, sourceLang, unavailable, onSourceLang, targets, target, onTarget, withPicker, onImport, onPath }: Props) {
+export function ImportPanel({ busy, sourceLang, unavailable, onSourceLang, targets, target, onTarget, withPicker, onImport, onPath, pathBox }: Props) {
   const { t } = useT();
   const [path, setPath] = useState("");
 
@@ -137,6 +139,7 @@ export function ImportPanel({ busy, sourceLang, unavailable, onSourceLang, targe
         <FileVideo className="icon" aria-hidden />
         <input
           data-testid="video-path"
+          ref={pathBox}
           value={path}
           onChange={(e) => setPath(e.target.value)}
           placeholder={isMacShell() ? t("import.pathPlaceholderMac") : t("import.pathPlaceholder")}

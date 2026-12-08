@@ -461,6 +461,7 @@ export function App() {
 
   const finishedN = batch.finished?.n ?? 0;
   const seenFinished = useRef(finishedN);
+  const pathBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (finishedN === seenFinished.current) return;
     seenFinished.current = finishedN;
@@ -589,6 +590,7 @@ export function App() {
             withPicker={screen.kind !== "playing"}
             onImport={(p) => void startImport(p, null, sourceLang, target)}
             onPath={setTypedPath}
+            pathBox={pathBox}
           />
           {screen.kind === "playing" && (
             <SettingsBar langName={playingName(screen, locale)} settings={settings} onChange={setSettings} />
@@ -630,7 +632,10 @@ export function App() {
             message={failure.message}
             detail={failure.detail}
             onSettings={failure.settings ? () => setScreen({ kind: "settings" }) : null}
-            onClose={() => setScreen({ kind: "idle" })}
+            onClose={() => {
+              setScreen({ kind: "idle" });
+              pathBox.current?.focus();
+            }}
           />
         )}
         {screen.kind === "idle" && backend && firstRun === "done" && (
