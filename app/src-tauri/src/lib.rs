@@ -8,6 +8,8 @@ mod notice;
 mod platform;
 mod sidecar;
 mod updater;
+#[cfg(windows)]
+mod webview_log;
 
 use appicon::AppIcon;
 use folders::Folders;
@@ -268,6 +270,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![backend_info, backend_failure, backend_ended, pick_video, allow_video, save_export, pick_folder, open_folder, open_url, pick_videos, updater::update_build_info, updater::update_check, updater::update_download, updater::update_install, appicon::app_icon, appicon::set_app_icon])
         .setup(|app| {
             sidecar::start(app.handle().clone());
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                webview_log::watch(&window, folders::user_data());
+            }
             Ok(())
         })
         .on_window_event(|window, event| match event {
