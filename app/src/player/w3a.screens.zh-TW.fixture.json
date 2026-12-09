@@ -855,7 +855,7 @@
     ]
    },
    "summary, degraded": {
-    "text": "0:002:001×+0.0 sHello.Hello there.字幕摘要媒體庫佇列2字幕語言繁體中文한국어（實驗性）這份摘要沒有通過語言檢查，可能夾雜錯字或其他語言的字，建議重新產生。Overview of the talk按兩下字幕可以編輯",
+    "text": "0:002:001×+0.0 sHello.Hello there.字幕摘要媒體庫佇列2字幕語言繁體中文한국어（實驗性）這份摘要沒有通過語言檢查，可能夾雜錯字或其他語言的字，建議重新產生。Overview of the talk摘要由 AI 產生，內容可能有誤，請以原片為準按兩下字幕可以編輯",
     "attrs": [
      "aria-label=播放位置",
      "title=上一部 (<)",

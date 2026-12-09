@@ -235,6 +235,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
     "download.heldHint": "F3: new, as above",
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
+    "summary.aiNote": "SN: new, the operator's note that a summary is made by AI and may be wrong",
   },
   en: {
     ...ADDED_BY_PL3,
@@ -276,6 +277,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.download.unpackHeld": "F3: new, the reason an unpacked program could not be put in place, and what to do",
     "download.state.held": "F3: new, a download that waits for another program to let go of the unpacked files",
     "download.heldHint": "F3: new, as above",
+    "summary.aiNote": "SN: new, as for zh-TW",
   },
 };
 
@@ -350,6 +352,14 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
   ".summary-empty p": {
     body: "margin: var(--space-3) 0;",
     reason: "F5: space around the button that makes a missing summary",
+  },
+  ".summary-ai-note": {
+    body: "position: sticky; bottom: 0; margin: 0; padding: var(--space-2) var(--space-4); background: var(--surface-1); border-top: 1px solid var(--hairline); color: var(--text-faint); font-size: var(--text-xs); line-height: 1.5;",
+    reason: "SN: the note under a summary that it is made by AI and may be wrong",
+  },
+  ".summary button.chapter-time": {
+    body: "scroll-margin-bottom: 64px;",
+    reason: "SN: a focused chapter time was hidden behind that note",
   },
   ".add-target-list": {
     body: "overflow-y: auto;",

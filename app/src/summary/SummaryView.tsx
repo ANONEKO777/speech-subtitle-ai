@@ -92,10 +92,15 @@ export function SummaryView({ markdown, failed, lang, onSeek, onMake, blocked }:
     );
   }
   return (
-    <article className="summary" data-testid="summary" lang={lang}>
-      {parseSummary(markdown).map((block, i) => (
-        <BlockView key={i} block={block} onSeek={onSeek} />
-      ))}
-    </article>
+    <>
+      <article className="summary" data-testid="summary" lang={lang}>
+        {parseSummary(markdown).map((block, i) => (
+          <BlockView key={i} block={block} onSeek={onSeek} />
+        ))}
+      </article>
+      <p className="summary-ai-note" data-testid="summary-ai-note">
+        {t("summary.aiNote")}
+      </p>
+    </>
   );
 }

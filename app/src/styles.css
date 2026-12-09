@@ -1102,6 +1102,24 @@ button.chapter-time:hover:not(:disabled) {
   color: var(--accent-text);
 }
 
+/* sticks to the foot of the panel, so a long summary never scrolls it out of sight */
+.summary-ai-note {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-1);
+  border-top: 1px solid var(--hairline);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* a chapter time that takes the focus scrolls clear of that note, which is up to two lines tall */
+.summary button.chapter-time {
+  scroll-margin-bottom: 64px;
+}
+
 .summary-empty {
   padding: var(--space-6) var(--space-4);
   color: var(--text-faint);
