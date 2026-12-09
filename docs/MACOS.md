@@ -366,4 +366,4 @@ None of this has been run:
   force-quitting the window ends the backend within a few seconds;
 - whether the macOS web view (WebKit) plays the files and draws the page as the Windows one does.
 
-Not run on a Mac that anyone owns: every line above.
+Not run on a Mac that anyone owns: every line above, as a checklist. On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and reported no problems with install, first start, translation from Japanese and English, language detection, delete, icon color, re-recognize and a Chinese talk. That check did not go through the list above line by line, and the in-app update could not be tried before a release exists.
