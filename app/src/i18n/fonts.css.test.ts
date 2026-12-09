@@ -47,6 +47,16 @@ describe("the lang-aware font rules in styles.css", () => {
 
   const bodies = new Map([...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m) => splitList(m[1] ?? "").map((s) => [s, (m[2] ?? "").trim()] as const)));
 
+  const WINDOWS = [":root:lang(zh-Hant)", ":root:lang(en)", ":root:lang(ja)", ":root:lang(zh-Hans)"];
+
+  it.each(WINDOWS)("draws a Simplified Chinese subtitle line and summary title with one set of Simplified fonts under %s", (root) => {
+    const line = `${root} [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans))`;
+    expect(bodies.get(line)).toBe("font-family: var(--font-sans-hans);");
+    if (root !== ":root:lang(zh-Hans)") expect(bodies.get(`${root} .summary-h1:is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans))`)).toBe("font-family: var(--font-sans-hans);");
+    const defines = [...css.matchAll(/([^{}]+)\{([^{}]*--font-sans-hans:[^{}]*)\}/g)].flatMap((m) => splitList(m[1] ?? ""));
+    expect(defines).toContain(root);
+  });
+
   it.each([":root:lang(ja)", ":root:lang(zh-Hans)"])("gives a summary title in another Chinese that script's fonts under %s, although the title names the display font", (root) => {
     expect(bodies.get(`${root} .summary-h1:is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant))`)).toBe("font-family: var(--font-sans-hant);");
     if (root === ":root:lang(ja)") expect(bodies.get(`${root} .summary-h1:is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans))`)).toBe("font-family: var(--font-sans-hans);");

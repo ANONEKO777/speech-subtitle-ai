@@ -74,6 +74,8 @@
    A window in Japanese or Simplified Chinese names its own fonts before the Traditional Chinese ones above.
    Text that names its own language (a subtitle line, a language in the picker) takes that language's fonts
    further down, whatever the window speaks. */
+:root:lang(zh-Hant),
+:root:lang(en),
 :root:lang(ja),
 :root:lang(zh-Hans) {
   --font-sans-hant: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Noto Sans TC", "Microsoft JhengHei UI",
@@ -2904,12 +2906,15 @@ header:has(.settings) .field input {
   font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);
 }
 
-/* only in the windows that are not Traditional Chinese or English: those draw a subtitle that names another Chinese as on main */
+/* a Traditional Chinese or English window already names the Traditional fonts, so only Simplified text needs saying there */
 :root:lang(ja) [lang]:not(:root):is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant)),
 :root:lang(zh-Hans) [lang]:not(:root):is(:lang(zh-TW), :lang(zh-HK), :lang(zh-MO), :lang(zh-Hant)) {
   font-family: var(--font-sans-hant);
 }
 
+/* without this the Traditional fonts draw the characters they have and another font the rest, so one line mixes two */
+:root:lang(zh-Hant) [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)),
+:root:lang(en) [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)),
 :root:lang(ja) [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)),
 :root:lang(zh-Hans) [lang]:not(:root):is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)) {
   font-family: var(--font-sans-hans);
@@ -2921,6 +2926,8 @@ header:has(.settings) .field input {
   font-family: var(--font-sans-hant);
 }
 
+:root:lang(zh-Hant) .summary-h1:is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)),
+:root:lang(en) .summary-h1:is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)),
 :root:lang(ja) .summary-h1:is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans)) {
   font-family: var(--font-sans-hans);
 }

@@ -289,8 +289,11 @@ const CSS_ALLOWANCE: Readonly<Record<string, { replacedBy: string; reason: strin
 
 const JAPANESE_TEXT = 'font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", var(--font-sans);';
 
+const CHINESE_STACKS =
+  '--font-sans-hant: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif; --font-sans-hans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;';
+
 /** Rules added for every window on purpose, each with the reason. They touch zh-TW and en only where a value exceeds what a real label needs. */
-const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: string }>> = {
+const CSS_ADDED_ALLOWANCE: Record<string, { body: string; reason: string }> = {
   ".error-body": {
     body: "flex: 1; min-width: 0; overflow-wrap: anywhere;",
     reason: "FU1: the text column of the import error, which can hold a long path",
@@ -372,6 +375,16 @@ const CSS_ADDED_ALLOWANCE: Readonly<Record<string, { body: string; reason: strin
     reason: "P68: as above, in an English window",
   },
 };
+
+const HANS = ":is(:lang(zh-CN), :lang(zh-SG), :lang(zh-Hans))";
+for (const root of [":root:lang(zh-Hant)", ":root:lang(en)"]) {
+  const reason = "PL4: a Simplified Chinese subtitle in this window mixed two fonts; only text that declares it matches";
+  Object.assign(CSS_ADDED_ALLOWANCE, {
+    [root]: { body: CHINESE_STACKS, reason },
+    [`${root} [lang]:not(:root)${HANS}`]: { body: "font-family: var(--font-sans-hans);", reason },
+    [`${root} .summary-h1${HANS}`]: { body: "font-family: var(--font-sans-hans);", reason },
+  });
+}
 
 const SCOPES = [":root:lang(ja)", ":root:lang(zh-Hans)"];
 
