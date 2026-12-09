@@ -21,7 +21,9 @@ const showingAt = (cues: readonly Cue[], timeMs: number): Showing => {
  * What shows in the video frame on screen. The browser calls back once per
  * presented frame with that frame's own timestamp, so the subtitle changes with the frame it
  * belongs to. The update is flushed inside the callback so it lands in the same composited frame.
- * `seeked` covers a paused video, which presents no new frames. A file with no picture (an mp3) presents no
+ * `seeked` covers a paused video. A paused video is looked up at the playhead, not at the frame: after a seek the
+ * frame at or before the playhead is presented, and with few frames a second it began before the cue that was
+ * clicked. A file with no picture (an mp3) presents no
  * frames at all, so its clock is read on every display refresh. A subtitle `offsetMs` late is looked up at the
  * earlier time.
  */
@@ -37,7 +39,7 @@ export function useActiveCue(video: RefObject<HTMLVideoElement | null>, cues: re
     const show = (seconds: number) => flushSync(() => at(seconds));
     let handle = 0;
     const onFrame: VideoFrameRequestCallback = (_now, frame) => {
-      show(frame.mediaTime);
+      show(el.paused ? el.currentTime : frame.mediaTime);
       handle = el.requestVideoFrameCallback(onFrame);
     };
     const onSeeked = () => show(el.currentTime);
