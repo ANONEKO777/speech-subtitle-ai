@@ -295,7 +295,7 @@ The video language (what the people in the video speak) decides which subtitle l
 | Video language | Subtitle languages | Note |
 | --- | --- | --- |
 | English | The thirteen above | Default |
-| Japanese | Every language of the table above except Japanese | See the table below |
+| Japanese | Every language of the table above except Japanese, and English | See the table below |
 | Japanese and English mixed | Traditional Chinese (Taiwan) | Needs the Qwen3 model files (installed with the 24 GB model set) and a GPU. Other languages are not supported yet |
 | Chinese (Mandarin) | English (default) and Japanese | Japanese is experimental. The Chinese original is shown in Traditional characters unless you keep the characters as recognized |
 

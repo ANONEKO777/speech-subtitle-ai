@@ -46,7 +46,7 @@ The installer `build.ps1` leaves installs normally but cannot be offered as an u
 To make a release:
 
 1. `python scripts/version.py --set X.Y.Z`, commit, merge to `main`.
-2. `git tag -a vX.Y.Z -m "<what changed, for the update prompt>"` on that commit, then `git push origin vX.Y.Z`.
+2. Write the tag message in `docs/release-notes/vX.Y.Z.md`, Traditional Chinese first, then English. It is shown as plain text in the update prompt and at the top of the release page, so do not start a line with `#` (git may read it as a comment). Run `git tag -a vX.Y.Z -F docs/release-notes/vX.Y.Z.md` on that commit, then `git push origin vX.Y.Z`.
 3. Approve the `release` environment when GitHub asks, which is after both builds, before the signing job. Approve within 14 days: the signing job downloads the unsigned installer and the Mac files, which are kept that long, so a later approval finds them expired and the job fails. Then use **Re-run all jobs** on that run, which builds them again.
 4. Read the draft release, then press Publish.
 
