@@ -7,7 +7,7 @@
 //                and Korean from the queue, the video is taken away so Korean fails, then it is put back and retried)
 //        nofont (Malgun Gothic hidden from the backend: the burn refusal names the language)
 // The seed is `scripts/make_p26b_seed.py`. Env: VST_USER_DATA, WEBVIEW2_USER_DATA_FOLDER (disposable), P26B_EXPORTS.
-// Nothing here touches the real mouse or keyboard. The clipboard, audio and notifications are stubbed in the page.
+// Nothing here touches the real mouse or keyboard. The clipboard and audio are stubbed in the page, and launch() stubs the native windows.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,10 +65,6 @@ await p.evaluate(() => {
   Object.defineProperty(HTMLMediaElement.prototype, "muted", { configurable: true, get: () => true, set: () => undefined });
   Object.defineProperty(HTMLMediaElement.prototype, "volume", { configurable: true, get: () => 0, set: () => undefined });
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write: async () => undefined } });
-  const inner = window.__TAURI_INTERNALS__;
-  const invoke = inner.invoke.bind(inner);
-  inner.invoke = (cmd, ...rest) =>
-    typeof cmd === "string" && cmd.startsWith("plugin:notification|") ? Promise.resolve(cmd.endsWith("is_permission_granted") ? false : "denied") : invoke(cmd, ...rest);
 });
 const session = await p.context().newCDPSession(p);
 const { windowId } = await session.send("Browser.getWindowForTarget");

@@ -287,7 +287,8 @@ await app.shot("09-all-finished.png");
 
 // 14 finished toast and notification
 await until("finished toast", async () => (await p.locator(tid("toast-text")).count()) === 1, 30000);
-powershell(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $w=520; $h=260; $bmp=New-Object System.Drawing.Bitmap $w,$h; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(($b.Right-$w),($b.Bottom-$h-30),0,0,$bmp.Size); $bmp.Save('${join(shots, "10b-windows-notification.png").replace(/\\/g, "/")}')`);
+const notified = await p.evaluate(() => window.__vstNative.notifications);
+note("14 notification", notified.length > 0, `asked for, recorded and not shown: ${JSON.stringify(notified)}`);
 const toast = await p.locator(tid("toast-text")).count();
 note("14 finished toast", toast === 1 && (await text(tid("toast-text"))).includes("佇列已全部處理完"), toast ? await text(tid("toast-text")) : "no toast");
 await app.shot("10-done-toast.png");

@@ -1,11 +1,11 @@
 // Drives the built Tauri window through WebView2's DevTools port.
 // Usage: import { launch } from "./lib.mjs"; const app = await launch({ projects });
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { openSeams, profileSeam } from "./seams.mjs";
+import { openSeams, profileSeam, proveNativeStubs, stubNativeWindows } from "./seams.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const EXE = process.env.VST_APP_EXE ?? resolve(here, "../src-tauri/target/release/video-subtitle-translator.exe");
@@ -35,29 +35,53 @@ export function strayProcesses(before = []) {
   return now.filter((line) => !before.includes(line));
 }
 
-/** "pid name" for every process below `rootPid`, found through parent ids. */
-export function descendants(rootPid) {
+/** Each process on the machine. `born` is its start time, which tells two holders of one id apart. */
+function processes() {
   const out = powershell(
-    `Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.Name)" }`,
+    `Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) $($_.Name)" }`,
   );
-  const rows = out.split("\n").map((l) => l.trim().split(" ")).filter((r) => r.length >= 3);
+  return out.split("\n").flatMap((line) => {
+    const [, pid, ppid, born, name] = /^(\d+) (\d+) (\d+) (.*)$/.exec(line.trim()) ?? [];
+    return pid ? [{ pid: Number(pid), ppid: Number(ppid), born: BigInt(born), name }] : [];
+  });
+}
+
+/**
+ * The processes of `rows` below `rootPid`. Windows gives a dead process's id to a new one, and the
+ * orphans of the old holder still name it, so a child that is older than its parent is not one.
+ */
+export function familyOf(rows, rootPid) {
+  const queue = rows.filter((row) => row.pid === rootPid);
   const found = [];
-  const queue = [String(rootPid)];
   while (queue.length) {
     const parent = queue.shift();
-    for (const [pid, ppid, name] of rows) {
-      if (ppid === parent && !found.some((f) => f.startsWith(pid + " "))) {
-        found.push(`${pid} ${name}`);
-        queue.push(pid);
+    for (const row of rows) {
+      if (row.ppid === parent.pid && row.born >= parent.born && row.pid !== rootPid && !found.includes(row)) {
+        found.push(row);
+        queue.push(row);
       }
     }
   }
   return found;
 }
 
+/** The rows of `family` that still run. The same id with another start time is another process. */
+export function stillRunning(family, rows) {
+  return family.filter((member) => rows.some((row) => row.pid === member.pid && row.born === member.born));
+}
+
+const label = ({ pid, name }) => `${pid} ${name}`;
+
+/** "pid name" for every process below `rootPid`, found through parent ids and start times. */
+export function descendants(rootPid) {
+  return familyOf(processes(), rootPid).map(label);
+}
+
 /**
  * Starts the app (`exe` defaults to the release build). `env` adds variables for the app and its backend (VST_USER_DATA, VST_SIMULATE_CUDA_FAILURE). VST_OPEN_URL_LOG and VST_OPEN_FOLDER_LOG default to files in `shots`, so links and folders are recorded, never opened,
  * and `ready` is the selector that means the start screen is up (the wizard has its own).
+ * Native pickers, the save dialog, notifications and the installer are stubbed in the page before
+ * this returns and again after `page.reload()`. A window whose stub cannot be proved is closed.
  */
 export async function launch({ projects, port = Number(process.env.VST_CDP_PORT ?? 9222), shots = "shots", env = {}, ready = '[data-testid="ready"]', exe = EXE }) {
   mkdirSync(shots, { recursive: true });
@@ -92,6 +116,48 @@ export async function launch({ projects, port = Number(process.env.VST_CDP_PORT 
   }));
   const pageStartMs = Math.round(marks.origin - started);
   const readyMarkMs = marks.ready === null ? null : Math.round(marks.origin + marks.ready - started);
+
+  /**
+   * Closes the window the way a user does and waits for the app to end. Returns the processes
+   * that were below the app (backend, ASR, llama) and the ones of them still alive 1.5 s later.
+   */
+  const closeWindow = async () => {
+    const family = familyOf(processes(), child.pid);
+    powershell(`(Get-Process -Id ${child.pid}).CloseMainWindow() | Out-Null`);
+    for (let i = 0; i < 100; i++) {
+      if (child.exitCode !== null) {
+        await sleep(1500);
+        return { family: family.map(label), leftovers: stillRunning(family, processes()).map(label) };
+      }
+      await sleep(100);
+    }
+    throw new Error("the app did not exit after its window was closed");
+  };
+
+  // A build that carries its backend has no VST_EXPORT_DIR seam, so its save dialog is real.
+  const stub = { exportsToFolder: Boolean({ ...process.env, ...env }.VST_EXPORT_DIR) && readFileSync(exe).includes("VST_EXPORT_DIR") };
+  const guard = async () => {
+    let wrong;
+    try {
+      await page.waitForFunction(() => "__TAURI_INTERNALS__" in window, null, { timeout: 30000 });
+      await page.evaluate(stubNativeWindows, stub);
+      wrong = await page.evaluate(proveNativeStubs);
+    } catch (error) {
+      wrong = String(error);
+    }
+    if (wrong === null) return;
+    await closeWindow().catch(() => child.kill());
+    throw new Error(`native windows are not stubbed, so nothing is clicked: ${wrong}`);
+  };
+  await page.addInitScript(stubNativeWindows, stub);
+  await guard();
+  const reload = page.reload.bind(page);
+  page.reload = async (options) => {
+    const response = await reload(options);
+    await guard();
+    return response;
+  };
+
   return {
     pid: child.pid,
     page,
@@ -104,23 +170,7 @@ export async function launch({ projects, port = Number(process.env.VST_CDP_PORT 
       await page.screenshot({ path: file });
       return file;
     },
-    /**
-     * Closes the window the way a user does and waits for the app to end. Returns the processes
-     * that were below the app (backend, ASR, llama) and the ones of them still alive 1.5 s later.
-     */
-    closeWindow: async () => {
-      const family = descendants(child.pid);
-      powershell(`(Get-Process -Id ${child.pid}).CloseMainWindow() | Out-Null`);
-      for (let i = 0; i < 100; i++) {
-        if (child.exitCode !== null) {
-          await sleep(1500);
-          const alive = new Set(powershell(`(Get-Process | ForEach-Object { $_.Id }) -join " "`).split(" "));
-          return { family, leftovers: family.filter((f) => alive.has(f.split(" ")[0])) };
-        }
-        await sleep(100);
-      }
-      throw new Error("the app did not exit after its window was closed");
-    },
+    closeWindow,
     kill: () => child.kill(),
   };
 }

@@ -2,7 +2,7 @@
 //   VST_APP_EXE=<exe> node e2e/p24a-english-pair.mjs <projects-dir> <video> <out-dir> <label> [port]
 // It opens a finished English project, and saves screenshots and the visible text of each screen to
 // <out-dir>/<label>/. `node e2e/p24a-english-pair.mjs diff <out-dir> <labelA> <labelB>` prints how the texts differ.
-// Everything goes over CDP. The clipboard, audio and notifications are stubbed in the page.
+// Everything goes over CDP. Audio is muted in the page, and launch() stubs the native windows.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -36,9 +36,6 @@ const p = app.page;
 await p.evaluate(() => {
   Object.defineProperty(HTMLMediaElement.prototype, "muted", { configurable: true, get: () => true, set: () => undefined });
   Object.defineProperty(HTMLMediaElement.prototype, "volume", { configurable: true, get: () => 0, set: () => undefined });
-  const inner = window.__TAURI_INTERNALS__;
-  const invoke = inner.invoke.bind(inner);
-  inner.invoke = (cmd, ...rest) => (typeof cmd === "string" && cmd.startsWith("plugin:notification|") ? Promise.resolve("denied") : invoke(cmd, ...rest));
 });
 const session = await p.context().newCDPSession(p);
 const { windowId } = await session.send("Browser.getWindowForTarget");
