@@ -45,7 +45,7 @@
     ],
     "publisher": "speech-subtitle-ai",
     "copyright": "AGPL-3.0-or-later",
-    "shortDescription": "Local subtitle translation and summaries for English and Japanese talk videos",
+    "shortDescription": "Local subtitle translation and summaries for English, Japanese and Chinese talk videos",
     "resources": {
       "../../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
       "../../installer/THIRD_PARTY.md": "THIRD_PARTY.md",
