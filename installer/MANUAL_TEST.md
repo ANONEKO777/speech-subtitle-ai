@@ -6,7 +6,7 @@
 
 - 測試機要乾淨：沒有 Python、沒有開發工具、沒有 Visual Studio、沒有 CUDA Toolkit。最好是全新的 Windows 10 或 11 虛擬機器或備用電腦。
 - 要有網路。第一次啟動時精靈會從 GitHub 與 Hugging Face 下載模型和執行環境，總共數 GB。
-- 安裝程式：`Yimu_0.1.0_x64-setup.exe`（由 `installer/build.ps1` 產生，約 83 MB）。
+- 安裝程式：`Yimu_0.2.0_x64-setup.exe`（由 `installer/build.ps1` 產生，約 85 MiB）。
 - 一支短的英文演講影片（1 到 3 分鐘即可），放在測試機上。
 - 測試前先記下這些路徑，之後要用：
   - 安裝資料夾，預設 `%LOCALAPPDATA%\Yimu`

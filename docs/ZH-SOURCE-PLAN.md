@@ -2,6 +2,8 @@
 
 Status: wave Z1 (the backend) is built, see the last section. The plan was written 2026-11-26 from a read-only exploration of `main` (every claim below about the code was read from it; claims about model behavior are marked as unmeasured).
 
+Update 2026-12-10: Chinese videos as a source are in version 0.2.0 (the first public version, not yet published): the backend, the window choice, automatic detection, and translation into English and into Japanese (experimental). The plan below is kept as it was written. Sentences such as "Today Chinese is not an accepted source" describe 2026-11-26, not now.
+
 ## Goal
 
 A person picks a video with Mandarin speech, and the app produces well-timed subtitles in the original Chinese plus a translation into English or into Japanese, with the same summary, editor, exports and burn-in it has for English and Japanese videos. Chinese is not a target here: a Chinese source translated to Traditional or Simplified Chinese is script conversion, not translation, and is excluded.
