@@ -388,9 +388,13 @@ def _clean(
     source: SourceLanguage,
     glossary: Sequence[GlossaryEntry] = (),
     sentence: str = "",
+    *,
+    greeting: bool = True,
 ) -> str:
-    """`sentence` is the source text of the unit the cue is in, for the rewrites that read it."""
-    zh = source.clean(lang.clean(lang.terms_from(source.code, zh), en))
+    """`sentence` is the source text of the unit the cue is in, for the rewrites that read it.
+    A cue of a split unit passes `greeting=False`: its unit already had the greeting rule on the
+    whole sentence, and the cue alone cannot see the hour words that come in the next cue."""
+    zh = source.clean(lang.clean(lang.terms_from(source.code, zh, greeting=greeting), en))
     if source.fix_from_source:
         zh = source.fix_from_source(zh, sentence or en, {entry.term for entry in glossary})
     if source.mends_glossary:
@@ -470,7 +474,9 @@ def _split_at_markers(
     ends = [m.start() for m in marks[1:]] + [len(zh)]
     sentence = "".join(english[cue_id] for cue_id in cue_ids)
     return {
-        cue_id: _clean(lang, zh[mark.end() : end], english[cue_id], source, glossary, sentence)
+        cue_id: _clean(
+            lang, zh[mark.end() : end], english[cue_id], source, glossary, sentence, greeting=False
+        )
         for cue_id, mark, end in zip(cue_ids, marks, ends, strict=True)
     }
 

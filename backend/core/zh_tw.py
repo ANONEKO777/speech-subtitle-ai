@@ -107,19 +107,32 @@ def _after(words: str) -> str:
 _HAILED = "(?:各位(?:來賓|貴賓|老師|同學|朋友|觀眾)?|大家|同學們)"
 _OPENS_A_SENTENCE = r"(?:\A|(?<=[\n。！!])|(?<=\]\]))[ \t]*(?:(?:嗨|哈囉|好|好的|那麼)[，,！!])?"
 _CLOSES_A_CLAUSE = r"(?=\Z|\[\[|[。！!，,、～~])"
-_NO_OTHER_HOUR = "(?![^午晚夜]*[午晚夜])"
-_GREETINGS = (
-    f"({_OPENS_A_SENTENCE}{_HAILED}[，,]?)早上好{_CLOSES_A_CLAUSE}{_NO_OTHER_HOUR}",
-    f"({_OPENS_A_SENTENCE})早上好(?=[，,]?{_HAILED}好?{_CLOSES_A_CLAUSE}){_NO_OTHER_HOUR}",
+_OTHER_HOURS = "[午晚夜]|白天|黃昏|下班|凌晨|日落|日出|黎明|清晨|十二點"
+_NO_OTHER_HOUR = f"(?!(?s:.*?)(?:{_OTHER_HOURS}))"
+_GREETINGS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        f"({_OPENS_A_SENTENCE}{_HAILED}[，,]?)早上好{_CLOSES_A_CLAUSE}{_NO_OTHER_HOUR}",
+        f"({_OPENS_A_SENTENCE})早上好(?=[，,]?{_HAILED}好?{_CLOSES_A_CLAUSE}){_NO_OTHER_HOUR}",
+    )
 )
 """早上好 also says that mornings are good, so it is a greeting for certain only where a sentence
-opens with it and the people greeted stand beside it. A later 午, 晚 or 夜 compares hours."""
+opens with it and the people greeted stand beside it. A later hour of the day (午, 晚, 夜, 白天,
+下班 and the like) compares hours, so the guard reads the text after the greeting."""
+
+
+def taiwan_greeting(text: str) -> str:
+    """早上好 as 早安 where it greets people. The guard reads the text after the greeting, so run
+    this once on the whole sentence: a sentence split over cues is one text here, and a cue cut
+    from it no longer shows the hour that comes in the next cue."""
+    for greeting in _GREETINGS:
+        text = greeting.sub(r"\g<1>早安", text)
+    return text
 
 
 _TERMS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = tuple(
     (re.compile(pattern), replacement)
     for pattern, replacement in (
-        *((greeting, r"\g<1>早安") for greeting in _GREETINGS),
         ("程式代碼", "程式碼"),
         ("源代碼", "原始碼"),
         ("(?<![資能電水光熱泉])源碼(?!頭)", "原始碼"),
@@ -290,12 +303,18 @@ def taiwan_terms_from_english(text: str) -> str:
     return text
 
 
-def taiwan_terms(text: str) -> str:
+def taiwan_wording(text: str) -> str:
     """Replace Mainland computing terms with their Taiwan equivalents, for a talk in any
-    language."""
+    language. These rules read a few characters around a word, so a cue cut from a sentence
+    may run them again on its own."""
     for pattern, taiwan in _TERMS:
         text = pattern.sub(taiwan, text)
     return text
+
+
+def taiwan_terms(text: str) -> str:
+    """`taiwan_greeting` and `taiwan_wording`, for a text that is one whole sentence or more."""
+    return taiwan_wording(taiwan_greeting(text))
 
 
 def gb2312_hanzi() -> str:

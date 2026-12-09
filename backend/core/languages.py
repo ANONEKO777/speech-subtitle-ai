@@ -21,8 +21,9 @@ from backend.core.zh_tw import (
     CJK_TEXT,
     gb2312_hanzi,
     simplified_chars,
-    taiwan_terms,
+    taiwan_greeting,
     taiwan_terms_from_english,
+    taiwan_wording,
 )
 
 DEFAULT_CODE = "zh-TW"
@@ -84,6 +85,10 @@ class Language:
     check: TextCheck
     needs_script: Callable[[str], bool]
     terms: Callable[[str], str]
+    """The wording rules. They read a few characters around a word, so a cue cut from a sentence
+    may run them again."""
+    greeting: Callable[[str], str]
+    """The rule that reads the whole sentence after a word, so it runs once on a whole sentence."""
     clean: Callable[[str, str], str]
     density: Density
     wrap: Wrap
@@ -99,8 +104,11 @@ class Language:
     bilingual: str = ""
     """The stem of the bilingual files, when it is not `bilingual.en-<code>`."""
 
-    def terms_from(self, source: str, text: str) -> str:
-        """`text` with the wording this language has for a talk spoken in `source`."""
+    def terms_from(self, source: str, text: str, *, greeting: bool = True) -> str:
+        """`text` with the wording this language has for a talk spoken in `source`. A cue cut
+        from a sentence that went through here whole passes `greeting=False`, because the rule
+        for greetings cannot read the rest of the sentence from the cue."""
+        text = self.greeting(text) if greeting else text
         text = self.terms(text)
         extra = self.source_terms.get(source)
         return extra(text) if extra else text
@@ -292,7 +300,7 @@ def _terms_none(text: str) -> str:
 
 
 def _clean_zh_tw(text: str, en: str) -> str:
-    return fillers.drop_fillers(fillers.strip_markdown_emphasis(taiwan_terms(text)), en)
+    return fillers.drop_fillers(fillers.strip_markdown_emphasis(taiwan_wording(text)), en)
 
 
 def _clean_zh_cn(text: str, en: str) -> str:
@@ -335,6 +343,7 @@ def _build() -> dict[str, Language]:
         needs_script: Callable[[str], bool] = _wants_script,
         clean: Callable[[str, str], str],
         terms: Callable[[str], str] = _terms_none,
+        greeting: Callable[[str], str] = _terms_none,
         wrap: Wrap = Wrap.SPACES,
         quality: Quality = "stable",
         spellings: Mapping[str, tuple[str, ...]] | None = None,
@@ -352,6 +361,7 @@ def _build() -> dict[str, Language]:
             check,
             needs_script,
             terms,
+            greeting,
             clean,
             density,
             wrap,
@@ -370,7 +380,8 @@ def _build() -> dict[str, Language]:
             _check_zh_tw,
             _CHINESE,
             clean=_clean_zh_tw,
-            terms=taiwan_terms,
+            terms=taiwan_wording,
+            greeting=taiwan_greeting,
             source_terms={ENGLISH: taiwan_terms_from_english},
             needs_script=_more_than_a_few_words,
             wrap=Wrap.CJK,
