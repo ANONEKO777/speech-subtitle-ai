@@ -7,6 +7,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
+import pytest
 from rerun_support import Studio, studio
 from test_api import start_job
 
@@ -48,3 +49,26 @@ def test_the_library_names_the_video_that_a_job_is_working_on(tmp_path: Path) ->
         with waiting_job(made, source_lang="ja", target_lang="en"):
             assert made.client.get("/api/projects").json()["running"] == str(made.video)
         assert made.client.get("/api/projects").json().get("running") is None
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_of_two_jobs_the_library_names_the_video_of_the_one_that_runs(
+    tmp_path: Path, first: int
+) -> None:
+    """One job runs at a time. Whichever video's job is waiting, its folder may be listed later."""
+    with studio(tmp_path) as made:
+        other = tmp_path / "other.mp4"
+        other.write_bytes(b"another video")
+        added = made.client.post("/api/projects", json={"video_path": str(other)}).json()["id"]
+        videos = sorted([(made.pid, made.video), (added, other)])  # as the library reads them
+        (running, video), (waiting, _) = videos[first], videos[1 - first]
+        made.engines.hold_asr = True
+        made.pid = running
+        ran = start_job(made.client, running)["id"]
+        assert made.engines.in_asr.wait(10)
+        queued = start_job(made.client, waiting)["id"]
+        try:
+            assert made.client.get("/api/projects").json()["running"] == str(video)
+        finally:
+            made.cancel(queued)
+            made.cancel(ran)
