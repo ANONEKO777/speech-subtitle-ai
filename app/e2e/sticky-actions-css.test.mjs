@@ -62,22 +62,32 @@ describe("the stylesheet keeps the wizard's recommended title whole in English",
   });
 });
 
-// At 960 px the Actions column, pinned to the right, covered the Size column in every language. The widths are the
-// ones that leave Size clear there. The table has 702 px: name 200 + status 115 + version 112 + size 100 (the
-// Japanese columns, the widest) end at 527, and actions of 170 begin at 532.
-describe("the stylesheet keeps the Size column clear of the Actions column in a narrow window", () => {
+// At 960 px the table is wider than its box, and the columns for the profiles and the dependants sat under the pinned
+// Actions column. Below 1100 px each asset is a block instead: its name, its fields with their column names, its buttons.
+describe("the stylesheet shows every column of the models table in a narrow window", () => {
+  const narrow = bodyOf(css, "@media (max-width: 1099px)");
   it.each([
-    ["table.inventory .name-cell", "min-width: 200px;"],
-    ["table.inventory .path-line", "max-width: 176px;"],
-    ["table.inventory .actions-cell", "min-width: 170px;"],
-    ["table.inventory .actions-cell .note-line.job-failure", "max-width: 146px;"],
-    ["table.inventory .sub.ok", "white-space: normal;"],
+    ["table.inventory thead", "display: none;"],
+    ["table.inventory tr", "display: grid;"],
+    ["table.inventory tr", "grid-template-columns: repeat(5, minmax(0, 1fr));"],
+    ["table.inventory td", "overflow-wrap: anywhere;"],
+    ["table.inventory td[data-label]::before", "content: attr(data-label);"],
+    ["table.inventory .actions-cell", "grid-column: 1 / -1;"],
   ])("below 1100 px %s has %s", (selector, line) => {
-    expect(bodyOf(bodyOf(css, "@media (max-width: 1099px)"), selector)).toContain(line);
+    expect(bodyOf(narrow, selector)).toContain(line);
   });
 
-  it("narrows the models table only, not the license and wizard tables that share its look", () => {
-    const selectors = [...bodyOf(css, "@media (max-width: 1099px)").matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
-    expect(selectors.filter((s) => !s.startsWith("table.inventory "))).toEqual([]);
+  it("changes the models table only, not the license and wizard tables that share its look", () => {
+    const selectors = [...narrow.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",").map((s) => s.trim()));
+    expect(selectors.filter((s) => s !== "table.inventory" && !s.startsWith("table.inventory "))).toEqual([]);
+  });
+});
+
+describe("the stylesheet keeps the wizard's rows from showing through its buttons", () => {
+  it("puts the buttons that stay on screen on a solid ground with an edge", () => {
+    const rule = bodyOf(css, ".sticky-actions");
+    expect(rule).toContain("background: var(--surface-1);");
+    expect(rule).not.toContain("gradient");
+    expect(rule).toContain("border-top: 1px solid var(--hairline-strong);");
   });
 });

@@ -104,6 +104,7 @@ NOT_SHOWN: tuple[tuple[str, str, str], ...] = (
     ("engines/whispercpp.py", "{} did not name", "naming a language: a silent guess"),
     ("engines/whispercpp.py", "{} exited with code", "naming a language: a silent guess"),
     ("engines/whispercpp.py", "{} named {} languages", "naming a language: a silent guess"),
+    ("llm/client.py", "the reply was cut off", "said to the model and the log, then asked again"),
     ("llm/local_server.py", "cancelled while", "a stop, which the window words itself"),
     ("manager/resolve.py", "--llm-model is required", "only a hand-written request raises it"),
     ("manager/resolve.py", "--llm {} is not a URL", "only a hand-written request raises it"),

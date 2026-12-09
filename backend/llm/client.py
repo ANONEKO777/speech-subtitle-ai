@@ -49,6 +49,10 @@ class LlmError(Exception):
         self.status = status
 
 
+class ReplyCut(Exception):
+    """The server stopped a reply at the request's token limit, so the reply is not whole."""
+
+
 def sendable(key: str) -> bool:
     """Whether an HTTP header can carry `key`: printable ASCII with no space."""
     return all("!" <= char <= "~" for char in key)
@@ -144,14 +148,17 @@ def _first(value: object) -> object:
     return cast("list[object]", value)[0] if isinstance(value, list) and value else None
 
 
-def _reply_text(raw: bytes, config: LlmConfig) -> str:
+def _reply_text(raw: bytes, config: LlmConfig, max_tokens: int | None, whole: bool) -> str:
     try:
         doc = cast("object", json.loads(raw.decode("utf-8")))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise _fail(
             config, notices.LLM_REPLY_NOT_JSON, url=config.chat_url, error=str(exc)
         ) from exc
-    content = _member(_member(_first(_member(doc, "choices")), "message"), "content")
+    choice = _first(_member(doc, "choices"))
+    if whole and _member(choice, "finish_reason") == "length":
+        raise ReplyCut(f"the reply was cut off at its limit of {max_tokens} tokens")
+    content = _member(_member(choice, "message"), "content")
     if not isinstance(content, str):
         raise _fail(config, notices.LLM_REPLY_NO_CONTENT, url=config.chat_url)
     return content
@@ -288,7 +295,10 @@ def chat(
     temperature: float = 0.0,
     json_mode: bool = False,
     max_tokens: int | None = None,
+    whole: bool = False,
 ) -> str:
+    """The text of the model's reply. With `whole`, a reply stopped at a token limit raises
+    `ReplyCut` instead."""
     request = urllib.request.Request(
         config.chat_url,
         data=_request_body(config, messages, temperature, json_mode, max_tokens),
@@ -328,4 +338,4 @@ def chat(
             url=config.base_url,
             reason=str(reason),
         ) from exc
-    return _reply_text(raw, config)
+    return _reply_text(raw, config, max_tokens, whole)

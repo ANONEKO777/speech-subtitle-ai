@@ -906,7 +906,7 @@
     "english": "Driver:        {installed} is too old for the {profile} profile. Update the NVIDIA driver to {required} or newer. The CUDA Toolkit is not needed.",
     "params": {
       "installed": "text",
-      "profile": "text",
+      "profile": "word",
       "required": "text"
     }
   },
@@ -941,7 +941,7 @@
   "profile.line": {
     "english": "Profile:       {profile} ({label})",
     "params": {
-      "profile": "text",
+      "profile": "word",
       "label": "text"
     }
   },

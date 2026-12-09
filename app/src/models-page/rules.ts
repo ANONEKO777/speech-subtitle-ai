@@ -1,8 +1,25 @@
 import type { Translate } from "../i18n";
 import type { Refusal } from "../manage/api";
+import { profileName } from "../manage/profileText";
 import { isActive } from "../manage/downloads";
-import type { Asset, DownloadJob, UpdateItem } from "../manage/types";
+import { type Asset, type DownloadJob, PROFILE_IDS, type UpdateItem } from "../manage/types";
 import type { Said } from "../i18n/said";
+
+const MODEL_KINDS = ["asr", "aligner", "vad", "llm"] as const;
+const BACKENDS: Readonly<Record<string, string>> = { cuda: "CUDA", cpu: "CPU", metal: "Metal" };
+
+/** What an asset is for: a model's job in words, a program's hardware as it is written. */
+export function kindText(asset: Asset, t: Translate): string {
+  if (asset.type !== "model") return BACKENDS[asset.kind] ?? asset.kind;
+  const kind = MODEL_KINDS.find((k) => k === asset.kind);
+  return kind ? t(`asset.kind.${kind}`) : asset.kind;
+}
+
+/** A profile as the hardware page names it, or its id when this window does not know it. */
+export function usedByText(id: string, t: Translate): string {
+  const known = PROFILE_IDS.find((p) => p === id);
+  return known ? profileName(known, t) : id;
+}
 
 export type RowAction = "download" | "resume" | "verify" | "repair" | "redownload" | "update" | "delete" | "cancel";
 

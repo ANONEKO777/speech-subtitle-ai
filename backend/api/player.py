@@ -22,7 +22,7 @@ from backend.api.queue import queue_of
 from backend.core import notices, recognition, render
 from backend.core.audio import AudioError, probe_duration_s
 from backend.core.fonts import FontMissing, burn_font, target_font
-from backend.core.jobs import JobKind
+from backend.core.jobs import Job, JobKind, JobStatus
 from backend.core.languages import Language, UnknownLanguage, get
 from backend.core.model import Cue, Step, StepStatus
 from backend.core.notices import noticed, to_json
@@ -219,19 +219,21 @@ def list_projects(request: Request) -> dict[str, Any]:
     `unreadable`, only when there are any: the projects whose record cannot be used.
 
     `rerun_job` is the job running recognition again on a project, so that a window that has
-    reloaded can follow it again. `running`, only when there is one, is the video of any other
-    job outside the batch, for the same reason."""
+    reloaded can follow it again. `running`, only when there is one, is the video of another
+    job outside the batch, for the same reason: the one that runs, else one that waits."""
     store, jobs = store_of(request), jobs_of(request)
     held = queue_of(request).held_projects()
     items: list[dict[str, Any]] = []
     unfinished: list[tuple[int, dict[str, Any]]] = []
     unreadable: list[dict[str, Any]] = []
     running: str | None = None
+    followed: Job | None = None
     for pid in store.ids():
         try:
             job = jobs.active(pid)
             if job and job.kind is not JobKind.RERECOGNIZE and pid not in held:
-                running = str(Path(store.info(pid).project.video_path))
+                if followed is None or job.status is JobStatus.RUNNING:
+                    followed, running = job, str(Path(store.info(pid).project.video_path))
             langs = store.translated_langs(pid)
             if not langs:
                 found = None if pid in held else _unfinished(store.info(pid))

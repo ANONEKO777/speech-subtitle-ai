@@ -17,7 +17,7 @@ import os
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from backend.core import cue_edits, notices, project_folders, rerecognize
@@ -169,11 +169,21 @@ def _live(folder: Path, project: Project | None) -> _Live:
     )
 
 
+def _lost_with(backup: Backup | None, stays: _Live) -> Backup | None:
+    """`backup` without the languages that a linked data folder holds too, which stays."""
+    if backup is None:
+        return None
+    return replace(backup, langs=tuple(c for c in backup.langs if c not in stays.subtitle_langs))
+
+
 def contents(folder: Path, video: Video, items: list[QueueItem]) -> Contents:
     folders = Folders(folder)
     project = _record(folder)
     linked = is_link(folder)
     live = _Live() if linked else _live(folder, project)
+    backup = _backup(folders)
+    if linked:
+        backup = _lost_with(backup, _live(folder, project))
     removed = [path for path in folders.all if not is_link(path)]
     return Contents(
         video_path=video.path,
@@ -181,7 +191,7 @@ def contents(folder: Path, video: Video, items: list[QueueItem]) -> Contents:
         readable=project is not None,
         **asdict(live),
         set_aside=sum(project_folders.set_aside_copies(path) for path in removed),
-        backup=_backup(folders),
+        backup=backup,
         pending_rerun=any(
             path.is_dir() and not is_link(path) for path in (folders.staging, folders.ready)
         ),

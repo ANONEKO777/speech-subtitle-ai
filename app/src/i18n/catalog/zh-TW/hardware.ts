@@ -3,6 +3,10 @@ import type { hardware as en } from "../en/hardware";
 export const hardware = {
   "asset.model": "模型",
   "asset.program": "執行檔",
+  "asset.kind.asr": "語音辨識",
+  "asset.kind.aligner": "時間對齊",
+  "asset.kind.vad": "語音偵測",
+  "asset.kind.llm": "翻譯與摘要",
   "hw.title": "硬體與效能",
   "hw.hint": "App 偵測這台電腦的硬體並建議設定檔。你隨時可以改選，不必重裝。",
   "hw.detected": "偵測到的硬體",

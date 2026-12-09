@@ -1,6 +1,10 @@
 export const hardware = {
   "asset.model": "model",
   "asset.program": "runtime",
+  "asset.kind.asr": "speech recognition",
+  "asset.kind.aligner": "word timing",
+  "asset.kind.vad": "voice detection",
+  "asset.kind.llm": "translation and summary",
   "hw.title": "Hardware and performance",
   "hw.hint": "The app detects this computer's hardware and recommends a profile. You can switch profiles at any time without reinstalling.",
   "hw.detected": "Detected hardware",

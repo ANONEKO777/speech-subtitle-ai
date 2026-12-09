@@ -19,8 +19,9 @@ import { bytes, shortVersion, speed } from "../manage/format";
 import { bundledNoUpdateText, bundledText, localBuildElsewhereNoUpdateText, localBuildElsewhereText, localBuildNoUpdateText, localBuildText } from "../manage/localBuild";
 import type { Downloads } from "../manage/useDownloads";
 import type { Asset, DownloadJob, Inventory, UpdateReport } from "../manage/types";
+import { SaidWords } from "../manage/SaidWords";
 import { DeleteDialog } from "./DeleteDialog";
-import { type RowAction, rowActions, shaText, stateText } from "./rules";
+import { type RowAction, kindText, rowActions, shaText, stateText, usedByText } from "./rules";
 import type { Locale } from "../i18n/locale";
 import { type Said, backendWord, plainText, said, word } from "../i18n/notice";
 
@@ -217,7 +218,7 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                     <td className="name-cell">
                       <span className="asset-id">{asset.id}</span>
                       <span className="sub">
-                        {asset.type === "model" ? t("asset.model") : t("asset.program")} · {asset.kind} · {asset.license}
+                        {asset.type === "model" ? t("asset.model") : t("asset.program")} · {kindText(asset, t)} · {asset.license}
                       </span>
                       {asset.localBuild && asset.state === "not_installed" && (
                         <span className="sub" data-testid={`inv-${asset.id}-build`}>
@@ -240,7 +241,7 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td data-label={t("models.col.status")}>
                       <span className="chip-state" data-state={asset.state} data-testid={`inv-${asset.id}-state`}>
                         {stateText(asset, t)}
                       </span>
@@ -259,7 +260,7 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                         </div>
                       )}
                     </td>
-                    <td>
+                    <td data-label={t("models.col.version")}>
                       <span data-testid={`inv-${asset.id}-version`} title={asset.installedVersion ?? undefined}>
                         {asset.installedVersion ? shortVersion(asset.installedVersion) : asset.state === "installed" ? t("models.versionUnrecorded") : "—"}
                       </span>
@@ -282,16 +283,16 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                         </span>
                       )}
                     </td>
-                    <td className="size-cell">
+                    <td className="size-cell" data-label={t("models.col.size")}>
                       <span>{asset.localBuild && asset.sizeOnDisk === null ? "—" : bytes(asset.sizeOnDisk ?? asset.sizeBytes, locale)}</span>
                       {asset.sizeOnDisk === null && !asset.localBuild && <span className="sub">{t("models.downloadSize")}</span>}
                     </td>
-                    <td>
+                    <td data-label={t("models.col.usedBy")}>
                       <span className="chips">
                         {asset.usedByProfiles.length === 0 && <span className="sub">—</span>}
                         {asset.usedByProfiles.map((p) => (
                           <span key={p} className="chip-tag">
-                            {p}
+                            {usedByText(p, t)}
                           </span>
                         ))}
                       </span>
@@ -301,7 +302,7 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                         </span>
                       )}
                     </td>
-                    <td data-testid={`inv-${asset.id}-deps`}>
+                    <td data-label={t("models.col.neededBy")} data-testid={`inv-${asset.id}-deps`}>
                       {asset.dependents.length === 0 && <span className="sub">—</span>}
                       {asset.dependents.map((d) => (
                         <span key={d.id} className="sub dep" data-installed={d.installed}>
@@ -335,9 +336,9 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                         </span>
                       )}
                       {!note && job?.failure && !live && (
-                        <span className="sub note-line job-failure bad" role="alert" data-testid={`inv-${asset.id}-note`}>
-                          {word(job.failure.message, locale)}
-                        </span>
+                        <div className="sub note-line job-failure bad" role="alert" data-testid={`inv-${asset.id}-note`}>
+                          <SaidWords said={job.failure.message} />
+                        </div>
                       )}
                     </td>
                   </tr>

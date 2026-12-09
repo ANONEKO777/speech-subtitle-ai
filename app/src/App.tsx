@@ -48,6 +48,7 @@ import { Library } from "./player/Library";
 import { Toast } from "./player/Overlays";
 import { Player } from "./player/Player";
 import type { Tab } from "./player/SidePanel";
+import { lastShown, rememberShown } from "./player/lastShown";
 import { useToast } from "./player/useToast";
 import { QUEUE_KEY, dequeue, enqueue, neighbour, parseQueue, playing, pruned } from "./player/queue";
 import { ProgressBar } from "./progress/ProgressBar";
@@ -167,10 +168,10 @@ async function readTwice<T>(b: Backend, videoPath: string, read: () => Promise<T
   }
 }
 
-/** `wanted` when the project has it, else the language last worked on. */
-const langOf = (project: ProjectView, languages: readonly LanguageInfo[], wanted: string | null): string => {
+/** The first of `wanted` the project has, else the language last worked on. */
+const langOf = (project: ProjectView, languages: readonly LanguageInfo[], ...wanted: (string | null)[]): string => {
   const has = (code: string | null) => languages.find((l) => l.code === code)?.code;
-  return has(wanted) ?? has(project.activeLang) ?? languages[0]?.code ?? project.activeLang;
+  return [...wanted, project.activeLang].map(has).find((code) => code !== undefined) ?? languages[0]?.code ?? project.activeLang;
 };
 
 const editsNotice = ({ kept, unmatched }: EditsReport, { t, plural }: Pick<ReturnType<typeof useT>, "t" | "plural">): string | null => {
@@ -360,7 +361,7 @@ export function App() {
           fetchPlayback(b, projectId).catch(() => NO_PLAYBACK),
         ]);
         const languages = languagesOf(project, known);
-        const lang = langOf(project, languages, prefer);
+        const lang = langOf(project, languages, prefer, lastShown(projectId));
         return { project, languages, lang, playback, loaded: await load(b, projectId, lang) };
       };
       let found = await readTwice(b, videoPath, read);
@@ -562,6 +563,10 @@ export function App() {
 
   const screenKind = screen.kind;
   const playingId = screen.kind === "playing" ? screen.projectId : null;
+  const playingLang = screen.kind === "playing" ? screen.lang : null;
+  useEffect(() => {
+    if (playingId !== null && playingLang !== null) rememberShown(playingId, playingLang);
+  }, [playingId, playingLang]);
   /* a put back asked from the player is about the video on screen, so it goes when the play queue moves on */
   useEffect(() => {
     if (playingId !== null) setAsking((a) => (a?.kind === "putBack" && a.projectId !== playingId ? null : a));

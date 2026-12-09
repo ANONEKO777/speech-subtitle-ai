@@ -80,7 +80,12 @@ describe("a download that gets no data", () => {
     await choose(windowsView(), false);
     fireEvent.click(screen.getByTestId("wizard-start"));
     const said = await screen.findByTestId("wizard-waiting");
-    expect(said.textContent).toBe("目前收不到資料（連不上 offline.invalid：<urlopen error getaddrinfo failed>）。請檢查網路連線。程式會自動重試（第 1 次，最多 10 次）。");
+    const detail = said.querySelector("details");
+    expect(detail?.querySelector("summary")?.textContent).toBe("技術細節");
+    expect(detail?.textContent).toContain("<urlopen error getaddrinfo failed>");
+    expect(detail?.open).toBe(false);
+    detail?.remove();
+    expect(said.textContent).toBe("目前收不到資料（連不上 offline.invalid）。請檢查網路連線。程式會自動重試（第 1 次，最多 10 次）。");
     expect(screen.getByTestId("wizard-download").textContent?.split("目前收不到資料").length).toBe(2);
     mocks.jobs = [];
   });

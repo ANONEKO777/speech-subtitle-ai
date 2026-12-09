@@ -17,6 +17,8 @@ import { isActive, overall } from "../manage/downloads";
 import { ExternalLink } from "../manage/ExternalLink";
 import { bytes, mib, speed } from "../manage/format";
 import { JobRow } from "../manage/JobRow";
+import { Detail, SaidWords } from "../manage/SaidWords";
+import { explain } from "../i18n/explain";
 import type { DownloadJob, LicenseEntry, ProfileId } from "../manage/types";
 import { useDownloads } from "../manage/useDownloads";
 import { SelfTestPanel, cpuNotice } from "../settings/HardwareSection";
@@ -168,9 +170,9 @@ export function Wizard({
             {state.phase === "running" && <Waiting jobs={state.jobs} />}
             {state.jobs.length > 0 && <OverallLine jobs={state.jobs} />}
             {state.error && (
-              <p className="note bad" role="alert" data-testid="wizard-error">
-                {errorText(state.error, t, locale)}
-              </p>
+              <div className="note bad" role="alert" data-testid="wizard-error">
+                <ErrorText error={state.error} />
+              </div>
             )}
             <div className="dialog-buttons start">
               {state.phase === "running" && (
@@ -242,18 +244,26 @@ export function Wizard({
   );
 }
 
-const errorText = (error: WizardError, t: Translate, locale: Locale): string =>
-  "assetId" in error ? t("wizard.jobFailed", { id: error.assetId, message: error.message ? word(error.message, locale) : t("wizard.downloadFailed") }) : word(error, locale);
+function ErrorText({ error }: { error: WizardError }) {
+  const { t, locale } = useT();
+  if (!("assetId" in error)) return <SaidWords said={error} />;
+  const why = error.message ? explain(error.message, locale) : null;
+  return (
+    <div>
+      {t("wizard.jobFailed", { id: error.assetId, message: why?.message ?? t("wizard.downloadFailed") })}
+      <Detail text={why?.detail ?? null} />
+    </div>
+  );
+}
 
 /** Why nothing is arriving, above the progress it explains. One download runs at a time, so one line is enough. */
 function Waiting({ jobs }: { jobs: readonly DownloadJob[] }) {
-  const { locale } = useT();
   const note = jobs.find((j) => isActive(j) && j.note)?.note;
   if (!note) return null;
   return (
-    <p className="note warn" role="status" data-testid="wizard-waiting">
-      {word(note, locale)}
-    </p>
+    <div className="note warn" role="status" data-testid="wizard-waiting">
+      <SaidWords said={note} />
+    </div>
   );
 }
 

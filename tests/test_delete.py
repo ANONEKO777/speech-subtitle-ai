@@ -203,6 +203,31 @@ def test_the_question_of_a_linked_folder_lists_nothing_that_stays(tmp_path: Path
         assert tree(moved) == before
 
 
+def test_a_linked_folder_leaves_the_backup_only_the_languages_it_does_not_hold(
+    tmp_path: Path,
+) -> None:
+    with studio(tmp_path) as made:
+        made.translate(target_lang="ko")
+        made.translate()
+        made.engines.hears_new_words()
+        assert made.rerun_to_end()[0] == "done"
+        assert set(ask(made.client, made.pid)["backup"]["langs"]) == {"zh-TW", "ko"}
+        moved = tmp_path / "moved"
+        made.live.rename(moved)
+        link_to(made.live, moved)
+
+        found = ask(made.client, made.pid)
+        assert found["linked_to"] is not None
+        assert found["backup"]["langs"] == []
+
+        # the linked folder loses its Korean subtitles, so only the backup has them now
+        record = json.loads((moved / "project.json").read_text(encoding="utf-8"))
+        del record["parked"]["ko"]
+        (moved / "project.json").write_text(json.dumps(record), encoding="utf-8")
+
+        assert ask(made.client, made.pid)["backup"]["langs"] == ["ko"]
+
+
 def _edit_a_line(made: Studio) -> None:
     made.edit_first_cue("新的修改。")
 

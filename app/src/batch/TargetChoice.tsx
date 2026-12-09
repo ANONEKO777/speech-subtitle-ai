@@ -64,6 +64,7 @@ export function TargetChoice({ targets, value, onChange, label, testid }: Props)
         if (e.key === "Escape" && open) {
           e.stopPropagation();
           setOpen(false);
+          root.current?.querySelector("button")?.focus();
         }
       }}
     >
