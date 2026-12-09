@@ -870,25 +870,58 @@ input[type="password"]::-ms-reveal {
 }
 
 /*
- * In a narrow window the actions column, which stays on screen, covered the size column. The name and actions columns
- * give room and the buttons stack, so the size shows without scrolling. A wider window already showed it. The license
- * and wizard tables share `.inv` and hide nothing, so only the models table is narrowed.
+ * A narrow window cannot hold seven columns: the table scrolled sideways and the profiles and dependants sat under the
+ * pinned actions column. There each asset is a block instead: its name, its fields under their column names, its buttons.
+ * The license and wizard tables share `.inv` and hide nothing, so only the models table changes.
  */
 @media (max-width: 1099px) {
-  table.inventory .name-cell {
-    min-width: 200px;
+  table.inventory,
+  table.inventory tbody {
+    display: block;
+  }
+
+  table.inventory thead {
+    display: none;
+  }
+
+  table.inventory tr {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  table.inventory tr:last-child {
+    border-bottom: 0;
+  }
+
+  table.inventory td {
+    display: block;
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  table.inventory td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--text-faint);
+  }
+
+  table.inventory .name-cell,
+  table.inventory .actions-cell {
+    grid-column: 1 / -1;
+    min-width: 0;
+    max-width: none;
   }
 
   table.inventory .path-line {
-    max-width: 176px;
-  }
-
-  table.inventory .actions-cell {
-    min-width: 170px;
+    max-width: 100%;
   }
 
   table.inventory .actions-cell .note-line.job-failure {
-    max-width: 146px;
+    max-width: none;
   }
 
   table.inventory .sub.ok {
@@ -902,11 +935,7 @@ input[type="password"]::-ms-reveal {
   z-index: 2;
   margin-top: var(--space-3);
   padding: var(--space-3) 0 var(--space-4);
-  background: linear-gradient(to top, var(--surface-1) 72%, transparent);
-}
-
-/* A warning that decides whether to press Start stays with the button, on a solid ground. */
-.sticky-actions:has(> .note) {
+  border-top: 1px solid var(--hairline-strong);
   background: var(--surface-1);
 }
 

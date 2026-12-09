@@ -4,6 +4,10 @@ import type { hardware as en } from "../en/hardware";
 export const hardware = {
   "asset.model": "模型",
   "asset.program": "可执行文件",
+  "asset.kind.asr": "语音识别",
+  "asset.kind.aligner": "时间对齐",
+  "asset.kind.vad": "语音检测",
+  "asset.kind.llm": "翻译与摘要",
   "hw.title": "硬件与性能",
   "hw.hint": "本软件会检测这台电脑的硬件并推荐配置方案。你可以随时更换，无需重新安装。",
   "hw.detected": "检测到的硬件",

@@ -203,6 +203,10 @@ const ADDED_BY_PL3: Readonly<Record<string, string>> = {
 const ADDED_BY_PL4: Readonly<Record<string, string>> = {
   "errors.noSound": "PL4: a video with no sound, said without the step's name",
   "errors.hostUnreachable": "PL4: an unreachable download host, said without the system's error",
+  "asset.kind.asr": "PL4: a model's job in words, not its id",
+  "asset.kind.aligner": "PL4: the same",
+  "asset.kind.vad": "PL4: the same",
+  "asset.kind.llm": "PL4: the same",
 };
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {

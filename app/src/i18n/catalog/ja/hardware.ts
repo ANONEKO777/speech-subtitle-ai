@@ -4,6 +4,10 @@ import type { hardware as en } from "../en/hardware";
 export const hardware = {
   "asset.model": "モデル",
   "asset.program": "実行ファイル",
+  "asset.kind.asr": "音声認識",
+  "asset.kind.aligner": "タイミング調整",
+  "asset.kind.vad": "音声区間検出",
+  "asset.kind.llm": "翻訳と要約",
   "hw.title": "ハードウェアとパフォーマンス",
   "hw.hint": "アプリがこのコンピューターのハードウェアを検出し、プロファイルを提案します。いつでも選び直せます。再インストールは不要です。",
   "hw.detected": "検出されたハードウェア",

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parseNotices, word } from "./notice";
 import type { Said } from "./said";
 import fixture from "./notices.w4b.fixture.json";
+import { named } from "./profileNames.testkit";
 
 interface Entry {
   readonly before: string;
@@ -86,12 +87,12 @@ describe("every W4b scenario", () => {
   });
 
   it.each(SCENARIOS)("%s: English is what the backend sent before the codes", (name, entry) => {
-    expect(word(sent(entry), "en")).toBe(REWORDED[name] ?? entry.before);
+    expect(word(sent(entry), "en")).toBe(named(REWORDED[name] ?? entry.before, "en"));
   });
 
   it.each(SCENARIOS)("%s: Traditional Chinese is the reviewed wording, with no English sentence left", (_name, entry) => {
     const shown = word(sent(entry), "zh-TW");
-    expect(shown).toBe(entry.zh);
+    expect(shown).toBe(named(entry.zh, "zh-TW"));
     expect(DATA.reduce((left, data) => left.replace(data, "◇"), shown)).not.toMatch(ENGLISH_RUN);
   });
 

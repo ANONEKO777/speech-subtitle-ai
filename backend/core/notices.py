@@ -220,7 +220,7 @@ PROFILE_LABELS: Mapping[str, Template] = MappingProxyType(
 )
 """A profile's name. It is also its `label`, so the line that quotes it gets it worded too."""
 PROFILE_LINE = _template(
-    "profile.line", "Profile:       {profile} ({label})", profile="text", label="text"
+    "profile.line", "Profile:       {profile} ({label})", profile="word", label="text"
 )
 
 
@@ -252,7 +252,7 @@ DRIVER_TOO_OLD = _template(
     "Driver:        {installed} is too old for the {profile} profile. Update the NVIDIA driver "
     "to {required} or newer. The CUDA Toolkit is not needed.",
     installed="text",
-    profile="text",
+    profile="word",
     required="text",
 )
 

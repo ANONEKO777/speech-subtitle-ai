@@ -14,6 +14,7 @@ import { I18nProvider, useI18n } from "./I18nProvider";
 import type { Locale } from "./locale";
 import { parseNotices } from "./notice";
 import fixture from "./notices.w4b.fixture.json";
+import { named } from "./profileNames.testkit";
 
 /**
  * The places this round added to the wording: the "why" box of the hardware page, the update check
@@ -84,7 +85,7 @@ describe("why a profile was chosen", () => {
       return found;
     });
 
-    bothLanguages(() => box.textContent, WHY.zh, WHY.before);
+    bothLanguages(() => box.textContent, named(WHY.zh, "zh-TW"), named(WHY.before, "en"));
   });
 });
 
