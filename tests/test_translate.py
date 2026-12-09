@@ -43,7 +43,7 @@ def make_cues(n: int, start_id: int = 1) -> list[Cue]:
 
 
 def span(start: int, stop: int) -> Batch:
-    return Batch(tuple(Unit(i, i + 1) for i in range(start, stop)))
+    return Batch(tuple(Unit(i, i + 1, whole=True) for i in range(start, stop)))
 
 
 def payload(messages: Sequence[Message]) -> dict[str, Any]:

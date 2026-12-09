@@ -5,13 +5,19 @@ people greeted is rewritten. A missed greeting is fine, a changed meaning is not
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 import pytest
 
+from backend.core import translate
 from backend.core.languages import get
 from backend.core.model import Cue
-from backend.core.translate import BatchRequest, parse_reply
+from backend.core.source_langs import SOURCES
+from backend.core.translate import BatchRequest, parse_reply, sentence_units
 from backend.core.zh_tw import taiwan_terms
+from backend.llm.client import Message
 
 GREETINGS = [
     ("大家早上好。", "大家早安。"),
@@ -157,11 +163,11 @@ UNITS_THAT_STATE_SOMETHING = [
 ]
 
 
-def split_unit(zh: str) -> dict[int, str]:
+def split_unit(zh: str, *, whole: bool = True) -> dict[int, str]:
     count = zh.count("[[")
     ids = tuple(range(1, count + 1))
     cues = [Cue(i, i * 2000, i * 2000 + 1500, "Everyone, hello there.") for i in ids]
-    request = BatchRequest(units=(ids,), messages=())
+    request = BatchRequest(units=(ids,), messages=(), whole=(whole,))
     reply = json.dumps({"translations": [{"id": 1, "zh": zh}]}, ensure_ascii=False)
     return parse_reply(reply, request, cues, (), get("zh-TW"))
 
@@ -185,3 +191,151 @@ def test_a_split_sentence_that_greets_is_rewritten_as_the_unsplit_one_is() -> No
 def test_a_cue_after_the_first_does_not_open_a_greeting_the_unit_did_not() -> None:
     cues = split_unit("[[1]]我們發現的是，[[2]]大家早上好，[[3]]下午就累了。")
     assert cues[2] == "大家早上好，"
+
+
+def test_a_unit_that_is_part_of_a_sentence_never_has_its_greeting_rewritten() -> None:
+    for said in ("[[1]]各位早上好，[[2]]今天要談談", "[[1]]各位早上好，[[2]]今天一早就開始，"):
+        assert split_unit(said, whole=False)[1] == "各位早上好，"
+    request = BatchRequest(units=((1,),), messages=(), whole=(False,))
+    cues = [Cue(1, 0, 1000, "Good morning everyone,")]
+    reply = json.dumps({"translations": [{"id": 1, "zh": "大家早上好，"}]}, ensure_ascii=False)
+    assert parse_reply(reply, request, cues, (), get("zh-TW")) == {1: "大家早上好，"}
+
+
+EN = SOURCES["en"]
+ZH_TW = get("zh-TW")
+
+
+def cue_list(texts: Sequence[str], zh: Sequence[str] = ()) -> list[Cue]:
+    return [
+        Cue(i + 1, i * 1000, i * 1000 + 900, text, zh=zh[i] if i < len(zh) else "")
+        for i, text in enumerate(texts)
+    ]
+
+
+def translate_with(
+    cues: list[Cue],
+    said: Mapping[int, str],
+    *,
+    unreadable: Sequence[Sequence[int]] = (),
+    batch_size: int = translate.BATCH_SIZE,
+) -> tuple[list[Cue], list[list[int]]]:
+    """Run the real `translate.run` with a model that writes `said[id]` for each cue of a unit.
+    A request for exactly the cue ids in `unreadable` gets a reply that is not JSON."""
+    asked: list[list[int]] = []
+
+    def chat(messages: Sequence[Message], temperature: float) -> str:
+        body = json.loads(messages[-1]["content"])
+        units: list[tuple[int, list[int]]] = []
+        for entry in body["translate"]:
+            text = next(v for k, v in entry.items() if k != "id")
+            marked = [int(n) for n in re.findall(r"\[\[(\d+)\]\]", text)]
+            units.append((entry["id"], marked or [entry["id"]]))
+        asked.append([i for _, ids in units for i in ids])
+        if asked[-1] in [list(ids) for ids in unreadable]:
+            return "not json at all"
+        entries = [
+            {
+                "id": first,
+                ZH_TW.prompt.key: said[first]
+                if len(ids) == 1
+                else "".join(f"[[{i}]]{said[i]}" for i in ids),
+            }
+            for first, ids in units
+        ]
+        return json.dumps({"translations": entries}, ensure_ascii=False)
+
+    result = translate.run(
+        cues,
+        chat,
+        max_retries=0,
+        sleep=lambda _: None,
+        lang=ZH_TW,
+        source=EN,
+        batch_size=batch_size,
+    )
+    return result, asked
+
+
+AFTERNOON_TALK = [
+    "Good morning everyone,",
+    "today we begin early and",
+    "the work is hard in the",
+    "afternoon, it is tiring.",
+]
+AFTERNOON_ZH = {1: "各位早上好，", 2: "今天一早就開始，", 3: "下午的工作很辛苦，", 4: "真的很累。"}
+
+
+def test_the_halves_of_a_batch_that_failed_do_not_rewrite_a_greeting_the_sentence_denies() -> None:
+    cues = cue_list(AFTERNOON_TALK)
+    result, asked = translate_with(cues, AFTERNOON_ZH, unreadable=[[1, 2, 3, 4]])
+    assert asked == [[1, 2, 3, 4], [1, 2], [3, 4]]
+    assert [c.zh for c in result] == list(AFTERNOON_ZH.values())
+    assert [c.zh for c in translate_with(cues, AFTERNOON_ZH)[0]] == list(AFTERNOON_ZH.values())
+
+
+def test_a_sentence_cut_at_the_unit_limit_keeps_a_greeting_the_later_hour_denies() -> None:
+    texts = ["Everyone is fine in the morning"] + [f"and so on part {i}" for i in range(2, 7)]
+    texts += ["but not in the afternoon", "at all."]
+    said = {1: "大家早上好，", 7: "但下午就不行，", 8: "完全不行。"}
+    said |= {i: "一直" for i in range(2, 7)}
+    result, asked = translate_with(cue_list(texts), said, batch_size=20)
+    assert asked == [[1, 2, 3, 4, 5, 6, 7, 8]]
+    assert [c.zh for c in result] == [said[i] for i in range(1, 9)]
+
+
+def test_the_second_cut_of_a_long_sentence_does_not_open_a_greeting_either() -> None:
+    texts = [f"and so on part {i}" for i in range(1, 7)] + ["Good morning everyone,", "friends."]
+    said = {i: "一直" for i in range(1, 7)} | {7: "大家早上好，", 8: "朋友們。"}
+    result, _ = translate_with(cue_list(texts), said, batch_size=20)
+    assert result[6].zh == "大家早上好，"
+
+
+def test_a_resume_that_leaves_a_cut_sentence_does_not_rewrite_its_greeting() -> None:
+    texts = ["Good morning everyone,", "in the afternoon it is tiring."]
+    said = {1: "各位早上好，", 2: "下午就累了。"}
+    resumed = cue_list(texts, ["", said[2]])
+    assert translate_with(resumed, said)[0][0].zh == "各位早上好，"
+    texts = ["We begin with this,", "good morning everyone, let us start."]
+    after = cue_list(texts, ["我們從這裡開始，"])
+    kept = translate_with(after, {2: "各位早上好，我們開始吧。"})[0][1].zh
+    assert kept == "各位早上好，我們開始吧。"
+
+
+def test_a_sentence_that_greets_and_is_whole_is_still_rewritten_in_every_path() -> None:
+    single = cue_list(["Good morning everyone."])
+    assert translate_with(single, {1: "大家早上好。"})[0][0].zh == "大家早安。"
+    two = cue_list(["Good morning everyone,", "let us start."])
+    said = {1: "各位早上好，", 2: "我們開始吧。"}
+    assert [c.zh for c in translate_with(two, said)[0]] == ["各位早安，", "我們開始吧。"]
+    pair = cue_list(["Good morning everyone.", "Hello friends."])
+    said = {1: "大家早上好。", 2: "朋友們好。"}
+    result, asked = translate_with(pair, said, unreadable=[[1, 2]])
+    assert asked == [[1, 2], [1], [2]]
+    assert [c.zh for c in result] == ["大家早安。", "朋友們好。"]
+
+
+def flags(texts: Sequence[str], zh: Sequence[str] = (), limit: int = 6) -> list[bool]:
+    cues = cue_list(texts, zh)
+    runs = translate.plan_batches(cues, 50, limit, EN)
+    return [unit.whole for batch in runs for unit in batch.units]
+
+
+def test_the_planner_marks_a_unit_whole_only_when_it_opens_and_ends_a_sentence() -> None:
+    assert flags(["Hello everyone.", "Welcome."]) == [True, True]
+    assert flags(["Hello everyone,", "welcome."]) == [True]
+    assert flags([f"part {i}" for i in range(1, 9)] + ["end."]) == [False, False]
+    assert flags(["One,", "two,", "three,", "four.", "Five."], limit=3) == [False, False, True]
+    assert flags(["Done.", "and then", "more."], ["完成。"]) == [True]
+    assert flags(["Open and", "then done."], ["", "然後完成。"]) == [False]
+    assert flags(["Start,", "mid,", "end."], ["開始，", "", ""]) == [False]
+    assert flags(["Fine.", "Open and", "done."], ["", "", "完成。"]) == [True, False]
+
+
+def test_a_unit_cut_in_halves_is_never_whole() -> None:
+    unit = translate.Unit(0, 5, whole=True)
+    halves = translate.Batch((unit,)).halves()
+    assert [u.whole for half in halves for u in half.units] == [False, False]
+    pair = translate.Batch((replace(unit, stop=1), translate.Unit(1, 2, whole=True)))
+    assert [u.whole for half in pair.halves() for u in half.units] == [True, True]
+    assert [(u.start, u.stop) for u in sentence_units(cue_list(["a", "b."]), 0, 2, 6)] == [(0, 2)]

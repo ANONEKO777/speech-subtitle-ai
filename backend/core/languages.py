@@ -88,7 +88,8 @@ class Language:
     """The wording rules. They read a few characters around a word, so a cue cut from a sentence
     may run them again."""
     greeting: Callable[[str], str]
-    """The rule that reads the whole sentence after a word, so it runs once on a whole sentence."""
+    """The rule that reads the sentence after a word, so it runs once, on a text that is a whole
+    sentence."""
     clean: Callable[[str, str], str]
     density: Density
     wrap: Wrap
@@ -106,8 +107,9 @@ class Language:
 
     def terms_from(self, source: str, text: str, *, greeting: bool = True) -> str:
         """`text` with the wording this language has for a talk spoken in `source`. A cue cut
-        from a sentence that went through here whole passes `greeting=False`, because the rule
-        for greetings cannot read the rest of the sentence from the cue."""
+        from a sentence that went through here whole, and a unit that is only part of a sentence,
+        pass `greeting=False`, because the rule for greetings cannot read the rest of the
+        sentence from them."""
         text = self.greeting(text) if greeting else text
         text = self.terms(text)
         extra = self.source_terms.get(source)

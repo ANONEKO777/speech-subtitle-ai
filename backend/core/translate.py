@@ -127,6 +127,10 @@ class Unit:
 
     start: int
     stop: int
+    whole: bool = False
+    """True only when the unit opens a sentence and ends it, so its text is the whole sentence. A
+    rule that reads the rest of the sentence may run on it. Every other unit (half of a batch that
+    was split, a cut at the unit limit, an edge of a run a resume left) is part of a sentence."""
 
     def __post_init__(self) -> None:
         if not 0 <= self.start < self.stop:
@@ -174,6 +178,8 @@ class BatchRequest:
 
     units: tuple[tuple[int, ...], ...]
     messages: tuple[Message, ...]
+    whole: tuple[bool, ...]
+    """For each unit, whether its text is a whole sentence (`Unit.whole`)."""
 
     @property
     def ids(self) -> tuple[int, ...]:
@@ -201,22 +207,39 @@ class Progress:
     attempts: int
 
 
+def _ends_sentence(
+    cues: Sequence[Cue], index: int, bound: int, source: SourceLanguage = ENGLISH_SOURCE
+) -> bool:
+    """Whether the sentence ends at `cues[index]`. The cue after it is read only before `bound`."""
+    said = source.of(cues[index].lang)
+    text = said.flat(cues[index].src).rstrip()
+    ends = said.sentence_end.search(text) is not None
+    if ends and said.sentence_continues and index + 1 < bound and not _FULL_STOP.search(text):
+        ends = not said.sentence_continues.match(said.flat(cues[index + 1].src))
+    return ends
+
+
 def sentence_units(
     cues: Sequence[Cue], start: int, stop: int, limit: int, source: SourceLanguage = ENGLISH_SOURCE
 ) -> list[Unit]:
     """Group `cues[start:stop]` into sentences: a unit ends at a cue that ends a sentence, or after
-    `limit` cues when speech runs on without one, or where the language changes."""
+    `limit` cues when speech runs on without one, or where the language changes. A unit is `whole`
+    when the cue before it ends a sentence (or there is none) and its last cue does, judged on all
+    of `cues`, not only on `cues[start:stop]`: a run that a translated cue bounds may cut a
+    sentence."""
     units: list[Unit] = []
     first = start
     for index in range(start, stop):
-        said = source.of(cues[index].lang)
-        text = said.flat(cues[index].src).rstrip()
-        ends = said.sentence_end.search(text) is not None
-        if ends and said.sentence_continues and index + 1 < stop and not _FULL_STOP.search(text):
-            ends = not said.sentence_continues.match(said.flat(cues[index + 1].src))
+        ends = _ends_sentence(cues, index, stop, source)
         switches = index + 1 < stop and cues[index + 1].lang != cues[index].lang
         if ends or switches or index + 1 == stop or index + 1 - first == limit:
-            units.append(Unit(first, index + 1))
+            opens = (
+                first == 0
+                or cues[first - 1].lang != cues[first].lang
+                or _ends_sentence(cues, first - 1, len(cues), source)
+            )
+            closes = _ends_sentence(cues, index, len(cues), source)
+            units.append(Unit(first, index + 1, opens and closes))
             first = index + 1
     return units
 
@@ -369,6 +392,7 @@ def build_request(
             {"role": "system", "content": _system_prompt((*glossary, *named), lang, source)},
             {"role": "user", "content": json.dumps(body, ensure_ascii=False)},
         ),
+        tuple(unit.whole for unit in batch.units),
     )
 
 
@@ -392,8 +416,9 @@ def _clean(
     greeting: bool = True,
 ) -> str:
     """`sentence` is the source text of the unit the cue is in, for the rewrites that read it.
-    A cue of a split unit passes `greeting=False`: its unit already had the greeting rule on the
-    whole sentence, and the cue alone cannot see the hour words that come in the next cue."""
+    `greeting` is False for a cue of a multi-cue unit, which already had the rule once on the whole
+    unit, and for a unit that is only part of a sentence (`Unit.whole`): the greeting rule reads
+    the words after it, which such a text does not hold."""
     zh = source.clean(lang.clean(lang.terms_from(source.code, zh, greeting=greeting), en))
     if source.fix_from_source:
         zh = source.fix_from_source(zh, sentence or en, {entry.term for entry in glossary})
@@ -451,11 +476,17 @@ def _split_at_markers(
     lang: Language,
     source: SourceLanguage,
     glossary: Sequence[GlossaryEntry],
+    whole: bool,
 ) -> dict[int, str]:
+    """`whole` says the unit is a whole sentence. Only then does the rule for greetings run, once,
+    on the whole text: it reads the words after the greeting, so a unit that is part of a sentence
+    cannot tell what the rest of the sentence says."""
     if len(cue_ids) == 1:
         text = _MARKER.sub("", zh)
-        return {cue_ids[0]: _clean(lang, text, english[cue_ids[0]], source, glossary)}
-    zh = lang.terms_from(source.code, zh)
+        return {
+            cue_ids[0]: _clean(lang, text, english[cue_ids[0]], source, glossary, greeting=whole)
+        }
+    zh = lang.terms_from(source.code, zh, greeting=whole)
     marks = list(_MARKER.finditer(zh))
     found = [int(m.group(1)) for m in marks]
     if found != list(cue_ids):
@@ -521,9 +552,9 @@ def parse_reply(
     if problems:
         raise ReplyError(f"expected {len(request.ids)} entries; " + ", ".join(problems))
     cleaned: dict[int, str] = {}
-    for unit in request.units:
+    for unit, whole in zip(request.units, request.whole, strict=True):
         cleaned.update(
-            _split_at_markers(unit[0], found[unit[0]], unit, english, lang, source, glossary)
+            _split_at_markers(unit[0], found[unit[0]], unit, english, lang, source, glossary, whole)
         )
     for cue_id, zh in cleaned.items():
         _check_text(lang, cue_id, zh, english[cue_id], source)
