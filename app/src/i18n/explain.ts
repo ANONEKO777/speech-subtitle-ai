@@ -8,7 +8,7 @@ import { word } from "./notice";
 import type { Said } from "./said";
 
 type Rule =
-  | { readonly kind: "file"; readonly key: "errors.fileUnopenable" | "errors.mediaUnreadable" | "errors.audioUnextracted"; readonly param: "path" | "video" }
+  | { readonly kind: "file"; readonly key: "errors.fileUnopenable" | "errors.mediaUnreadable" | "errors.audioUnextracted" | "errors.noSound"; readonly param: "path" | "video" }
   | { readonly kind: "components" };
 
 const COMPONENTS: Rule = { kind: "components" };
@@ -18,6 +18,7 @@ const AUDIO: Rule = { kind: "file", key: "errors.audioUnextracted", param: "vide
 const RULES: Readonly<Record<string, Rule>> = {
   "shell.file.unreadable": { kind: "file", key: "errors.fileUnopenable", param: "path" },
   "audio.probeFailed": { kind: "file", key: "errors.mediaUnreadable", param: "video" },
+  "audio.noAudioTrack": { kind: "file", key: "errors.noSound", param: "video" },
   "audio.ffmpegStopped": AUDIO,
   "audio.ffmpegStoppedSilent": AUDIO,
   "resolve.programMissing": COMPONENTS,
@@ -40,7 +41,18 @@ export interface Explained {
   readonly settings: boolean;
 }
 
+/** A host that cannot be reached, wherever it is quoted, without the system's own error, which becomes the detail. */
+function offline(said: Said, locale: Locale): Explained | null {
+  const reach = said.notices.find((n) => n.code === "download.unreachable");
+  const { host, error } = reach?.params ?? {};
+  if (!reach || typeof host !== "string" || typeof error !== "string") return null;
+  const rest = word({ text: said.text, notices: said.notices.filter((n) => n !== reach) }, locale);
+  return { message: rest.replaceAll(reach.message, () => t(locale, "errors.hostUnreachable", { host })), detail: error, settings: false };
+}
+
 export function explain(said: Said, locale: Locale): Explained {
+  const unreached = offline(said, locale);
+  if (unreached) return unreached;
   const whole = word(said, locale);
   const asItCame: Explained = { message: whole, detail: null, settings: false };
   const notice = said.notices[0];

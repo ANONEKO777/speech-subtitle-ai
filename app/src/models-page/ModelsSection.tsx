@@ -19,6 +19,7 @@ import { bytes, shortVersion, speed } from "../manage/format";
 import { bundledNoUpdateText, bundledText, localBuildElsewhereNoUpdateText, localBuildElsewhereText, localBuildNoUpdateText, localBuildText } from "../manage/localBuild";
 import type { Downloads } from "../manage/useDownloads";
 import type { Asset, DownloadJob, Inventory, UpdateReport } from "../manage/types";
+import { SaidWords } from "../manage/SaidWords";
 import { DeleteDialog } from "./DeleteDialog";
 import { type RowAction, rowActions, shaText, stateText } from "./rules";
 import type { Locale } from "../i18n/locale";
@@ -335,9 +336,9 @@ export function ModelsSection({ backend, downloads }: { backend: Backend; downlo
                         </span>
                       )}
                       {!note && job?.failure && !live && (
-                        <span className="sub note-line job-failure bad" role="alert" data-testid={`inv-${asset.id}-note`}>
-                          {word(job.failure.message, locale)}
-                        </span>
+                        <div className="sub note-line job-failure bad" role="alert" data-testid={`inv-${asset.id}-note`}>
+                          <SaidWords said={job.failure.message} />
+                        </div>
                       )}
                     </td>
                   </tr>

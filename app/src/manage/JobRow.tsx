@@ -2,7 +2,7 @@ import { useT } from "../i18n/I18nProvider";
 import { fraction, isActive, stateLabel } from "./downloads";
 import { bytes, speed } from "./format";
 import type { DownloadJob } from "./types";
-import { word } from "../i18n/notice";
+import { SaidWords } from "./SaidWords";
 
 /** One download: name, a bar, bytes, speed, and the reason when it failed. */
 export function JobRow({ job, testId, noteSaidAbove = false }: { job: DownloadJob; testId: string; noteSaidAbove?: boolean }) {
@@ -27,9 +27,9 @@ export function JobRow({ job, testId, noteSaidAbove = false }: { job: DownloadJo
         {job.retries > 0 && isActive(job) && <span>{plural("download.retries", job.retries)}</span>}
       </div>
       {job.note && isActive(job) && !noteSaidAbove && (
-        <p className="note warn" role="status" data-testid={`${testId}-waiting`}>
-          {word(job.note, locale)}
-        </p>
+        <div className="note warn" role="status" data-testid={`${testId}-waiting`}>
+          <SaidWords said={job.note} />
+        </div>
       )}
       {job.state === "held" && (
         <p className="note" data-testid={`${testId}-held`}>
@@ -37,9 +37,9 @@ export function JobRow({ job, testId, noteSaidAbove = false }: { job: DownloadJo
         </p>
       )}
       {job.failure && (
-        <p className="note bad" role="alert" data-testid={`${testId}-error`}>
-          {word(job.failure.message, locale)}
-        </p>
+        <div className="note bad" role="alert" data-testid={`${testId}-error`}>
+          <SaidWords said={job.failure.message} />
+        </div>
       )}
     </div>
   );

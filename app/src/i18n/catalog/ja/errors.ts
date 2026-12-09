@@ -10,6 +10,8 @@ export const errors = {
   "errors.mediaUnreadable": "{file} を動画または音声ファイルとして読み込めませんでした。ファイルが壊れているか不完全であるか、動画ではない可能性があります。",
   "errors.audioUnextracted": "{file} から音声を取り出せませんでした。ファイルが壊れているか、メモリやディスクの空き容量が足りない可能性があります。",
   "errors.componentsMissing": "必要なコンポーネントがインストールされていません。不足しているか、ダウンロード中の可能性があります。「設定」を開いて確認し、ダウンロードしてください。",
+  "errors.noSound": "{file} には音声がないため、字幕を作れません。音声のある動画か音声ファイルを選んでください。",
+  "errors.hostUnreachable": "{host} に接続できません",
   "errors.details": "技術的な詳細",
   "errors.openSettings": "設定を開く",
   "errors.windowFailed": "この画面で問題が発生しました。完了した作業は保存されています。ウィンドウを再読み込みすると続けられます。",

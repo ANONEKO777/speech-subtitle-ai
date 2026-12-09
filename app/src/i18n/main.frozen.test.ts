@@ -200,8 +200,14 @@ const ADDED_BY_PL3: Readonly<Record<string, string>> = {
   "gate.replaced": "PL3: new, an import that another one replaced says so",
 };
 
+const ADDED_BY_PL4: Readonly<Record<string, string>> = {
+  "errors.noSound": "PL4: a video with no sound, said without the step's name",
+  "errors.hostUnreachable": "PL4: an unreachable download host, said without the system's error",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
     ...ADDED_BY_LD,
@@ -237,6 +243,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
   },
   en: {
+    ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
     ...ADDED_BY_LD,
