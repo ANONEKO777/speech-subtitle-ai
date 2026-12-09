@@ -4,18 +4,49 @@
 
 # Yimu: video subtitle translator
 
-**Turn a long English or Japanese talk into well-timed bilingual subtitles and a key-points summary, on your own PC and your own GPU.**
+**Turn a long English, Japanese or Chinese talk into well-timed bilingual subtitles and a key-points summary, on your own PC and your own GPU.**
 
 ![license](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)
-![platform](https://img.shields.io/badge/platform-Windows-0078D6)
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D6)
 ![runs](https://img.shields.io/badge/runs-locally%20on%20your%20GPU-f0b23e)
-![status](https://img.shields.io/badge/status-build%20from%20source-lightgrey)
+[![download](https://img.shields.io/badge/download-latest%20release-f0b23e)](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)
 
 <img src="docs/media/hero.png" alt="The player with English and Traditional Chinese subtitles under the video, and the cue list on the right" width="900">
 
 </div>
 
-Pick an English, Japanese, or mixed Japanese and English talk video that has no subtitles. The app recognizes the speech, cuts it into subtitle lines, translates them, writes a summary with chapters, and plays the video with the subtitles under it. Every step runs on your machine. On an RTX 4090 a 38-minute talk takes about 5 to 6 minutes.
+Pick an English, Japanese, Mandarin Chinese, or mixed Japanese and English talk video that has no subtitles. The app recognizes the speech, cuts it into subtitle lines, translates them, writes a summary with chapters, and plays the video with the subtitles under it. Every step runs on your machine.
+
+## Download and install
+
+Yimu (譯幕) runs on 64-bit Windows and on Macs with Apple silicon (M1 or later, macOS 14 or later). There is no Linux version and no version for an Intel Mac. Every file is on the [latest release](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest) page: `Yimu_<version>_x64-setup.exe` for Windows, `Yimu_<version>_aarch64.dmg` for a Mac, and `SHA256SUMS.txt`. Read [System requirements](#system-requirements) first: the default setup is made for a large GPU, and the smaller setups have not been tried on matching hardware.
+
+### Windows
+
+1. Download `Yimu_<version>_x64-setup.exe`.
+2. Run it. It installs for your Windows account only and needs no administrator rights. The installer brings the app, its backend and FFmpeg, so you need no Python and no CUDA Toolkit.
+3. Start the app. The setup wizard checks your PC, lists what it would download (the speech and language models and the programs that run them, about 12 GB for the default profile) and waits for you to start. If it says the Microsoft Visual C++ runtime is missing, follow its link first.
+
+The installer is not code-signed yet, so Windows may warn you:
+
+- **Microsoft Edge** may say the file "isn't commonly downloaded". Open the downloads list, select **...** on the file, select **Keep**, then **Show more** and **Keep anyway**.
+- **SmartScreen** may show "Windows protected your PC". Select **More info**, then **Run anyway**.
+
+### Mac
+
+1. Download `Yimu_<version>_aarch64.dmg`, open it, and drag **Yimu** onto **Applications**.
+2. Open Yimu from **Applications**. The app is signed ad hoc and not notarized by Apple, so macOS blocks the first start. On macOS 15 or later, select **Done**, open **System Settings**, then **Privacy & Security**, scroll to the line that names Yimu, select **Open Anyway**, enter your Mac password and select **Open**. On macOS 14, right-click (or Control-click) Yimu in Finder, choose **Open**, then select **Open** in the window that appears. You do this once. The steps follow Apple's documented behavior, and the wording of the buttons may differ on your Mac.
+3. The setup wizard works as on Windows. It downloads the models and the runtimes that suit your Mac.
+
+The Mac app carries its own FFmpeg and `whisper-cli`, so you install no other program. [docs/MACOS.md](docs/MACOS.md) says what is supported and what has not been tried.
+
+### Check the download
+
+On Windows run `Get-FileHash <file name>` in PowerShell. On a Mac run `shasum -a 256 <file name>` in Terminal. Compare the result with the line for that file in the release's `SHA256SUMS.txt`.
+
+### Updating
+
+On Windows and on a Mac the app checks GitHub for the newest published release when it starts, at most once a day, and when you press "Check for updates" in the settings. It offers a new version in a banner and installs nothing until you click. The update is checked against its signature before it installs. On a Mac, an app that macOS runs from a read-only place (the disk image, or a download you have not moved) cannot update: the app says so and asks you to drag it into **Applications** and open it from there. macOS may also ask for an administrator's name and password. If you installed a 0.1.0 build by hand, download and run the new installer by hand once: the update signing key changed, so that build cannot update itself. If the installer asks you to uninstall the old version, leave the box that deletes downloaded data unticked, and your models and projects stay.
 
 ## Features
 
@@ -45,15 +76,17 @@ An edited cue is never overwritten silently. If you translate the same project a
 
 ### A summary with chapters
 
-The summary tab shows a one-line gist, chapters with timestamps, key points and takeaways. Click a chapter's timestamp and the video jumps there.
+The summary tab shows a one-line gist, chapters with timestamps, key points and takeaways. Click a chapter's timestamp and the video jumps there. The language model on your PC writes the summary, and it can be wrong, so the app says under every summary that it is AI-generated and may contain errors, and tells you to go by the original video.
 
 <img src="docs/media/summary.png" alt="The summary tab with a chapter card and key points" width="760">
 
 ### A real player with a library
 
-Every finished talk sits in a library with a thumbnail, its languages and a resume bar. The play queue steps from one talk to the next, and a talk reopens where you stopped. The controls sit over the bottom of the picture, so the subtitles stay below it. You get play, previous and next talk, previous and next line, volume, a seek bar, speed from 0.5 to 2, an A-B loop, a subtitle offset, a screenshot of the current frame, picture in picture and fullscreen. Frame step and the other keys are on the keyboard, and `?` lists them all. Drop a video on the window to import it. To take a talk out of the library, press the bin button on its card. A question lists what is deleted, such as the subtitles, your edits, the summary and the kept previous version. Your video file and the files you exported stay.
+Every finished talk sits in a library with a thumbnail, its languages and a resume bar. The play queue steps from one talk to the next, and a talk reopens where you stopped. The controls sit over the bottom of the picture, so the subtitles stay below it. You get play, previous and next talk, previous and next line, volume, a seek bar, speed from 0.5 to 2, an A-B loop, a subtitle offset, a screenshot of the current frame, picture in picture and fullscreen. Frame step and the other keys are on the keyboard, and `?` lists them all. Drop a video on the window to import it. To take a talk out of the library, press the bin button on its card. A question lists what is deleted, such as the subtitles, your edits, the summary and the kept previous version. That cannot be undone. It removes only what this app keeps for the video: your video file and the files you exported stay.
 
 The offset does not rewrite the cues. It is applied when you play and when you export, so you can take it back.
+
+Speech recognition changes between versions of the app. A talk whose subtitles came from an earlier version shows an "Earlier recognition" chip and a notice with a button to run recognition again, and the same action is on every library card and in the player. It recognizes the speech with the current version, then translates and writes the summary again, which can take as long as the first time. The new subtitles can differ from the old ones and are not necessarily better, and your hand edits are replaced. The current subtitles stay until the new ones are complete. They are then kept as one backup that you can put back, and putting it back swaps the two. Only one backup is kept, so the backup the video already had is deleted when the new subtitles replace the current ones. The window says all of this in a question before it starts.
 
 <img src="docs/media/library.png" alt="The library tab with thumbnails, language chips and the play queue" width="760">
 
@@ -67,7 +100,7 @@ Export SRT (original, translation or bilingual), ASS, VTT, and the summary as Ma
 
 ### Batch queue
 
-Queue many videos and let them run, overnight if you like. Add several files at once, pick a folder, or drop files on the window, and choose a target language for each video. The panel shows each video's state, its current step and an estimate of the time left. Pause the queue or one video, cancel, retry, remove, or drag a row to reorder. A finished row opens in the player. When the queue ends you get a notice in the window and a Windows notification. The app can also put the PC to sleep or shut it down, but that is off by default and needs your confirmation first.
+Queue many videos and let them run, overnight if you like. Add several files at once, pick a folder, or drop files on the window, and choose a target language for each video. The panel shows each video's state, its current step and an estimate of the time left. Pause the queue or one video, cancel, retry, remove, or drag a row to reorder. A finished row opens in the player. When the queue ends you get a notice in the window and a system notification. The app can also put the PC to sleep or shut it down, but that is off by default and needs your confirmation first.
 
 | Adding videos, one language each | A queue at work |
 | --- | --- |
@@ -77,7 +110,9 @@ Queue many videos and let them run, overnight if you like. Add several files at 
 
 When you start the app and a model or a program that your profile needs is not installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
 
-The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. The app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
+The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows and on a Mac the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
+
+Two more settings pages are about looks. The window language is Traditional Chinese, English, Simplified Chinese or Japanese, or it follows the system, and a change applies at once with no restart. The Simplified Chinese and Japanese window texts are machine translations that no native speaker has reviewed, and the picker says so. The app icon page lets you pick the color of the app icon from a set of color pairs. It changes at once and stays after a restart or an update. On Windows it applies to the window, the taskbar button and the Start menu and desktop shortcuts the installer made, but not to an icon you pinned to the taskbar or to the program file. On a Mac the Dock shows the color while the app is open.
 
 | First-run wizard | Downloading, with progress |
 | --- | --- |
@@ -93,27 +128,27 @@ Traditional Chinese (Taiwan) is the default. A project can hold several language
 
 <img src="docs/media/languages.png" alt="The same talk shown in Japanese, with the language selector in the cue column" width="760">
 
-### English, Japanese and mixed videos
+### English, Japanese, Chinese and mixed videos
 
-The "video language" menu says what language the people in the video speak, such as English or Japanese. It rests on "自動" (automatic). A Japanese video is recognized as Japanese, cut into subtitle lines at Japanese punctuation and meaning units, and translated into the language you pick beside it: Traditional Chinese (Taiwan) by default, or English, Simplified Chinese, or one of ten experimental languages (see [Target languages](#target-languages)). The subtitle language menu sits next to the video language menu. A Japanese project can hold several subtitle languages: a button in the cue column adds another one, which only translates again, and the language selector there switches between them, for playing, export and burned-in subtitles. In the batch queue one video can have several subtitle languages, each its own row with its own state, and a failed one can be retried alone. A sentence that failed every check is marked in the cue list with a count and the reason, and can be filtered. The bilingual mode of the player shows the Japanese original and the Traditional Chinese together under the video. The subtitle offset, editing, export and burned-in subtitles work the same as for English. Each item in the batch queue can have its own video language, and the library and the queue put a small tag on a Japanese video. The original is the source of the translation and the summary, so the list does not let you edit it, only the translation and the times. Burning Japanese subtitles needs one of the fonts Yu Gothic, Meiryo or MS Gothic on the PC, and the window says so when there is none.
+The "video language" menu says what language the people in the video speak: English, Japanese, Japanese and English mixed, or Chinese. It rests on "Auto". A Japanese video is recognized as Japanese, cut into subtitle lines at Japanese punctuation and meaning units, and translated into the language you pick beside it: Traditional Chinese (Taiwan) by default, or English, Simplified Chinese, or one of ten experimental languages (see [Target languages](#target-languages)). The subtitle language menu sits next to the video language menu. A Japanese project can hold several subtitle languages: a button in the cue column adds another one, which only translates again, and the language selector there switches between them, for playing, export and burned-in subtitles. In the batch queue one video can have several subtitle languages, each its own row with its own state, and a failed one can be retried alone. A sentence that failed every check is marked in the cue list with a count and the reason, and can be filtered. The bilingual mode of the player shows the Japanese original and the Traditional Chinese together under the video. The subtitle offset, editing, export and burned-in subtitles work the same as for English. Each item in the batch queue can have its own video language, and the library and the queue put a small tag on a Japanese video. The original is the source of the translation and the summary, so the list does not let you edit it, only the translation and the times. Burning Japanese subtitles needs a Japanese font on the computer: Yu Gothic, Meiryo or MS Gothic on Windows, and on a Mac one that macOS ships, such as Hiragino Sans. The window says so when there is none.
 
-The third choice, "Japanese and English mixed", is for a talk where a Japanese speaker is followed by an English speaker. The app recognizes both languages in the one video, and every subtitle line keeps its own language. The cue list and the editor put a small 日 or 英 next to each original line, and only in a mixed video. In the bilingual mode of the player, each original line is shown in its own language, together with the Traditional Chinese line. The Traditional Chinese line is on top by default, and the toolbar switch 繁體中文在上 swaps the order. Editing never merges two neighbouring lines of different languages. The library and the queue put the tag 日英混合 on these videos. The original subtitle file of a mixed video is exported as `<video>.ja-en.srt`, and burning subtitles into it needs the same Japanese font as a Japanese video. Picking the mixed choice shows a note that only Traditional Chinese subtitles come out and that it needs the Qwen3 model files, which the 24 GB model set installs. The choice needs those Qwen3 speech engine files and a GPU, because it has no CPU mode. When this PC cannot run it, the choice is greyed out and its text says why, for example that the models are not installed or that this PC runs on the CPU. If a job starts anyway, the window shows the refusal message as it is. The app does not fall back to another engine.
+The third choice, "Japanese and English mixed", is for a talk where a Japanese speaker is followed by an English speaker. The app recognizes both languages in the one video, and every subtitle line keeps its own language. The cue list and the editor put a small "JA" or "EN" next to each original line, and only in a mixed video. In the bilingual mode of the player, each original line is shown in its own language, together with the Traditional Chinese line. The Traditional Chinese line is on top by default, and the toolbar switch "Traditional Chinese on top" swaps the order. Editing never merges two neighbouring lines of different languages. The library and the queue put the tag "Japanese + English" on these videos. The original subtitle file of a mixed video is exported as `<video>.ja-en.srt`, and burning subtitles into it needs the same Japanese font as a Japanese video. Picking the mixed choice shows a note that only Traditional Chinese subtitles come out and that it needs the Qwen3 model files, which the 24 GB model set installs. The choice needs those Qwen3 speech engine files and a GPU, because it has no CPU mode. It has not been tried on a Mac. When this PC cannot run it, the choice is greyed out and its text says why, for example that the models are not installed or that this PC runs on the CPU. If a job starts anyway, the window shows the refusal message as it is. The app does not fall back to another engine.
+
+The last choice, "Chinese", is for a talk in Mandarin. The app recognizes it as Mandarin and translates it into English, which is preselected, or into Japanese, which is experimental. The Chinese original is the source of the translation and the summary. It is converted to Traditional characters unless you switch on "Keep the characters as recognized". The conversion changes only the character forms, never the wording. Exports of the original are named `<video>.zh.srt`, and the library and the queue put the tag "Chinese video" on these videos. Cantonese is not supported, and the language guess can call a Cantonese video Chinese. No native reader has rated the Chinese to English and Chinese to Japanese translations yet.
 
 <!-- PLACEHOLDER(P24a): add a Japanese example screenshot here. It needs Japanese material that may be shown publicly, and none is available yet. -->
-> Japanese example screenshot: to come. The example must use Japanese material that may be shown publicly, and there is none yet, so there is no picture here.
 
 <!-- PLACEHOLDER(P24b): add a mixed Japanese and English example screenshot here. The talks used in testing are private, and no public material exists yet. -->
-> Mixed-language example screenshot: to come. The talks used in testing are private and cannot be shown, and there is no public material yet, so there is no picture here.
 
-**Automatic language guess.** After you pick a video (paste a path, press "Choose file", or add a file in the Add dialog), the app takes 24 pieces of audio of 5 seconds each, spread evenly over the video, in the background and asks Whisper which language each piece is in. This takes about 3 to 5 seconds on an RTX 4090 and does not depend on the length of the video. When nearly every piece is in one language, the "video language" menu shows it and a line under the toolbar says so, for example "偵測到：日文（信心 100%）" (detected: Japanese, confidence 100%). When the smaller language holds at least 15% of the pieces, the menu shows the mixed choice. A language you picked yourself is never replaced. When your choice differs from a clear guess, a short hint appears with a button that switches in one click. This is a guess and it can be wrong. For example, a long stretch of English in a Japanese talk can make the app call the talk mixed, and a very short video has too few pieces to say anything. A video with only music or noise gets no guess either, because a piece counts only when a voice detector finds speech in it. Songs with vocals are untested and may be named as a language. English, Japanese and Chinese are recognized. A PC that runs on the CPU makes no guess (each piece takes about 10 seconds).
+**Automatic language guess.** After you pick a video (paste a path, press "Choose file", or add a file in the Add dialog), the app takes 24 pieces of audio of 5 seconds each, spread evenly over the video, in the background and asks Whisper which language each piece is in. This takes about 3 to 5 seconds on an RTX 4090 and does not depend on the length of the video. The first guess on a computer, when neither the model nor the video has been read before, takes longer (about 11 seconds). When nearly every piece is in one language, the "video language" menu shows it and a line under the toolbar says so, for example "Detected: Japanese (100% confidence)". When the smaller language holds at least 15% of the pieces, the menu shows the mixed choice. A language you picked yourself is never replaced. When your choice differs from a clear guess, a short hint appears with a button that switches in one click. This is a guess and it can be wrong. For example, a long stretch of English in a Japanese talk can make the app call the talk mixed, and a very short video has too few pieces to say anything. A video with only music or noise gets no guess either, because a piece counts only when a voice detector finds speech in it. Songs with vocals are untested and may be named as a language. English, Japanese and Chinese are recognized. A PC that runs on the CPU makes no guess (each piece takes about 10 seconds).
 
 **No import takes a language nobody picked or heard.** For a video that has no subtitles yet, from the toolbar on any screen or by dropping it on the window, the app waits for the guess when you did not pick a language (you can cancel, or stop waiting and choose). A clear guess starts the run, and the progress screen names it. When the guess is unsure, fails, takes longer than 25 seconds or cannot run here, or when a mixed talk is heard on a PC that cannot process it, the app asks you for the language. When you did pick one and the video clearly sounds like another, it asks once. A pick holds for one new video. A video that already has subtitles opens at once. The Add dialog follows the same rules for each file, and asks you to choose the language of a folder, whose videos are not checked.
 
-**Limits:** A Japanese video can produce subtitles and a summary in every language of [Target languages](#target-languages) except Japanese. Ten of them are experimental. A mixed Japanese and English video can only produce Traditional Chinese (Taiwan). Other target languages are not supported yet. The mixed choice needs the Qwen3 model files (installed with the 24 GB model set) and a GPU. You can pick the video language yourself. The app also guesses it once (see above), but the guess can be wrong, and it cannot choose between audio tracks.
+**Limits:** A Japanese video can produce subtitles and a summary in every language of [Target languages](#target-languages) except Japanese. Ten of them are experimental. A mixed Japanese and English video can only produce Traditional Chinese (Taiwan). A Chinese video can produce English and Japanese (experimental). Other target languages are not supported yet. The mixed choice needs the Qwen3 model files (installed with the 24 GB model set) and a GPU. You can pick the video language yourself. The app also guesses it once (see above), but the guess can be wrong, and it cannot choose between audio tracks.
 
 ### More
 
-- Translation uses a fixed seed. Two cold runs of the same talk gave byte-identical subtitle files.
+- Translation sends a fixed seed with every request.
 - Closing the window stops the backend and every speech or language process under it.
 - Everything the window does is also available from the command line and a token-guarded local API.
 
@@ -123,33 +158,50 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 
 [Download the video](docs/media/demo.mp4). About a minute and a half: import, progress, playback, switching modes, the shortcut list, an edit, a summary chapter jump, a second language and export, then the batch queue, the settings page and the first-run wizard. The progress and the queue run are sped up.
 
+## Known limits
+
+These are the limits of this first release, so you can decide what to trust.
+
+- **The Windows installer is not code-signed.** Windows warns you when you run it (see [Download and install](#windows)). It has not been installed on a clean Windows PC yet. Its contents and an unpacked copy are checked automatically, and the checklist for a real install is in [installer/MANUAL_TEST.md](installer/MANUAL_TEST.md).
+- **The Mac app is not notarized by Apple.** macOS blocks its first start (see [Download and install](#mac)). It is built and tried on GitHub's macOS runners and has not been run on a person's own Mac. Its update path has been tried only on a stand-in app folder on a runner, so whether an installed Mac app updates itself is not proven until the next release. No speed or memory figure exists for a Mac.
+- **This project is developed and measured on one PC** (see [System requirements](#system-requirements)). The 8 GB GPU, CPU-only and 16 GB Mac setups have not been run on matching hardware.
+- **A summary can be wrong.** A language model on your PC writes it, and the app says so under every summary.
+- **Experimental target languages** have been checked by automatic tests and one language-model pass, and no native speaker has judged their quality (see [Target languages](#target-languages)). The Chinese to English and Chinese to Japanese translations have not been rated by a native reader either.
+- **The Simplified Chinese and Japanese window texts** are machine translations that no native speaker has reviewed.
+
 ## In development
 
 These are not in the app yet.
 
-- **An installer.** There is no installer and no download, so you build the app from source. See [Install and run from source](#install-and-run-from-source).
 - **Target languages other than Traditional Chinese for a mixed video.** A mixed Japanese and English video can only be translated into Traditional Chinese (Taiwan).
 - **Choosing an audio track.** When a video has several audio tracks, the app uses the first one and you cannot choose.
-- **Other source languages.** Only English, Japanese and the mix of the two are supported.
+- **Other source languages.** Only English, Japanese, Mandarin Chinese and the mix of Japanese and English are supported. Cantonese is not.
 - **Deleting a saved cloud key.** The window can save a key and replace it, but not remove it.
+- **A cloud key on a Mac.** The app has no key store on a Mac yet, so the settings page refuses to save a key there. Use the built-in model or Ollama.
+- **Playing `.mkv`, `.avi` and similar files in the window on a Mac.** Not worked on.
 
 ## System requirements
 
 This project is developed and measured on one machine: Windows 11, an NVIDIA RTX 4090 with 24 GB of VRAM, and 64 GB of RAM. Other setups are not tested.
 
+### Windows
+
 - Windows 64-bit. Windows 11 is the tested system.
 - An NVIDIA GPU and a current NVIDIA driver. You do not need to install the CUDA Toolkit.
-- The default profile expects at least 16 GB of VRAM. The backend also has an 8 GB profile (from 7 GB of VRAM) and a CPU-only profile. Neither has been run on matching hardware yet.
+- The default profile expects at least 16 GB of VRAM. The backend also has an 8 GB profile (from 7 GB of VRAM) and a CPU-only profile (it expects about 15 GB of RAM). Neither has been run on matching hardware yet.
 - Disk for the runtimes and models: about 12 GB for the default profile, which also fetches a fallback speech engine, and about 8 GB for the 8 GB profile. Add room for project folders.
-- ffmpeg on `PATH`, or its folder in `VST_FFMPEG_DIR`.
+- FFmpeg comes with the installer. When you run from source, you need ffmpeg on `PATH`, or its folder in `VST_FFMPEG_DIR`.
 
 ### Mac
 
-There is also a Mac build, for Apple silicon (M1 or later) with macOS 14 or later. A release attaches it as a `.dmg`. The app carries FFmpeg and `whisper-cli`, so you install no other program. It is signed ad hoc and not notarized by Apple, so macOS blocks the first start: open **System Settings**, then **Privacy & Security**, and select **Open Anyway**. It is built and tried on GitHub's macOS runners and has not yet been run on a person's own Mac. [docs/MACOS.md](docs/MACOS.md) says what is supported.
+- A Mac with Apple silicon (M1 or later) and macOS 14 or later. An Intel Mac is not supported: the app says so at start.
+- The profile follows your memory. A Mac with 32 GB or more runs the speech model and the translation model one after the other. A Mac with 16 GB uses a smaller setting. A Mac with less than 16 GB is set to the CPU and is advised to use a cloud model. Those limits are design choices for a first run, not measurements.
+- Keep about 20 GB of disk free for the models and your projects. That is a rough allowance, not a measured figure.
+- The app carries FFmpeg and `whisper-cli`, so you install no other program.
 
-## Install and run from source
+## Run from source
 
-**The app is not packaged yet.** There is no installer or download, so you build it yourself. These steps are for developers.
+These steps are for developers and build the Windows app. To use the app, see [Download and install](#download-and-install). To build or run it on a Mac, see [docs/MACOS.md](docs/MACOS.md).
 
 You need Python 3.11 or newer with [uv](https://docs.astral.sh/uv/), Node.js with npm, Rust with the MSVC toolchain (the Tauri 2 prerequisites), and ffmpeg.
 
@@ -170,13 +222,13 @@ Files land in `%LOCALAPPDATA%\video-subtitle-translator` (set `VST_USER_DATA` to
 
 ### In the window
 
-1. Paste the full path of a video or press "Choose file", then press "Import". Leave the "video language" menu on "自動" to have the language detected, or pick it yourself. When the app cannot tell, it asks you. The progress screen names the video language and shows the current step. To process many videos, press "Add", or drop several files on the window, and give each its own language.
+1. Paste the full path of a video or press "Choose file", then press "Import". Leave the "video language" menu on "Auto" to have the language detected, or pick it yourself. When the app cannot tell, it asks you. The progress screen names the video language and shows the current step. To process many videos, press "Add", or drop several files on the window, and give each its own language.
 2. When it finishes you land in the player. A talk you processed before opens straight in the player, where you left off, and the library tab lists the others.
 3. Use the mode switch for the original only, the translation only or both. The size, color and line spacing of the subtitles are in the toolbar.
 4. Double-click a subtitle to edit it. Open the summary tab and click a chapter time to jump, and save files from the export menu. Press `?` for every keyboard shortcut.
 5. The gear button opens the settings page, for models, the hardware profile and the language model.
 
-The window plays what the system's WebView2 can decode. H.264 with AAC in MP4 is the safe choice. If a video does not play, the window says so and asks for an H.264/AAC MP4 copy.
+The window plays what the system's web view can decode (WebView2 on Windows, WebKit on a Mac). H.264 with AAC in MP4 is the safe choice. If a video does not play, the window says so and asks for an H.264/AAC MP4 copy.
 
 ### From the command line
 
@@ -208,7 +260,7 @@ Speech recognition, translation and the summary run on your machine by default. 
 
 This is what leaves your PC, and when:
 
-- **To a cloud language model, if you choose one.** It is off by default, and the backend refuses to save the setting until you explicitly agree. From then on, translating and summarizing send the service you entered the text of your video (the transcript, the translations and notes made from it, and any glossary terms) together with your API key. The key is encrypted with Windows DPAPI, can be written but not read back through the API, and does not appear in config files or logs.
+- **To a cloud language model, if you choose one.** It is off by default, and the backend refuses to save the setting until you explicitly agree. From then on, translating and summarizing send the service you entered the text of your video (the transcript, the translations and notes made from it, and any glossary terms) together with your API key. On Windows the key is encrypted with DPAPI, can be written but not read back through the API, and does not appear in config files or logs. On a Mac the app has no key store yet, so it refuses to save a key there.
 - **To Ollama on another machine, if you point the app at one.** With the Ollama choice, that text goes to the address in "Ollama URL". The default, `http://127.0.0.1:11434`, is your own PC. If you enter the address of another machine, that machine receives the text of your video, and an `http://` address carries it unencrypted.
 - **To a server you name yourself.** From the command line or the local API, `--llm` (in the API, `llm`) with a server address sends the text there without asking first. The command line also sends your API key there, without asking, if the environment variable `VST_LLM_API_KEY` holds one (`--llm-key-env` names a different variable); rather than send a key to another machine over plain `http://`, it stops with an error. A job that names an address through the local API sends no key.
 - **When you press "Test connection".** The app asks the Ollama or cloud address for its list of models. No video text is sent. The cloud test sends your API key.
@@ -243,8 +295,9 @@ The video language (what the people in the video speak) decides which subtitle l
 | Video language | Subtitle languages | Note |
 | --- | --- | --- |
 | English | The thirteen above | Default |
-| Japanese | Every language of the table above except Japanese | See the table below |
+| Japanese | Every language of the table above except Japanese, and English | See the table below |
 | Japanese and English mixed | Traditional Chinese (Taiwan) | Needs the Qwen3 model files (installed with the 24 GB model set) and a GPU. Other languages are not supported yet |
+| Chinese (Mandarin) | English (default) and Japanese | Japanese is experimental. The Chinese original is shown in Traditional characters unless you keep the characters as recognized |
 
 A Japanese talk can be translated into these languages. A project holds several of them side by side, and adding another one translates the video again without recognizing the speech again.
 
@@ -255,11 +308,11 @@ A Japanese talk can be translated into these languages. A project holds several 
 | Simplified Chinese | Supported. Translated straight from the Japanese, not through Traditional Chinese |
 | Korean, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Thai, Indonesian | Experimental |
 
-English and Simplified Chinese were checked automatically and by a blind rating of 12 sentences each. The ten experimental languages are checked automatically only, and nobody has judged their quality. A sentence that fails every check is shown in English (Korean) or left empty (every other language here), and the window marks it.
+English and Simplified Chinese were checked automatically and by a blind comparison on 12 sample lines each, judged by a language model. For English the project owner's pick is also recorded: of the 11 sentences where the routes differed, the owner chose the direct translation from Japanese for 10. Neither was a panel of native speakers. The ten experimental languages were checked automatically and by the same language-model pass on 8 sample lines each (12 for Korean), and no native speaker has judged their quality. A sentence that fails every check is shown in English (Korean) or left empty (every other language here), and the window marks it.
 
 A Japanese sentence often needs more than two lines in the other nine languages (Spanish to Indonesian above). Under the video, in exported subtitle files and in burned-in video such a sentence is shown as several screens of at most two lines of 42 characters, one after another within its own time. The cue list and the editor keep it whole. A line break you type in the editor is kept. When a sentence is too short in time for the screens it needs, its lines are shared among the screens its time allows, so a screen can have more than two. A word longer than a line takes a line of its own. Thai lines and screens are cut between words, with the dictionary that Windows and macOS ship. Burned-in Russian and Vietnamese use Arial, and Thai uses Leelawadee UI or Tahoma.
 
-Quality differs by language. On the 38-minute talk, a back-translation check scored Spanish, Simplified Chinese and German on a par with Traditional Chinese, Japanese a little below, and Korean clearly lower, with wrong names and meanings in some lines. Korean and Thai are marked experimental for that reason. Of the thirteen, six were run end to end on a real talk (zh-TW, zh-CN, ja, ko, es, de). The others are covered by tests only.
+Quality differs by language, and the only evidence is from Japanese talks: 149 sample lines checked with a test script that is not the app itself (`docs/p25/ja-multilang-evidence.md`). For Korean, the automatic checks failed 6 of the 149 lines (4 percent): the model kept writing kana or Chinese characters inside the Korean and the line failed every attempt. In the blind pass by a language model, no Korean route was usable as is. That language model reads Thai, Vietnamese and Indonesian poorly, so its verdicts on those three have low confidence. For Thai, nobody who reads it has checked a sample. The automatic style and problem checks found a phrase the Japanese does not have in one line and garbled katakana names. All ten languages are marked experimental for that reason.
 
 ## Media credits
 
