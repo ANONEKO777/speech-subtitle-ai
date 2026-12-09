@@ -104,23 +104,22 @@ def _after(words: str) -> str:
     return "(?:" + "|".join(f"(?<={word})" for word in words.split("|")) + ")"
 
 
-_GREETED = "大家|各位|來賓|老師|同學|同學們|嗨|哈囉"
-_CLAUSE_ENDS = r"\Z|\[\[|[\s。！？、…!?.～~」』）)”\"—]"
-_AFTER_GREETING = (
-    rf"(?:啊|呀|喔|哦|唷)?(?:{_CLAUSE_ENDS}|[，,](?!下午|中午|晚上))"
-    rf"|(?:大家|各位)(?:好|[，,]|{_CLAUSE_ENDS})"
+_HAILED = "(?:各位(?:來賓|貴賓|老師|同學|朋友|觀眾)?|大家|同學們)"
+_OPENS_A_SENTENCE = r"(?:\A|(?<=[\n。！!])|(?<=\]\]))[ \t]*(?:(?:嗨|哈囉|好|好的|那麼)[，,！!])?"
+_CLOSES_A_CLAUSE = r"(?=\Z|\[\[|[。！!，,、～~])"
+_NO_OTHER_HOUR = "(?![^午晚夜]*[午晚夜])"
+_GREETINGS = (
+    f"({_OPENS_A_SENTENCE}{_HAILED}[，,]?)早上好{_CLOSES_A_CLAUSE}{_NO_OTHER_HOUR}",
+    f"({_OPENS_A_SENTENCE})早上好(?=[，,]?{_HAILED}好?{_CLOSES_A_CLAUSE}){_NO_OTHER_HOUR}",
 )
-"""早上好 greets when a clause, or the people greeted, follows it. 早上好冷, 早上好像 and 早上好多人
-say how a morning was."""
-_BEFORE_GREETING = r'(?<=[\s，。！？、…：；,.!?:;「『（(“"\]～~—])'
-_GREETING = rf"(?:\A|{_BEFORE_GREETING}|{_after(_GREETED)})早上好(?={_AFTER_GREETING})"
-"""Only where nothing before makes it a statement either: 他早上好 and 訊號早上好 are about them."""
+"""早上好 also says that mornings are good, so it is a greeting for certain only where a sentence
+opens with it and the people greeted stand beside it. A later 午, 晚 or 夜 compares hours."""
 
 
 _TERMS: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = tuple(
     (re.compile(pattern), replacement)
     for pattern, replacement in (
-        (_GREETING, "早安"),
+        *((greeting, r"\g<1>早安") for greeting in _GREETINGS),
         ("程式代碼", "程式碼"),
         ("源代碼", "原始碼"),
         ("(?<![資能電水光熱泉])源碼(?!頭)", "原始碼"),
