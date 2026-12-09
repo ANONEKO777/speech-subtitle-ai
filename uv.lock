@@ -83,6 +83,18 @@ wheels = [
 ]
 
 [[package]]
+name = "ds-store"
+version = "1.3.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mac-alias" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0c/a2/d7be57f055484ce073b70a77ebdd8f0773d25734ae3aff5037612ea0fd1d/ds_store-1.3.4.tar.gz", hash = "sha256:fc9f8cac2fc9274c7271288c4a1b0802fa418489cded5e28363a35fa5061294a", size = 28347, upload-time = "2026-11-16T03:30:21.422Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/48/9d/ced6d5b2d74d6b30e8afbb384fe7425e521ce963053a72984865aa6a326c/ds_store-1.3.4-py3-none-any.whl", hash = "sha256:6d8ae662921846c96b03c244a92aab19a5b4fb3d9cada118fc83cace9250f049", size = 16304, upload-time = "2026-11-16T03:30:20.049Z" },
+]
+
+[[package]]
 name = "editables"
 version = "0.6"
 source = { registry = "https://pypi.org/simple" }
@@ -196,6 +208,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz", hash = "sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d", size = 32855, upload-time = "2025-09-08T01:34:59.186Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
+]
+
+[[package]]
+name = "mac-alias"
+version = "2.2.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1d/40/11d162c625549e37fb71e90aec76234eab70360d438ac2714333e9079b8e/mac_alias-2.2.4.tar.gz", hash = "sha256:a505a1d3f5b7c0919db7b9a49bcc0d0bad2575189034206ac2ec722b9acd3999", size = 34174, upload-time = "2026-11-16T03:29:12.952Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ef/5f/27dfff0e5ae012b4ddcf9db0357f64d51213b881dcef7d9acdedbf5ba42b/mac_alias-2.2.4-py3-none-any.whl", hash = "sha256:c20f95f75d7f966dd8ea2f84c317d4ff4abee0db9cc8a13b454891c15aa04226", size = 20846, upload-time = "2026-11-16T03:29:11.717Z" },
 ]
 
 [[package]]
@@ -972,6 +993,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+dmg = [
+    { name = "ds-store" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -992,3 +1016,4 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.6" },
 ]
+dmg = [{ name = "ds-store", specifier = ">=1.3.4" }]

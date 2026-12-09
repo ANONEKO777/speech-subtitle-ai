@@ -77,6 +77,9 @@ jobs:
         run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
       - name: Build the app and the disk image
         run: bash scripts/mac/build_app.sh
+      - name: The disk image opens on a laid out window
+        run: |
+          uv run --no-project --python 3.11 python scripts/mac/disk_image.py check             --dmg "$(ls app/src-tauri/target/release/bundle/dmg/*.dmg)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-app
@@ -122,6 +125,16 @@ jobs:
           dmg="$(ls app/src-tauri/target/release/bundle/dmg/*.dmg)"
           uv run python scripts/mac/prove_bundle.py app --dmg "$dmg" --inputs "$RUNNER_TEMP/vst-inputs" \
             --work "$RUNNER_TEMP/vst-proof" --out "$RUNNER_TEMP/vst-report"
+      # A picture for a person to look at. The check above decides; this step cannot fail the build.
+      - name: A photograph of the disk image window
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          hdiutil attach -noautoopen "$(ls app/src-tauri/target/release/bundle/dmg/*.dmg)"
+          open /Volumes/Yimu
+          sleep 10
+          screencapture -x "$RUNNER_TEMP/vst-report/disk-image-window.png"
+          hdiutil detach /Volumes/Yimu || hdiutil detach -force /Volumes/Yimu
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

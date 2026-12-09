@@ -202,15 +202,14 @@ def test_a_missing_bundle_folder_stops_with_a_plain_message_before_find_runs() -
     text = SCRIPT.read_text(encoding="utf-8")
 
     assert text.index('[ -d "$BUNDLE/macos" ] || fail') < text.index('find "$BUNDLE/macos"')
-    assert text.index('[ -d "$BUNDLE/dmg" ] || fail') < text.index('find "$BUNDLE/dmg"')
 
 
-def test_the_build_script_builds_both_bundles_with_the_mac_overlay_and_checks_the_signature() -> (
-    None
-):
+def test_the_build_script_packs_its_own_disk_image_and_checks_the_signature() -> None:
     text = SCRIPT.read_text(encoding="utf-8")
 
-    assert "--bundles app,dmg" in text
+    # Tauri's dmg bundle leaves the window unarranged on a runner, so the script packs the image.
+    assert "--bundles app --config" in text
+    assert 'scripts/mac/disk_image.py" build --app "$APP" --out "$DMG"' in text
     assert "--config ../installer/tauri.bundle.mac.conf.json" in text
     assert "installer/sidecar.spec" in text
     # check_bundle.py verifies the signature of the finished app, and a refusal fails the build.

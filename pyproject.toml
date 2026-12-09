@@ -34,6 +34,10 @@ dev = [
 build = [
     "pyinstaller>=6.11",
 ]
+# Writes the Finder window of the Mac disk image (scripts/mac/disk_image.py).
+dmg = [
+    "ds-store>=1.3.4",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
