@@ -1,5 +1,6 @@
-"""Taiwan says 早安 for the greeting the model writes as 早上好. The same characters elsewhere mean
-"this morning was very ...", and those stay."""
+"""Taiwan says 早安 for the greeting the model writes as 早上好. The same characters also mean
+"it is good in the morning" or open "this morning was very ...", so only a greeting that names the
+people greeted is rewritten. A missed greeting is fine, a changed meaning is not."""
 
 from __future__ import annotations
 
@@ -9,21 +10,22 @@ from backend.core.languages import get
 from backend.core.zh_tw import taiwan_terms
 
 GREETINGS = [
-    ("早上好", "早安"),
-    ("早上好。", "早安。"),
-    ("早上好！", "早安！"),
     ("大家早上好。", "大家早安。"),
+    ("大家早上好", "大家早安"),
+    ("各位早上好，今天要談談", "各位早安，今天要談談"),
     ("各位早上好，我是主持人。", "各位早安，我是主持人。"),
-    ("各位來賓早上好", "各位來賓早安"),
+    ("各位來賓早上好！", "各位來賓早安！"),
+    ("同學們早上好。", "同學們早安。"),
+    ("各位，早上好。", "各位，早安。"),
+    ("嗨，大家早上好。", "嗨，大家早安。"),
+    ("好，各位早上好，", "好，各位早安，"),
+    ("歡迎。大家早上好。", "歡迎。大家早安。"),
     ("早上好，大家好。", "早安，大家好。"),
+    ("早上好，各位。", "早安，各位。"),
     ("早上好大家。", "早安大家。"),
     ("早上好各位，歡迎光臨。", "早安各位，歡迎光臨。"),
     ("早上好大家好", "早安大家好"),
-    ("早上好啊！", "早安啊！"),
-    ("老師早上好", "老師早安"),
-    ("嗨，早上好。", "嗨，早安。"),
-    ("他笑著說「早上好」。", "他笑著說「早安」。"),
-    ("[[3]]早上好[[4]]今天很高興。", "[[3]]早安[[4]]今天很高興。"),
+    ("[[3]]各位早上好[[4]]今天很高興。", "[[3]]各位早安[[4]]今天很高興。"),
 ]
 
 OTHER_MEANINGS = [
@@ -40,6 +42,71 @@ OTHER_MEANINGS = [
     "早上好，下午差。",
     "今天早上好大家具都送到了。",
     "吃早餐對早上好。",
+    # Nobody is named, so "morning is good" and a greeting read the same.
+    "早上好",
+    "早上好。",
+    "早上好！",
+    "嗨，早上好。",
+    "跑步是早上好，還是晚上好？",
+    "早上好，還是晚上好？",
+    "早上好？晚上好？",
+    "早上好嗎？",
+    "早上好。晚上不好。",
+    "比起晚上，早上好。",
+    "要說什麼時候讀書，早上好。",
+    "早上好，傍晚差。",
+    "早上好，晚間差。",
+    "早上好，夜裡差。",
+    "早上好，因為空氣清新。",
+    "吃藥的話，早上好。",
+    "澆水的時間，早上好、傍晚也行。",
+    "早上好、中午好、晚上好",
+    "早上好早上好早上好！",
+    "早上好，早上好，我的朋友",
+    "《早上好》",
+    "他唱了〈早上好〉。",
+    "歌名叫「早上好」。",
+    "中文的「早上好」念作 zǎoshang hǎo。",
+    "早上好~早上好~",
+    "早上好 冷。",
+    "早上好\n冷。",
+    "早上好——冷清得很。",
+    "早上好…冷。",
+    "早上好.5",
+    "今天早上好。",
+    "昨天早上好。",
+    "星期一早上好。",
+    "訊號，早上好。",
+    "天氣早上好。",
+    "身體狀況：早上好。",
+    "他的狀態（早上好）",
+    "王小明早上好。",
+    "媽媽早上好。",
+    "老師早上好。",
+    "早上好，媽媽。",
+    "早上好呢。",
+    "早上好啦。",
+    "早上好喔，各位",
+    "早上好耶！",
+    "Good morning 早上好",
+    "早上好棒。",
+    # The people are named, and something else still makes it a statement.
+    "對大家早上好。",
+    "這對各位早上好。",
+    "比起晚上，大家早上好。",
+    "他的同學們早上好。",
+    "大家早上好嗎？",
+    "大家早上好？",
+    "大家早上好多了。",
+    "大家早上好像很忙。",
+    "各位早上好冷。",
+    "大家早上好，下午就累了。",
+    "大家早上好，晚上不行。",
+    "各位早上好。夜裡就不行了。",
+    "早上好，大家，中午再說。",
+    "早上好，大家都這麼說。",
+    "早上好大家庭。",
+    "運動的話，早上好，大家都知道。",
 ]
 
 
@@ -49,11 +116,11 @@ def test_the_greeting_is_written_as_taiwan_says_it(said: str, taiwan: str) -> No
 
 
 @pytest.mark.parametrize("said", OTHER_MEANINGS)
-def test_the_same_characters_that_greet_nobody_stay(said: str) -> None:
+def test_what_may_mean_something_else_stays_as_written(said: str) -> None:
     assert taiwan_terms(said) == said
 
 
 def test_only_traditional_chinese_for_taiwan_rewrites_it() -> None:
-    assert get("zh-TW").terms_from("ja", "早上好。") == "早安。"
-    assert get("zh-TW").terms_from("en", "早上好。") == "早安。"
-    assert get("zh-CN").terms_from("ja", "早上好。") == "早上好。"
+    assert get("zh-TW").terms_from("ja", "大家早上好。") == "大家早安。"
+    assert get("zh-TW").terms_from("en", "大家早上好。") == "大家早安。"
+    assert get("zh-CN").terms_from("ja", "大家早上好。") == "大家早上好。"
