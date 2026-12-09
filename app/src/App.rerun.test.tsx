@@ -186,6 +186,8 @@ const stream = () => {
   if (!open) throw new Error("no job is being followed");
   return open;
 };
+/** The window opens the stream in a passive effect, which can run after the progress it shows is on screen. */
+const followed = () => waitFor(stream);
 const emit = (name: string, data: unknown = {}) => act(async () => stream().emit(name, data));
 
 beforeEach(() => {
@@ -270,6 +272,7 @@ async function started() {
   await asked();
   click("rerun-dialog-confirm");
   await find("rerun-progress");
+  await followed();
 }
 
 const batchWorkingOnIt: BatchItem = {
@@ -882,6 +885,7 @@ describe("one rerun at a time, found again after the window reloads", () => {
     await home();
     await find("lib-rerunning-p1");
     expect(get("lib-rerecognize-p1").disabled).toBe(true);
+    await followed();
     await emit("progress", { step: "asr", fraction: 1, overall: 0.4 });
     expect(get("lib-rerunning-p1").textContent).toBe(tZhTW("rerun.chipRunning", { percent: 40 }));
     fake.job = null;
