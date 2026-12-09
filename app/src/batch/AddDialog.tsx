@@ -1,5 +1,5 @@
 import { FileVideo, Folder, FolderOpen, ListPlus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pickFolder, pickVideos } from "../api/backend";
 import type { Backend, LanguageSet } from "../api/client";
 import { type Detected, type Verdict, askReason, detectLine, isDetection, judge, switchLabel } from "../api/detect";
@@ -10,6 +10,7 @@ import { SourceOptions } from "../import/ImportPanel";
 import { KeepScript } from "../import/KeepScript";
 import { heardOf, useDetections } from "../import/useDetections";
 import { useHold } from "../rerun/useHold";
+import { useModalKeys } from "../rerun/useModalKeys";
 import { type AddEntry, type Skipped, addToQueue } from "./api";
 import { baseName, classifyPath } from "./paths";
 import { TargetChoice } from "./TargetChoice";
@@ -120,6 +121,13 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
   /** The person was told once that a pick differs from what was heard. */
   const [warned, setWarned] = useState(false);
   const { hold, held } = useHold();
+  const root = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const keys = useModalKeys({ root, first: cancel, busy, onClose });
+  /* a removed row or a disabled button drops the focus to the page, where Escape is not heard */
+  useEffect(() => {
+    if (document.activeElement === document.body) root.current?.focus();
+  });
 
   const earlier = (row: Row): SourceLang | null => (row.folder ? null : offered(processed.get(pathKey(row.path))));
   const book = useDetections(
@@ -196,7 +204,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
   }
 
   return (
-    <div className="modal" role="dialog" aria-label={t("batch.addTitle")} data-testid="add-dialog">
+    <div className="modal" role="dialog" aria-modal="true" aria-label={t("batch.addTitle")} data-testid="add-dialog" ref={root} tabIndex={-1} {...keys}>
       <div className="modal-card add-card">
         <div className="overlay-head">
           <ListPlus className="icon" aria-hidden />
@@ -328,7 +336,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
           </p>
         )}
         <div className="add-foot">
-          <button type="button" className="ghost" onClick={onClose}>
+          <button type="button" className="ghost" ref={cancel} onClick={onClose}>
             {skipped.length > 0 ? t("common.close") : t("common.cancel")}
           </button>
           <button type="button" className="primary" data-testid="add-submit" disabled={busy || !ready} onClick={() => void submit()}>
