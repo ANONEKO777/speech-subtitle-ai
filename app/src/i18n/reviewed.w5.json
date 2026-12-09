@@ -271,7 +271,7 @@
   "language.saved": "已应用。",
   "language.title": "界面语言",
   "lic.ffmpeg.a": "安装程序附带 FFmpeg 8.1（",
-  "lic.ffmpeg.b": "构建，未含 GPL 或 nonfree 组件），以独立的 ffmpeg.exe 与 DLL 放在安装文件夹的 ffmpeg 子文件夹中，可以自行替换。FFmpeg 源代码：",
+  "lic.ffmpeg.b": " 构建，未含 GPL 或 nonfree 组件），以独立的 ffmpeg.exe 与 DLL 放在安装文件夹的 ffmpeg 子文件夹中，可以自行替换。FFmpeg 源代码：",
   "lic.ffmpeg.c": "，构建脚本：",
   "lic.ffmpeg.d": "。完整声明在安装文件夹的 THIRD_PARTY.md 中。",
   "lic.ffmpegMac.a": "本软件不附带 FFmpeg，而是使用你通过 Homebrew 安装的版本，其许可证以该版本为准。请见 ",

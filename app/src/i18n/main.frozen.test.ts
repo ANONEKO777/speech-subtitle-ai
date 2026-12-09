@@ -211,6 +211,7 @@ const ADDED_BY_PL4: Readonly<Record<string, string>> = {
 
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    "lic.ffmpeg.b": "PL4: a space between the licence name and the Chinese after it",
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
