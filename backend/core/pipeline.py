@@ -179,10 +179,13 @@ class Settings:
 
 @dataclass(frozen=True, slots=True)
 class LlmSession:
-    """The chat functions of one open LLM. Summary replies are capped, translations are not."""
+    """The chat functions of one open LLM. Summary replies are capped. So are translations on the
+    app's own server, by `translate_for`; `translate` has only a limit its source asks for."""
 
     translate: ChatFn
     summarize: ChatFn
+    translate_for: Callable[[int], ChatFn] | None = None
+    """The chat for a translation request about that many cues, or None to use `translate`."""
 
 
 ProgressCb = Callable[[float], None]
@@ -350,6 +353,7 @@ def _translate(ctx: _Ctx) -> None:
         lang=ctx.settings.lang,
         source_lang=ctx.settings.source,
         on_failure=ctx.failures.append,
+        chat_for=ctx.llm().translate_for,
     )
     if building == draft:
         write_text_file(final, read_text_file(draft))
@@ -951,7 +955,12 @@ def run(
 
                 return chat
 
-            return LlmSession(lazy(lambda s: s.translate), lazy(lambda s: s.summarize))
+            def translate_for(cues: int) -> ChatFn:
+                return lazy(lambda s: s.translate_for(cues) if s.translate_for else s.translate)
+
+            return LlmSession(
+                lazy(lambda s: s.translate), lazy(lambda s: s.summarize), translate_for
+            )
 
         for spec in STEPS:
             if only not in (None, spec.step):

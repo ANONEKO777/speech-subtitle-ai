@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from typing import TypeVar, cast
 
 from backend.llm import client
-from backend.llm.client import LlmConfig, LlmError, Message
+from backend.llm.client import LlmConfig, LlmError, Message, ReplyCut
 
 log = logging.getLogger(__name__)
 
@@ -42,13 +42,18 @@ class RepliesRejected(Exception):
         """The last reply the server gave, whatever was wrong with it."""
 
 
-def json_chat(config: LlmConfig, max_tokens: int | None = None) -> ChatFn:
+def json_chat(config: LlmConfig, max_tokens: int | None = None, *, whole: bool = False) -> ChatFn:
     """The `ChatFn` for an OpenAI-compatible endpoint, asking for a JSON object back of at most
-    `max_tokens` tokens."""
+    `max_tokens` tokens. With `whole`, a reply stopped at that limit raises `ReplyCut`."""
 
     def chat(messages: Sequence[Message], temperature: float) -> str:
         return client.chat(
-            config, messages, temperature=temperature, json_mode=True, max_tokens=max_tokens
+            config,
+            messages,
+            temperature=temperature,
+            json_mode=True,
+            max_tokens=max_tokens,
+            whole=whole,
         )
 
     return chat
@@ -81,7 +86,8 @@ def ask(
     retryable `LlmError` waits (`Retry-After` capped at `MAX_BACKOFF_S`) and asks again. A
     non-retryable one raises at once, as does a server that failed every attempt. Otherwise
     `RepliesRejected` says why the last answer failed. A rejected reply longer than `echo_limit`
-    characters is not sent back, only the reason. A server that refuses a request carrying the
+    characters is not sent back, only the reason, and neither is one that raised `ReplyCut`,
+    which also leaves no reply in `RepliesRejected`. A server that refuses a request carrying the
     rejected reply (one that filled the context does not fit a second time) is asked again
     without it, and the refused request does not count as an attempt.
     """
@@ -99,6 +105,11 @@ def ask(
         attempt += 1
         try:
             text = chat(sent, 0.0 if attempt == 1 else RETRY_TEMPERATURE)
+        except ReplyCut as exc:
+            reason, said_why, text, answered = str(exc), exc, "", True
+            log.warning("%s attempt %d rejected: %s", label, attempt, reason)
+            sent, echoed = [*messages, Message(role="user", content=reprompt(reason))], False
+            continue
         except LlmError as exc:
             if not exc.retryable:
                 if not (echoed and exc.status in _REFUSED_FOR_ITS_CONTENT):

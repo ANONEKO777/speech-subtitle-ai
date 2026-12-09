@@ -33,11 +33,21 @@ log = logging.getLogger(__name__)
 BATCH_SIZE = 10
 CONTEXT_CUES = 5
 MAX_UNIT_CUES = 6
+_REPLY_BASE_TOKENS = 512
+_REPLY_TOKENS_PER_CUE = 192
 
 _LONG_EN_CHARS = 25
 GLOSSARY_MARK = "<<GLOSSARY>>"
 _MARKER = re.compile(r"\[\[(\d+)\]\]")
 _FULL_STOP = re.compile(r"[。！？!?…][」』）)\"”]*\Z")
+
+
+def reply_limit(cues: int) -> int:
+    """The most tokens a reply about `cues` cues may have on the app's own llama-server, so a reply
+    that repeats itself stops here and not at the full context. No healthy reply comes near: in
+    1,127 batches rebuilt from real runs the longest is 655 tokens for 10 cues, and no batch has
+    more than 66 tokens a cue."""
+    return _REPLY_BASE_TOKENS + _REPLY_TOKENS_PER_CUE * cues
 
 
 class TranslationError(RuntimeError):
@@ -573,6 +583,7 @@ class _Run:
         source: SourceLanguage,
         home: SourceLanguage,
         on_failure: Callable[[Failure], None] | None,
+        chat_for: Callable[[int], ChatFn] | None,
     ) -> None:
         self.keep_english = keep_english
         self.lang = lang
@@ -580,7 +591,7 @@ class _Run:
         self.home = home
         self.on_failure = on_failure
         self.cues = list(cues)
-        self.chat = chat
+        self.chat_for: Callable[[int], ChatFn] = chat_for or (lambda _: chat)
         self.glossary = glossary
         self.context = context
         self.max_retries = max_retries
@@ -599,7 +610,7 @@ class _Run:
         first, last = self.cues[batch.start].id, self.cues[batch.stop - 1].id
         try:
             translations, attempts = ask(
-                self.chat,
+                self.chat_for(len(batch)),
                 request.messages,
                 lambda text: parse_reply(
                     text, request, self.cues, self.glossary, self.lang, source
@@ -663,7 +674,7 @@ class _Run:
         request = build_request(self.cues, batch, self.glossary, self.context, english, source)
         try:
             translations, attempts = ask(
-                self.chat,
+                self.chat_for(len(batch)),
                 request.messages,
                 lambda text: parse_reply(text, request, self.cues, self.glossary, english, source),
                 reprompt=lambda reason: (
@@ -742,11 +753,12 @@ def run(
     lang: Language = DEFAULT,
     source: SourceLanguage = ENGLISH_SOURCE,
     on_failure: Callable[[Failure], None] | None = None,
+    chat_for: Callable[[int], ChatFn] | None = None,
 ) -> list[Cue]:
     """Translate every cue whose `zh` is empty into `lang` and return all cues, timing and `en`
     unchanged. The `zh` field holds the translation whatever the language is. `source` is applied
     to `lang` (`SourceLanguage.toward`), and `on_failure` hears of each cue that failed every
-    attempt.
+    attempt. `chat_for` gives the chat for a request about that many cues, in the place of `chat`.
 
     Cues are sent as whole sentences, each cue marked inside its sentence, and the translation is
     cut back into cues at the markers. A batch whose replies fail `max_retries` retries is split in
@@ -771,6 +783,7 @@ def run(
         source=routed,
         home=source,
         on_failure=on_failure,
+        chat_for=chat_for,
     )
     for batch in plan_batches(job.cues, batch_size, source=routed):
         job.translate(batch)
@@ -789,6 +802,7 @@ def translate_file(
     lang: Language = DEFAULT,
     source_lang: SourceLanguage = ENGLISH_SOURCE,
     on_failure: Callable[[Failure], None] | None = None,
+    chat_for: Callable[[int], ChatFn] | None = None,
 ) -> list[Cue]:
     """Translate `source` (a subs json) into `dest`, saving `dest` after every batch.
 
@@ -816,6 +830,7 @@ def translate_file(
         lang=lang,
         source=source_lang,
         on_failure=on_failure,
+        chat_for=chat_for,
     )
     save(result)
     return result

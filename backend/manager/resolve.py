@@ -20,7 +20,7 @@ from backend.core.notices import Template, noticed
 from backend.core.pipeline import LLM_LOG, LlmSession, Ports, ProgressCb, Settings
 from backend.core.source_langs import UnknownSource, default_engine, default_target, get_source
 from backend.core.summarize import summary_chat
-from backend.core.translate import BATCH_SIZE, GlossaryEntry, glossary_for
+from backend.core.translate import BATCH_SIZE, GlossaryEntry, glossary_for, reply_limit
 from backend.core.vad import Chunk
 from backend.engines.chunks import transcribe_chunks
 from backend.engines.crispasr import ENGINE_ID as CRISPASR_ID
@@ -35,7 +35,7 @@ from backend.engines.table import (
     spec_for_model,
 )
 from backend.engines.whispercpp import ENGINE_ID as WHISPERCPP_ID
-from backend.llm.ask import json_chat
+from backend.llm.ask import ChatFn, json_chat
 from backend.llm.client import LLM_SEED, LlmConfig
 from backend.llm.local_server import ALL_LAYERS, NO_THINK, LlamaServer
 from backend.manager import registry as registry_module
@@ -312,7 +312,13 @@ def resolve(
                     running.api_key,
                     extra_body={**NO_THINK, "seed": LLM_SEED},
                 )
-                yield LlmSession(json_chat(config, reply_tokens), summary_chat(config))
+
+                def translate_for(cues: int) -> ChatFn:
+                    return json_chat(config, reply_tokens or reply_limit(cues), whole=True)
+
+                yield LlmSession(
+                    json_chat(config, reply_tokens), summary_chat(config), translate_for
+                )
 
         opener = open_local
     try:
