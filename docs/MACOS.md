@@ -1,6 +1,9 @@
 # The Mac app, and the backend from a terminal
 
-Status: written on Windows. **Nobody has run it on their own Mac yet.** The disk image is built and
+Status: written on Windows. **On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and
+reported no problems** (install, first start, translation from Japanese and English, language
+detection, delete, icon color, re-recognize, a Chinese talk); no other Mac or macOS version has been
+tried, and the in-app update could not be tried before a release exists. The disk image is built and
 tried on a GitHub Apple-silicon runner ("What the runner proves" below); the check on a real Mac is
 `docs/MAC-CHECK.zh-TW.md`. Speed and memory numbers do not exist yet: any figure you see in the
 profiles is a design limit, not a measurement.
@@ -15,7 +18,7 @@ installs nothing else. Homebrew, CMake and the rest are needed only to run from 
   stops at start with one sentence that says so.
 - macOS 14.0 or later: the NumPy modules and ONNX Runtime packed with the backend say that they
   need it. The programs the app downloads, llama.cpp and CrispASR, are checked on the runner not to
-  ask for more. Nothing has been run on macOS 14 itself.
+  ask for more. Nothing has been run on macOS 14 itself, and the macOS version of the owner's Mac is not recorded here.
 - The default profile for a Mac with 32 GB or more of memory is `metal-32gb`: the speech model
   and the translation model run **one after the other**, never together. A second profile,
   `metal-32gb-parallel`, runs both at once. Nothing selects it for you; choose it on the profile
