@@ -4,8 +4,8 @@
 //   P24b: mixed (a 10 minute Japanese and English talk end to end) | mixed-queue | unavailable (a user data folder without the Qwen3 files)
 // Env: VST_USER_DATA (a disposable copy), WEBVIEW2_USER_DATA_FOLDER (a profile folder of its own),
 // P24A_MEDIA (where review PNGs and the recording go), P24A_EXPORTS (where exports land).
-// Every action goes through the DevTools protocol. The clipboard, the Windows notification, the
-// audio and the open-url/open-folder seams are stubbed or logged, so the desktop stays untouched.
+// Every action goes through the DevTools protocol. The clipboard, the audio, the native windows
+// (launch() does those) and the open-url/open-folder seams are stubbed or logged, so the desktop stays untouched.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -73,19 +73,9 @@ await p.evaluate(() => {
       },
     },
   });
-  const inner = window.__TAURI_INTERNALS__;
-  const invoke = inner.invoke.bind(inner);
-  window.__notified = 0;
-  inner.invoke = (cmd, ...rest) => {
-    if (typeof cmd === "string" && cmd.startsWith("plugin:notification|")) {
-      window.__notified += 1;
-      return Promise.resolve(cmd.endsWith("is_permission_granted") ? false : "denied");
-    }
-    return invoke(cmd, ...rest);
-  };
 });
 const seamLogs = { url: join(shots, "open-url.log"), folder: join(shots, "open-folder.log") };
-note("seams on", true, `VST_OPEN_URL_LOG, VST_OPEN_FOLDER_LOG in ${shots}; VST_UPDATE_URL is a dead local address; clipboard, audio and notifications stubbed in the page`);
+note("seams on", true, `VST_OPEN_URL_LOG, VST_OPEN_FOLDER_LOG in ${shots}; VST_UPDATE_URL is a dead local address; clipboard and audio stubbed here, native windows by launch()`);
 
 const session = await p.context().newCDPSession(p);
 const { windowId } = await session.send("Browser.getWindowForTarget");
@@ -615,8 +605,8 @@ async function finish() {
   await session.send("Page.stopScreencast");
   await sleep(300);
   const url = existsSync(seamLogs.url) ? readFileSync(seamLogs.url, "utf8").trim() : "";
-  const notified = await p.evaluate(() => window.__notified).catch(() => 0);
-  note("no browser or Explorer opened", true, `open-url log: ${JSON.stringify(url)}; notification calls stubbed: ${notified}`);
+  const notified = await p.evaluate(() => window.__vstNative.notifications.length).catch(() => 0);
+  note("no browser or Explorer opened", true, `open-url log: ${JSON.stringify(url)}; notifications recorded and not shown: ${notified}`);
   let list = "";
   for (let i = 0; i < frames.length; i++) {
     const d = i + 1 < frames.length ? Math.max(0.04, Math.min(2.2, frames[i + 1] - frames[i])) : 0.8;
