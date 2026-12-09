@@ -343,7 +343,8 @@ run says nothing about quality or speed.
 
 ## What only a Mac can prove (P37d)
 
-None of this has been run:
+Nobody has checked the items below one by one on a Mac. The owner's run (see the status line at the top)
+covered the app's own features, not this list:
 
 - that `llama-server` and `crispasr` start and use Metal;
 - that the downloaded programs run without a Gatekeeper prompt (downloads made by the app are

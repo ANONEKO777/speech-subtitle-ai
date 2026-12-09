@@ -103,9 +103,12 @@ def test_the_page_names_the_script_the_folders_and_every_mac_profile() -> None:
     assert ProfileId.METAL_32GB.value in text
 
 
-def test_the_page_says_it_has_not_been_run_on_a_mac_and_lists_what_a_mac_must_prove() -> None:
+def test_the_page_says_what_was_run_on_one_mac_and_lists_what_a_mac_must_prove() -> None:
     text = DOC.read_text(encoding="utf-8")
 
-    assert "Nobody has run it on their own Mac yet" in " ".join(text.split())
+    flat = " ".join(text.split())
+    assert "the project owner ran a 0.2.0 trial build on one Mac" in flat
+    assert "no other Mac or macOS version has been tried" in flat
+    assert "the in-app update could not be tried before a release exists" in flat
     assert "What only a Mac can prove" in text
     assert "Intel" in text
