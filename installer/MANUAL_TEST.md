@@ -108,3 +108,5 @@
 ## 回報
 
 把每一項的結果、安裝時間和截圖交給負責人。失敗項目請附上 `%LOCALAPPDATA%\video-subtitle-translator` 底下的記錄檔（若有）。
+
+<!-- trial build trigger, do not merge -->
