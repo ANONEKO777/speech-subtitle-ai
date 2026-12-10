@@ -50,9 +50,9 @@ describe("native window stub", () => {
 
   it("answers each command that opens a window, and lets none reach the shell", async () => {
     const { window, reached } = page();
-    const commands = ["pick_video", "pick_videos", "pick_folder", "save_export", "update_install", "plugin:dialog|open", "plugin:notification|notify"];
+    const commands = ["pick_video", "pick_videos", "pick_text_file", "pick_folder", "save_export", "update_install", "plugin:dialog|open", "plugin:notification|notify"];
     const answers = await Promise.all(commands.map(async (command) => (await send(window, command)).json()));
-    expect(answers).toEqual([null, [], null, null, null, null, null]);
+    expect(answers).toEqual([null, [], null, null, null, null, null, null]);
     expect(reached).toEqual([]);
   });
 

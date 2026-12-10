@@ -15,7 +15,7 @@ export interface ProjectView {
   readonly videoPath: string;
   readonly translated: boolean;
   readonly activeJob: string | null;
-  /** What `activeJob` does. A rerun of recognition is followed in the player, the others on their own screen. */
+  /** What `activeJob` does. A rerun of recognition and a correction with term lists are followed in the player, the others on their own screen. */
   readonly activeJobKind: JobKind | null;
   /** The languages `activeJob` takes, which the project records only once the job has started. */
   readonly activeJobLangs?: { readonly source: string; readonly target: string } | null;
@@ -34,9 +34,11 @@ export interface ProjectView {
   readonly failedCues: Readonly<Record<string, CueFailures>>;
 }
 
-export type JobKind = "run" | "summary" | "rerecognize";
+export type JobKind = "run" | "summary" | "rerecognize" | "term_fix";
 
-const jobKind = (value: unknown): JobKind | null => (value === "run" || value === "summary" || value === "rerecognize" ? value : null);
+const JOB_KINDS: readonly JobKind[] = ["run", "summary", "rerecognize", "term_fix"];
+
+const jobKind = (value: unknown): JobKind | null => JOB_KINDS.find((kind) => kind === value) ?? null;
 
 const jobLangs = (source: unknown, target: unknown) => (typeof source === "string" && typeof target === "string" ? { source, target } : null);
 
@@ -110,7 +112,7 @@ function apiError(status: number, statusText: string, body: unknown): ApiError {
   return new ApiError(status, typeof o?.["message"] === "string" ? o["message"] : statusText, problems, detail, notices);
 }
 
-async function callText(b: Backend, path: string): Promise<string> {
+export async function callText(b: Backend, path: string): Promise<string> {
   const res = await fetch(base(b) + path, { headers: { authorization: `Bearer ${b.token}` } });
   if (!res.ok) throw apiError(res.status, res.statusText, await res.json().catch(() => null));
   return res.text();
