@@ -385,7 +385,7 @@ GET    /api/term-lists                     # {lists:[{id,name,langs,entries:[{sa
 POST   /api/term-lists                     # body: {name,langs,entries}，回 201；名稱重複或條目不合法回 422（notice terms.invalid）
 PUT    /api/term-lists/{id}
 DELETE /api/term-lists/{id}
-POST   /api/term-lists/import              # body: {text,name}；CSV（said,<語言代碼…>,note，多個說法用 | 隔開）或匯出的 JSON；名稱重複就加 (2)
+POST   /api/term-lists/import              # body: {text,name}；CSV（said,<語言代碼…>,note，多個說法用 | 隔開，說法裡的 | 和反斜線前面加反斜線；以 = + - @ 或單引號開頭的格子匯出時前面多一個單引號，匯入時拿掉一個）或匯出的 JSON；名稱、說法、譯名、備註含控制字元（含 Tab）、CSV 欄位超過 131072 字元都回 422（terms.invalid）；名稱重複就加 (2)
 GET    /api/term-lists/{id}/export?format=csv|json
 POST   /api/term-lists/conflicts           # body: {term_lists,target_lang} → {conflicts:[{key,term,options:[{list,text}],chosen}]}
 GET|PUT /api/projects/{id}/term-lists      # 專案啟用的表 {lists,prefer}
