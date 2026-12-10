@@ -1,8 +1,10 @@
 """Correct with term lists: the model reads the lines of a finished translation that may have a
 listed term wrong and fixes only that, by its own judgement.
 
-A line is looked at when its source says a listed term and its translation lacks the wanted
-form, or when its translation has a near miss of a wanted form (德德大王 for 帝帝帝大王). A change
+A line is looked at when its source says a listed term, or something speech recognition may
+have made of it (king dedeat for King Dedede), more often than its translation has the wanted
+form, or when its translation lacks the wanted form and has a near miss of it (德德大王 for
+帝帝帝大王). A change
 the model makes is kept only when it adds a wanted form and leaves the rest of the line as it
 was, and when the line still passes the checks of the translate step. The kept changes are saved
 as a person's corrections, and the report of them stays in `term-fixes.<code>.json` until the
@@ -35,6 +37,9 @@ from backend.llm.client import Message
 BATCH_LINES = 8
 NEAR_CJK = 0.6
 NEAR_LATIN = 0.75
+MIN_HEARD_LATIN = 6
+MIN_HEARD_CJK = 3
+"""Terms shorter than these are not looked for misspelled in the source: too much looks like them."""
 EXTRA_CHARS = 3
 """Characters a fixed line may add or drop beyond the term, for a particle or a space."""
 
@@ -78,16 +83,44 @@ def _near(wanted: str, text: str) -> bool:
     return False
 
 
+def _misheard(entry: GlossaryEntry, source: str) -> int:
+    """How many stretches of `source` look like the term without being it, the way speech
+    recognition misspells a name (king dedeat for King Dedede). A Latin term is matched from the
+    start of a word with the same first letter; a short term is not matched at all."""
+    low = entry.term.casefold()
+    latin = low.isascii()
+    if len(low) < (MIN_HEARD_LATIN if latin else MIN_HEARD_CJK):
+        return 0
+    text = entry.said_pattern().sub("\0", source.replace("\n", " " if latin else "")).casefold()
+    if 2 * len(set(low) & set(text)) < len(set(low)):
+        return 0
+    limit = NEAR_LATIN if latin else NEAR_CJK
+    count, start = 0, 0
+    while start < len(text):
+        if latin and (text[start] != low[0] or (start > 0 and text[start - 1].isalnum())):
+            start += 1
+            continue
+        for size in range(len(low) - 1, len(low) + 2):
+            if SequenceMatcher(None, text[start : start + size], low).ratio() >= limit:
+                count, start = count + 1, start + size
+                break
+        else:
+            start += 1
+    return count
+
+
 def suspects(cue: Cue, entries: Sequence[GlossaryEntry]) -> tuple[GlossaryEntry, ...]:
-    """The entries `cue` may have wrong: its source says the term more often than its translation
-    has the wanted form, or its translation lacks the wanted form and has a near miss of it."""
+    """The entries `cue` may have wrong: its source says the term, or something speech
+    recognition may have made of it, more often than its translation has the wanted form, or
+    its translation lacks the wanted form and has a near miss of it."""
     if not cue.zh:
         return ()
     found: dict[str, GlossaryEntry] = {}
     for entry in entries:
         if entry.zh in found:
             continue
-        if entry.said_times(cue.src) > cue.zh.count(entry.zh) or _near(entry.zh, cue.zh):
+        heard = entry.said_times(cue.src) + _misheard(entry, cue.src)
+        if heard > cue.zh.count(entry.zh) or _near(entry.zh, cue.zh):
             found[entry.zh] = entry
     return tuple(found.values())
 

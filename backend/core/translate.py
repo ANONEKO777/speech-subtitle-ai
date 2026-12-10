@@ -83,15 +83,22 @@ class GlossaryEntry:
             own["listed"] = True
         return own
 
-    def said_times(self, text: str) -> int:
-        """How often `text` has the term, in any capitalisation. A term that starts or ends with a
-        letter or digit is matched as a whole word there."""
+    def said_pattern(self) -> re.Pattern[str]:
+        """The term in any capitalisation. A term that starts or ends with a letter or digit is
+        matched as a whole word there."""
         term = re.escape(self.term)
         if self.term[0].isascii() and self.term[0].isalnum():
             term = rf"(?<![A-Za-z0-9]){term}"
         if self.term[-1].isascii() and self.term[-1].isalnum():
             term = rf"{term}(?![A-Za-z0-9])"
-        return len(re.findall(term, text, re.IGNORECASE))
+        return re.compile(term, re.IGNORECASE)
+
+    def said_times(self, text: str) -> int:
+        """How often `text` has the term. A line break inside the term counts as a space between
+        words, and as nothing between characters."""
+        pattern = self.said_pattern()
+        spaced, joined = text.replace("\n", " "), text.replace("\n", "")
+        return max(len(pattern.findall(spaced)), len(pattern.findall(joined)))
 
     def said_in(self, text: str) -> bool:
         return self.said_times(text) > 0
@@ -328,8 +335,7 @@ def glossary_block(glossary: Sequence[GlossaryEntry]) -> str:
 def relevant(glossary: Sequence[GlossaryEntry], text: str) -> tuple[GlossaryEntry, ...]:
     """The glossary a request about `text` carries: every entry that is not from a term list,
     and the term list entries `text` says, so a long list does not fill every prompt."""
-    flat = text.replace("\n", "")
-    return tuple(entry for entry in glossary if not entry.listed or entry.said_in(flat))
+    return tuple(entry for entry in glossary if not entry.listed or entry.said_in(text))
 
 
 _GUARD_BASE = 0xF0000

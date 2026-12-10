@@ -28,6 +28,7 @@ from backend.core.translate import (
     Unit,
     build_request,
     clean_line,
+    relevant,
 )
 from backend.llm.ask import ReplyError
 from backend.llm.client import Message
@@ -180,6 +181,29 @@ def test_a_line_is_looked_at_when_its_source_says_a_term_or_its_translation_near
     assert term_fix.suspects(right, KING) == ()
     assert term_fix.suspects(other, KING) == ()
     assert term_fix.suspects(once_of_two, KING) == (KING[0],)
+
+
+def test_a_line_is_looked_at_when_speech_recognition_misspelled_the_term() -> None:
+    king = (GlossaryEntry("King Dedede", "帝帝帝大王", listed=True),)
+    dee = (GlossaryEntry("Dee", "迪", listed=True),)
+    misheard, all_right, short = _cues(
+        ("meets king dedeat at the gate of his\ncastle king dedeat is not a villain", "遇見德德大王，在他城堡的門前，帝帝帝大王不是反派"),
+        ("meets king dedeat at the gate of his\ncastle king dedeat is not a villain", "遇見帝帝帝大王，在他城堡的門前，帝帝帝大王不是反派"),
+        ("we went deep into the den", "我們深入巢穴"),
+    )
+
+    assert term_fix.suspects(misheard, king) == king
+    assert term_fix.suspects(all_right, king) == ()
+    assert term_fix.suspects(short, dee) == ()
+
+
+def test_a_term_broken_over_two_lines_of_a_cue_is_still_said() -> None:
+    king = GlossaryEntry("King Dedede", "帝帝帝大王", listed=True)
+    kana = GlossaryEntry("デデデ大王", "帝帝帝大王", listed=True)
+
+    assert king.said_times("we meet King\nDedede today") == 1
+    assert kana.said_times("デデデ\n大王が来た") == 1
+    assert relevant((king,), "at the gate King\nDedede waits") == (king,)
 
 
 def _fixer(*answers: dict[int, str] | str) -> tuple[list[str], Any]:
