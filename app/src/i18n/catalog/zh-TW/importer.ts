@@ -8,6 +8,7 @@ export const importer = {
   "import.source": "影片語言",
   "import.pathPlaceholder": "影片的完整路徑，例如 D:\\talks\\talk.mp4",
   "import.pathPlaceholderMac": "影片的完整路徑，例如 /Users/me/Movies/talk.mp4",
+  "import.pathPlaceholderLinux": "影片的完整路徑，例如 /home/me/Videos/talk.mp4",
   "import.pick": "選擇檔案",
   "import.go": "匯入",
   "import.targetExperimental": "{name}（實驗性）",

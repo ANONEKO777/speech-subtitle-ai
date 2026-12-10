@@ -1,14 +1,28 @@
 import { sep } from "@tauri-apps/api/path";
 
+export type ShellOs = "windows" | "macos" | "linux";
+
 /**
- * True in the Mac build. The shell tells the window its path separator (`/` on a Mac, `\` on Windows),
- * so no backend call or user-agent guess is needed. Outside the shell (a browser tab, a test) there is
- * no separator and the window speaks as it did on Windows.
+ * The system the shell runs on. The shell tells the window its path separator (`\` on Windows, `/`
+ * elsewhere), so no backend call is needed; a `/` system is Linux when its web view (WebKitGTK) says
+ * so, and a Mac otherwise. Outside the shell (a browser tab, a test) there is no separator and the
+ * window speaks as it did on Windows.
  */
-export function isMacShell(): boolean {
+export function shellOs(): ShellOs {
   try {
-    return sep() === "/";
+    if (sep() !== "/") return "windows";
   } catch {
-    return false;
+    return "windows";
   }
+  return /\bLinux\b/.test(navigator.userAgent) ? "linux" : "macos";
+}
+
+/** True in the Mac build. */
+export function isMacShell(): boolean {
+  return shellOs() === "macos";
+}
+
+/** True in the Linux build. */
+export function isLinuxShell(): boolean {
+  return shellOs() === "linux";
 }

@@ -68,6 +68,7 @@ export const models = {
   "storage.default": "默认位置（用户文件夹内）",
   "storage.placeholder.win": "新的模型文件夹，例如 E:\\vst-models",
   "storage.placeholder.posix": "新的模型文件夹，例如 /Volumes/Models/vst-models",
+  "storage.placeholder.linux": "新的模型文件夹，例如 /mnt/models/vst-models",
   "storage.pick": "选择…",
   "storage.change": "更改…",
   "storage.confirm.lead": "现有的模型不会自动移到新文件夹。",

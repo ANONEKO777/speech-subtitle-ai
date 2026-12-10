@@ -7,7 +7,7 @@ import type { Translate } from "../i18n";
 import { useT } from "../i18n/I18nProvider";
 import { languageName } from "../i18n/languageName";
 import type { Locale } from "../i18n/locale";
-import { isMacShell } from "../platform";
+import { type ShellOs, shellOs } from "../platform";
 
 interface PickProps {
   readonly busy: boolean;
@@ -31,6 +31,12 @@ const targetText = (target: Target, t: Translate, locale: Locale) => {
 };
 
 /** Longer than the longest real label ("Traditional Chinese (experimental)", 34 characters): the closed picker cuts it, so the full name goes in its tooltip. */
+const PATH_PLACEHOLDER = {
+  windows: "import.pathPlaceholder",
+  macos: "import.pathPlaceholderMac",
+  linux: "import.pathPlaceholderLinux",
+} as const satisfies Record<ShellOs, string>;
+
 const CUT_AT = 40;
 
 /**
@@ -145,7 +151,7 @@ export function ImportPanel({ busy, sourceLang, unavailable, onSourceLang, targe
           ref={pathBox}
           value={path}
           onChange={(e) => setPath(e.target.value)}
-          placeholder={isMacShell() ? t("import.pathPlaceholderMac") : t("import.pathPlaceholder")}
+          placeholder={t(PATH_PLACEHOLDER[shellOs()])}
           spellCheck={false}
         />
       </div>

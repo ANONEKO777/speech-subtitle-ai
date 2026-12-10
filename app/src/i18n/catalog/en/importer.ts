@@ -6,6 +6,7 @@ export const importer = {
   "import.source": "Video language",
   "import.pathPlaceholder": "Video path, e.g. D:\\talks\\talk.mp4",
   "import.pathPlaceholderMac": "Video path, e.g. /Users/me/Movies/talk.mp4",
+  "import.pathPlaceholderLinux": "Video path, e.g. /home/me/Videos/talk.mp4",
   "import.pick": "Choose file",
   "import.go": "Import",
   "import.targetExperimental": "{name} (experimental)",

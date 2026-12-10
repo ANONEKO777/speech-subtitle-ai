@@ -65,6 +65,7 @@ export const models = {
   "storage.default": "Default location (inside your user folder)",
   "storage.placeholder.win": "New models folder, for example E:\\vst-models",
   "storage.placeholder.posix": "New models folder, for example /Volumes/Models/vst-models",
+  "storage.placeholder.linux": "New models folder, for example /mnt/models/vst-models",
   "storage.pick": "Choose…",
   "storage.change": "Change…",
   "storage.confirm.lead": "Existing models are not moved to the new folder automatically. ",
