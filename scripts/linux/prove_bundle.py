@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -109,11 +110,19 @@ class Service:
             env=env,
         )
         assert self.process.stdout is not None
-        line = self.process.stdout.readline().strip()
-        match = re.fullmatch(r"READY port=(\d+) token=(\S+)", line)
-        if not match:
-            raise Failed(f"the backend printed {line!r} instead of READY")
+        said: list[str] = []
+        match = None
+        while match is None and len(said) < 200:
+            line = self.process.stdout.readline()
+            if not line:
+                raise Failed(f"the backend ended before READY: {said[-5:]}")
+            said.append(line.strip())
+            match = re.fullmatch(r"READY port=(\d+) token=(\S+)", said[-1])
+        if match is None:
+            raise Failed(f"the backend did not say READY: {said[-5:]}")
         self.base, self.token = f"http://127.0.0.1:{match[1]}", match[2]
+        # The shell keeps reading what the backend prints; a full pipe would stop it.
+        threading.Thread(target=self.process.stdout.read, daemon=True).start()
 
     def ask(self, method: str, path: str) -> Any:
         request = urllib.request.Request(  # noqa: S310
@@ -125,8 +134,8 @@ class Service:
     def wait_for(self, job_id: str) -> dict[str, Any]:
         deadline = time.monotonic() + 600
         while time.monotonic() < deadline:
-            job = self.ask("GET", f"/api/jobs/{job_id}")
-            if job["status"] in ("done", "failed", "cancelled"):
+            job = self.ask("GET", f"/api/downloads/{job_id}")
+            if job["state"] in ("done", "failed", "cancelled"):
                 return job
             time.sleep(2)
         raise Failed(f"job {job_id} did not finish in 10 minutes")
@@ -155,13 +164,16 @@ def service(root: Path, work: Path) -> None:
                 raise Failed(f"{runtime} inside the app is {runtimes[runtime]['state']}")
         for runtime in DOWNLOADED:
             job = backend.wait_for(backend.ask("POST", f"/api/runtimes/{runtime}/install")["id"])
-            if job["status"] != "done":
-                raise Failed(f"installing {runtime} ended {job['status']}: {job.get('error')}")
+            if job["state"] != "done":
+                raise Failed(f"installing {runtime} ended {job['state']}: {job.get('failure')}")
             say(f"ok installed {runtime}")
         runtimes = {r["id"]: r for r in backend.ask("GET", "/api/runtimes")}
     finally:
         backend.stop()
 
+    # ggml passes over a Vulkan device that is a CPU unless it is named, and lavapipe is one; a PC
+    # with a graphics card needs no such setting.
+    os.environ["GGML_VK_VISIBLE_DEVICES"] = "0"
     llama = runtimes[DOWNLOADED[0]]["executable_path"]
     devices = run([llama, "--list-devices"])
     say(devices.stdout + devices.stderr)
