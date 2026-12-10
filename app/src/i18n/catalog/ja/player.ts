@@ -111,6 +111,8 @@ export const player = {
   "player.failedEnglish": "{n} 件は英語を表示しています",
   "player.failedEmptyTitle": "この字幕には{target}の翻訳がありません（モデルの回答が何度もチェックに通りませんでした）。二言語の字幕ファイルでは、この字幕は原文だけが表示されます。ダブルクリックして自分で入力できます。",
   "player.failedEnglishTitle": "この字幕は翻訳に失敗したため、英語を表示しています（モデルの回答が何度もチェックに通りませんでした）。ダブルクリックして自分で直せます。",
+  "player.failedSource": "{n} 件は{target}に翻訳できず、原文のままです",
+  "player.failedSourceTitle": "この字幕は翻訳に失敗したため、原文のままです（モデルの回答が何度もチェックに通りませんでした）。ダブルクリックして自分で直すか、モデルに翻訳し直させてください。",
   "player.failedJoin": "、",
 
   "player.addTarget": "字幕の言語を追加",
