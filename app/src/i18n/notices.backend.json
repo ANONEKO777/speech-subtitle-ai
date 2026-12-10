@@ -881,6 +881,40 @@
       "path": "text"
     }
   },
+  "playlists.cannotSetAside": {
+    "english": "the playlists file {file} is damaged and could not be moved aside: {error}. Close any program that holds the file, then open the app again.",
+    "params": {
+      "file": "text",
+      "error": "text"
+    }
+  },
+  "playlists.nameTaken": {
+    "english": "A playlist named \"{name}\" already exists. Choose another name.",
+    "params": {
+      "name": "text"
+    }
+  },
+  "playlists.notJoined": {
+    "english": "{video} is processed, but it could not be added to its playlist: {error}. It is in the library. The app tries to add it again the next time it starts.",
+    "params": {
+      "video": "text",
+      "error": "text"
+    }
+  },
+  "playlists.setAside": {
+    "english": "the playlists file {file} was damaged, so it was moved to {moved} and the app started with no playlists. Videos and subtitles are not touched. The reason: {error}",
+    "params": {
+      "file": "text",
+      "moved": "text",
+      "error": "text"
+    }
+  },
+  "playlists.unknown": {
+    "english": "There is no playlist {id}. It may have been deleted.",
+    "params": {
+      "id": "text"
+    }
+  },
   "profile.asr": {
     "english": "ASR:           {model} via {engine} ({runtime}) on {device}",
     "params": {

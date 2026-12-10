@@ -27,6 +27,7 @@ from backend.core.languages import LANGUAGES
 from backend.core.model import FormatError, Project
 from backend.core.notices import noticed
 from backend.core.pipeline import PROJECT_JSON, finished_languages, translate_draft
+from backend.core.playlists import PlaylistStore
 from backend.core.project_folders import FilesInUse, Folders, Video, is_link
 from backend.core.projects import ProjectStore
 from backend.core.queue_runner import QueueRunner
@@ -210,6 +211,7 @@ class Library:
     queue: QueueRunner
     burns: BurnBook
     problems: ProblemLog
+    playlists: PlaylistStore
 
     @contextmanager
     def _held(self, pid: str) -> Generator[tuple[Path, Video, Contents]]:
@@ -247,6 +249,7 @@ class Library:
             # The video is gone from here on, so a failure below is never "nothing was done".
             try:
                 self.queue.forget_project(pid)
+                self.playlists.forget(pid)
                 self.problems.forget(folder)
                 project_folders.finish_deletion(folder, video)
             except FilesInUse as exc:

@@ -318,11 +318,11 @@ GET  /api/projects/{id}/summary?lang=<代碼>|en          # 預設為最近處�
 ```
 ### 9.1 工作佇列（批次處理）
 
-佇列存在使用者資料夾的 `queue.db`（SQLite，WAL）。項目有影片路徑、`target_lang` 與其他 job 設定、狀態（`queued`、`running`、`paused`、`done`、`failed`、`cancelled`）、時間戳、`attempts` 與 `last_error`。後端啟動時，上次沒跑完的 `running` 項目回到 `queued`，靠管線快取續跑。專案的步驟也一樣：被殺掉的行程留下 `running` 的步驟（`project.json`），後端啟動時改回 `pending` 並保留快取鍵，下一次執行從它的檔案接續。佇列一次只跑一個項目（GPU 單工），一個項目失敗只影響自己（P26a：同一支影片的多個目標是各自的項目，第一個目標做完語音步驟，其餘只重跑翻譯以後；某個目標失敗，其餘照常跑完）。
+佇列存在使用者資料夾的 `queue.db`（SQLite，WAL）。項目有影片路徑、`target_lang` 與其他 job 設定、狀態（`queued`、`running`、`paused`、`done`、`failed`、`cancelled`）、時間戳、`attempts`、`last_error` 與 `playlist`（可為空，見 §9.1.1）。後端啟動時，上次沒跑完的 `running` 項目回到 `queued`，靠管線快取續跑。專案的步驟也一樣：被殺掉的行程留下 `running` 的步驟（`project.json`），後端啟動時改回 `pending` 並保留快取鍵，下一次執行從它的檔案接續。佇列一次只跑一個項目（GPU 單工），一個項目失敗只影響自己（P26a：同一支影片的多個目標是各自的項目，第一個目標做完語音步驟，其餘只重跑翻譯以後；某個目標失敗，其餘照常跑完）。
 
 ```
 GET    /api/queue                          # paused、settings、running、eta_s、counts、items（state、step、progress、eta_s、job_id、last_error…）
-POST   /api/queue/items                    # body: {items:[{path,target_lang?,target_langs?,source_lang?}], folders:[{path,target_lang?,target_langs?,source_lang?,recursive?}], target_langs?, options:{…同 job body}}；`target_langs` 是同一支影片依序排的多個目標（P26a）；回 {added, skipped:[{path,reason}]}。只收影片副檔名；遞迴掃描不跟隨符號連結或 junction；資料夾 10 秒內沒回應就略過；影片長度超過 5 秒探測預算的部分改在背景補上
+POST   /api/queue/items                    # body: {items:[{path,target_lang?,target_langs?,source_lang?}], folders:[{path,target_lang?,target_langs?,source_lang?,recursive?}], target_langs?, playlist?, options:{…同 job body}}；`playlist` 是播放清單的 id，這一批的影片做完字幕後加入該清單（未知的 id 回 404，整批不加入）；`target_langs` 是同一支影片依序排的多個目標（P26a）；回 {added, skipped:[{path,reason}]}。只收影片副檔名；遞迴掃描不跟隨符號連結或 junction；資料夾 10 秒內沒回應就略過；影片長度超過 5 秒探測預算的部分改在背景補上
 PUT    /api/queue/order                    # body: {ids:[…]}，列出的項目排到最前面
 POST   /api/queue/pause                    # body 可選 {interrupt:true}：中斷執行中的項目並放回原位
 POST   /api/queue/resume
@@ -339,6 +339,24 @@ GET    /api/queue/events                   # SSE，不會結束；item、removed
 - 抽音訊預先處理下一個項目沒有做：抽 38 分鐘音訊只要數秒，相對整個項目幾分鐘到十幾分鐘，不值得多一條並行路徑。
 
 後端只監聽 `127.0.0.1`，啟動時隨機連接埠並以一次性 token 驗證，避免被其他本機程序或網頁呼叫。啟動後 stdout 印出 `READY port=<n> token=<t>`；每個請求（含下載路由）都要 `Authorization: Bearer <token>`，並檢查 `Host` 與 `Origin`；SSE 可改用 `?token=`。事件為 `status`、`progress`，最後一則是 `done`、`failed` 或 `cancelled`。
+
+### 9.1.1 播放清單
+
+播放清單存在使用者資料夾的 `playlists.json`，與專案和 `queue.db` 分開，所以任何一個檔案壞了都不會讓另一個失去資料。檔案有名稱、順序固定的影片（以專案 id 指名，並留下影片路徑，專案不在時仍能以檔名顯示），以及每個清單最後從它開啟的影片。寫入是原子的。讀不了的檔案被移到 `playlists.json.damaged-<時間>`，問題記錄（notice `playlists.setAside`）說明，App 以沒有清單的狀態啟動；移不開時啟動失敗（`playlists.cannotSetAside`）。名稱不分大小寫不能重複，最長 100 字，重複回 409（`playlists.nameTaken`），未知清單回 404（`playlists.unknown`）。
+
+```
+GET    /api/playlists                        # {playlists:[{id, name, created_at_ms, last, entries:[{project_id, video_path}]}]}，依建立順序
+POST   /api/playlists                        # body: {name} → 201
+PATCH  /api/playlists/{id}                   # body: {name}
+DELETE /api/playlists/{id}                   # 影片留在媒體庫
+POST   /api/playlists/{id}/entries           # body: {project_id}；加在清單最後，清單已有的不動，專案不存在回 404
+DELETE /api/playlists/{id}/entries/{project_id}
+PUT    /api/playlists/{id}/order             # body: {project_ids:[…]}；列出的排到最前面，沒列出的接在後面，不認識的略過
+PUT    /api/playlists/{id}/last              # body: {project_id}；記下最後從清單開啟的影片，清單沒有該影片時不變
+```
+- 佇列項目帶 `playlist` 時，項目做完字幕（摘要失敗但字幕完成的也算）就把影片放進該清單，發生在項目顯示為已結束之前。同一批的影片依加入佇列的順序排，即使完成順序不同；使用者手動調整順序後，之後才完成的影片排在清單最後。沒有字幕的失敗項目不加入，重試成功後才加入。
+- 寫不進 `playlists.json`（例如磁碟已滿）時，佇列照常往下跑：問題記錄說明（`playlists.notJoined`），項目保留 `playlist`，下次啟動時再加入一次；加入成功後 `playlist` 清為空。清單已刪除或影片已刪除則不再等待。
+- 從媒體庫刪除影片會把它移出每個播放清單，包括啟動時補完的刪除；項目結束時影片已被刪除則不放回。
 
 ### 9.2 設定、模型管理、硬體設定檔與自檢
 

@@ -494,7 +494,14 @@ def test_a_death_at_any_step_leaves_the_video_whole_or_gone(
             token = ask(made.client, made.pid)["token"]
             died = _dies_after(monkeypatch, steps)
             state = made.client.app.state
-            library = Library(state.projects, state.jobs, state.queue, state.burns, state.problems)
+            library = Library(
+                state.projects,
+                state.jobs,
+                state.queue,
+                state.burns,
+                state.problems,
+                state.playlists,
+            )
             try:
                 library.delete(made.pid, token)
             except Died:

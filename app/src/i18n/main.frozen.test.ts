@@ -226,6 +226,11 @@ const CHANGED_BY_V3L: Readonly<Record<string, string>> = {
   "profile.blurb.gpu-24gb.linux": "V3L: the 24 GB profile card on Linux names Vulkan and an AMD example",
   "profile.blurb.cpu.linux": "V3L: the processor-only card on Linux names AMD as well as NVIDIA",
 };
+const ADDED_BY_V3P: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("playlist.") || key.startsWith("notice.playlists."))
+    .map((key) => [key, "V3P: new, playlists that remember where the person stopped"]),
+);
 
 const ADDED_BY_V3B: Readonly<Record<string, string>> = Object.fromEntries(
   Object.keys(CATALOGS.en)
@@ -237,6 +242,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   "zh-TW": {
     ...CHANGED_BY_V3L,
     "lic.ffmpeg.b": "PL4: a space between the licence name and the Chinese after it",
+    ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
@@ -276,6 +282,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   },
   en: {
     ...CHANGED_BY_V3L,
+    ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
