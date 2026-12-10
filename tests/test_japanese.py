@@ -1110,6 +1110,13 @@ class TestBarePunctuation:
             "。",
         ]
 
+    def test_a_neighbour_that_kept_the_speakers_words_is_left_whole_and_stays_failed(self) -> None:
+        cues = [
+            Cue(1, 0, 1000, "はい、そうです", lang="ja", zh="はい、そうです"),
+            Cue(2, 1000, 2000, "です。", lang="ja", zh="。"),
+        ]
+        assert translate.settle_bare_punctuation(cues, JAPANESE_SOURCE) == cues
+
     def test_an_english_talk_is_never_settled(self) -> None:
         cues = [Cue(1, 0, 1000, "So, yes", zh="所以，是的"), Cue(2, 1000, 2000, "it is.", zh="。")]
         assert translate.settle_bare_punctuation(cues, ENGLISH_SOURCE) == cues

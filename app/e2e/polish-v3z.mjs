@@ -5,8 +5,9 @@
 //   uv run python -c "import sys, json; sys.path.insert(0, 'scripts'); import make_p26b_seed as m; m.FAILS['zh-TW'] = {1, 2, 3, 4, 5, 6}; //   o = m.Demo.translate; m.Demo.translate = lambda s, a, b: json.dumps({'translations': [{k: ('' if v == 'ブランチ' else v) for k, v in t.items()} //   for t in json.loads(o(s, a, b))['translations']]}, ensure_ascii=False); sys.argv = ['x', OUT, 'talk-demo-ja', 'zh-TW']; m.main()"
 // (the reply of a failed cue is made empty, because a reply with kana is mended and passes). <video-dir>/talk-demo-ja.mp4 is its video.
 // Env: VST_USER_DATA with the Qwen3 model and llama.cpp, WEBVIEW2_USER_DATA_FOLDER (disposable), VST_APP_EXE.
-// Lanes: kept-source lines are failed; a draft is saved before the model is asked; a model that dies part-way keeps
-// the lines it finished; a lost event stream still ends with the lines read back and edits blocked meanwhile.
+// Lanes: kept-source lines are failed; a draft is saved before the model is asked; a model that is stopped once some lines are done (3 of the 6 in practice, because the
+// stop takes longer than a line) keeps the lines it finished; a lost event stream keeps showing the job, keeps cancel working and reads the lines back once the job ended;
+// leaving the screen stops following the job; a read-back that never works says the lines may be saved and stops the spinner.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -143,7 +144,7 @@ try {
   await until("progress", async () => (await p.locator(tid("retranslate-status")).count()) > 0, 10000, 50);
   const server = await until("the model server", async () => llamaPids()[0], 300000, 100);
   const doneCount = async () => Number(await p.locator(tid("retranslate-status")).getAttribute("data-done", { timeout: 1000 }).catch(() => "0"));
-  await until("first line done", async () => (await doneCount()) >= 1, 300000, 20);
+  await until("a line done", async () => (await doneCount()) >= 1, 300000, 20);
   execFileSync("taskkill", ["/PID", String(server), "/F"], { encoding: "utf8" });
   console.log(`stopped llama-server pid ${server} (ours: a child of the backend of pid ${app.pid}) with ${await doneCount()} line(s) done`);
   await idle("ended after the model died");
@@ -154,29 +155,62 @@ try {
   note("the lines done before the model died are kept and edited", done.length >= 1 && done.every((r) => r.zh && !/[ぁ-ヿ]/.test(r.zh)), done.map((r) => `${r.n}:${r.zh}`).join(" | "));
   note("the window says how many were not done", /還沒翻譯/.test(partial) && left.length >= 1, `foot "${partial}"; still failed ${left.map((r) => r.n).join(",")}`);
   note("the saved file and edits hold the finished lines", editedOnDisk().length === done.length, `edits ${editedOnDisk().map((c) => c.id).join(",")}`);
-  await shot("model-died", "the model was stopped after the first line: its line is kept, the others say they were not done");
+  await shot("model-died", "the model was stopped after some lines were done: those lines are kept, the others say they were not done");
 
-  // 2. the event stream is lost while the job runs
+  // 2. the event stream is lost while the job runs: the window keeps showing the job, cancel works, and it reads back once the job ended
   await p.evaluate(() => {
     const Real = window.EventSource;
+    window.__loseStream = false;
+    window.__breakReads = false;
+    window.__jobPolls = 0;
     window.EventSource = class Lost extends Real {
       constructor(url) {
         super(url);
-        setTimeout(() => {
-          this.close();
-          this.onerror?.(new Event("error"));
-        }, 1500);
+        if (window.__loseStream) {
+          setTimeout(() => {
+            this.close();
+            this.onerror?.(new Event("error"));
+          }, 1500);
+        }
       }
     };
+    const real = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : (input.url ?? String(input));
+      const method = (init?.method ?? input.method ?? "GET").toUpperCase();
+      if (method === "GET" && /\/api\/jobs\/[^/?]+$/.test(url)) window.__jobPolls += 1;
+      if (method === "GET" && window.__breakReads && /\/subtitles/.test(url)) return Promise.reject(new TypeError("Failed to fetch"));
+      return real(input, init);
+    };
   });
+  const state = () => p.locator(tid("retranslate-status")).getAttribute("data-state", { timeout: 500 }).catch(() => null);
+  const live = async () => ["waiting", "running"].includes(await state());
+  const askFor = async (n, lose) => {
+    await p.evaluate((on) => (window.__loseStream = on), lose);
+    await p.locator(`${tid(`cue-${n}`)} button`).first().dblclick();
+    await p.waitForSelector(tid("retranslate-line"));
+    await p.click(tid("retranslate-line"));
+    await until("the request is followed", live, 60000, 100);
+    await sleep(400);
+    await p.evaluate(() => (window.__loseStream = false));
+  };
   const target = (await rows()).find((r) => r.kind === "source");
   const targetId = target.n.replace("cue-", "");
+  await p.locator(`${tid(target.n)} ${tid("retranslate-row")}`).scrollIntoViewIfNeeded();
+  await p.evaluate(() => (window.__loseStream = true));
   await p.locator(`${tid(target.n)} ${tid("retranslate-row")}`).click();
-  await until("settling", async () => (await p.locator(tid("retranslate-status")).getAttribute("data-state").catch(() => null)) === "settling", 30000, 100);
+  await until("the request is followed", live, 60000, 100);
+  await sleep(400);
+  await p.evaluate(() => (window.__loseStream = false));
+  await sleep(2500);
+  const lostState = await state();
+  const cancelOff = await p.locator(tid("retranslate-cancel")).isDisabled();
+  const polls = await p.evaluate(() => window.__jobPolls);
+  note("the stream is lost and the window still shows the job as waiting or running, with cancel enabled", ["waiting", "running"].includes(lostState) && !cancelOff && polls > 0, `state ${lostState}, cancel disabled ${cancelOff}, job polls ${polls}`);
   await p.locator(`${tid(target.n)} button`).first().dblclick().catch(() => undefined);
   await sleep(400);
-  note("edits are blocked while the lines are read back", (await p.locator(tid("cue-editor")).count()) === 0, `editors open ${await p.locator(tid("cue-editor")).count()}`);
-  await shot("stream-lost", "the stream was lost while the model works: the window waits for the job and blocks edits");
+  note("edits are blocked while the job runs", (await p.locator(tid("cue-editor")).count()) === 0, `editors open ${await p.locator(tid("cue-editor")).count()}`);
+  await shot("stream-lost", "the stream was lost while the model works: the window still shows the job, cancel is enabled, edits are blocked");
   await idle("settled");
   const lostRow = await row(targetId);
   const text = onDisk().find((c) => String(c.id) === targetId)?.zh;
@@ -187,6 +221,48 @@ try {
   await until("undo after the read-back", async () => (await row(targetId)).kind === "source", 10000);
   note("Ctrl+Z after the read-back puts the Japanese back", !editedOnDisk().some((c) => String(c.id) === targetId), `edits ${editedOnDisk().map((c) => c.id).join(",")}`);
   await shot("after-lost", "after the read-back and Ctrl+Z");
+
+  // 2b. cancel while the stream is lost
+  const before2b = JSON.stringify(onDisk());
+  await askFor(1, true);
+  await sleep(2500);
+  const stillLive = await live();
+  await p.click(tid("retranslate-cancel"));
+  await idle("cancelled while the stream was lost");
+  note("cancel works while the stream is lost, and nothing changes", stillLive && JSON.stringify(onDisk()) === before2b, `live before cancel ${stillLive}, foot "${await foot()}"`);
+  await shot("cancel-lost", "cancelled while the stream was lost");
+
+  // 3. leaving the screen stops following the job
+  await askFor(1, true);
+  await until("two polls", async () => (await p.evaluate(() => window.__jobPolls)) >= 2, 60000, 200);
+  await p.click(tid("home"));
+  await sleep(800);
+  const polled0 = await p.evaluate(() => window.__jobPolls);
+  await sleep(5000);
+  const polled1 = await p.evaluate(() => window.__jobPolls);
+  note("leaving the player stops the polling of the job", polled1 - polled0 <= 1, `polls at leaving ${polled0}, 5 s later ${polled1}`);
+  await until("the job ends by itself", async () => llamaPids().length === 0, 600000, 500);
+  await shot("left-screen", "the player was left while the job ran; the window did not keep polling");
+
+  // 4. the lines cannot be read back: the window says they may be saved, and the spinner stops
+  await open();
+  const unread = (await rows()).filter((r) => r.kind === "source")[1];
+  const unreadId = unread.n.replace("cue-", "");
+  await p.evaluate(() => (window.__breakReads = true));
+  await p.locator(`${tid(unread.n)} ${tid("retranslate-row")}`).click();
+  await until("settling", async () => (await state()) === "settling", 600000, 200);
+  await until("given up", async () => /可能已經重新翻譯並存檔/.test(await foot()), 30000, 250);
+  const spin = await p.locator(`${tid("retranslate-status")} svg`).evaluate((el) => el.classList.contains("spin"));
+  const said = await foot();
+  note("when the read-back never works the window says the lines may have been saved and the spinner stops", !spin && !/Failed to fetch|無法重新翻譯/.test(said), `foot "${said}", spinning ${spin}`);
+  await shot("read-back-failed", "the read-back failed: no spinner, the note says the lines may have been saved");
+  await p.evaluate(() => (window.__breakReads = false));
+  await p.reload();
+  await p.waitForSelector(tid("ready"));
+  await open();
+  const reread = await row(unreadId);
+  note("opening the video again shows the saved line", reread.edited && reread.zh !== unread.zh && reread.zh === onDisk().find((c) => String(c.id) === unreadId)?.zh, `"${reread.zh}" edited ${reread.edited}`);
+  await shot("reopened", "the video opened again shows the saved line");
 } catch (e) {
   note("lane crashed", false, String(e?.stack ?? e));
   await shot("crash", "the window when the lane stopped").catch(() => undefined);

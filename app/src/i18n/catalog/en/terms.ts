@@ -100,7 +100,7 @@ export const terms = {
   "terms.fix.auto": "Made when the translation finished. A word that looked like a listed term but is in none of the lists that are on was changed only where the talk says the term and the model agreed; the rest are suggestions. Undo a change, apply a suggestion, or add the word to a list to keep it next time.",
   "terms.fix.state.applied": "Fixed",
   "terms.fix.state.undone": "Undone",
-  "terms.fix.state.suggested": "Suggestion",
+  "terms.fix.state.suggested": "Suggestion, not applied yet",
   "terms.fix.state.changed": "Edited since",
   "terms.fix.undo": "Undo",
   "terms.fix.redo": "Redo",

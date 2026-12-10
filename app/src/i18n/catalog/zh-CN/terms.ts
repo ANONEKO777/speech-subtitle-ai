@@ -102,7 +102,7 @@ export const terms = {
   "terms.fix.auto": "翻译完成时自动检查：很像专有名词表里的词、却不在已启用的表中的词，只有在原文说到这个名词、模型也确认时才会修改，其余列为建议。可以逐一撤销或应用；若要保留某个词，请把它加进专有名词表。",
   "terms.fix.state.applied": "已修正",
   "terms.fix.state.undone": "已还原",
-  "terms.fix.state.suggested": "建议",
+  "terms.fix.state.suggested": "建议，尚未应用",
   "terms.fix.state.changed": "之后已编辑",
   "terms.fix.undo": "还原",
   "terms.fix.redo": "重做",

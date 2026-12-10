@@ -302,10 +302,15 @@ def test_clearing_finished_items_keeps_one_that_still_owes_its_video_to_an_unwri
         monkeypatch.setattr(playlists_module, "write_text_file", full_disk)
         add(c, video(tmp_path, "one"), playlist=talks["id"])
         wait_for(c, {"one": "done"})
-        assert c.delete("/api/queue/finished").json()["removed"] == []
+        [stays] = [i["id"] for i in c.get("/api/queue").json()["items"]]
+        for _ in range(3):
+            cleared = c.delete("/api/queue/finished").json()
+            assert (cleared["removed"], cleared["kept"]) == ([], [stays])
         assert [i["playlist"] for i in c.get("/api/queue").json()["items"]] == [talks["id"]]
+        assert len(c.get("/api/problems").json()["problems"]) == 1
         monkeypatch.setattr(playlists_module, "write_text_file", real)
-        assert len(c.delete("/api/queue/finished").json()["removed"]) == 1
+        cleared = c.delete("/api/queue/finished").json()
+        assert (cleared["removed"], cleared["kept"]) == ([stays], [])
         assert names(c) == {"talks": ["one"]}
         assert c.get("/api/queue").json()["items"] == []
 

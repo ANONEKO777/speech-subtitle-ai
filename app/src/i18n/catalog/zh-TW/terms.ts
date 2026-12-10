@@ -101,7 +101,7 @@ export const terms = {
   "terms.fix.auto": "翻譯完成時自動檢查：很像專有名詞表裡的詞、卻不在已啟用的表中的詞，只有在原文說到這個名詞、模型也確認時才會修改，其餘列為建議。可以逐一還原或套用；若要保留某個詞，請把它加進專有名詞表。",
   "terms.fix.state.applied": "已修正",
   "terms.fix.state.undone": "已還原",
-  "terms.fix.state.suggested": "建議",
+  "terms.fix.state.suggested": "建議，尚未套用",
   "terms.fix.state.changed": "之後已編輯",
   "terms.fix.undo": "還原",
   "terms.fix.redo": "重做",

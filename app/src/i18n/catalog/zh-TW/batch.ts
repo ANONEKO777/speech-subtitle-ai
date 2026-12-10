@@ -20,6 +20,8 @@ export const batch = {
   "batch.resume": "繼續佇列",
   "batch.resumeTitle": "繼續處理佇列",
   "batch.clear": "清除已完成",
+  "batch.clearKept.one": "有 {n} 個已完成的項目先留在佇列裡：影片還沒能加入播放清單，App 下次啟動時會再試一次。",
+  "batch.clearKept.other": "有 {n} 個已完成的項目先留在佇列裡：影片還沒能加入播放清單，App 下次啟動時會再試一次。",
   "batch.reconnecting": "與後端的連線中斷，正在重新連線…（佇列存在磁碟上，不會遺失）",
   "batch.pausedNote": "佇列已暫停，不會開始新的項目。",
   "batch.empty": "佇列是空的。按「加入」選擇多個影片或一個資料夾，排好之後可以放著讓它跑完。",

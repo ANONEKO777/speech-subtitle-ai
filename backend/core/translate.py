@@ -652,13 +652,17 @@ def settle_bare_punctuation(cues: Sequence[Cue], source: SourceLanguage) -> list
     The model puts the whole sentence in the first cue of a split sentence and leaves a bare 「。」
     for the next. The text of the cue before is cut at its last clause break, and the part after
     the break goes in front of the punctuation. Timestamps and ids never change. A cue that has no
-    cue before it, or one whose neighbour has no break to cut at, keeps what it has."""
+    cue before it, or one whose neighbour has no break to cut at, keeps what it has. A neighbour
+    that kept the speaker's own words is a failed cue and is left whole: cut, it would no longer
+    show as failed."""
     settled = list(cues)
     for index in range(1, len(settled)):
         cue, before = settled[index], settled[index - 1]
         if not source.of(cue.lang).rejects_bare_punctuation or before.lang != cue.lang:
             continue
         if not cue.zh or not is_bare_punctuation(cue.zh) or is_bare_punctuation(cue.src):
+            continue
+        if before.zh == before.src:
             continue
         breaks = [m.end() for m in _CLAUSE_BREAK.finditer(before.zh)]
         cut = next((at for at in reversed(breaks) if not is_bare_punctuation(before.zh[at:])), None)

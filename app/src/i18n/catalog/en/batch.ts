@@ -18,6 +18,8 @@ export const batch = {
   "batch.resume": "Resume batch",
   "batch.resumeTitle": "Resume processing the batch",
   "batch.clear": "Clear finished",
+  "batch.clearKept.one": "{n} finished item stays in the queue: its video could not be added to its playlist yet. The app tries again at the next start.",
+  "batch.clearKept.other": "{n} finished items stay in the queue: their videos could not be added to their playlists yet. The app tries again at the next start.",
   "batch.reconnecting": "Lost the connection to the backend. Reconnecting… (The batch is saved on disk and won't be lost.)",
   "batch.pausedNote": "The batch is paused. No new items will start.",
   "batch.empty": "The batch is empty. Click Add to choose several videos or a folder, then leave it to run.",

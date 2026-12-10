@@ -54,7 +54,11 @@ export const itemAction = (b: Backend, id: string, action: ItemAction) =>
 export const removeItem = (b: Backend, id: string) =>
   call(b, `/api/queue/items/${encodeURIComponent(id)}`, { method: "DELETE" });
 
-export const removeFinished = (b: Backend) => call(b, "/api/queue/finished", { method: "DELETE" });
+/** Removes the finished items. Returns how many stayed because their video still has to join its playlist. */
+export async function removeFinished(b: Backend): Promise<number> {
+  const kept = asRecord(await call(b, "/api/queue/finished", { method: "DELETE" }))?.["kept"];
+  return Array.isArray(kept) ? kept.length : 0;
+}
 
 export const reorderQueue = (b: Backend, ids: readonly string[]) =>
   call(b, "/api/queue/order", { method: "PUT", body: JSON.stringify({ ids }) });
