@@ -261,11 +261,16 @@ def _elf_with_build_id(build_id: str) -> bytes:
 
 
 def _gcc_appdir(root: Path, build_ids: dict[str, str]) -> Path:
-    """An AppDir with each library in the two places the real AppImage has it."""
+    """An AppDir with each library in the three places the real AppImage has it: the backend's
+    two, and usr/lib, where linuxdeploy copies the libraries it deploys."""
     appdir = root / "squashfs-root"
     for name, build_id in build_ids.items():
-        for folder in ("_internal", "_internal/numpy.libs"):
-            library = appdir / "usr/lib/Yimu/backend" / folder / f"{name}-0123abcd.so.5.0.0"
+        for folder in (
+            "usr/lib/Yimu/backend/_internal",
+            "usr/lib/Yimu/backend/_internal/numpy.libs",
+            "usr/lib",
+        ):
+            library = appdir / folder / f"{name}-0123abcd.so.5.0.0"
             library.parent.mkdir(parents=True, exist_ok=True)
             library.write_bytes(_elf_with_build_id(build_id))
     return appdir
@@ -336,13 +341,17 @@ def test_the_gcc_runtime_source_is_fetched_checked_and_named_in_the_readme(
         assert (out / "gcc-runtime" / pin["source"]["name"]).is_file()
     manifest = sources.read_manifest(out)
     found = manifest["gcc_runtime"]["libraries"]["libquadmath"]["files"]
-    assert len(found) == 2
-    assert all(name.startswith("usr/lib/Yimu/backend/_internal/") for name in found)
+    assert sorted(name.rsplit("/", 1)[0] for name in found) == [
+        "usr/lib",
+        "usr/lib/Yimu/backend/_internal",
+        "usr/lib/Yimu/backend/_internal/numpy.libs",
+    ]
     assert "gcc-runtime/gcc-4.8.5-44.el7.src.rpm" in manifest["files"]
     text = (out / sources.README).read_text(encoding="utf-8")
     assert "gcc-runtime/" in text
     assert "libquadmath has no runtime exception" in text
     assert "libgfortran: GCC 8.3.1" in text
+    assert "a third copy of each in usr/lib" in text
 
 
 def test_a_numpy_with_another_gcc_runtime_build_stops_the_collection(
@@ -361,10 +370,17 @@ def test_a_missing_gcc_runtime_library_stops_the_collection(
 ) -> None:
     archives = {"libgfortran": b"a", "libquadmath": b"b"}
     pins = _gcc_pins(archives)
-    _serve(monkeypatch, archives, pins)
+    fetched: list[str] = []
+
+    def fetch_from(bases: list[str], name: str) -> tuple[bytes, str]:
+        fetched.append(name)
+        return b"", bases[0]
+
+    monkeypatch.setattr(sources, "fetch_from", fetch_from)
     ids = {"libgfortran": _pinned_ids(pins)["libgfortran"]}
     with pytest.raises(sources.SourceError, match="no libquadmath"):
         sources.collect_gcc_runtime(_gcc_appdir(tmp_path, ids), tmp_path, pins)
+    assert fetched == [], "nothing is downloaded before every library is found"
 
 
 def test_a_source_package_that_is_not_the_pinned_file_is_refused(
