@@ -96,6 +96,7 @@ export const terms = {
   "terms.fix.fixed.one": "已修正 {n} 句，并保存为你自己的编辑。",
   "terms.fix.fixed.other": "已修正 {n} 句，并保存为你自己的编辑。",
   "terms.fix.none": "没有需要修正的句子。",
+  "terms.fix.auto": "翻译完成时自动修正：这些词很像专有名词表里的词，却不在已启用的表中。可以逐一撤销，若要保留某个词，请把它加进专有名词表。",
   "terms.fix.state.applied": "已修正",
   "terms.fix.state.undone": "已还原",
   "terms.fix.state.changed": "之后已编辑",

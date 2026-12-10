@@ -55,6 +55,8 @@ export interface FixReport {
   readonly looked: number;
   /** Lines whose replies all failed, which stay as they were. */
   readonly unchecked: number;
+  /** Made by a translation with term lists on, not by the person asking. */
+  readonly auto: boolean;
   readonly fixes: readonly TermFix[];
 }
 
@@ -118,7 +120,7 @@ export function parseReport(raw: unknown): FixReport | null {
     if (typeof f?.["id"] !== "number" || typeof f["before"] !== "string" || typeof f["after"] !== "string" || !state) return [];
     return [{ id: f["id"], before: f["before"], after: f["after"], terms: strings(f["terms"]), state }];
   });
-  return { lang: o["lang"], madeAtMs: typeof o["made_at_ms"] === "number" ? o["made_at_ms"] : 0, looked: o["looked"], unchecked: o["unchecked"], fixes };
+  return { lang: o["lang"], madeAtMs: typeof o["made_at_ms"] === "number" ? o["made_at_ms"] : 0, looked: o["looked"], unchecked: o["unchecked"], auto: o["auto"] === true, fixes };
 }
 
 /** What a list is saved as. A language with no translation is left out of `wanted`, which leaves the term to the model there. */

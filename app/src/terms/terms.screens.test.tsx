@@ -100,6 +100,7 @@ const REPORT: FixReport = {
   madeAtMs: 1,
   looked: 12,
   unchecked: 2,
+  auto: false,
   fixes: [
     { id: 1, before: "Dede is here", after: "DD the King is here", terms: ["DD the King"], state: "applied" },
     { id: 2, before: "Mu", after: "Moo", terms: ["Moo"], state: "undone" },
@@ -155,6 +156,9 @@ const SCREENS: Record<string, Screen> = {
     cleanup();
     const none = render(wrap(locale, fixPanel({ ...REPORT, fixes: [], unchecked: 0 })));
     shot("no fixes", none.container);
+    cleanup();
+    const auto = render(wrap(locale, fixPanel({ ...REPORT, auto: true, unchecked: 0 })));
+    shot("after translating", auto.container);
   },
 };
 

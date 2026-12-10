@@ -27,6 +27,8 @@ export interface TermFix {
   readonly redo: (ids: readonly number[]) => void;
   readonly dismiss: () => void;
   readonly clearError: () => void;
+  /** Read the review again, as after the cues on screen changed: a translation with lists on writes one, and an edit changes the state of a fix. */
+  readonly refresh: () => void;
   /** The follower of the running job reports its view here. */
   readonly follow: (jobId: string, view: JobView) => void;
 }
@@ -45,8 +47,8 @@ export function useTermFix(backend: Backend | null, projectId: string | null, la
   const [run, setRun] = useState<FixRun | null>(null);
   const [error, setError] = useState<Said | null>(null);
   const [acting, setActing] = useState(false);
-  const now = useRef({ lang, onCuesChanged, run });
-  now.current = { lang, onCuesChanged, run };
+  const now = useRef({ projectId, lang, onCuesChanged, run });
+  now.current = { projectId, lang, onCuesChanged, run };
   const ended = useRef(new Set<string>());
 
   useEffect(() => {
@@ -141,6 +143,13 @@ export function useTermFix(backend: Backend | null, projectId: string | null, la
   const redo = useCallback((ids: readonly number[]) => act(redoFixes, ids), [act]);
 
   const clearError = useCallback(() => setError(null), []);
+  const refresh = useCallback(() => {
+    if (!backend || projectId === null || lang === null) return;
+    fetchFixReport(backend, projectId, lang).then(
+      (found) => now.current.projectId === projectId && now.current.lang === lang && setReport(found),
+      () => undefined,
+    );
+  }, [backend, projectId, lang]);
   const dismiss = useCallback(() => {
     if (!backend || projectId === null || lang === null) return;
     dismissFixReport(backend, projectId, lang).then(
@@ -149,5 +158,5 @@ export function useTermFix(backend: Backend | null, projectId: string | null, la
     );
   }, [backend, projectId, lang]);
 
-  return { report, run, error, acting, start, cancel, undo, redo, dismiss, clearError, follow };
+  return { report, run, error, acting, start, cancel, undo, redo, dismiss, clearError, refresh, follow };
 }

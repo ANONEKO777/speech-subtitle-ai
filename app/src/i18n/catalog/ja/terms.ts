@@ -96,6 +96,7 @@ export const terms = {
   "terms.fix.fixed.one": "{n} 行を修正しました。自分の編集として保存されます。",
   "terms.fix.fixed.other": "{n} 行を修正しました。自分の編集として保存されます。",
   "terms.fix.none": "修正が必要な行はありませんでした。",
+  "terms.fix.auto": "翻訳の完了時に自動で修正しました。ここにある語は用語リストの語に似ていますが、有効なリストのどれにもありません。1 件ずつ元に戻せます。残したい語は用語リストに追加してください。",
   "terms.fix.state.applied": "修正済み",
   "terms.fix.state.undone": "元に戻した",
   "terms.fix.state.changed": "その後に編集",

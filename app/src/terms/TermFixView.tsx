@@ -1,5 +1,5 @@
 import { LoaderCircle, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { Backend } from "../api/client";
 import { useT } from "../i18n/I18nProvider";
 import { word } from "../i18n/notice";
@@ -30,6 +30,12 @@ export function TermFixView({ backend, fix, cues, onSeek }: Props) {
   const { t, locale } = useT();
   const { run, report, error } = fix;
   const percent = run?.view.kind === "running" ? Math.round(run.view.overall * 100) : 0;
+  /* the texts on screen, not the array, so a render that keeps them asks nothing */
+  const shown = useMemo(() => cues.map((c) => `${c.id}\t${c.zh}`).join("\n"), [cues]);
+  const { refresh } = fix;
+  useEffect(() => {
+    refresh();
+  }, [shown, refresh]);
   return (
     <>
       {run && (

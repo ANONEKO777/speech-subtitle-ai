@@ -83,6 +83,11 @@ export function TermFixPanel({ report, cues, onSeek, onUndo, onRedo, onDone, act
           {report.unchecked > 0 && ` ${plural("terms.fix.unchecked", report.unchecked)}`}
         </span>
       </div>
+      {report.auto && (
+        <p className="term-fix-auto" data-testid="term-fix-auto">
+          {t("terms.fix.auto")}
+        </p>
+      )}
       {report.fixes.length === 0 ? (
         <p className="term-fix-none" data-testid="term-fix-none">
           {t("terms.fix.none")}

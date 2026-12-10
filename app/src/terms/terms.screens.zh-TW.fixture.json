@@ -113,6 +113,14 @@
    "attrs": [
     "aria-label=用專有名詞表修正的結果"
    ]
+  },
+  "after translating": {
+   "text": "用專有名詞表修正的結果已檢查 12 句。翻譯完成時自動修正：這些詞很像專有名詞表裡的詞，卻不在已啟用的表中。可以逐一復原，若要保留某個詞，請把它加進專有名詞表。已修正 3 句，並存成你自己的編輯。1:01.000Dede is here→ DD the King is here已修正還原2:05.000Mu→ Moo已還原重做old→ DD the Lord之後已編輯全部還原完成",
+   "attrs": [
+    "aria-label=用專有名詞表修正的結果",
+    "title=跳到這一句",
+    "title=跳到這一句"
+   ]
   }
  }
 }

@@ -94,6 +94,7 @@ export const terms = {
   "terms.fix.fixed.one": "{n} line was fixed. It is saved as your own edit.",
   "terms.fix.fixed.other": "{n} lines were fixed. They are saved as your own edits.",
   "terms.fix.none": "No line needed a fix.",
+  "terms.fix.auto": "Made when the translation finished: each word here looked like a listed term but is in none of the lists that are on. Undo one, or add the word to a list to keep it next time.",
   "terms.fix.state.applied": "Fixed",
   "terms.fix.state.undone": "Undone",
   "terms.fix.state.changed": "Edited since",
