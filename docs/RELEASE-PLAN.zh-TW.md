@@ -135,7 +135,7 @@
 ## 發布一個新版本時，你要做的事（做完之後）
 
 1. 跟我說要發布哪個版本號。我改版本號、寫更新說明（`docs/release-notes/vX.Y.Z.md`），開 PR，合併到 `main`。
-2. 在合併後的 `main` 上推送版本標籤，標籤訊息就是那份更新說明：`git tag -a vX.Y.Z -F docs/release-notes/vX.Y.Z.md`，再 `git push origin vX.Y.Z`。
+2. 在合併後的 `main` 上推送版本標籤，標籤訊息就是那份更新說明。不管你的資料夾停在哪個版本，都照這三行做：`git fetch origin`，`git show origin/main:docs/release-notes/vX.Y.Z.md | git tag -a vX.Y.Z -F - origin/main`，再 `git push origin vX.Y.Z`。指定 `origin/main` 才能確保標籤打在合併後的那一版，不會打在你資料夾裡比較舊的版本上。
 3. Windows、Mac、Linux 三個建置和 Windows 原始碼收集都成功之後，GitHub 會請你核准 `release` 環境，讓流程使用簽章金鑰。其中任何一個失敗，都不會走到這一步：到失敗的工作按「Re-run failed jobs」，成功後再核准。
 4. 流程做完後，看一下草稿 Release（安裝檔、Mac 和 Linux 的檔案、三個原始碼壓縮檔、`latest.json`、`SHA256SUMS.txt`），按「Publish」。
 
