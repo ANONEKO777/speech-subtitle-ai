@@ -382,11 +382,12 @@ def test_the_app_resolver_gives_the_lists_the_project_remembers_when_a_job_names
     TermLibrary(data).save(KIRBY)
     term_lists.write_choice(folder, TermChoice((KIRBY.id,)))
     seen: list[tuple[GlossaryEntry, ...]] = []
-    monkeypatch.setattr(
-        resolve_module,
-        "resolve",
-        lambda request, f: seen.append(request.glossary) or (SETTINGS, None),
-    )
+
+    def resolve(request: resolve_module.Request, folder: Path) -> tuple[Settings, None]:
+        seen.append(request.glossary)
+        return SETTINGS, None
+
+    monkeypatch.setattr(resolve_module, "resolve", resolve)
     options = JobOptions("whispercpp", "q", None, True, False, 8, "zh-TW", "ja")
 
     default_resolver(data)(options, folder)
