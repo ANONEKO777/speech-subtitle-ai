@@ -52,7 +52,7 @@ Mac 版 App 自帶 FFmpeg 與 `whisper-cli`，所以不需要另外安裝其他�
 
 在 Windows 上，於 PowerShell 執行 `Get-FileHash <檔名>`。在 Mac 上，於「終端機」執行 `shasum -a 256 <檔名>`。在 Linux 上，於終端機執行 `sha256sum <檔名>`。把結果和發行版本裡 `SHA256SUMS.txt` 中該檔案那一行比對。
 
-發行版本裡也附上程式所帶的、授權要求提供原始碼的程式的完整原始碼，每個系統一個 zip：`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip` 和 `Yimu_<version>_linux-sources.zip`。每一個都有 FFmpeg、編進 FFmpeg 的函式庫和 whisper.cpp；Linux 那一個還有 AppImage 裡系統函式庫的 Ubuntu 原始碼套件。裡面的 `README.txt` 說明每個資料夾放什麼，`sources.json` 列出每個檔案和它的 SHA-256。
+發行版本裡也附上程式所帶的、授權要求提供原始碼的程式的完整原始碼，每個系統一個 zip：`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip` 和 `Yimu_<version>_linux-sources.zip`。每一個都有 FFmpeg、編進 FFmpeg 的函式庫和 whisper.cpp；Linux 那一個還有 AppImage 裡系統函式庫的 Ubuntu 原始碼套件，以及 numpy 放進後端的兩個 GCC 執行階段函式庫（libgfortran 和 libquadmath）的原始碼。裡面的 `README.txt` 說明每個資料夾放什麼，`sources.json` 列出每個檔案和它的 SHA-256。
 
 ### 更新
 

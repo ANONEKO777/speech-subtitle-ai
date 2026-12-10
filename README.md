@@ -52,7 +52,7 @@ The Mac app carries its own FFmpeg and `whisper-cli`, so you install no other pr
 
 On Windows run `Get-FileHash <file name>` in PowerShell. On a Mac run `shasum -a 256 <file name>` in Terminal. On Linux run `sha256sum <file name>` in a terminal. Compare the result with the line for that file in the release's `SHA256SUMS.txt`.
 
-The release also holds the exact source of the programs the app carries under licenses that ask for it, one zip for each system: `Yimu_<version>_windows-sources.zip`, `Yimu_<version>_macos-sources.zip` and `Yimu_<version>_linux-sources.zip`. Each has FFmpeg, the libraries built into it and whisper.cpp, and the Linux one also has the Ubuntu source packages of the system libraries inside the AppImage. Its `README.txt` says what each folder holds, and `sources.json` lists every file with its SHA-256.
+The release also holds the exact source of the programs the app carries under licenses that ask for it, one zip for each system: `Yimu_<version>_windows-sources.zip`, `Yimu_<version>_macos-sources.zip` and `Yimu_<version>_linux-sources.zip`. Each has FFmpeg, the libraries built into it and whisper.cpp, and the Linux one also has the Ubuntu source packages of the system libraries inside the AppImage and the source of the two GCC runtime libraries (libgfortran and libquadmath) that numpy brings inside the backend. Its `README.txt` says what each folder holds, and `sources.json` lists every file with its SHA-256.
 
 ### Updating
 

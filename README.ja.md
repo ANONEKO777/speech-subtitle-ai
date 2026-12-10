@@ -52,7 +52,7 @@ Mac 版のアプリは FFmpeg と `whisper-cli` を自分で持っているの�
 
 Windows では PowerShell で `Get-FileHash <ファイル名>` を実行します。Mac ではターミナルで `shasum -a 256 <ファイル名>` を実行します。Linux では端末で `sha256sum <ファイル名>` を実行します。結果を、リリースの `SHA256SUMS.txt` にあるそのファイルの行と比べてください。
 
-リリースには、アプリが同梱する、ライセンスがソースコードの提供を求めるプログラムの正確なソースコードも、システムごとに 1 つの zip で付いています。`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip`、`Yimu_<version>_linux-sources.zip` です。どれにも FFmpeg、FFmpeg に組み込まれたライブラリ、whisper.cpp が入っていて、Linux 用には AppImage に入っているシステムライブラリの Ubuntu ソースパッケージも入っています。中の `README.txt` が各フォルダーの中身を説明し、`sources.json` がすべてのファイルを SHA-256 付きで一覧にしています。
+リリースには、アプリが同梱する、ライセンスがソースコードの提供を求めるプログラムの正確なソースコードも、システムごとに 1 つの zip で付いています。`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip`、`Yimu_<version>_linux-sources.zip` です。どれにも FFmpeg、FFmpeg に組み込まれたライブラリ、whisper.cpp が入っていて、Linux 用には、AppImage に入っているシステムライブラリの Ubuntu ソースパッケージと、numpy がバックエンドに入れている 2 つの GCC ランタイムライブラリ（libgfortran と libquadmath）のソースも入っています。中の `README.txt` が各フォルダーの中身を説明し、`sources.json` がすべてのファイルを SHA-256 付きで一覧にしています。
 
 ### 更新
 

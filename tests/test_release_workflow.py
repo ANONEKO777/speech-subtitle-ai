@@ -232,6 +232,7 @@ def test_the_release_holds_the_sources_of_the_windows_and_the_linux_programs() -
     linux = (WORKFLOW.parent / "linux-bundle.yml").read_text(encoding="utf-8")
     assert "release_sources.py btbn --platform linux" in linux
     assert "release_sources.py ubuntu --appdir" in linux
+    assert "release_sources.py gcc-runtime --appdir" in linux
     assert "          name: linux-corresponding-source" in linux
     sign_job = "\n".join(jobs["sign"])
     assert "          name: windows-corresponding-source" in sign_job

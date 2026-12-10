@@ -52,7 +52,7 @@ Mac 版自带 FFmpeg 和 `whisper-cli`，不需要另外安装其他程序。支
 
 在 Windows 上，用 PowerShell 运行 `Get-FileHash <文件名>`。在 Mac 上，用“终端”运行 `shasum -a 256 <文件名>`。在 Linux 上，用终端运行 `sha256sum <文件名>`。把结果和发布版本的 `SHA256SUMS.txt` 里该文件那一行比对。
 
-发布版本里也附上程序所带的、许可证要求提供源代码的程序的完整源代码，每个系统一个 zip：`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip` 和 `Yimu_<version>_linux-sources.zip`。每一个都有 FFmpeg、编进 FFmpeg 的库和 whisper.cpp；Linux 那一个还有 AppImage 里系统库的 Ubuntu 源码包。里面的 `README.txt` 说明每个文件夹放什么，`sources.json` 列出每个文件和它的 SHA-256。
+发布版本里也附上程序所带的、许可证要求提供源代码的程序的完整源代码，每个系统一个 zip：`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip` 和 `Yimu_<version>_linux-sources.zip`。每一个都有 FFmpeg、编进 FFmpeg 的库和 whisper.cpp；Linux 那一个还有 AppImage 里系统库的 Ubuntu 源码包，以及 numpy 放进后端的两个 GCC 运行时库（libgfortran 和 libquadmath）的源码。里面的 `README.txt` 说明每个文件夹放什么，`sources.json` 列出每个文件和它的 SHA-256。
 
 ### 更新
 

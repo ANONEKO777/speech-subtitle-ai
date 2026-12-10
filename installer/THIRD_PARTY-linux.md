@@ -29,6 +29,13 @@ The build used the headers and the shader compiler (glslc) of the LunarG Vulkan 
 
 Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), click (BSD-3-Clause), opentelemetry-api (Apache-2.0), opencc-purepy (MIT; its OpenCC dictionaries are Apache-2.0, see THIRD-PARTY-NOTICES.md), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it. The license texts of click and opentelemetry-api are in their `.dist-info` folders in `backend/_internal/`.
 
+NumPy's Linux wheel brings its own OpenBLAS (BSD-3-Clause) and two GCC runtime libraries, in `backend/_internal/` and in `backend/_internal/numpy.libs/`. They are shipped in both the AppImage and the `.deb`:
+
+- `libgfortran-*.so.5*` is libgfortran of GCC 8.3.1 (Red Hat `libgfortran5-8.3.1-2.1.1.el7`, GNU build id `5bbe74eb6855e0a2c043c0bec2f484bf3e9f14c0`). License: GPL-3.0-or-later with the GCC Runtime Library Exception 3.1.
+- `libquadmath-*.so.0*` is libquadmath of GCC 4.8.5 (Red Hat `libquadmath-4.8.5-44.el7`, GNU build id `549b4c82347785459571c79239872ad31509dcf4`). License: LGPL-2.1-or-later. It has no runtime exception.
+
+Their license texts are in `backend/_internal/numpy-2.4.6.dist-info/licenses/LICENSE.txt`. **Corresponding source.** The `gcc-runtime/` folder of `Yimu_<version>_linux-sources.zip` holds the Red Hat source packages they were built from: `gcc-libraries-8.3.1-2.1.1.el7.src.rpm` (libgfortran) and `gcc-4.8.5-44.el7.src.rpm` (libquadmath), each with the GCC source, Red Hat's patches and the spec file. `installer/source-pins.json` pins the SHA-256 and the GNU build id of each, and the release job that collects the zip stops when a library in the app has another build id. The same packages are at https://vault.centos.org/7.9.2009/os/Source/SPackages/. libquadmath is a shared library you may replace: put your own build of `libquadmath.so.0` in its place (in the AppImage, after `--appimage-extract`).
+
 The Python build it is packed from brings OpenSSL 3 (Apache-2.0) and libffi (MIT); their license texts are in `licenses/LICENSES-backend-libraries.txt`. PyInstaller also copies into `backend/_internal/` the shared libraries of the build system (Ubuntu 22.04) that the Python modules load, such as zlib (Zlib) and liblzma (public domain). Other code compiled into Python's own modules is listed at https://docs.python.org/3.11/license.html.
 
 ## App shell and front end
@@ -49,6 +56,6 @@ Each row is in `backend/manager/registry.json` with its pinned address, size and
 | Silero VAD (ggml and ONNX) | v6.2.0 and v6.2.3 | MIT | https://github.com/snakers4/silero-vad |
 | Qwen3-8B, GGUF Q4_K_M | commit `7c41481f57cb95916b40956ab2f0b139b296d974` | Apache-2.0 | https://huggingface.co/Qwen/Qwen3-8B-GGUF |
 | llama.cpp runtimes (Vulkan and CPU, Ubuntu builds) | b12068 | MIT, Apache-2.0 with LLVM exception | https://github.com/ggml-org/llama.cpp |
-| CrispASR runtime (Vulkan) | v0.8.49 | MIT, BSD-3-Clause, Apache-2.0, MIT-0; its OpenBLAS (BSD-3-Clause), libgfortran (GPL-3.0 with the GCC runtime library exception), libgomp and libquadmath (GPL-3.0 with the GCC runtime library exception, and LGPL-2.1-or-later) | https://github.com/CrispStrobe/CrispASR |
+| CrispASR runtime (Vulkan) | v0.8.49 | MIT, BSD-3-Clause, Apache-2.0, MIT-0; its OpenBLAS (BSD-3-Clause), libgfortran (GPL-3.0-or-later with the GCC Runtime Library Exception), libgomp (GPL-3.0-or-later with the GCC Runtime Library Exception) and libquadmath (LGPL-2.1-or-later, no exception) | https://github.com/CrispStrobe/CrispASR |
 
 The llama.cpp Ubuntu builds load the system's `libgomp.so.1` and `libssl.so.3`; the Vulkan builds load the system's `libvulkan.so.1`. The CrispASR archive carries its own `LICENSE` and `THIRD_PARTY_NOTICES.txt`.

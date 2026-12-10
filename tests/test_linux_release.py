@@ -178,3 +178,26 @@ def test_a_sources_zip_without_the_ubuntu_packages_is_refused(
     (built["release"] / SOURCES).unlink()
     add_source_zips(built["release"], VERSION, linux=source_folder(tmp_path / "w", "windows"))
     assert any("sources.json is for 'windows'" in line for line in _check(built))
+
+
+def test_a_sources_zip_without_the_gcc_runtime_source_is_refused(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    assert _add(built) == 0
+    (built["release"] / SOURCES).unlink()
+    folder = source_folder(tmp_path / "w", "linux")
+    for archive in (folder / "gcc-runtime").iterdir():
+        archive.unlink()
+    manifest_path = folder / "sources.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = {k: v for k, v in manifest["files"].items() if "gcc-runtime" not in k}
+    manifest["gcc_runtime"] = {}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    add_source_zips(built["release"], VERSION, linux=folder)
+    problems = _check(built)
+    assert any(
+        "lacks gcc-runtime/gcc-4.8.5-44.el7.src.rpm, the source of libquadmath" in p
+        for p in problems
+    )
+    assert any("lacks gcc-runtime/gcc-libraries-8.3.1-2.1.1.el7.src.rpm" in p for p in problems)
+    assert any("names no libquadmath file in the app" in p for p in problems)

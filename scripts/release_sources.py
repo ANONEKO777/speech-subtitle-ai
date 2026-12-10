@@ -2,6 +2,7 @@
 
     python scripts/release_sources.py btbn --platform windows|linux --out <folder>
     python scripts/release_sources.py ubuntu --appdir <folder> --out <folder>
+    python scripts/release_sources.py gcc-runtime --appdir <folder> --out <folder>
 
 Both apps carry FFmpeg as BtbN/FFmpeg-Builds builds it, which links dozens of libraries, and the
 Linux app carries system libraries too. A release that ships those programs must ship their
@@ -17,6 +18,11 @@ source, so the workflows run this and the release folder gets
 `ubuntu` adds ubuntu/, the Ubuntu source packages of the system libraries inside the AppImage,
 found with dpkg on the machine that built it and downloaded from Launchpad, each file checked
 against the SHA-256 in the package's .dsc.
+`gcc-runtime` adds gcc-runtime/, the Red Hat source packages of the two GCC runtime libraries
+(libgfortran and libquadmath) that numpy's Linux wheel carries inside the Python backend. It
+finds them in the AppDir, checks each file's ELF build id against installer/source-pins.json
+(a numpy that carries other builds stops the job until the pins are brought up to date), and
+downloads the source package each pin names, checked against its SHA-256.
 
 Every file is listed with its SHA-256 in sources.json. Run it only on a CI runner: it downloads
 gigabytes. Standard library only.
@@ -28,7 +34,9 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -47,6 +55,9 @@ _ARCHIVES = ("http://archive.ubuntu.com/ubuntu", "http://security.ubuntu.com/ubu
 _PARTS = ("main", "universe", "restricted", "multiverse")
 _ATTEMPTS = 3
 _ELF = b"\x7fELF"
+_GCC_RUNTIME_FILE = re.compile(r"^lib(gfortran|quadmath)[^/]*\.so(\.|$)")
+_PT_NOTE = 4
+_NT_GNU_BUILD_ID = 3
 
 
 class SourceError(Exception):
@@ -116,7 +127,14 @@ def read_manifest(out: Path) -> dict[str, Any]:
     path = out / MANIFEST
     if path.is_file():
         return json.loads(path.read_text(encoding="utf-8"))
-    return {"platform": None, "pins": {}, "stages": {}, "ubuntu": {}, "files": {}}
+    return {
+        "platform": None,
+        "pins": {},
+        "stages": {},
+        "ubuntu": {},
+        "gcc_runtime": {},
+        "files": {},
+    }
 
 
 def write_manifest(out: Path, manifest: dict[str, Any]) -> None:
@@ -168,16 +186,47 @@ def readme(manifest: Mapping[str, Any]) -> str:
             "  versions installed on the machine that built it. sources.json says which file",
             "  came from which package.",
         ]
+    if manifest.get("gcc_runtime"):
+        lines += [
+            "gcc-runtime/",
+            "  The Red Hat source packages (.src.rpm: the GCC source, Red Hat's patches and",
+            "  the spec file) that numpy's Linux wheel took its two GCC runtime libraries",
+            "  from. They sit in the Python backend of the app as libgfortran-*.so.5* and",
+            "  libquadmath-*.so.0*, in backend/_internal and backend/_internal/numpy.libs:",
+        ]
+        for name, found in manifest["gcc_runtime"]["libraries"].items():
+            lines += [
+                f"  {name}: GCC {found['gcc']}, {found['license']},",
+                f"    build id {found['build_id']}, from {found['source']['name']}.",
+            ]
+        lines += [
+            "  libquadmath has no runtime exception (LGPL-2.1-or-later), so its source",
+            "  belongs here. The exception of libgfortran covers programs that use it, not",
+            "  the library file, so its source is here too.",
+        ]
     lines += [
         "",
         "sources.json lists every file here with its SHA-256 and says how each was found.",
         "",
-        "Not included: the compiler and the C library that the build used (the GCC runtime",
-        "libraries and the mingw-w64 runtime are linked under their runtime exceptions), and the",
-        "Python, Node and Rust packages the app itself is built from, which its source names in",
-        "its lock files.",
-        "",
     ]
+    if manifest["platform"] == "linux":
+        lines += [
+            "Not included: the compiler and the C library that the build used, and the",
+            "Python, Node and Rust packages the app itself is built from, which its source",
+            "names in its lock files. The GCC runtime libraries that Ubuntu supplies",
+            "(libatomic and others) are in ubuntu/ with the rest of their package's source.",
+            "",
+        ]
+    else:
+        lines += [
+            "Not included: the compiler and the C library that the build used (the GCC",
+            "runtime libraries and the mingw-w64 runtime are linked under their runtime",
+            "exceptions), and the Python, Node and Rust packages the app itself is built",
+            "from, which its source names in its lock files. numpy's OpenBLAS library for",
+            "Windows has libgfortran and the mingw-w64 runtime linked in statically and",
+            "holds no libquadmath.",
+            "",
+        ]
     return "\n".join(lines)
 
 
@@ -466,6 +515,90 @@ def collect_ubuntu(appdir: Path, out: Path) -> None:
         print(f"warning: {name} belongs to no installed package", file=sys.stderr)
 
 
+def build_id(path: Path) -> str | None:
+    """The GNU build id of a 64-bit little-endian ELF file, from its PT_NOTE segments, which stay
+    when a file is stripped and when its soname or RPATH is rewritten."""
+    try:
+        data = path.read_bytes()
+        if data[:4] != _ELF or data[4] != 2 or data[5] != 1:
+            return None
+        phoff = struct.unpack_from("<Q", data, 0x20)[0]
+        phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+        for index in range(phnum):
+            kind, _, offset, _, _, size = struct.unpack_from(
+                "<IIQQQQ", data, phoff + index * phentsize
+            )
+            if kind != _PT_NOTE:
+                continue
+            at, end = offset, offset + size
+            while at + 12 <= end:
+                name_size, desc_size, note_kind = struct.unpack_from("<III", data, at)
+                name = data[at + 12 : at + 12 + name_size].rstrip(b"\0")
+                desc_at = at + 12 + ((name_size + 3) & ~3)
+                if name == b"GNU" and note_kind == _NT_GNU_BUILD_ID:
+                    return data[desc_at : desc_at + desc_size].hex()
+                at = desc_at + ((desc_size + 3) & ~3)
+    except (OSError, struct.error, IndexError):
+        return None
+    return None
+
+
+def gcc_runtime_files(appdir: Path) -> list[Path]:
+    return sorted(
+        p
+        for p in appdir.rglob("*")
+        if _GCC_RUNTIME_FILE.match(p.name) and p.is_file() and not p.is_symlink() and is_elf(p)
+    )
+
+
+def collect_gcc_runtime(appdir: Path, out: Path, pins: Mapping[str, Any]) -> None:
+    """Fetches the source package of each GCC runtime library found in `appdir`. Stops when a file
+    is a build the pins do not name, or when a pinned library is not there at all: numpy was
+    changed, and the pins must be brought up to date before a release goes out without the source
+    of what it carries."""
+    wanted = pins["gcc_runtime"]
+    found: dict[str, list[str]] = {name: [] for name in wanted["libraries"]}
+    for path in gcc_runtime_files(appdir):
+        kind = _GCC_RUNTIME_FILE.match(path.name)
+        assert kind is not None
+        name = f"lib{kind.group(1)}"
+        relative = path.relative_to(appdir).as_posix()
+        if name not in wanted["libraries"]:
+            raise SourceError(f"{relative} is a GCC runtime library the pins do not name")
+        have = build_id(path)
+        if have != wanted["libraries"][name]["build_id"]:
+            raise SourceError(
+                f"{relative} has build id {have}, not the {wanted['libraries'][name]['build_id']} "
+                "installer/source-pins.json gcc_runtime pins: numpy changed, update the pins"
+            )
+        found[name].append(relative)
+    manifest = read_manifest(out)
+    libraries: dict[str, Any] = {}
+    for name, files in found.items():
+        if not files:
+            raise SourceError(
+                f"no {name} in {appdir}: installer/source-pins.json gcc_runtime is stale"
+            )
+        pin = wanted["libraries"][name]
+        archive = pin["source"]
+        data, base = fetch_from(wanted["mirrors"], archive["name"])
+        if hashlib.sha256(data).hexdigest() != archive["sha256"] or len(data) != archive["size"]:
+            raise SourceError(f"{archive['name']} is not the file installer/source-pins.json pins")
+        print(f"{archive['name']}: {base}", flush=True)
+        target = out / "gcc-runtime" / archive["name"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        libraries[name] = {
+            **{key: pin[key] for key in ("soname", "license", "gcc", "binary_package", "build_id")},
+            "source": {"name": archive["name"], "sha256": archive["sha256"], "from": base},
+            "files": files,
+        }
+    manifest["gcc_runtime"] = {"numpy": wanted["numpy"], "libraries": libraries}
+    manifest.update(platform="linux", pins=dict(pins))
+    write_manifest(out, manifest)
+    print(f"GCC runtime source for {', '.join(libraries)}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -473,15 +606,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     btbn.add_argument("--platform", choices=("windows", "linux"), required=True)
     ubuntu = commands.add_parser("ubuntu")
     ubuntu.add_argument("--appdir", type=Path, required=True)
-    for sub in (btbn, ubuntu):
+    gcc_runtime = commands.add_parser("gcc-runtime")
+    gcc_runtime.add_argument("--appdir", type=Path, required=True)
+    for sub in (btbn, ubuntu, gcc_runtime):
         sub.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         args.out.mkdir(parents=True, exist_ok=True)
         if args.command == "btbn":
             collect_btbn(args.platform, args.out, load_pins())
-        else:
+        elif args.command == "ubuntu":
             collect_ubuntu(args.appdir, args.out)
+        else:
+            collect_gcc_runtime(args.appdir, args.out, load_pins())
     except (SourceError, OSError, subprocess.CalledProcessError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

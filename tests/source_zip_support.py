@@ -25,7 +25,8 @@ def _sources_module():  # noqa: ANN202
 
 def source_folder(root: Path, platform: str) -> Path:
     """Holds what the check asks of `platform`: FFmpeg, the BtbN scripts and whisper.cpp at the
-    pinned commits, two library stages, sources.json and the readme."""
+    pinned commits, two library stages, sources.json and the readme, and for Linux the Ubuntu
+    and GCC runtime sources."""
     sources = _sources_module()
     pins = sources.load_pins()
     out = root / f"{platform}-sources"
@@ -51,5 +52,16 @@ def source_folder(root: Path, platform: str) -> Path:
                 {"source": "glib2.0", "version": "2.72.4-0ubuntu2", "packages": [], "files": []}
             ]
         }
+        gcc = pins["gcc_runtime"]
+        manifest["gcc_runtime"] = {"numpy": gcc["numpy"], "libraries": {}}
+        for name, pin in gcc["libraries"].items():
+            path = out / "gcc-runtime" / pin["source"]["name"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode("utf-8"))
+            manifest["gcc_runtime"]["libraries"][name] = {
+                **{k: pin[k] for k in ("soname", "license", "gcc", "binary_package", "build_id")},
+                "source": {"name": pin["source"]["name"], "sha256": "0" * 64, "from": "a mirror"},
+                "files": [f"usr/lib/Yimu/backend/_internal/{name}-1.so"],
+            }
     sources.write_manifest(out, manifest)
     return out

@@ -1,5 +1,5 @@
 {
-  "comment": "What scripts/release_sources.py downloads into Yimu_<version>_windows-sources.zip and Yimu_<version>_linux-sources.zip, the corresponding source of the FFmpeg builds the app carries. FFmpeg is the BtbN build that installer/ffmpeg.json (Windows) and installer/linux-tools.json (Linux) pin, so ffmpeg.commit is the source_commit of both. btbn.commit is the commit of BtbN/FFmpeg-Builds that the autobuild tag points at: its scripts.d name every library the build links, each at a fixed commit, and its patches are applied to FFmpeg. whisper.commit is the commit of the whisper.cpp tag the app's runtimes are built from (installer/linux-tools.json). tests/test_release_sources.py keeps the copies equal.",
+  "comment": "What scripts/release_sources.py downloads into Yimu_<version>_windows-sources.zip and Yimu_<version>_linux-sources.zip, the corresponding source of the FFmpeg builds the app carries. FFmpeg is the BtbN build that installer/ffmpeg.json (Windows) and installer/linux-tools.json (Linux) pin, so ffmpeg.commit is the source_commit of both. btbn.commit is the commit of BtbN/FFmpeg-Builds that the autobuild tag points at: its scripts.d name every library the build links, each at a fixed commit, and its patches are applied to FFmpeg. whisper.commit is the commit of the whisper.cpp tag the app's runtimes are built from (installer/linux-tools.json). tests/test_release_sources.py keeps the copies equal. gcc_runtime names the two GCC runtime libraries inside the Linux app's Python backend (numpy's wheel carries them): which build each is (by its ELF build id) and the Red Hat source package it was built from, which scripts/release_sources.py gcc-runtime puts in the Linux zip. tests/test_release_sources.py keeps its numpy version equal to uv.lock's.",
   "ffmpeg": {
     "repository": "https://github.com/FFmpeg/FFmpeg.git",
     "commit": "8dca1586f468bfcbb78ae3ed618af1361d9f140a"
@@ -19,5 +19,39 @@
     "repository": "https://github.com/ggml-org/whisper.cpp.git",
     "tag": "b5454",
     "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037"
+  },
+  "gcc_runtime": {
+    "numpy": "2.4.6",
+    "wheel": "numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "mirrors": [
+      "https://vault.centos.org/7.9.2009/os/Source/SPackages",
+      "https://archive.kernel.org/centos-vault/7.9.2009/os/Source/SPackages"
+    ],
+    "libraries": {
+      "libgfortran": {
+        "soname": "libgfortran.so.5",
+        "license": "GPL-3.0-or-later with the GCC Runtime Library Exception 3.1",
+        "gcc": "8.3.1",
+        "binary_package": "libgfortran5-8.3.1-2.1.1.el7.x86_64",
+        "build_id": "5bbe74eb6855e0a2c043c0bec2f484bf3e9f14c0",
+        "source": {
+          "name": "gcc-libraries-8.3.1-2.1.1.el7.src.rpm",
+          "sha256": "cf2a1d2c2e5a56eb2e495c2638e64769b73db07555e1f7ce34cbd9feff6891f5",
+          "size": 137336608
+        }
+      },
+      "libquadmath": {
+        "soname": "libquadmath.so.0",
+        "license": "LGPL-2.1-or-later",
+        "gcc": "4.8.5",
+        "binary_package": "libquadmath-4.8.5-44.el7.x86_64",
+        "build_id": "549b4c82347785459571c79239872ad31509dcf4",
+        "source": {
+          "name": "gcc-4.8.5-44.el7.src.rpm",
+          "sha256": "642c4085f6af9565e39583e54a9d7a5d9e6b93dd8c8e9474aec8a892d6c7aa36",
+          "size": 79314655
+        }
+      }
+    }
   }
 }

@@ -339,8 +339,8 @@ def _member_digest(held: zipfile.ZipFile, name: str) -> tuple[str, int]:
 def _corresponding_source_problems(archive: Path, platform: str) -> list[str]:
     """What a zip of corresponding source must hold: FFmpeg, the BtbN scripts that built it and
     whisper.cpp at the commits installer/source-pins.json names, one archive for each library
-    stage, and for Linux the Ubuntu packages of the system libraries; each file as sources.json
-    lists it."""
+    stage, and for Linux the Ubuntu packages of the system libraries and the source of the GCC
+    runtime libraries numpy carries; each file as sources.json lists it."""
     pins = json.loads(SOURCE_PINS.read_text(encoding="utf-8"))
     ffmpeg, btbn, whisper = (pins[k]["commit"] for k in ("ffmpeg", "btbn", "whisper"))
     wanted = [
@@ -386,6 +386,15 @@ def _corresponding_source_problems(archive: Path, platform: str) -> list[str]:
                     dsc = f"ubuntu/{package['source']}_{package['version'].split(':')[-1]}/"
                     if not any(n.startswith(dsc) and n.endswith(".dsc") for n in names):
                         out.append(f"{archive.name} lacks the .dsc of {package['source']}")
+                for name, pin in pins["gcc_runtime"]["libraries"].items():
+                    source = pin["source"]["name"]
+                    if f"gcc-runtime/{source}" not in names:
+                        out.append(
+                            f"{archive.name} lacks gcc-runtime/{source}, the source of {name}"
+                        )
+                    listed_source = manifest.get("gcc_runtime", {}).get("libraries", {}).get(name)
+                    if not listed_source or not listed_source.get("files"):
+                        out.append(f"{archive.name}: sources.json names no {name} file in the app")
     except (OSError, zipfile.BadZipFile, ValueError, KeyError, TypeError) as error:
         return [f"{archive.name} cannot be read: {error}"]
     return out

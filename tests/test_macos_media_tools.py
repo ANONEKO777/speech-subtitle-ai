@@ -427,3 +427,16 @@ def test_a_library_packed_with_the_backend_that_the_notices_do_not_name_is_repor
 
     (internal / "libgdbm.6.dylib").write_bytes(b"library")
     assert check_bundle.unnamed_libraries(tmp_path) == ["libgdbm.6.dylib"]
+
+
+def test_a_gcc_runtime_library_in_the_mac_app_is_reported(tmp_path: Path) -> None:
+    """NumPy's macOS 11 wheel carries these, which needs their source in the Mac sources zip."""
+    internal = tmp_path / "Contents" / "Resources" / "backend" / "_internal"
+    (internal / "numpy" / ".dylibs").mkdir(parents=True)
+    (internal / "libssl.3.dylib").write_bytes(b"library")
+    assert check_bundle.gcc_runtime_libraries(tmp_path) == []
+
+    for name in ("libgfortran.5.dylib", "libquadmath.0.dylib"):
+        (internal / "numpy" / ".dylibs" / name).write_bytes(b"library")
+    found = check_bundle.gcc_runtime_libraries(tmp_path)
+    assert [p.name for p in found] == ["libgfortran.5.dylib", "libquadmath.0.dylib"]

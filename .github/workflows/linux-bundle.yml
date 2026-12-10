@@ -141,6 +141,11 @@ jobs:
       # for the build, so their Ubuntu sources are found here, before anything else is installed.
       - name: The Ubuntu source packages of the system libraries inside the AppImage
         run: uv run --no-project --python 3.11 python scripts/release_sources.py ubuntu --appdir "$RUNNER_TEMP/squashfs-root" --out "$RUNNER_TEMP/linux-sources"
+      # numpy's wheel carries libgfortran (GPL with the runtime exception) and libquadmath (LGPL, no
+      # exception) inside the backend. This stops the job when their ELF build ids are not the
+      # ones installer/source-pins.json names, and otherwise adds the source packages they came from.
+      - name: The source of the GCC runtime libraries inside the backend
+        run: uv run --no-project --python 3.11 python scripts/release_sources.py gcc-runtime --appdir "$RUNNER_TEMP/squashfs-root" --out "$RUNNER_TEMP/linux-sources"
       - name: Programs that BtbN's download steps call
         run: |
           sudo apt-get install -y -q --no-install-recommends subversion meson ninja-build autoconf automake libtool libtool-bin autopoint gettext wget curl xz-utils
