@@ -235,3 +235,7 @@ def test_deleting_a_video_from_the_library_takes_it_out_of_every_list(
     token = client.get(f"/api/projects/{pid['a']}/deletion").json()["token"]
     assert client.delete(f"/api/projects/{pid['a']}", params={"seen": token}).status_code == 200
     assert names(client) == {"one": ["b"], "two": ["b"]}
+    one = client.get("/api/playlists").json()["playlists"][0]["id"]
+    again = client.post(f"/api/playlists/{one}/entries", json={"project_id": pid["a"]})
+    assert again.status_code == 404
+    assert names(client) == {"one": ["b"], "two": ["b"]}

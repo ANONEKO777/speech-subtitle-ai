@@ -16,12 +16,12 @@ import threading
 import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from backend.core import audio
+from backend.core import audio, project_folders
 from backend.core.jobs import (
     EventLog,
     Job,
@@ -369,6 +369,9 @@ class QueueRunner:
             log.exception("queue item %s crashed", item.id)
             error = f"{type(exc).__name__}: {exc}"
             notices = notices_of(exc, error)
+        if state in (ItemState.DONE, ItemState.FAILED):
+            # Before the item shows as finished, so whoever sees it finished finds it in the list.
+            self._join_playlist(replace(item, state=state, last_error=error))
         with self._lock:
             intent = self._intent
             self._current = self._job = self._live = self._intent = None
@@ -384,21 +387,24 @@ class QueueRunner:
                 self._store.move(item.id, [ItemState.RUNNING], state, _now_ms())
             else:
                 self._store.finish(item.id, state, _now_ms(), error, notices)
-        self._join_playlist(item.id)
         self._emit_item(item.id)
 
-    def _join_playlist(self, item_id: str) -> None:
+    def _join_playlist(self, item: QueueItem) -> None:
         """An item that made its subtitles, a failed summary notwithstanding, puts its video in
         its playlist. A playlist that cannot be written loses that, and the queue goes on."""
-        item = self._store.get(item_id)
-        if item is None or item.playlist is None:
+        if item.playlist is None:
             return
         if item.state is not ItemState.DONE and self._subtitles_summary(item) is None:
             return
         try:
-            self._on_done(
-                item.playlist, Entry(item.project_id, item.video_path, item.created_at_ms)
-            )
+            # Under the lock a deletion holds, so a video deleted meanwhile does not come back.
+            with project_folders.LOCK:
+                self._projects.info(item.project_id)
+                self._on_done(
+                    item.playlist, Entry(item.project_id, item.video_path, item.created_at_ms)
+                )
+        except UnknownProject:
+            return
         except OSError:
             log.warning("%s was not put in its playlist", item.video_path, exc_info=True)
 

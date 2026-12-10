@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from backend.api.projects import store_of
 from backend.api.queue import playlists_of
+from backend.core import project_folders
 from backend.core.notices import UNKNOWN_PROJECT, noticed
 from backend.core.playlists import NAME_LIMIT, NameTaken, Playlist, UnknownPlaylist, to_json
 from backend.core.projects import UnknownProject
@@ -87,12 +88,14 @@ def delete_playlist(list_id: str, request: Request) -> dict[str, bool]:
 def add_entry(list_id: str, body: EntryBody, request: Request) -> dict[str, Any]:
     """Put a library video at the end of the list. One the list holds stays where it is."""
     store = store_of(request)
-    try:
-        video = store.info(body.project_id).project.video_path
-    except UnknownProject:
-        said = UNKNOWN_PROJECT(id=repr(body.project_id))
-        raise HTTPException(404, said.message) from noticed(ValueError, said)
-    return _answer(lambda: playlists_of(request).add(list_id, body.project_id, video))
+    # Under the lock a deletion holds, so a video deleted meanwhile is not put in the list.
+    with project_folders.LOCK:
+        try:
+            video = store.info(body.project_id).project.video_path
+        except UnknownProject:
+            said = UNKNOWN_PROJECT(id=repr(body.project_id))
+            raise HTTPException(404, said.message) from noticed(ValueError, said)
+        return _answer(lambda: playlists_of(request).add(list_id, body.project_id, video))
 
 
 @router.delete("/{list_id}/entries/{project_id}")

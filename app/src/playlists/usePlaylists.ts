@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Backend } from "../api/client";
 import { type Said, said } from "../i18n/notice";
 import {
@@ -29,13 +29,18 @@ export interface Playlists {
 /**
  * The playlists, read again whenever `seen` changes: the library's own reads, which follow the queue finishing a
  * video into a list and a deletion taking one out. A change shows at once from the backend's answer; a refused one
- * is said through `onError` and the lists are read again.
+ * is said through `onError` and the lists are read again. Reads and changes go one at a time, so a late answer never
+ * undoes a later one, as two quick moves of one video could.
  */
 export function usePlaylists(backend: Backend | null, seen: unknown, onError: (reason: Said) => void): Playlists {
   const [lists, setLists] = useState<readonly Playlist[]>([]);
+  const turn = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = useCallback((step: () => Promise<unknown>) => {
+    turn.current = turn.current.then(step, step);
+  }, []);
   const reread = useCallback(() => {
-    if (backend) fetchPlaylists(backend).then(setLists, () => undefined);
-  }, [backend]);
+    if (backend) inTurn(() => fetchPlaylists(backend).then(setLists, () => undefined));
+  }, [backend, inTurn]);
   useEffect(reread, [reread, seen]);
 
   const put = useCallback((list: Playlist) => setLists((all) => (all.some((l) => l.id === list.id) ? all.map((l) => (l.id === list.id ? list : l)) : [...all, list])), []);
@@ -48,9 +53,9 @@ export function usePlaylists(backend: Backend | null, seen: unknown, onError: (r
   );
   const change = useCallback(
     (request: (b: Backend) => Promise<Playlist>) => {
-      if (backend) request(backend).then(put, failed);
+      if (backend) inTurn(() => request(backend).then(put, failed));
     },
-    [backend, put, failed],
+    [backend, inTurn, put, failed],
   );
 
   const create = useCallback(

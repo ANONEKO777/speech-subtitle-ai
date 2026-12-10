@@ -23,6 +23,7 @@ export function AfterChoice({ lists, value, onChange }: { lists: readonly Playli
       <label className="add-lang">
         <span>{t("playlist.after")}</span>
         <select
+          className="lang-select"
           data-testid="add-playlist"
           value={value.kind === "list" ? value.id : value.kind === "new" ? NEW : ""}
           onChange={(e) => {
