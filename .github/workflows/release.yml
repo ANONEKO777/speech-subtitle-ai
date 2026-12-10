@@ -224,7 +224,7 @@ jobs:
           ./installer/sign.ps1 -Release dist -UpdateBaseUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/" -Notes "Rehearsal.`nSecond line."
           python scripts/check_release_files.py dist $env:VERSION --mac --linux --pubkey "$dir/key.pub"
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          # Installed copies trust the release key alone, so that key has to refuse both signatures.
+          # Installed copies trust the release key alone, so that key has to refuse every signature.
           $refusal = "$(python scripts/check_release_files.py dist $env:VERSION --mac --linux 2>&1)"
           $status = $LASTEXITCODE
           foreach ($end in 'x64-setup.exe', 'aarch64.app.tar.gz', 'amd64.AppImage', 'amd64.deb') {
