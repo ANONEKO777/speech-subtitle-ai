@@ -240,6 +240,15 @@ def test_the_model_fixes_only_the_term_and_a_rewrite_of_the_whole_line_is_not_ke
     assert len(asked) == 1 and '"デデデ大王" must be translated as "帝帝帝大王"' in asked[0]
 
 
+def test_a_line_with_one_right_and_one_wrong_mention_is_fixed() -> None:
+    cues = _cues(("デデデ大王が来た。デデデ大王は笑った。", "德德大王來了。帝帝帝大王笑了。"))
+    _, chat = _fixer({0: "帝帝帝大王來了。帝帝帝大王笑了。"})
+
+    report = term_fix.correct(cues, KING, chat, ZH, JA, sleep=lambda s: None)
+
+    assert [f.after for f in report.fixes] == ["帝帝帝大王來了。帝帝帝大王笑了。"]
+
+
 def test_replies_that_stay_broken_leave_the_lines_as_they_were_and_are_counted() -> None:
     cues = _cues(("デデデ大王が来た。", "德德大王來了。"))
     _, chat = _fixer("not json")

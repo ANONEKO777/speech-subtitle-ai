@@ -126,20 +126,21 @@ def suspects(cue: Cue, entries: Sequence[GlossaryEntry]) -> tuple[GlossaryEntry,
 
 
 def _kept(before: str, after: str, terms: Sequence[GlossaryEntry]) -> tuple[str, ...]:
-    """The wanted forms `after` adds, when the rest of it is `before` less a near miss: nothing
-    else may be added, and no more is dropped than the longest term and a few characters."""
-    added = tuple(e.zh for e in terms if after.count(e.zh) > before.count(e.zh))
+    """The wanted forms `after` adds, when the rest of it is `before` less the near misses they
+    replace: nothing else may be added, and no more is dropped than the added terms and a few
+    characters. The wanted forms `before` already had are set aside on both sides."""
+    added = {e.zh: after.count(e.zh) - before.count(e.zh) for e in terms if after.count(e.zh) > before.count(e.zh)}
     if not added:
         return ()
-    rest = after
+    rest_after, rest_before = after, before
     for word in sorted(added, key=len, reverse=True):
-        rest = rest.replace(word, "")
-    matched = sum(block.size for block in SequenceMatcher(None, rest, before).get_matching_blocks())
-    new_chars = len(rest) - matched
-    dropped = len(before) - matched
-    if new_chars > EXTRA_CHARS or dropped > max(len(w) for w in added) + EXTRA_CHARS:
+        rest_after, rest_before = rest_after.replace(word, ""), rest_before.replace(word, "")
+    matched = sum(block.size for block in SequenceMatcher(None, rest_after, rest_before).get_matching_blocks())
+    new_chars = len(rest_after) - matched
+    dropped = len(rest_before) - matched
+    if new_chars > EXTRA_CHARS or dropped > sum(len(w) * n for w, n in added.items()) + EXTRA_CHARS:
         return ()
-    return added
+    return tuple(added)
 
 
 def _messages(
