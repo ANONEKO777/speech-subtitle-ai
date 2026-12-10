@@ -50,3 +50,26 @@ def test_a_bot_check_page_is_not_a_license() -> None:
     assert not licenses.looks_like_license(page)
     assert not licenses.looks_like_license("!! HTTP Error 404")
     assert licenses.looks_like_license("Permission is hereby granted, free of charge, " * 5)
+
+
+LINUX_ONLY = "--enable-libdrm --enable-libpulse --enable-libxcb --enable-openssl --enable-xlib"
+
+
+def test_the_linux_build_needs_the_licenses_only_it_links() -> None:
+    line = _configure_line(*LINUX_ONLY.split())
+    assert licenses.unlicensed(line) == sorted(LINUX_ONLY.split())
+    assert licenses.unlicensed(line, linux=True) == []
+
+
+def test_the_linux_notices_name_the_pinned_linux_build() -> None:
+    pin = json.loads((ROOT / "installer" / "linux-tools.json").read_text(encoding="utf-8"))
+    notice = (ROOT / "installer" / "THIRD_PARTY-linux.md").read_text(encoding="utf-8")
+    ffmpeg = pin["ffmpeg"]
+    for value in (ffmpeg["tag"], ffmpeg["file"], ffmpeg["sha256"], ffmpeg["source_commit"]):
+        assert value in notice, f"installer/THIRD_PARTY-linux.md does not mention {value}"
+    assert ffmpeg["source_commit"] == PIN["source_commit"]
+    linux_texts = (
+        ROOT / "installer" / "licenses" / "FFmpeg-external-libraries-linux.txt"
+    ).read_text(encoding="utf-8")
+    for name, *_ in licenses.LINUX_LIBRARIES:
+        assert name in linux_texts
