@@ -1,0 +1,298 @@
+"""Correcting a finished translation with term lists: which lines the model is asked about, what
+it is told, and which of its changes stand."""
+
+from __future__ import annotations
+
+import json
+import threading
+from collections.abc import Sequence
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_pipeline import SETTINGS, Fakes
+from test_retranslate import Model
+from test_retranslate import cues as retranslated
+
+from backend.core import cue_edits, retranslate, term_fix
+from backend.core.languages import get
+from backend.core.model import Cue
+from backend.core.pipeline import run
+from backend.core.source_langs import get_source
+from backend.core.subtitle_io import parse_subs, read_text_file
+from backend.core.translate import GlossaryEntry
+from backend.llm.ask import ReplyError
+from backend.llm.client import Message
+
+ZH = get("zh-TW")
+JA = get_source("ja").toward(ZH)
+EN = get_source("en").toward(ZH)
+
+KING = (
+    GlossaryEntry("デデデ大王", "帝帝帝大王", listed=True),
+    GlossaryEntry("ワドルディ", "瓦豆魯迪", listed=True),
+)
+
+
+def _cues(*rows: tuple[str, str], lang: str = "ja") -> list[Cue]:
+    return [Cue(i, i * 2000, i * 2000 + 1500, src, zh, lang) for i, (src, zh) in enumerate(rows)]
+
+
+def _model(*answers: dict[int, str] | str) -> tuple[list[dict[str, Any]], Any]:
+    """A model that gives `answers` in turn, the last one again and again. The requests it was
+    sent are kept, the user part read as JSON."""
+    asked: list[dict[str, Any]] = []
+    replies = list(answers)
+
+    def chat(messages: Sequence[Message], temperature: float) -> str:
+        asked.append({"system": messages[0]["content"], **json.loads(messages[1]["content"])})
+        reply = replies.pop(0) if len(replies) > 1 else replies[0]
+        if isinstance(reply, str):
+            return reply
+        lines = [{"id": i, "text": text} for i, text in reply.items()]
+        return json.dumps({"lines": lines}, ensure_ascii=False)
+
+    return asked, chat
+
+
+def _fixes(report: term_fix.FixReport) -> list[tuple[int, str, str]]:
+    return [(f.cue_id, f.before, f.after) for f in report.fixes]
+
+
+def _correct(cues: list[Cue], chat: Any, **kw: Any) -> term_fix.FixReport:
+    return term_fix.correct(cues, KING, chat, ZH, JA, sleep=lambda s: None, **kw)
+
+
+def test_the_model_is_told_which_stretch_to_replace_with_which_term() -> None:
+    cues = _cues(
+        ("デデデ大王が来た。デデデ大王は笑った。", "帝帝帝大王來了。德德大王笑了。"),
+        ("デデデ大王だ。", "德德大王！"),
+        ("魔王が来た。", "魔王來了。"),
+    )
+    asked, chat = _model({0: "帝帝帝大王來了。帝帝帝大王笑了。", 1: "帝帝帝大王！"})
+
+    report = _correct(cues, chat)
+
+    assert asked[0]["lines"] == [
+        {
+            "id": 0,
+            "translation": "帝帝帝大王來了。德德大王笑了。",
+            "replace": [{"wrong": "德德大王", "with": "帝帝帝大王"}],
+        },
+        {
+            "id": 1,
+            "translation": "德德大王！",
+            "replace": [{"wrong": "德德大王", "with": "帝帝帝大王"}],
+        },
+    ]
+    assert _fixes(report) == [
+        (0, "帝帝帝大王來了。德德大王笑了。", "帝帝帝大王來了。帝帝帝大王笑了。"),
+        (1, "德德大王！", "帝帝帝大王！"),
+    ]
+    assert report.looked == 2
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "帝帝帝大王來了。帝帝帝大王笑了。帝帝帝大王",
+        "帝帝帝大王走了。帝帝帝大王笑了。",
+        "帝帝帝大王來了。德德大王笑了。",
+        "帝帝帝大王來了。",
+        "帝帝帝大王回來了，帝帝帝大王開心地笑了。",
+    ],
+)
+def test_a_model_line_that_does_more_or_less_than_told_gives_way_to_the_plain_replacement(
+    reply: str,
+) -> None:
+    cues = _cues(("デデデ大王が来た。デデデ大王は笑った。", "帝帝帝大王來了。德德大王笑了。"))
+    _, chat = _model({0: reply})
+
+    report = _correct(cues, chat)
+
+    assert [f.after for f in report.fixes] == ["帝帝帝大王來了。帝帝帝大王笑了。"]
+
+
+def test_grammar_right_next_to_the_term_may_change() -> None:
+    king = (GlossaryEntry("King Dedede", "King Dedede", listed=True),)
+    cues = _cues(("デデデ大王が来た。", "The King Dedee came."), lang="ja")
+    _, chat = _model({0: "King Dedede came."})
+
+    report = term_fix.correct(cues, king, chat, get("en"), JA, sleep=lambda s: None)
+
+    assert [f.after for f in report.fixes] == ["King Dedede came."]
+
+
+def test_when_the_model_never_answers_the_stretch_is_replaced_as_it_stands() -> None:
+    cues = _cues(("デデデ大王だ。", "德德大王！"))
+    _, chat = _model("not json")
+
+    report = _correct(cues, chat, retries=1)
+
+    assert _fixes(report) == [(0, "德德大王！", "帝帝帝大王！")]
+    assert (report.looked, report.unchecked) == (1, 0)
+
+
+def test_a_term_the_person_listed_too_is_kept_and_a_near_word_is_left_alone() -> None:
+    mine = (*KING, GlossaryEntry("デデ大王", "德德大王", listed=True))
+    cues = _cues(("デデ大王が来た。", "德德大王來了。"), ("魔王が来た。", "魔王來了。"))
+    asked, chat = _model({})
+
+    report = term_fix.correct(cues, mine, chat, ZH, JA, sleep=lambda s: None, review=False)
+
+    assert report.fixes == () and report.looked == 0 and asked == []
+
+
+def test_the_run_after_a_translation_only_replaces_misses_and_skips_the_persons_edits() -> None:
+    cues = _cues(
+        ("デデデ大王が来た。", "德德大王來了。"),
+        ("デデデ大王が来た。", "迪迪大王來了。"),
+        ("デデデ大王は笑った。", "國王笑了。"),
+    )
+    asked, chat = _model({0: "帝帝帝大王來了。"})
+
+    report = _correct(cues, chat, review=False, skip={1})
+
+    assert _fixes(report) == [(0, "德德大王來了。", "帝帝帝大王來了。")]
+    assert report.auto and len(asked) == 1 and [ln["id"] for ln in asked[0]["lines"]] == [0]
+
+
+def test_a_line_whose_talk_says_the_term_more_often_than_it_has_it_is_reviewed() -> None:
+    cues = _cues(
+        ("デデデ大王が来た。", "國王來了。"),
+        ("デデデ大王が来た。", "帝帝帝大王來了。"),
+        ("カービィは強い。", "卡比很強。"),
+    )
+    asked, chat = _model({0: "帝帝帝大王來了。"})
+
+    report = _correct(cues, chat)
+
+    assert [ln["id"] for ln in asked[0]["lines"]] == [0]
+    assert '"デデデ大王" must be translated as "帝帝帝大王"' in asked[0]["system"]
+    assert _fixes(report) == [(0, "國王來了。", "帝帝帝大王來了。")]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "帝帝帝大王來了。帝帝帝大王",
+        "帝帝帝大王走了。",
+        "帝帝帝大王今天在公園裡快樂地跑來跑去。",
+    ],
+)
+def test_a_reviewed_change_that_adds_a_term_twice_or_changes_another_word_is_not_kept(
+    reply: str,
+) -> None:
+    cues = _cues(("デデデ大王が来た。", "國王來了。"))
+    _, chat = _model({0: reply})
+
+    assert _correct(cues, chat).fixes == ()
+
+
+def test_a_misheard_name_in_the_talk_brings_its_line_to_review() -> None:
+    dee = (GlossaryEntry("Waddle Dee", "瓦豆魯迪", listed=True),)
+    cues = _cues(("Waldo D runs home", "瓦爾多D跑回家"), lang="en")
+    asked, chat = _model({0: "瓦豆魯迪跑回家"})
+
+    report = term_fix.correct(cues, dee, chat, ZH, EN, sleep=lambda s: None)
+
+    assert len(asked) == 1
+    assert _fixes(report) == [(0, "瓦爾多D跑回家", "瓦豆魯迪跑回家")]
+
+
+def test_review_replies_that_stay_broken_leave_the_lines_as_they_were_and_are_counted() -> None:
+    cues = _cues(("デデデ大王が来た。", "國王來了。"))
+    _, chat = _model("not json")
+
+    report = _correct(cues, chat, retries=1)
+
+    assert report.fixes == () and (report.looked, report.unchecked) == (1, 1)
+
+
+def test_a_reviewed_fix_that_fails_the_translate_checks_is_asked_again() -> None:
+    cues = _cues(("デデデ大王が来た。", "國王來了。"))
+    _, chat = _model({0: "帝帝帝大王が來了。"}, {0: "帝帝帝大王來了。"})
+
+    assert [f.after for f in _correct(cues, chat).fixes] == ["帝帝帝大王來了。"]
+
+
+def test_a_reply_missing_a_line_is_rejected() -> None:
+    with pytest.raises(ReplyError, match="missing ids"):
+        term_fix._replies(  # pyright: ignore[reportPrivateUsage]
+            json.dumps({"lines": [{"id": 0, "text": "帝帝帝大王來了。"}]}), [0, 1]
+        )
+
+
+def test_a_line_translated_again_replaces_its_old_fix_in_the_review() -> None:
+    old = term_fix.FixReport(
+        (term_fix.TermFix(1, "a", "b", ("t",)), term_fix.TermFix(2, "c", "d", ("t",))), 2, 0, 1
+    )
+    new = term_fix.FixReport((term_fix.TermFix(2, "e", "f", ("t",)),), 1, 0, 5, auto=True)
+
+    both = term_fix.merged(old, new, {2})
+
+    assert [(f.cue_id, f.after) for f in both.fixes] == [(1, "b"), (2, "f")]
+    assert (both.looked, both.made_at_ms, both.auto) == (3, 5, False)
+
+
+class _Fixing(Fakes):
+    """The pipeline's fakes, whose model returns a term fix request's lines as they were."""
+
+    def translate(self, messages: Sequence[Message], temperature: float) -> str:
+        body = json.loads(messages[1]["content"])
+        if "lines" not in body:
+            return Fakes.translate(self, messages, temperature)
+        lines = [{"id": ln["id"], "text": ln["translation"]} for ln in body["lines"]]
+        return json.dumps({"lines": lines}, ensure_ascii=False)
+
+
+def test_a_translation_with_term_lists_on_replaces_misses_as_the_persons_corrections(
+    tmp_path: Path,
+) -> None:
+    video, folder = tmp_path / "talk.mp4", tmp_path / "project"
+    video.write_bytes(b"not a real video")
+    near = GlossaryEntry("Sentence", "譯譯甲", listed=True)
+    settings = replace(SETTINGS, glossary=(*SETTINGS.glossary, near))
+
+    run(video, folder, settings, _Fixing().ports())
+
+    lang = settings.lang
+    report = term_fix.read_report(folder, lang)
+    lines = {c.id: c.zh for c in parse_subs(read_text_file(folder / lang.files.subs))}
+    assert report is not None and report.auto and report.fixes
+    assert all(lines[f.cue_id] == f.after and "譯譯甲" in f.after for f in report.fixes)
+    assert {c.id for c in cue_edits.edited(folder, lang)} == {f.cue_id for f in report.fixes}
+    assert all("譯譯譯" not in lines[i] for i in lines)
+
+
+def test_a_line_translated_again_with_term_lists_on_gets_its_misses_replaced() -> None:
+    model = Model()
+
+    def reply(messages: Sequence[Message]) -> str:
+        body = json.loads(messages[1]["content"])
+        if "lines" in body:
+            lines = [{"id": ln["id"], "text": ln["translation"]} for ln in body["lines"]]
+            return json.dumps({"lines": lines}, ensure_ascii=False)
+        out = [{"id": e["id"], "zh": "德德大王來了。"} for e in body["translate"]]
+        return json.dumps({"translations": out}, ensure_ascii=False)
+
+    model.reply = reply
+    king = GlossaryEntry("King Dedede", "帝帝帝大王", listed=True)
+    settings = replace(SETTINGS, glossary=(*SETTINGS.glossary, king))
+    saved: list[list[Cue]] = []
+
+    outcome = retranslate.run(
+        lambda: retranslated("第零句。", "第一句。"),
+        saved.append,
+        model.open_llm,
+        settings,
+        [1],
+        seed=1,
+        cancel=threading.Event(),
+        progress=lambda step, done, total, cue: None,
+    )
+
+    assert [c.zh for c in saved[0]] == ["第零句。", "帝帝帝大王來了。"]
+    assert outcome.terms is not None
+    assert _fixes(outcome.terms) == [(1, "德德大王來了。", "帝帝帝大王來了。")]

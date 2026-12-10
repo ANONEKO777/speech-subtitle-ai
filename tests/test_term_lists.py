@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from test_api import AUTH, GUARD, events, make_project, start_job
 from test_pipeline import SETTINGS, Fakes
 
-from backend.core import term_fix, term_lists
+from backend.core import term_lists
 from backend.core.jobs import JobOptions
 from backend.core.languages import get
 from backend.core.model import Cue
@@ -30,7 +30,6 @@ from backend.core.translate import (
     clean_line,
     relevant,
 )
-from backend.llm.ask import ReplyError
 from backend.llm.client import Message
 from backend.main import AppConfig, create_app
 
@@ -161,42 +160,6 @@ def test_a_listed_translation_wins_over_a_taiwan_wording_rewrite() -> None:
     assert kept == "請看視頻號。"
 
 
-KING = (
-    GlossaryEntry("デデデ大王", "帝帝帝大王", listed=True),
-    GlossaryEntry("ワドルディ", "瓦豆魯迪", listed=True),
-)
-
-
-def test_a_line_is_looked_at_when_its_source_says_a_term_or_its_translation_nearly_has_it() -> None:
-    said, near, right, other, once_of_two = _cues(
-        ("デデデ大王が来た。", "德德大王來了。"),
-        ("あの王様が来た。", "帝帝大王來了。"),
-        ("デデデ大王が来た。", "帝帝帝大王來了。"),
-        ("カービィは強い。", "卡比很強。"),
-        ("デデデ大王が来た。デデデ大王は笑った。", "德德大王來了。帝帝帝大王笑了。"),
-    )
-
-    assert term_fix.suspects(said, KING) == (KING[0],)
-    assert term_fix.suspects(near, KING) == (KING[0],)
-    assert term_fix.suspects(right, KING) == ()
-    assert term_fix.suspects(other, KING) == ()
-    assert term_fix.suspects(once_of_two, KING) == (KING[0],)
-
-
-def test_a_line_is_looked_at_when_speech_recognition_misspelled_the_term() -> None:
-    king = (GlossaryEntry("King Dedede", "帝帝帝大王", listed=True),)
-    dee = (GlossaryEntry("Dee", "迪", listed=True),)
-    misheard, all_right, short = _cues(
-        ("meets king dedeat at the gate of his\ncastle king dedeat is not a villain", "遇見德德大王，在他城堡的門前，帝帝帝大王不是反派"),
-        ("meets king dedeat at the gate of his\ncastle king dedeat is not a villain", "遇見帝帝帝大王，在他城堡的門前，帝帝帝大王不是反派"),
-        ("we went deep into the den", "我們深入巢穴"),
-    )
-
-    assert term_fix.suspects(misheard, king) == king
-    assert term_fix.suspects(all_right, king) == ()
-    assert term_fix.suspects(short, dee) == ()
-
-
 def test_a_term_broken_over_two_lines_of_a_cue_is_still_said() -> None:
     king = GlossaryEntry("King Dedede", "帝帝帝大王", listed=True)
     kana = GlossaryEntry("デデデ大王", "帝帝帝大王", listed=True)
@@ -204,80 +167,6 @@ def test_a_term_broken_over_two_lines_of_a_cue_is_still_said() -> None:
     assert king.said_times("we meet King\nDedede today") == 1
     assert kana.said_times("デデデ\n大王が来た") == 1
     assert relevant((king,), "at the gate King\nDedede waits") == (king,)
-
-
-def _fixer(*answers: dict[int, str] | str) -> tuple[list[str], Any]:
-    asked: list[str] = []
-    replies = list(answers)
-
-    def chat(messages: Sequence[Message], temperature: float) -> str:
-        asked.append("\n".join(message["content"] for message in messages))
-        reply = replies.pop(0) if len(replies) > 1 else replies[0]
-        if isinstance(reply, str):
-            return reply
-        lines = [{"id": i, "text": text} for i, text in reply.items()]
-        return json.dumps({"lines": lines}, ensure_ascii=False)
-
-    return asked, chat
-
-
-def test_the_model_fixes_only_the_term_and_a_rewrite_of_the_whole_line_is_not_kept() -> None:
-    cues = _cues(
-        ("デデデ大王が来た。", "德德大王來了。"),
-        ("ワドルディが走る。", "瓦多迪在跑。"),
-        ("デデデ大王は怒った。", "德德大王生氣了。"),
-    )
-    asked, chat = _fixer(
-        {0: "帝帝帝大王來了。", 1: "瓦豆魯迪今天在公園裡快樂地跑來跑去。", 2: "德德大王生氣了。"}
-    )
-
-    report = term_fix.correct(cues, KING, chat, ZH, JA, sleep=lambda s: None)
-
-    assert [(f.cue_id, f.before, f.after, f.terms) for f in report.fixes] == [
-        (0, "德德大王來了。", "帝帝帝大王來了。", ("帝帝帝大王",))
-    ]
-    assert (report.looked, report.unchecked) == (3, 0)
-    assert len(asked) == 1 and '"デデデ大王" must be translated as "帝帝帝大王"' in asked[0]
-
-
-def test_a_line_with_one_right_and_one_wrong_mention_is_fixed() -> None:
-    cues = _cues(("デデデ大王が来た。デデデ大王は笑った。", "德德大王來了。帝帝帝大王笑了。"))
-    _, chat = _fixer({0: "帝帝帝大王來了。帝帝帝大王笑了。"})
-
-    report = term_fix.correct(cues, KING, chat, ZH, JA, sleep=lambda s: None)
-
-    assert [f.after for f in report.fixes] == ["帝帝帝大王來了。帝帝帝大王笑了。"]
-
-def test_replies_that_stay_broken_leave_the_lines_as_they_were_and_are_counted() -> None:
-    cues = _cues(("デデデ大王が来た。", "德德大王來了。"))
-    _, chat = _fixer("not json")
-
-    report = term_fix.correct(cues, KING, chat, ZH, JA, sleep=lambda s: None, retries=1)
-
-    assert report.fixes == () and (report.looked, report.unchecked) == (1, 1)
-
-
-def test_a_fix_that_fails_the_translate_checks_is_asked_again() -> None:
-    cues = _cues(("デデデ大王が来た。", "德德大王來了。"))
-    _, chat = _fixer({0: "帝帝帝大王が来た。"}, {0: "帝帝帝大王來了。"})
-
-    report = term_fix.correct(cues, KING, chat, ZH, JA, sleep=lambda s: None)
-
-    assert [f.after for f in report.fixes] == ["帝帝帝大王來了。"]
-
-
-def test_a_reply_missing_a_line_is_rejected() -> None:
-    cues = _cues(("デデデ大王が来た。", "德德大王來了。"), ("デデデ大王だ。", "德德大王。"))
-    batch = [(0, KING[:1]), (1, KING[:1])]
-    with pytest.raises(ReplyError, match="missing ids"):
-        term_fix._parse(  # pyright: ignore[reportPrivateUsage]
-            json.dumps({"lines": [{"id": 0, "text": "帝帝帝大王來了。"}]}),
-            batch,
-            cues,
-            ZH,
-            JA,
-            KING,
-        )
 
 
 class FixRig(Fakes):

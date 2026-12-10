@@ -229,6 +229,7 @@ def _report_json(
         "made_at_ms": report.made_at_ms,
         "looked": report.looked,
         "unchecked": report.unchecked,
+        "auto": report.auto,
         "fixes": [
             {
                 "id": f.cue_id,
@@ -355,9 +356,8 @@ def _fix_body(
         )
     if job.cancel.is_set():
         raise Cancelled("the term check was cancelled")
-    fixed = {f.cue_id: f.after for f in report.fixes}
-    if fixed:
-        store.save_cues(pid, [replace(c, zh=fixed.get(c.id, c.zh)) for c in cues], lang.code)
+    if report.fixes:
+        store.save_cues(pid, term_fix.apply(cues, report), lang.code)
     term_fix.write_report(folder, lang, report)
     return RunReport((), time.monotonic() - started)
 

@@ -10,7 +10,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import cast
 
-from backend.core import notices
+from backend.core import notices, term_miss
 from backend.core.languages import DEFAULT, ENGLISH, Density, Language
 from backend.core.languages import get as get_language
 from backend.core.model import Cue, FormatError
@@ -86,12 +86,7 @@ class GlossaryEntry:
     def said_pattern(self) -> re.Pattern[str]:
         """The term in any capitalisation. A term that starts or ends with a letter or digit is
         matched as a whole word there."""
-        term = re.escape(self.term)
-        if self.term[0].isascii() and self.term[0].isalnum():
-            term = rf"(?<![A-Za-z0-9]){term}"
-        if self.term[-1].isascii() and self.term[-1].isalnum():
-            term = rf"{term}(?![A-Za-z0-9])"
-        return re.compile(term, re.IGNORECASE)
+        return term_miss.pattern(self.term)
 
     def said_times(self, text: str) -> int:
         """How often `text` has the term. A line break inside the term counts as a space between

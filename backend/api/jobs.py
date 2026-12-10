@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from backend.api.deps import refused
 from backend.api.projects import jobs_of, store_of
-from backend.core import rerecognize, retranslate, term_lists
+from backend.core import rerecognize, retranslate, term_fix, term_lists
 from backend.core.jobs import (
     EventLog,
     Job,
@@ -342,7 +342,7 @@ def retranslate_lines(pid: str, body: RetranslateBody, request: Request) -> dict
         job.on_progress(step, overall=step.fraction, about=about)
 
     def work(job: Job) -> retranslate.Outcome:
-        return retranslate.run(
+        outcome = retranslate.run(
             partial(store.cues, pid, lang.code),
             partial(store.save_cues, pid, target=lang.code),
             ports.open_llm,
@@ -352,6 +352,11 @@ def retranslate_lines(pid: str, body: RetranslateBody, request: Request) -> dict
             cancel=job.cancel,
             progress=progress,
         )
+        if outcome.terms:
+            old = term_fix.read_report(info.folder, lang)
+            ids = {line.id for line in outcome.lines}
+            term_fix.write_report(info.folder, lang, term_fix.merged(old, outcome.terms, ids))
+        return outcome
 
     try:
         jobs.start(job, work, partial(store.folder, pid))
