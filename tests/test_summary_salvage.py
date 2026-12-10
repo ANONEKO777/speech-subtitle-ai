@@ -304,3 +304,54 @@ def test_an_english_talk_still_gives_up_its_chapters_as_before(changed: dict[str
     doc = summarize.run(lines, model, "zh-TW", sleep=lambda _: None)
     assert len(doc.result.chapters) == 1
     assert len(model.reduce_users) > ATTEMPTS
+
+
+def test_a_chapter_title_in_simplified_characters_is_written_in_traditional() -> None:
+    chapters = chapters_with("說明渡輪預約。")
+    chapters[1]["title"] = "渡轮预约"
+    model = Spread(final={"chapters": chapters})
+    doc = summarise(model, lines=LONG)
+    assert [c.title for c in doc.result.chapters] == ["開場", "渡輪預約"]
+    assert not doc.result.degraded
+    assert len(model.reduce_users) == 1
+
+
+def test_a_summary_line_in_simplified_characters_is_still_refused() -> None:
+    chapters = chapters_with("说明渡轮预约。")
+    model = Spread(final={"chapters": chapters})
+    doc = summarise(model, lines=LONG)
+    assert len(doc.result.chapters) == 1
+    assert len(model.reduce_users) == ATTEMPTS + 1
+
+
+def an_earlier_reply_then_nonsense(model: Spread) -> summarize.ChatFn:
+    """The first reply to the summary request is `model`'s, and every later one is not JSON."""
+
+    def chat(messages: Sequence[Message], temperature: float) -> str:
+        if messages[1]["content"].startswith("Part ") or not model.reduce_users:
+            return model(messages, temperature)
+        model.reduce_users.append(messages[1]["content"])
+        return "I cannot write that."
+
+    return chat
+
+
+def test_a_reply_that_a_later_one_followed_is_still_snapped_to_a_late_note() -> None:
+    early = [
+        {"at": "00:00", "title": "開場", "summary": "介紹圖書館。"},
+        {"at": "00:48", "title": "渡輪", "summary": "說明渡輪預約。"},
+    ]
+    model = Spread(final={"chapters": early})
+    doc = summarise(an_earlier_reply_then_nonsense(model), lines=LONG)
+    assert [c.title for c in doc.result.chapters] == ["開場", "渡輪"]
+    assert doc.result.chapters[1].start_ms > 48000
+    assert len(model.reduce_users) == ATTEMPTS
+    assert not doc.result.degraded
+
+
+def test_a_reply_that_a_later_one_followed_is_still_mended() -> None:
+    model = Spread(final=final(key_points=["預約縮短了排隊時間。", FERRY]))
+    doc = summarise(an_earlier_reply_then_nonsense(model), lines=LONG)
+    assert len(doc.result.chapters) == 2
+    assert doc.result.key_points == ("預約縮短了排隊時間。",)
+    assert len(model.reduce_users) == ATTEMPTS

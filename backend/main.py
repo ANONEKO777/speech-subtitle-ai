@@ -173,6 +173,8 @@ def create_app(config: AppConfig) -> FastAPI:
             rows_stay.add(pid)
     for stuck in project_folders.recover(projects_store.root, frozenset(rows_stay)):
         problems.add(*notices_of(stuck))
+    for pid in projects_store.settle_interrupted_runs():
+        log.warning("project %s: a run was cut off, its steps wait to be taken up again", pid)
     set_aside_unreadable_config(config.user_data, problems)
     burns = BurnBook(config.user_data / "unfinished-burns")
     runner = QueueRunner(

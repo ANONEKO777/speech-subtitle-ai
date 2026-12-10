@@ -205,6 +205,24 @@ class Project:
         steps = {**self.steps, **incoming}
         return replace(self, steps=steps, active_lang=lang, parked=parked)
 
+    def without_running(self) -> Project:
+        """The project as it stands when no run works on it. A step recorded as `running` is
+        `pending` again, with its key, so that the next run takes it up where its files stopped."""
+
+        def idle(states: Mapping[Step, StepState]) -> dict[Step, StepState]:
+            return {
+                step: replace(state, status=StepStatus.PENDING)
+                if state.status is StepStatus.RUNNING
+                else state
+                for step, state in states.items()
+            }
+
+        return replace(
+            self,
+            steps=idle(self.steps),
+            parked={lang: idle(states) for lang, states in self.parked.items()},
+        )
+
     def languages(self) -> dict[str, Mapping[Step, StepState]]:
         """The language steps of every language that has any state, the active one first."""
         found = {self.active_lang: _lang_states(self.steps)}

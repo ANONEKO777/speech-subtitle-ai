@@ -63,9 +63,9 @@ describe("the stylesheet keeps the wizard's recommended title whole in English",
 });
 
 // At 960 px the table is wider than its box, and the columns for the profiles and the dependants sat under the pinned
-// Actions column. Below 1100 px each asset is a block instead: its name, its fields with their column names, its buttons.
+// Actions column. Below 1360 px each asset is a block instead: its name, its fields with their column names, its buttons.
 describe("the stylesheet shows every column of the models table in a narrow window", () => {
-  const narrow = bodyOf(css, "@media (max-width: 1099px)");
+  const narrow = bodyOf(css, "@media (max-width: 1359px)");
   it.each([
     ["table.inventory thead", "display: none;"],
     ["table.inventory tr", "display: grid;"],
@@ -73,7 +73,7 @@ describe("the stylesheet shows every column of the models table in a narrow wind
     ["table.inventory td", "overflow-wrap: anywhere;"],
     ["table.inventory td[data-label]::before", "content: attr(data-label);"],
     ["table.inventory .actions-cell", "grid-column: 1 / -1;"],
-  ])("below 1100 px %s has %s", (selector, line) => {
+  ])("below 1360 px %s has %s", (selector, line) => {
     expect(bodyOf(narrow, selector)).toContain(line);
   });
 

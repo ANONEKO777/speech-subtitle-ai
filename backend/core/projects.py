@@ -290,6 +290,26 @@ class ProjectStore:
         with project_folders.LOCK:
             return [d.name for d in self.root.iterdir() if _ID.fullmatch(d.name)]
 
+    def settle_interrupted_runs(self) -> list[str]:
+        """Write every step that a stopped service left `running` as `pending`, and return the
+        ids of the projects that had one. Call it when the service starts: a step is `running`
+        only while a job of this service works on it, and a run ends in `done`, `failed` or
+        `pending`, so only a killed process leaves one behind. The step keeps its key, so the next
+        run takes it up from its files, and a person who opens the project is offered the same
+        way on as for a step that has not run."""
+        settled: list[str] = []
+        for pid in self.ids():
+            with project_folders.LOCK:
+                try:
+                    project = self.info(pid).project
+                    idle = project.without_running()
+                    if idle != project:
+                        write_text_file(self.folder(pid) / PROJECT_JSON, render_project(idle))
+                        settled.append(pid)
+                except (UnknownProject, OSError):
+                    log.warning("project %s: its steps were not looked at", pid, exc_info=True)
+        return settled
+
     def playback(self, pid: str) -> Playback:
         return read_playback(self.folder(pid))
 

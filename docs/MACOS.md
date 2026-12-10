@@ -3,7 +3,8 @@
 Status: written on Windows. **On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and
 reported no problems** (install, first start, translation from Japanese and English, language
 detection, delete, icon color, re-recognize, a Chinese talk); no other Mac or macOS version has been
-tried, and the in-app update has not been tried, because no release newer than 0.2.0 exists yet.
+tried. On 2026-12-10 the owner updated that Mac from a 0.1.0 trial build (made after the update key
+changed, so it trusted the new key) to 0.2.0 with the in-app update, and it worked.
 The disk image is built and
 tried on a GitHub Apple-silicon runner ("What the runner proves" below); the check on a real Mac is
 `docs/MAC-CHECK.zh-TW.md`. Speed and memory numbers do not exist yet: any figure you see in the
@@ -264,10 +265,11 @@ What is proven: on the runner, a test runs the updater library the app uses agai
 `Yimu.app` folder, which holds a small text file where the program belongs and one other file. The
 library replaces that folder with the contents of the archive the build packed, signed with a key
 made for that run, and the ad hoc signature of the result verifies. No installed copy of the app is
-replaced, and nothing is started. Not proven, because it needs a Mac with a person at it: the
-update of a real installed app, the restart after it, what Gatekeeper says about the replaced app,
-the password prompt, and whether macOS asks again for permissions the old copy had. If an update
-fails, install the newer disk image by hand. Your projects, models and runtimes are in
+replaced, and nothing is started. Tried once by hand: on 2026-12-10 the owner updated a Mac from a
+0.1.0 trial build (made after the update key changed) to 0.2.0 with the in-app update, and it
+worked. The owner did not write down what Gatekeeper said about the replaced app, the password
+prompt, or whether macOS asked again for permissions the old copy had, and no other Mac has tried
+it. If an update fails, install the newer disk image by hand. Your projects, models and runtimes are in
 `~/Library/Application Support/video-subtitle-translator` and stay.
 
 ### What the build cannot promise
@@ -371,4 +373,4 @@ covered the app's own features, not this list:
   force-quitting the window ends the backend within a few seconds;
 - whether the macOS web view (WebKit) plays the files and draws the page as the Windows one does.
 
-Not run on a Mac that anyone owns: every line above, as a checklist. On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and reported no problems with install, first start, translation from Japanese and English, language detection, delete, icon color, re-recognize and a Chinese talk. That check did not go through the list above line by line, and the in-app update has not been tried, because no release newer than 0.2.0 exists yet.
+Not run on a Mac that anyone owns: every line above, as a checklist. On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and reported no problems with install, first start, translation from Japanese and English, language detection, delete, icon color, re-recognize and a Chinese talk. That check did not go through the list above line by line. On 2026-12-10 the owner updated that Mac from a 0.1.0 trial build to 0.2.0 with the in-app update, and it worked.

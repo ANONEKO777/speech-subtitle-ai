@@ -25,9 +25,9 @@ To check the download, run `Get-FileHash <file name>` in PowerShell and compare 
 
 A Mac with 32 GB of memory or more is what the default setup is made for. A Mac with 16 GB uses a smaller setting, and a Mac with less than 16 GB is advised to use a cloud model. Those limits are design choices, not measurements.
 
-The Mac app is signed ad hoc and not notarized by Apple. It is built and tried on GitHub's macOS runners. The project owner ran a 0.2.0 trial build on one Mac (install, first start, translation, language detection, delete, icon color, re-recognize and a Chinese talk). No other Mac or macOS version has been tried. To check the download, run `shasum -a 256 <file name>` in Terminal and compare the result with `SHA256SUMS.txt`. `${SOURCES}` holds the exact sources of FFmpeg, its libraries and whisper.cpp as built into the app.
+The Mac app is signed ad hoc and not notarized by Apple. It is built and tried on GitHub's macOS runners. The project owner has run the app on one Mac (install, first start, translation, language detection, delete, icon color, re-recognize and a Chinese talk). No other Mac or macOS version has been tried. To check the download, run `shasum -a 256 <file name>` in Terminal and compare the result with `SHA256SUMS.txt`. `${SOURCES}` holds the exact sources of FFmpeg, its libraries and whisper.cpp as built into the app.
 
-**Updating.** The app tells you when a newer version is out, and you can also check in **Settings**. If it says that macOS runs the app from a read-only place, drag it into **Applications** and open it from there. The Mac app replacing itself has not been tried on a real Mac yet. If an update fails, install the newer disk image by hand: your projects and models stay.
+**Updating.** The app tells you when a newer version is out, and you can also check in **Settings**. If it says that macOS runs the app from a read-only place, drag it into **Applications** and open it from there. On that Mac, the in-app update from an earlier trial build to a newer version worked. No other Mac has tried it. If an update fails, install the newer disk image by hand: your projects and models stay.
 
 Source code: https://github.com/ANONEKO777/speech-subtitle-ai (AGPL-3.0-or-later). Third-party licenses are in `THIRD_PARTY.md`, in the install folder on Windows and in `Contents/Resources` inside the app on a Mac.
 
@@ -56,8 +56,8 @@ Source code: https://github.com/ANONEKO777/speech-subtitle-ai (AGPL-3.0-or-later
 
 預設設定是為 32 GB 以上記憶體的 Mac 做的。16 GB 的 Mac 用較小的設定，不到 16 GB 的 Mac 建議改用雲端模型。這些門檻是設計上的選擇，不是量測的結果。
 
-Mac 版只做了 ad hoc 簽章，沒有經過 Apple 公證，是在 GitHub 的 macOS 機器上建置與試跑的。專案作者另外在一台 Mac 上用 0.2.0 的試用建置試過安裝、第一次啟動、翻譯、語言偵測、刪除、圖示顏色、重新辨識和中文影片，其他 Mac 和 macOS 版本都沒有試過。要核對下載的檔案，在「終端機」執行 `shasum -a 256 <檔名>`，和 `SHA256SUMS.txt` 比對。`${SOURCES}` 是 App 內 FFmpeg、它的函式庫與 whisper.cpp 的確切原始碼。
+Mac 版只做了 ad hoc 簽章，沒有經過 Apple 公證，是在 GitHub 的 macOS 機器上建置與試跑的。專案作者另外在一台 Mac 上試過安裝、第一次啟動、翻譯、語言偵測、刪除、圖示顏色、重新辨識和中文影片，其他 Mac 和 macOS 版本都沒有試過。要核對下載的檔案，在「終端機」執行 `shasum -a 256 <檔名>`，和 `SHA256SUMS.txt` 比對。`${SOURCES}` 是 App 內 FFmpeg、它的函式庫與 whisper.cpp 的確切原始碼。
 
-**更新。** 有新版時 App 會提示你，也可以到「**設定**」頁檢查更新。如果它說 macOS 正在從唯讀的位置執行，請把 App 拖到「**應用程式**」，從那裡打開。Mac 版自己更新這件事，還沒有在實機上試過。如果更新失敗，請手動安裝較新的磁碟映像檔：專案和模型都會保留。
+**更新。** 有新版時 App 會提示你，也可以到「**設定**」頁檢查更新。如果它說 macOS 正在從唯讀的位置執行，請把 App 拖到「**應用程式**」，從那裡打開。在那一台 Mac 上，從較早的試用建置用 App 內更新到較新的版本，已經成功。其他 Mac 還沒有試過。如果更新失敗，請手動安裝較新的磁碟映像檔：專案和模型都會保留。
 
 原始碼：https://github.com/ANONEKO777/speech-subtitle-ai （AGPL-3.0-or-later）。第三方授權在 `THIRD_PARTY.md`：Windows 在安裝資料夾裡，Mac 在 App 裡的 `Contents/Resources`。
