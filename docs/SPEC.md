@@ -307,7 +307,7 @@ POST /api/projects                       # body: {video_path}
 GET  /api/projects/{id}                  # 狀態、檔案路徑、設定；steps 是 active_lang 的各步驟，languages 是每個語言的 translate/export/summarize 狀態
 POST /api/languages/detect                # 內文 `{video_path, offer_chinese}`（絕對路徑的媒體檔，否則 422；`offer_chinese` 預設 false）。回 `{detected, suggested, mixed_unavailable, confidence, sure, shares:{ja,en}, clear, samples:[{start_s, code, probability, speech_s}]}`，`detected` 與 `suggested` 是 `en`、`ja`、`ja+en` 或 null（聲音太少），送 `offer_chinese: true` 時另外可能是 `zh`，`shares` 也可能多一個 `zh`。Whisper 或 VAD 模型沒裝、CPU 設定檔、讀不了音訊或 Whisper 失敗回 503（只代表沒有猜測，不代表影片有問題）。見 §5.0
 GET  /api/languages                      # 可用的目標語言、品質標籤（stable|experimental）與各自的輸出檔名；另有 `sources`，影片語言清單 [{code, name, native_name, available, reason}]，`reason` 是 null、`missing_files`（沒有 Qwen3 檔案）或 `cpu`（工作在 CPU 上跑），視窗用它把這台電腦跑不了的選項停用（見 §10）
-POST /api/projects/{id}/jobs             # body: {engine, llm, llm_model, cpu, glossary, summary_en, batch_size, target_lang, source_lang}（source_lang 預設 en，見 §5.0）；target_lang 對照登錄表，未知代碼回 422，預設 zh-TW；步驟一律全跑，輸入沒變的自動跳過；同專案已有未完成 job 回 409
+POST /api/projects/{id}/jobs             # body: {engine, llm, llm_model, cpu, term_lists, summary_en, batch_size, target_lang, source_lang}（source_lang 預設 en，見 §5.0；term_lists 見 §9.3，省略就用專案記住的表）；target_lang 對照登錄表，未知代碼回 422，預設 zh-TW；步驟一律全跑，輸入沒變的自動跳過；同專案已有未完成 job 回 409
 GET  /api/jobs/{id}/events               # SSE 進度
 GET  /api/jobs/{id}                       # job 狀態與總進度
 POST /api/jobs/{id}/cancel
@@ -370,6 +370,29 @@ POST   /api/storage/move {target, source?} # 唯一會搬模型檔的呼叫；GE
 - 執行環境資料夾的替換：重新下載時舊資料夾先改名為 `<名稱>.old`，新資料夾就位後才刪除。若在兩次改名之間被中止，後端啟動時與每次使用該執行環境前，發現 `.old` 而沒有正式資料夾就改回並寫入日誌；正式資料夾完整（含執行檔）時則刪除殘留的 `.old`。刪除執行環境同時刪除 `.old`：先把資料夾改名為 `<名稱>.trash-<亂數>`（任何檔案被鎖住時改名會失敗，執行環境原封不動並回 409），再刪除改名後的資料夾；刪到一半失敗的殘留在下次啟動時清除。CLI、佇列與應用程式在解析任何執行環境之前都先做同樣的 `.old` 還原。任何路由遇到被鎖住的檔案（含 verify、repair）一律由 API 邊界統一轉成 409 並指出路徑。Windows 的權限或檔案被占用錯誤（WinError 5/32/33）在替換、搬移與刪除時回報被鎖住的路徑並建議關閉占用它的程式，原始錯誤寫入日誌。
 - LLM 來源：`cloud` 必須 `cloud_consent: true`（內容會離開本機，文字見 `cloud_consent_text`），缺少回 422。API 金鑰用 Windows DPAPI 加密存到使用者資料夾 `secrets/`，不進 `settings.json`、日誌或回應；`api_key` 省略表示保留，空字串表示刪除。金鑰屬於它當初輸入時的雲端網址：存成 `cloud` 且網址與已存的不同時，body 必須帶新的 `api_key`，否則 422，舊金鑰與舊網址維持原樣（不會悄悄刪除金鑰，也不會把舊金鑰綁到新網址）。job 沒指定 LLM 時才用設定頁的來源。
 - `registry.json` 每個資產有 `license` 與 `license_url`（授權全文或模型卡），授權頁由它產生。
+
+### 9.3 專有名詞表（V3G）
+
+使用者資料夾的 `term-lists.json` 存所有專有名詞表。一個表有 `id`、`name`、`langs`（顯示的字幕語言欄）與 `entries`；條目是 `said`（影片裡的說法，可多個）、`wanted`（每種字幕語言的譯名）與 `note`（給模型的說明）。某語言沒有譯名的條目，翻成那個語言時不用。一個 job 啟用的表是 `term_lists: {lists:[id…], prefer:{詞:表 id}}`，依順序排；兩個表對同一個詞的譯名不同時，用 `prefer` 選的表，沒選就用排在前面的表。專案把最近一次指定的選擇存在 `term-choice.json`；沒帶 `term_lists` 的 job（新增語言、重新辨識、重新翻譯字幕、修正）用專案記住的表，重新辨識換入新結果時這個檔案跟著保留。
+
+翻譯時，啟用的表變成詞彙表條目（`GlossaryEntry.listed`），每個請求只帶前後文與要翻的字幕裡說到的條目（英文字母開頭或結尾的詞以整字比對），條目有說明就接在那一行後面。表裡的譯名不受台灣用語等改寫影響（`translate.guarded`）。沒有啟用表的 job，快取鍵與以前相同；啟用或改了表，翻譯步驟的快取鍵就變。
+
+「用專有名詞表修正」（`term_fix`）：模型只看原文說到表中詞而譯文沒有譯名、或譯文裡有接近譯名寫法的字幕，一次 8 句，連同前後句原文。回覆的修改要多出譯名、除了被換掉的寫法外最多再增減 3 個字，並通過翻譯步驟的檢查，才會採用；檢查不過就重問，重問也不過的那批照舊並計入 `unchecked`。採用的修改存成手動編輯，報告存在 `term-fixes.<代碼>.json`，直到使用者關閉檢查面板。
+
+```
+GET    /api/term-lists                     # {lists:[{id,name,langs,entries:[{said,wanted,note}]}]}
+POST   /api/term-lists                     # body: {name,langs,entries}，回 201；名稱重複或條目不合法回 422（notice terms.invalid）
+PUT    /api/term-lists/{id}
+DELETE /api/term-lists/{id}
+POST   /api/term-lists/import              # body: {text,name}；CSV（said,<語言代碼…>,note，多個說法用 | 隔開）或匯出的 JSON；名稱重複就加 (2)
+GET    /api/term-lists/{id}/export?format=csv|json
+POST   /api/term-lists/conflicts           # body: {term_lists,target_lang} → {conflicts:[{key,term,options:[{list,text}],chosen}]}
+GET|PUT /api/projects/{id}/term-lists      # 專案啟用的表 {lists,prefer}
+POST   /api/projects/{id}/term-fix         # body: {target_lang?} → 202 job（kind term_fix）；沒啟用表、表裡沒有這個語言的譯名或還沒翻完回 409
+GET    /api/projects/{id}/term-fix?target_lang=   # {report: null | {lang,made_at_ms,looked,unchecked,fixes:[{id,before,after,terms,state:applied|undone|changed}]}}
+POST   /api/projects/{id}/term-fix/undo|redo      # body: {ids}；使用者之後又改過的字幕不動
+DELETE /api/projects/{id}/term-fix?target_lang=   # 關閉檢查面板，修正留在字幕裡
+```
 
 ## 10. 前端 / 播放器
 
