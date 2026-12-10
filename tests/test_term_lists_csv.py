@@ -118,7 +118,7 @@ def test_a_control_character_in_any_field_is_refused_with_its_reason(text: str) 
             TermList.parse(raw)
 
 
-@pytest.mark.parametrize("char", ["​", "‍", "‏", "‮", "⁦", "﻿"], ids=repr)
+@pytest.mark.parametrize("char", ["\u00ad", "​", "‍", "‏", "‮", "⁦", "﻿"], ids=repr)
 def test_a_zero_width_or_direction_character_in_a_term_is_refused(char: str) -> None:
     said = {"name": "n", "entries": [{"said": [f"King{char} Dedede"]}]}
     wanted = {"name": "n", "entries": [{"said": ["a"], "wanted": {"zh-TW": f"帝帝{char}帝大王"}}]}

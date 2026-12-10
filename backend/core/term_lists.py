@@ -41,7 +41,7 @@ MAX_TEXT = 200
 MAX_NOTE = 500
 MAX_ENTRIES = 5000
 MAX_LISTS = 200
-_INVISIBLE = frozenset("᠎​‌‍‎‏‪‫‬‭‮⁠⁡⁢⁣⁤⁦⁧⁨⁩﻿")
+_INVISIBLE = frozenset("\u00ad᠎​‌‍‎‏‪‫‬‭‮⁠⁡⁢⁣⁤⁦⁧⁨⁩﻿")
 """Zero-width and text-direction characters: a term with one would look like another term and
 match nothing, or reorder the line it is written into."""
 
