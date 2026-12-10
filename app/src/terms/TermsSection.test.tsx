@@ -66,7 +66,7 @@ beforeEach(() => {
         return reply(made, 201);
       }
       if (path === "/api/term-lists/import") {
-        const made = { id: "imp", name: String(body?.["name"]), langs: ["ja"], entries: [{ said: ["x"], wanted: { ja: "y" }, note: "" }, { said: ["z"], wanted: {}, note: "" }] };
+        const made: List = { id: "imp", name: String(body?.["name"]), langs: ["ja"], entries: [{ said: ["x"], wanted: { ja: "y" }, note: "" }, { said: ["z"], wanted: {}, note: "" }] };
         library.push(made);
         return reply(made, 201);
       }

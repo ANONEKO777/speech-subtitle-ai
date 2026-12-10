@@ -74,6 +74,10 @@ An edited cue is never overwritten silently. If you translate the same project a
 | --- | --- |
 | <img src="docs/media/edit-error.png" alt="An overlapping time refused, with the reason shown in the row" width="440"> | <img src="docs/media/edit-saved.png" alt="A saved edit marked with a pencil" width="440"> |
 
+### Term lists
+
+Keep named lists of names, products and jargon in Settings, each with the way the speaker says a term (several spellings are allowed) and the wording you want in each language, plus a note for the model. Import a list from CSV or JSON and export it back. Turn on none, one or several lists for each translation. The model follows the entries that fit the talk, and when two lists you turned on word the same term differently, you pick which one wins. In the player, "Correct with term lists" fixes the lines where the model wrote a listed term wrongly, saves each fix as a hand edit, and shows a review where every fix can be undone or redone.
+
 ### A summary with chapters
 
 The summary tab shows a one-line gist, chapters with timestamps, key points and takeaways. Click a chapter's timestamp and the video jumps there. The language model on your PC writes the summary, and it can be wrong, so the app says under every summary that it is AI-generated and may contain errors, and tells you to go by the original video.
@@ -260,7 +264,7 @@ Speech recognition, translation and the summary run on your machine by default. 
 
 This is what leaves your PC, and when:
 
-- **To a cloud language model, if you choose one.** It is off by default, and the backend refuses to save the setting until you explicitly agree. From then on, translating and summarizing send the service you entered the text of your video (the transcript, the translations and notes made from it, and any glossary terms) together with your API key. On Windows the key is encrypted with DPAPI, can be written but not read back through the API, and does not appear in config files or logs. On a Mac the app has no key store yet, so it refuses to save a key there.
+- **To a cloud language model, if you choose one.** It is off by default, and the backend refuses to save the setting until you explicitly agree. From then on, translating and summarizing send the service you entered the text of your video (the transcript, the translations and notes made from it, and any glossary terms and term list entries) together with your API key. On Windows the key is encrypted with DPAPI, can be written but not read back through the API, and does not appear in config files or logs. On a Mac the app has no key store yet, so it refuses to save a key there.
 - **To Ollama on another machine, if you point the app at one.** With the Ollama choice, that text goes to the address in "Ollama URL". The default, `http://127.0.0.1:11434`, is your own PC. If you enter the address of another machine, that machine receives the text of your video, and an `http://` address carries it unencrypted.
 - **To a server you name yourself.** From the command line or the local API, `--llm` (in the API, `llm`) with a server address sends the text there without asking first. The command line also sends your API key there, without asking, if the environment variable `VST_LLM_API_KEY` holds one (`--llm-key-env` names a different variable); rather than send a key to another machine over plain `http://`, it stops with an error. A job that names an address through the local API sends no key.
 - **When you press "Test connection".** The app asks the Ollama or cloud address for its list of models. No video text is sent. The cloud test sends your API key.
