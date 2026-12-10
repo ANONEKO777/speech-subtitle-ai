@@ -1,5 +1,5 @@
-# A v* tag builds the Windows installer and the Mac app, signs both updates in a job of its own and
-# opens a draft release; the operator publishes it. A pull request that touches the release files or
+# A v* tag builds the Windows installer, the Mac app and the Linux AppImage and .deb, signs every
+# update in a job of its own and opens a draft release; the operator publishes it. A pull request that touches the release files or
 # the app builds the same way and rehearses the signing with a key made in the run, reading no
 # secret. installer/README.md describes both.
 name: release
@@ -17,6 +17,9 @@ on:
       - scripts/mac_release.py
       - .github/workflows/mac-bundle.yml
       - scripts/mac/**
+      - scripts/linux_release.py
+      - .github/workflows/linux-bundle.yml
+      - scripts/linux/**
       - app/src-tauri/**
       - app/package.json
       - backend/**
@@ -134,10 +137,19 @@ jobs:
     with:
       fresh: ${{ github.event_name == 'push' }}
 
+  linux:
+    needs: [version, tests]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-bundle.yml
+    with:
+      fresh: ${{ github.event_name == 'push' }}
+
   # A fresh runner: nothing the builds ran can reach the key or the tool that uses it.
   sign:
-    needs: [version, tests, installer, mac]
-    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') && needs.installer.result == 'success' && needs.mac.result == 'success' }}
+    needs: [version, tests, installer, mac, linux]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') && needs.installer.result == 'success' && needs.mac.result == 'success' && needs.linux.result == 'success' }}
     runs-on: windows-latest
     # Only a tag build reaches the signing key, and the release environment asks the operator first.
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
@@ -171,11 +183,17 @@ jobs:
         with:
           name: mac-update
           path: mac/update
-      - name: Add the Mac files to the release folder
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-app
+          path: linux/app
+      - name: Add the Mac and Linux files to the release folder
         run: |
           python -m scripts.mac_release dist "${{ needs.version.outputs.version }}" --dmg mac/dmg --sources mac/sources --update mac/update
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}" --unsigned --mac
+          python -m scripts.linux_release dist "${{ needs.version.outputs.version }}" --app linux/app
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}" --unsigned --mac --linux
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Sign with the release key
         if: github.event_name == 'push'
@@ -187,7 +205,7 @@ jobs:
         run: |
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'The release environment has no TAURI_SIGNING_PRIVATE_KEY secret (docs/RELEASE-KEY.zh-TW.md)' }
           ./installer/sign.ps1 -Release dist -UpdateBaseUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/" -Notes ("$env:NOTES".Trim())
-          python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}" --mac
+          python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}" --mac --linux
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Rehearse the signing with a key made for this run
         if: github.event_name == 'pull_request'
@@ -204,12 +222,12 @@ jobs:
           $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content "$dir/key" -Raw).Trim() + "`r`n"
           $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "$password`n"
           ./installer/sign.ps1 -Release dist -UpdateBaseUrl "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/" -Notes "Rehearsal.`nSecond line."
-          python scripts/check_release_files.py dist $env:VERSION --mac --pubkey "$dir/key.pub"
+          python scripts/check_release_files.py dist $env:VERSION --mac --linux --pubkey "$dir/key.pub"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           # Installed copies trust the release key alone, so that key has to refuse both signatures.
-          $refusal = "$(python scripts/check_release_files.py dist $env:VERSION --mac 2>&1)"
+          $refusal = "$(python scripts/check_release_files.py dist $env:VERSION --mac --linux 2>&1)"
           $status = $LASTEXITCODE
-          foreach ($end in 'x64-setup.exe', 'aarch64.app.tar.gz') {
+          foreach ($end in 'x64-setup.exe', 'aarch64.app.tar.gz', 'amd64.AppImage', 'amd64.deb') {
             if ($status -ne 1 -or $refusal -notmatch "_$end\.sig was made with key \w+, but tauri\.conf\.json trusts key") { throw "tauri.conf.json's key did not refuse the throwaway signature of the $end (exit $status): $refusal" }
           }
           Write-Host "Refused, as it must be: $refusal"
@@ -245,10 +263,12 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           NOTES: ${{ needs.version.outputs.notes }}
         run: |
-          INSTALLER=$(python3 scripts/check_release_files.py dist "$VERSION" --mac)
+          INSTALLER=$(python3 scripts/check_release_files.py dist "$VERSION" --mac --linux)
           DMG="Yimu_${VERSION}_aarch64.dmg"
           SOURCES="Yimu_${VERSION}_macos-sources.zip"
-          export INSTALLER DMG SOURCES
-          envsubst '${INSTALLER} ${DMG} ${SOURCES} ${NOTES}' < installer/release-notes.md > "$RUNNER_TEMP/notes.md"
+          APPIMAGE="Yimu_${VERSION}_amd64.AppImage"
+          DEB="Yimu_${VERSION}_amd64.deb"
+          export INSTALLER DMG SOURCES APPIMAGE DEB
+          envsubst '${INSTALLER} ${DMG} ${SOURCES} ${APPIMAGE} ${DEB} ${NOTES}' < installer/release-notes.md > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
             --title "Yimu $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

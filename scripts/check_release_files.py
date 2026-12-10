@@ -1,6 +1,7 @@
 """Checks the folder installer/build.ps1 fills with the files to upload, before they are uploaded.
 
     python scripts/check_release_files.py <folder> <version> [--unsigned | --pubkey <file>] [--mac]
+                                          [--linux]
 
 Every file is listed in SHA256SUMS.txt with its hash. There is one installer for the version, with
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
@@ -12,6 +13,9 @@ checks it, which includes naming the version it was signed for; an unsigned buil
 sources of the programs inside it, each archive as installer/mac-tools.json pins it, and the
 archive the Mac app updates itself from, which a signed build signs and names in latest.json as it
 does the installer (scripts/mac_release.py adds the files, installer/sign.ps1 signs them).
+--linux is for a release folder that also holds the Linux AppImage and .deb, which the Linux app
+updates itself from: a signed build signs both and names the AppImage in latest.json as
+linux-x86_64 and the .deb as linux-x86_64-deb (scripts/linux_release.py adds them).
 Prints the installer's name. Standard library only.
 """
 
@@ -195,6 +199,10 @@ def signature_problems(
 _LATEST_KEYS = ["notes", "platforms", "pub_date", "version"]
 _PLATFORM = "windows-x86_64"
 MAC_PLATFORM = "darwin-aarch64"
+# The updater of an installed .deb looks up "linux-x86_64-deb" first, and an AppImage
+# "linux-x86_64-appimage" and then "linux-x86_64" (tauri-plugin-updater 2.14.1, get_urls).
+LINUX_PLATFORM = "linux-x86_64"
+LINUX_DEB_PLATFORM = "linux-x86_64-deb"
 _ENTRY_KEYS = ["signature", "url"]
 _RFC3339 = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII
@@ -288,6 +296,28 @@ def mac_names(version: str) -> MacNames:
     )
 
 
+class LinuxNames(NamedTuple):
+    """The Linux files of a release, as tauri build names them."""
+
+    appimage: str
+    deb: str
+
+
+def linux_names(version: str) -> LinuxNames:
+    stem = f"Yimu_{version}_amd64"
+    return LinuxNames(f"{stem}.AppImage", f"{stem}.deb")
+
+
+def _linux_problems(version: str, files: list[str]) -> list[str]:
+    appimage, deb = linux_names(version)
+    images = [n for n in files if n.endswith(".AppImage")]
+    packages = [n for n in files if n.endswith(".deb")]
+    out = [] if images == [appimage] else [f"expected the one AppImage {appimage}, found {images}"]
+    if packages != [deb]:
+        out.append(f"expected the one .deb {deb}, found {packages}")
+    return out
+
+
 def pinned_sources() -> dict[str, str | None]:
     """Each source archive of the Mac programs by file name, with its SHA-256 where one is pinned
     (a source pinned by its commit has none), named as scripts/mac/build_media_tools.py names it."""
@@ -332,10 +362,15 @@ def _mac_problems(folder: Path, version: str, files: list[str]) -> list[str]:
 
 
 def problems(
-    folder: Path, version: str, *, trusted_key: str | None, mac: bool = False
+    folder: Path,
+    version: str,
+    *,
+    trusted_key: str | None,
+    mac: bool = False,
+    linux: bool = False,
 ) -> list[str]:
     """`trusted_key` is the updater pubkey a signed build must verify against; None for unsigned.
-    `mac` is for a release folder that also holds the Mac files."""
+    `mac` and `linux` are for a release folder that also holds the Mac or the Linux files."""
     out: list[str] = []
     files = sorted(p.name for p in folder.iterdir() if p.is_file())
     listed: dict[str, str] = {}
@@ -354,6 +389,8 @@ def problems(
     out += [f"{SUMS} lists {name}, which is not here" for name in listed.keys() - set(files)]
     if mac:
         out += _mac_problems(folder, version, files)
+    if linux:
+        out += _linux_problems(version, files)
 
     installers = [n for n in files if n.endswith(f"_{version}_x64-setup.exe")]
     if len(installers) != 1:
@@ -366,6 +403,8 @@ def problems(
     updates = {_PLATFORM: installer}
     if mac:
         updates[MAC_PLATFORM] = mac_names(version).update
+    if linux:
+        updates[LINUX_PLATFORM], updates[LINUX_DEB_PLATFORM] = linux_names(version)
     signatures = [folder / f"{name}.sig" for name in updates.values()]
     latest = folder / "latest.json"
     if trusted_key is None:
@@ -395,6 +434,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("folder")
     parser.add_argument("version")
     parser.add_argument("--mac", action="store_true")
+    parser.add_argument("--linux", action="store_true")
     key = parser.add_mutually_exclusive_group()
     key.add_argument("--unsigned", action="store_true")
     key.add_argument("--pubkey", type=Path)
@@ -407,7 +447,9 @@ def main(argv: list[str]) -> int:
         trusted_key = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["plugins"]["updater"][
             "pubkey"
         ]
-    errors = problems(Path(folder), version, trusted_key=trusted_key, mac=args.mac)
+    errors = problems(
+        Path(folder), version, trusted_key=trusted_key, mac=args.mac, linux=args.linux
+    )
     for line in errors:
         print(line, file=sys.stderr)
     if errors:
