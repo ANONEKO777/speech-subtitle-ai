@@ -34,6 +34,11 @@ const PINS: Record<PluralBase, Pin> = {
     one: "1 edit was not applied because its source text changed, and it is still in the edits file in the project folder",
     other: "2 edits were not applied because their source text changed, and they are still in the edits file in the project folder",
   },
+  "batch.clearKept": {
+    args: {},
+    one: "1 finished item stays in the queue: its video could not be added to its playlist yet. The app tries again at the next start.",
+    other: "2 finished items stay in the queue: their videos could not be added to their playlists yet. The app tries again at the next start.",
+  },
   "queue.added": { args: {}, one: "1 item added to the batch", other: "2 items added to the batch" },
   "playlist.count": { args: {}, one: "1 video", other: "2 videos" },
   "libraryDelete.lost.edits": { args: {}, one: "1 line that you edited by hand", other: "2 lines that you edited by hand" },

@@ -73,7 +73,7 @@ interface Drag {
 
 
 export function BatchPanel({ backend, batch, languages, onOpen, onAdd, onError }: Props) {
-  const { t, locale } = useT();
+  const { t, plural, locale } = useT();
   const total = overall(batch.items);
   const run = (p: Promise<unknown>) => void p.catch((e: unknown) => onError(word(said(e), locale)));
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -173,7 +173,7 @@ export function BatchPanel({ backend, batch, languages, onOpen, onAdd, onError }
             className="ghost"
             data-testid="batch-clear"
             disabled={!hasFinished}
-            onClick={() => run(removeFinished(backend))}
+            onClick={() => run(removeFinished(backend).then((kept) => (kept > 0 ? onError(plural("batch.clearKept", kept)) : undefined)))}
           >
             <Trash2 className="icon" aria-hidden />
             {t("batch.clear")}

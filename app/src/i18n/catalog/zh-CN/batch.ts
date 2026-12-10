@@ -21,6 +21,8 @@ export const batch = {
   "batch.resume": "继续队列",
   "batch.resumeTitle": "继续处理队列",
   "batch.clear": "清除已完成",
+  "batch.clearKept.one": "有 {n} 个已完成的项目先留在队列里：视频还没能加入播放列表，软件下次启动时会再试一次。",
+  "batch.clearKept.other": "有 {n} 个已完成的项目先留在队列里：视频还没能加入播放列表，软件下次启动时会再试一次。",
   "batch.reconnecting": "与后端的连接中断，正在重新连接…（队列保存在磁盘上，不会丢失）",
   "batch.pausedNote": "队列已暂停，不会开始处理新的项。",
   "batch.empty": "队列是空的。点击“添加”选择多个视频或一个文件夹，排好之后可以让它自己运行完。",

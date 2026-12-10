@@ -232,6 +232,11 @@ const ADDED_BY_V3Z: Readonly<Record<string, string>> = {
   "player.failedSourceTitle": "V3Z: the mark on such a line",
 };
 
+const ADDED_BY_V3Z2: Readonly<Record<string, string>> = {
+  "batch.clearKept.one": "V3Z2: clearing finished items says why one stayed in the queue",
+  "batch.clearKept.other": "V3Z2: the same, for several",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...ADDED_BY_V3G,
@@ -239,6 +244,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
     ...ADDED_BY_V3Z,
+    ...ADDED_BY_V3Z2,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
@@ -280,6 +286,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
     ...ADDED_BY_V3Z,
+    ...ADDED_BY_V3Z2,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,

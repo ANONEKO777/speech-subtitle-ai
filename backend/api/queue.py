@@ -263,7 +263,8 @@ def cancel_power(request: Request) -> dict[str, bool]:
 
 @router.delete("/finished")
 def remove_finished(request: Request) -> dict[str, Any]:
-    return {"removed": queue_of(request).remove_finished()}
+    removed, kept = queue_of(request).remove_finished()
+    return {"removed": removed, "kept": kept}
 
 
 @router.delete("/items/{item_id}")

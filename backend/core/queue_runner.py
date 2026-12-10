@@ -396,11 +396,12 @@ class QueueRunner:
                 self._store.finish(item.id, state, _now_ms(), error, notices, joined=joined)
         self._emit_item(item.id)
 
-    def _join_playlist(self, item: QueueItem) -> bool:
+    def _join_playlist(self, item: QueueItem, *, said: bool = True) -> bool:
         """An item that made its subtitles, a failed summary notwithstanding, puts its video in
         its playlist. True when the playlist wants nothing more from the item: the video is there,
-        or it or the list is gone. A playlist that cannot be written is said to the person, stays
-        waiting for the next start, and the queue goes on."""
+        or it or the list is gone. A playlist that cannot be written is said to the person (unless
+        `said` is false, because the same failure was said when the item finished), stays waiting
+        for the next start, and the queue goes on."""
         if item.playlist is None:
             return False
         if item.state is not ItemState.DONE and self._subtitles_summary(item) is None:
@@ -416,7 +417,8 @@ class QueueRunner:
             return True
         except OSError as exc:
             log.warning("%s was not put in its playlist", item.video_path, exc_info=True)
-            self._on_problem(PLAYLIST_NOT_JOINED(video=item.video_path, error=str(exc)))
+            if said:
+                self._on_problem(PLAYLIST_NOT_JOINED(video=item.video_path, error=str(exc)))
             return False
         return True
 
@@ -432,7 +434,7 @@ class QueueRunner:
         """Try again to put the video of a finished item in its playlist. True when the item has
         nothing more to do."""
         item = next((i for i in self._store.items() if i.id == item_id), None)
-        if item is None or not self._join_playlist(item):
+        if item is None or not self._join_playlist(item, said=False):
             return item is None
         try:
             self._store.settle_playlist(item_id)
@@ -785,7 +787,8 @@ class QueueRunner:
         """Delete finished items. A queued, paused or running item is left alone, and so is a
         finished one whose video still has to join its playlist when that cannot be written now."""
         with self._lock:
-            owing = {i.id for i in self._store.items() if i.id in set(ids) and self._owes(i)}
+            wanted = set(ids)
+            owing = {i.id for i in self._store.items() if i.id in wanted and self._owes(i)}
             kept = {i for i in owing if not self._join_owed(i)}
             gone = self._store.remove([i for i in ids if i not in kept])
         if gone:
@@ -805,5 +808,10 @@ class QueueRunner:
         if gone := self._store.drop_project(project_id):
             self._emit("removed", {"ids": gone})
 
-    def remove_finished(self) -> list[str]:
-        return self.remove([i.id for i in self._store.items() if i.state.finished])
+    def remove_finished(self) -> tuple[list[str], list[str]]:
+        """Delete every finished item: the ids removed, and the ids of finished items that stay
+        because their video still has to join its playlist."""
+        finished = [i.id for i in self._store.items() if i.state.finished]
+        gone = self.remove(finished)
+        removed = set(gone)
+        return gone, [i for i in finished if i not in removed]
