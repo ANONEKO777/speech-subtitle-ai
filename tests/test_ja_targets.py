@@ -466,11 +466,13 @@ class TestFailedCues:
             assert failures == [Failure(1, english=False)]
             assert set(chat.targets) == {code}
 
-    def test_the_first_target_keeps_the_japanese_as_it_always_did_and_reports_nothing(self) -> None:
+    def test_the_first_target_keeps_the_japanese_as_it_always_did_and_counts_it_as_failed(
+        self,
+    ) -> None:
         chat = RoutedChat(**{"zh-TW": "こんにちは"})
         cues, failures = run_one("zh-TW", chat)
         assert cues[0].zh == BRANCH
-        assert failures == []
+        assert failures == [Failure(1, english=False)]
 
     def test_a_good_reply_reports_no_failure(self) -> None:
         for code in NEW_TARGETS:

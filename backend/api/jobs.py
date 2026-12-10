@@ -10,7 +10,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 from backend.api.deps import refused
 from backend.api.projects import jobs_of, store_of
@@ -138,7 +138,7 @@ class RerunBody(BaseModel):
 class RetranslateBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     target_lang: str
-    ids: list[int] = Field(min_length=1, max_length=100_000)
+    ids: list[StrictInt] = Field(min_length=1, max_length=100_000)
 
 
 def resolver_of(request: Request) -> Resolver:

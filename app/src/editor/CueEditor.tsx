@@ -13,7 +13,7 @@ export interface EditorHooks {
   readonly refusal: string | null;
   readonly onCommit: (draft: Draft) => Promise<boolean>;
   readonly onCancel: () => void;
-  /** Drops the draft and asks the model to translate the cue again. */
+  /** Asks the model to translate the cue again, once the draft is saved as an edit (which Ctrl+Z puts back) or was never changed. */
   readonly onRetranslate: () => void;
   /** Why the model cannot be asked now, or null. */
   readonly retranslateBlocked: string | null;
@@ -56,9 +56,11 @@ export function CueEditor({ cue, hooks, marks, targetLang }: { readonly cue: Cue
     hooks.onCancel();
   };
 
-  const retranslate = () => {
+  const retranslate = async () => {
+    if (over.current || draft === null) return;
     over.current = true;
-    hooks.onRetranslate();
+    over.current = await hooks.onCommit(draft);
+    if (over.current) hooks.onRetranslate();
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -148,7 +150,7 @@ export function CueEditor({ cue, hooks, marks, targetLang }: { readonly cue: Cue
           data-testid="retranslate-line"
           disabled={hooks.retranslateBlocked !== null}
           title={hooks.retranslateBlocked ?? t("retranslate.lineTitle")}
-          onClick={retranslate}
+          onClick={() => void retranslate()}
         >
           <RefreshCw className="icon" aria-hidden />
           {t("retranslate.line")}

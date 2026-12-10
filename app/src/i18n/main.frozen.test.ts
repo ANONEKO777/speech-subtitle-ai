@@ -221,11 +221,17 @@ const ADDED_BY_V3B: Readonly<Record<string, string>> = Object.fromEntries(
     .map((key) => [key, "V3B: new, asking the model to translate subtitle lines again"]),
 );
 
+const ADDED_BY_V3Z: Readonly<Record<string, string>> = {
+  "player.failedSource": "V3Z: a failed line that kept the speaker's own words is counted in the failed note",
+  "player.failedSourceTitle": "V3Z: the mark on such a line",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     "lic.ffmpeg.b": "PL4: a space between the licence name and the Chinese after it",
     ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
+    ...ADDED_BY_V3Z,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
@@ -265,6 +271,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   en: {
     ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
+    ...ADDED_BY_V3Z,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,

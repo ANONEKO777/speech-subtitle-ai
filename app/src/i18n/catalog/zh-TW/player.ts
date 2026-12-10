@@ -110,6 +110,8 @@ export const player = {
   "player.failedEnglish": "{n} 則改用英文顯示",
   "player.failedEmptyTitle": "這一則沒有{target}翻譯（模型多次的回答都沒有通過檢查）。雙語字幕只會顯示原文，可以按兩下自己補上。",
   "player.failedEnglishTitle": "這一則翻譯失敗，顯示的是英文（模型多次的回答都沒有通過檢查）。可以按兩下自己改。",
+  "player.failedSource": "{n} 則沿用原文，沒有翻成{target}",
+  "player.failedSourceTitle": "這一則翻譯失敗，沿用的是原文（模型多次的回答都沒有通過檢查）。可以按兩下自己改，或請模型重新翻譯。",
   "player.failedJoin": "，",
 
   "player.addTarget": "新增字幕語言",

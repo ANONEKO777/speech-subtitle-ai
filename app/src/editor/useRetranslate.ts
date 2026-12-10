@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Backend, asRecord, cancelJob, eventsUrl, startRetranslate } from "../api/client";
+import { type Backend, asRecord, cancelJob, eventsUrl, jobEnded, startRetranslate } from "../api/client";
 import { useT } from "../i18n/I18nProvider";
 import { plainText, said, saidField, word } from "../i18n/notice";
 import { IDLE, type Retranslation, outcomeMessage, parseLines, reduceRetranslation } from "./retranslate";
+
+/** Pauses between the tries at reading the saved lines back. When the last one fails the window stays blocked. */
+const SETTLE_RETRY_MS = [500, 1000, 2000, 4000];
+const RUNNING_POLL_MS = 1000;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface Retranslating {
   readonly run: Retranslation;
@@ -14,8 +19,10 @@ export interface Retranslating {
 /**
  * Translating lines of `lang` again with the model. The backend saves the new texts as a person's
  * correction, and `adopt` then takes them into the edit state as one change undo puts back. `say`
- * hears what happened. A change of project or language stops following the job: it still ends
- * and saves, and the cues read afresh show its result.
+ * hears what happened. Whatever way the job ends, even when the stream to it is lost, the saved lines
+ * are read back, and edits stay blocked until that worked so a later edit never writes old lines over
+ * the new ones. A change of project or language stops following the job: it still ends and saves,
+ * and the cues read afresh show its result.
  */
 export function useRetranslate(
   backend: Backend,
@@ -34,6 +41,10 @@ export function useRetranslate(
   const jobId = run.kind === "waiting" || run.kind === "running" ? run.jobId : null;
   const latest = useRef({ adopt, say, t, plural, locale });
   latest.current = { adopt, say, t, plural, locale };
+  const runRef = useRef(run);
+  runRef.current = run;
+  const scopeNow = useRef(scope);
+  scopeNow.current = scope;
 
   const start = useCallback(
     (ids: readonly number[]) => {
@@ -68,27 +79,50 @@ export function useRetranslate(
     };
     const { t, plural, locale } = latest.current;
     const failed = (reason: string) => t("retranslate.failed", { reason });
-    const end = (message: string) => {
+    const asked = (): readonly number[] => (runRef.current.kind === "idle" ? [] : runRef.current.ids);
+    const scopeAtStart = scopeNow.current;
+    /** Reads the lines `ids` back, then ends the run with `message`. `over` is false when the job may still be running. */
+    const settle = async (ids: readonly number[], message: () => string, over: boolean) => {
       source.close();
+      setRun((r) => ({ kind: "settling", ids: r.kind === "idle" || r.kind === "starting" ? ids : r.ids, failed: false }));
+      let tries = 0;
+      for (;;) {
+        if (scopeNow.current !== scopeAtStart) return;
+        try {
+          if (!over && !(await jobEnded(backend, jobId))) {
+            await pause(RUNNING_POLL_MS);
+            continue;
+          }
+          over = true;
+          await latest.current.adopt(ids);
+          break;
+        } catch (err) {
+          const wait = SETTLE_RETRY_MS[tries++];
+          if (wait === undefined) {
+            if (scopeNow.current !== scopeAtStart) return;
+            setRun((r) => (r.kind === "settling" ? { ...r, failed: true } : r));
+            latest.current.say(failed(word(said(err), locale)));
+            return;
+          }
+          await pause(wait);
+        }
+      }
+      if (scopeNow.current !== scopeAtStart) return;
       setRun(IDLE);
-      latest.current.say(message);
+      latest.current.say(message());
     };
     for (const name of ["status", "progress"] as const) source.addEventListener(name, (e) => setRun((r) => reduceRetranslation(r, name, data(e))));
     source.addEventListener("done", (e) => {
-      source.close();
       const lines = parseLines(data(e));
       const changed = lines.filter((l) => l.result === "changed").map((l) => l.id);
-      latest.current.adopt(changed).then(
-        () => end(outcomeMessage(lines, t, plural)),
-        (err: unknown) => end(failed(word(said(err), locale))),
-      );
+      void settle(changed, () => outcomeMessage(lines, t, plural), true);
     });
     source.addEventListener("failed", (e) => {
       const o = asRecord(data(e));
-      end(failed(word(o ? saidField(o, "error") : plainText("unknown error"), locale)));
+      void settle(asked(), () => failed(word(o ? saidField(o, "error") : plainText("unknown error"), locale)), true);
     });
-    source.addEventListener("cancelled", () => end(t("retranslate.cancelled")));
-    source.onerror = () => end(t("retranslate.lost"));
+    source.addEventListener("cancelled", () => void settle(asked(), () => t("retranslate.cancelled"), true));
+    source.onerror = () => void settle(asked(), () => t("retranslate.lostRead"), false);
     return () => source.close();
   }, [backend, jobId]);
 

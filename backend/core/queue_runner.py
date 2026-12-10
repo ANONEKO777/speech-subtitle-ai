@@ -420,6 +420,43 @@ class QueueRunner:
             return False
         return True
 
+    def _owes(self, item: QueueItem) -> bool:
+        """Whether a finished item still has to put its video in its playlist."""
+        return (
+            item.playlist is not None
+            and item.state in (ItemState.DONE, ItemState.FAILED)
+            and (item.state is ItemState.DONE or self._subtitles_summary(item) is not None)
+        )
+
+    def _join_owed(self, item_id: str) -> bool:
+        """Try again to put the video of a finished item in its playlist. True when the item has
+        nothing more to do."""
+        item = next((i for i in self._store.items() if i.id == item_id), None)
+        if item is None or not self._join_playlist(item):
+            return item is None
+        try:
+            self._store.settle_playlist(item_id)
+        except sqlite3.Error:
+            log.warning("queue item %s keeps naming its playlist", item_id, exc_info=True)
+        return True
+
+    def settle_playlist(self, list_id: str, project_id: str) -> None:
+        """A person put the video in the list or took it out by hand, so a finished item that
+        still waits to put it there has nothing left to do: the next start must not undo that."""
+        with self._lock:
+            for item in self._store.items():
+                if (
+                    item.project_id == project_id
+                    and item.playlist == list_id
+                    and item.state.finished
+                ):
+                    try:
+                        self._store.settle_playlist(item.id)
+                    except sqlite3.Error:
+                        log.warning(
+                            "queue item %s keeps naming its playlist", item.id, exc_info=True
+                        )
+
     def _rejoin_playlists(self) -> None:
         """Put the videos that a write error kept out of their playlists there now."""
         for item in self._store.items():
@@ -744,8 +781,12 @@ class QueueRunner:
         self._work_arrived()
 
     def remove(self, ids: Sequence[str]) -> list[str]:
-        """Delete finished items. A queued, paused or running item is left alone."""
-        gone = self._store.remove(ids)
+        """Delete finished items. A queued, paused or running item is left alone, and so is a
+        finished one whose video still has to join its playlist when that cannot be written now."""
+        with self._lock:
+            owing = {i.id for i in self._store.items() if i.id in set(ids) and self._owes(i)}
+            kept = {i for i in owing if not self._join_owed(i)}
+            gone = self._store.remove([i for i in ids if i not in kept])
         if gone:
             self._emit("removed", {"ids": gone})
         return gone

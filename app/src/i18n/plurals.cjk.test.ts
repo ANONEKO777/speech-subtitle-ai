@@ -32,6 +32,7 @@ const AT_ONE: Record<PluralBase, Pin> = {
   "retranslate.changed": { "zh-CN": "1 条已重新翻译", ja: "1 件を再翻訳しました" },
   "retranslate.same": { "zh-CN": "1 条模型给出的译文和原来相同", ja: "1 件はモデルの翻訳が元と同じでした" },
   "retranslate.kept": { "zh-CN": "1 条模型的回答没有通过检查，保持原样", ja: "1 件はモデルの回答がチェックに通らなかったため、元のままです" },
+  "retranslate.notDone": { "zh-CN": "1 条还没翻译，因为模型停止响应了", ja: "1 件はモデルが応答しなくなったため、翻訳されていません" },
   "libraryDelete.lost.edits": { "zh-CN": "你手动修改过的 1 句字幕", ja: "手動で修正した 1 行" },
   "libraryDelete.lost.backupEdits": { "zh-CN": "备份里你手动修改过的 1 句字幕", ja: "バックアップ内の手動で修正した 1 行" },
   "libraryDelete.lost.setAside": { "zh-CN": "本软件另外移开保存的 1 个损坏文件", ja: "このアプリが別に保管した破損ファイル 1 件" },
