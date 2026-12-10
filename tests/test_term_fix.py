@@ -268,6 +268,17 @@ def test_a_term_the_person_listed_too_is_kept_and_a_near_word_is_left_alone() ->
     assert report.fixes == () and report.looked == 0 and asked == []
 
 
+def test_a_review_does_not_write_over_what_another_enabled_list_wants() -> None:
+    mine = (*KING, GlossaryEntry("Dede Daiou", "德德大王", listed=True))
+    cues = _cues(("デデデ大王がまた来た。", "德德大王又來了。"))
+    asked, chat = _model({0: "帝帝帝大王又來了。"})
+
+    report = term_fix.correct(cues, mine, chat, ZH, JA, sleep=lambda s: None)
+
+    assert [ln["id"] for ln in asked[0]["lines"]] == [0]
+    assert report.fixes == ()
+
+
 def test_the_run_after_a_translation_only_replaces_misses_and_skips_the_persons_edits() -> None:
     cues = _cues(
         ("デデデ大王が来た。", "德德大王來了。"),

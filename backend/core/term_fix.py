@@ -230,12 +230,14 @@ def _kept(
     cue: Cue, after: str, found: Sequence[GlossaryEntry], entries: Sequence[GlossaryEntry]
 ) -> tuple[str, ...]:
     """The listed translations a reviewed change writes, when it may be kept: no more often than
-    the talk says the term, each in place of a word or two, and with every change beside one of
-    them."""
+    the talk says the term, each in place of a word or two, with every change beside one of
+    them, and none in place of what an enabled list wants written."""
     before = cue.zh
     added = {e.zh: after.count(e.zh) - before.count(e.zh) for e in found}
     added = {zh: n for zh, n in added.items() if n > 0}
     if not added or any(after.count(zh) > _heard(zh, entries, cue.src) for zh in added):
+        return ()
+    if any(after.count(e.zh) < before.count(e.zh) for e in entries if e.zh):
         return ()
     if _changed_beside(before, after, added) is None or not _in_place(before, after, added):
         return ()
