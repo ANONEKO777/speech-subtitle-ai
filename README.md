@@ -7,7 +7,7 @@
 **Turn a long English, Japanese or Chinese talk into well-timed bilingual subtitles and a key-points summary, on your own PC and your own GPU.**
 
 ![license](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)
-![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D6)
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6)
 ![runs](https://img.shields.io/badge/runs-locally%20on%20your%20GPU-f0b23e)
 [![download](https://img.shields.io/badge/download-latest%20release-f0b23e)](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)
 
@@ -19,7 +19,7 @@ Pick an English, Japanese, Mandarin Chinese, or mixed Japanese and English talk 
 
 ## Download and install
 
-Yimu (譯幕) runs on 64-bit Windows and on Macs with Apple silicon (M1 or later, macOS 14 or later). There is no Linux version and no version for an Intel Mac. Every file is on the [latest release](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest) page: `Yimu_<version>_x64-setup.exe` for Windows, `Yimu_<version>_aarch64.dmg` for a Mac, and `SHA256SUMS.txt`. Read [System requirements](#system-requirements) first: the default setup is made for a large GPU, and the smaller setups have not been tried on matching hardware.
+Yimu (譯幕) runs on 64-bit Windows, on Macs with Apple silicon (M1 or later, macOS 14 or later), and on 64-bit x86 Linux with glibc 2.35 or later (Ubuntu 22.04 or Debian 12 and later). There is no version for an Intel Mac or for ARM Linux. The Linux version has been tried only on GitHub's runners (see [Linux](#linux)). Every file is on the [latest release](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest) page: `Yimu_<version>_x64-setup.exe` for Windows, `Yimu_<version>_aarch64.dmg` for a Mac, `Yimu_<version>_amd64.deb` and `Yimu_<version>_amd64.AppImage` for Linux, and `SHA256SUMS.txt`. Read [System requirements](#system-requirements) first: the default setup is made for a large GPU, and the smaller setups have not been tried on matching hardware.
 
 ### Windows
 
@@ -40,13 +40,21 @@ The installer is not code-signed yet, so Windows may warn you:
 
 The Mac app carries its own FFmpeg and `whisper-cli`, so you install no other program. [docs/MACOS.md](docs/MACOS.md) says what is supported and what has not been tried.
 
+### Linux
+
+1. On Ubuntu 22.04 or Debian 12 and later, download `Yimu_<version>_amd64.deb` and run `sudo apt install ./Yimu_<version>_amd64.deb`. On another distribution, download `Yimu_<version>_amd64.AppImage`, make it executable with `chmod +x`, and run it. The AppImage needs FUSE 2 (`libfuse2`, or `libfuse2t64` on Ubuntu 24.04).
+2. Install the Vulkan driver of your graphics card: `mesa-vulkan-drivers` for AMD and Intel, the NVIDIA driver for NVIDIA. Without one the app runs on the CPU.
+3. The setup wizard works as on Windows.
+
+**Nobody on the project has a Linux PC.** The Linux app is built and tried only on GitHub's Ubuntu 22.04 runners, which have no GPU and no screen. It has not been run on a real Linux desktop or on a real graphics card. [docs/LINUX.md](docs/LINUX.md) says what the runner proves and what it does not.
+
 ### Check the download
 
-On Windows run `Get-FileHash <file name>` in PowerShell. On a Mac run `shasum -a 256 <file name>` in Terminal. Compare the result with the line for that file in the release's `SHA256SUMS.txt`.
+On Windows run `Get-FileHash <file name>` in PowerShell. On a Mac run `shasum -a 256 <file name>` in Terminal. On Linux run `sha256sum <file name>` in a terminal. Compare the result with the line for that file in the release's `SHA256SUMS.txt`.
 
 ### Updating
 
-On Windows and on a Mac the app checks GitHub for the newest published release when it starts, at most once a day, and when you press "Check for updates" in the settings. It offers a new version in a banner and installs nothing until you click. The update is checked against its signature before it installs. On a Mac, an app that macOS runs from a read-only place (the disk image, or a download you have not moved) cannot update: the app says so and asks you to drag it into **Applications** and open it from there. macOS may also ask for an administrator's name and password. If you installed a 0.1.0 build by hand, download and run the new installer by hand once: the update signing key changed, so that build cannot update itself. If the installer asks you to uninstall the old version, leave the box that deletes downloaded data unticked, and your models and projects stay.
+On Windows, on a Mac and on Linux the app checks GitHub for the newest published release when it starts, at most once a day, and when you press "Check for updates" in the settings. It offers a new version in a banner and installs nothing until you click. The update is checked against its signature before it installs. On a Mac, an app that macOS runs from a read-only place (the disk image, or a download you have not moved) cannot update: the app says so and asks you to drag it into **Applications** and open it from there. macOS may also ask for an administrator's name and password. On Linux the AppImage replaces its own file, which must be writable by you, and the `.deb` installs with `pkexec`, which asks for your password. If you installed a 0.1.0 build by hand, download and run the new installer by hand once: the update signing key changed, so that build cannot update itself. If the installer asks you to uninstall the old version, leave the box that deletes downloaded data unticked, and your models and projects stay.
 
 ## Features
 
@@ -110,9 +118,9 @@ Queue many videos and let them run, overnight if you like. Add several files at 
 
 When you start the app and a model or a program that your profile needs is not installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
 
-The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows and on a Mac the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
+The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows, on a Mac and on Linux the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
 
-Two more settings pages are about looks. The window language is Traditional Chinese, English, Simplified Chinese or Japanese, or it follows the system, and a change applies at once with no restart. The Simplified Chinese and Japanese window texts are machine translations that no native speaker has reviewed, and the picker says so. The app icon page lets you pick the color of the app icon from a set of color pairs. It changes at once and stays after a restart or an update. On Windows it applies to the window, the taskbar button and the Start menu and desktop shortcuts the installer made, but not to an icon you pinned to the taskbar or to the program file. On a Mac the Dock shows the color while the app is open.
+Two more settings pages are about looks. The window language is Traditional Chinese, English, Simplified Chinese or Japanese, or it follows the system, and a change applies at once with no restart. The Simplified Chinese and Japanese window texts are machine translations that no native speaker has reviewed, and the picker says so. The app icon page lets you pick the color of the app icon from a set of color pairs. It changes at once and stays after a restart or an update. On Windows it applies to the window, the taskbar button and the Start menu and desktop shortcuts the installer made, but not to an icon you pinned to the taskbar or to the program file. On a Mac the Dock shows the color while the app is open. On Linux the page is not shown.
 
 | First-run wizard | Downloading, with progress |
 | --- | --- |
@@ -164,6 +172,7 @@ These are the limits of this first release, so you can decide what to trust.
 
 - **The Windows installer is not code-signed.** Windows warns you when you run it (see [Download and install](#windows)). It has not been installed on a clean Windows PC yet. Its contents and an unpacked copy are checked automatically, and the checklist for a real install is in [installer/MANUAL_TEST.md](installer/MANUAL_TEST.md).
 - **The Mac app is not notarized by Apple.** macOS blocks its first start (see [Download and install](#mac)). It is built and tried on GitHub's macOS runners. The project owner has also run it on one Mac (install, first start, translation, language detection, delete, icon color, re-recognize and a Chinese talk). On 2026-12-10 the owner also updated that Mac from a 0.1.0 trial build (made after the update key changed) to 0.2.0 with the in-app update, and it worked. No other Mac or macOS version has been tried. The in-app update on Windows has not been tried on a published release yet. No speed or memory figure exists for a Mac.
+- **The Linux app has been tried only on GitHub's runners.** Nobody on the project has a Linux PC. It is built on Ubuntu 22.04 runners and tried there without a GPU (Vulkan runs on the CPU there), without a screen and without a person: its window opens, its backend answers and its speech engine runs. Nothing has been tried on a real graphics card, on Wayland or on another distribution. The AppImage update has been tried only on a stand-in file, and the `.deb` update not at all. No speed or memory figure exists for Linux.
 - **This project is developed and measured on one PC** (see [System requirements](#system-requirements)). The 8 GB GPU, CPU-only and 16 GB Mac setups have not been run on matching hardware.
 - **A summary can be wrong.** A language model on your PC writes it, and the app says so under every summary.
 - **Experimental target languages** have been checked by automatic tests and one language-model pass, and no native speaker has judged their quality (see [Target languages](#target-languages)). The Chinese to English and Chinese to Japanese translations have not been rated by a native reader either.
@@ -177,7 +186,7 @@ These are not in the app yet.
 - **Choosing an audio track.** When a video has several audio tracks, the app uses the first one and you cannot choose.
 - **Other source languages.** Only English, Japanese, Mandarin Chinese and the mix of Japanese and English are supported. Cantonese is not.
 - **Deleting a saved cloud key.** The window can save a key and replace it, but not remove it.
-- **A cloud key on a Mac.** The app has no key store on a Mac yet, so the settings page refuses to save a key there. Use the built-in model or Ollama.
+- **A cloud key on a Mac or on Linux.** The app has no key store on a Mac or on Linux yet, so the settings page refuses to save a key there. Use the built-in model or Ollama.
 - **Playing `.mkv`, `.avi` and similar files in the window on a Mac.** Not worked on.
 
 ## System requirements
@@ -199,9 +208,16 @@ This project is developed and measured on one machine: Windows 11, an NVIDIA RTX
 - Keep about 20 GB of disk free for the models and your projects. That is a rough allowance, not a measured figure.
 - The app carries FFmpeg and `whisper-cli`, so you install no other program.
 
+### Linux
+
+- 64-bit x86 Linux with glibc 2.35 or later: Ubuntu 22.04 or later, Debian 12 or later, or another distribution of that age. ARM Linux is not supported: the app says so at start.
+- A graphics card with a Vulkan driver for the GPU profiles. The profiles are the Windows ones: the default expects 16 GB of video memory and the 8 GB profile 7 GB. The app reads the video memory of NVIDIA and AMD cards. An Intel GPU starts on the CPU profile, and you can choose another one on the profile page. None of these has been tried on real hardware.
+- `fonts-noto-cjk` (or another Noto CJK font) for burned-in Chinese, Japanese and Korean subtitles.
+- The app carries FFmpeg and `whisper-cli`, so you install no other program.
+
 ## Run from source
 
-These steps are for developers and build the Windows app. To use the app, see [Download and install](#download-and-install). To build or run it on a Mac, see [docs/MACOS.md](docs/MACOS.md).
+These steps are for developers and build the Windows app. To use the app, see [Download and install](#download-and-install). To build or run it on a Mac, see [docs/MACOS.md](docs/MACOS.md). To build the Linux app, see [docs/LINUX.md](docs/LINUX.md).
 
 You need Python 3.11 or newer with [uv](https://docs.astral.sh/uv/), Node.js with npm, Rust with the MSVC toolchain (the Tauri 2 prerequisites), and ffmpeg.
 
@@ -260,7 +276,7 @@ Speech recognition, translation and the summary run on your machine by default. 
 
 This is what leaves your PC, and when:
 
-- **To a cloud language model, if you choose one.** It is off by default, and the backend refuses to save the setting until you explicitly agree. From then on, translating and summarizing send the service you entered the text of your video (the transcript, the translations and notes made from it, and any glossary terms) together with your API key. On Windows the key is encrypted with DPAPI, can be written but not read back through the API, and does not appear in config files or logs. On a Mac the app has no key store yet, so it refuses to save a key there.
+- **To a cloud language model, if you choose one.** It is off by default, and the backend refuses to save the setting until you explicitly agree. From then on, translating and summarizing send the service you entered the text of your video (the transcript, the translations and notes made from it, and any glossary terms) together with your API key. On Windows the key is encrypted with DPAPI, can be written but not read back through the API, and does not appear in config files or logs. On a Mac and on Linux the app has no key store yet, so it refuses to save a key there.
 - **To Ollama on another machine, if you point the app at one.** With the Ollama choice, that text goes to the address in "Ollama URL". The default, `http://127.0.0.1:11434`, is your own PC. If you enter the address of another machine, that machine receives the text of your video, and an `http://` address carries it unencrypted.
 - **To a server you name yourself.** From the command line or the local API, `--llm` (in the API, `llm`) with a server address sends the text there without asking first. The command line also sends your API key there, without asking, if the environment variable `VST_LLM_API_KEY` holds one (`--llm-key-env` names a different variable); rather than send a key to another machine over plain `http://`, it stops with an error. A job that names an address through the local API sends no key.
 - **When you press "Test connection".** The app asks the Ollama or cloud address for its list of models. No video text is sent. The cloud test sends your API key.
