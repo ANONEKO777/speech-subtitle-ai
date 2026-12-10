@@ -31,11 +31,13 @@ The Mac app is signed ad hoc and not notarized by Apple. It is built and tried o
 
 ## Install on Linux (64-bit x86, Ubuntu 22.04 or Debian 12 and later)
 
+Which file to take: on Ubuntu, Debian and distributions built on them, take the `.deb`, and apt installs the libraries it needs. On another distribution, Fedora and openSUSE included, take the AppImage. It carries its own WebKitGTK and GTK and runs without installing.
+
 1. On Ubuntu or Debian, download `${DEB}` below and run `sudo apt install ./${DEB}`. On another distribution, download `${APPIMAGE}`, make it executable with `chmod +x`, and run it (it needs FUSE 2: `libfuse2`, or `libfuse2t64` on Ubuntu 24.04).
 2. Install the Vulkan driver of your graphics card (`mesa-vulkan-drivers` for AMD and Intel, the NVIDIA driver for NVIDIA). Without one the app runs on the CPU.
 3. The setup wizard works as on Windows.
 
-**Nobody on the project has a Linux PC.** The Linux app is built and tried only on GitHub's Ubuntu 22.04 runners, without a GPU and without a screen. It has not been run on a real Linux desktop or graphics card, and there are no speed figures. To check the download, run `sha256sum <file name>` and compare the result with `SHA256SUMS.txt`. What the runner proves is in `docs/LINUX.md` in the source. `${LINUX_SOURCES}` holds the exact sources of FFmpeg, its libraries and whisper.cpp as built into the app, and the Ubuntu source packages of the system libraries inside the AppImage.
+**Nobody on the project has a Linux PC.** The Linux app is built and tried only on GitHub's Ubuntu 22.04 runners, without a GPU and without a screen. It has not been run on a real Linux desktop or graphics card, Wayland and video playback in the window have not been tried, and there are no speed figures. To check the download, run `sha256sum <file name>` and compare the result with `SHA256SUMS.txt`. What the runner proves is in `docs/LINUX.md` in the source. `${LINUX_SOURCES}` holds the exact sources of FFmpeg, its libraries and whisper.cpp as built into the app, and the Ubuntu source packages of the system libraries inside the AppImage.
 
 **Updating.** The AppImage replaces its own file, which must be writable by you. The `.deb` installs the newer `.deb` with `pkexec`, which asks for your password; this has not been tried yet. If an update fails, install the newer file by hand: your projects and models stay.
 
@@ -72,11 +74,13 @@ Mac 版只做了 ad hoc 簽章，沒有經過 Apple 公證，是在 GitHub 的 m
 
 ## 在 Linux 上安裝（繁體中文，64 位元 x86，Ubuntu 22.04、Debian 12 以後）
 
+要下載哪一個：Ubuntu、Debian 和以它們為基礎的發行版請用 `.deb`，apt 會一併安裝它需要的函式庫。其他發行版（包括 Fedora 和 openSUSE）請用 AppImage，它自帶 WebKitGTK 和 GTK，不用安裝就能執行。
+
 1. 在 Ubuntu 或 Debian 上，下載下方的 `${DEB}`，執行 `sudo apt install ./${DEB}`。在其他發行版上，下載 `${APPIMAGE}`，用 `chmod +x` 讓它可以執行，再執行它（需要 FUSE 2：`libfuse2`，Ubuntu 24.04 上是 `libfuse2t64`）。
 2. 安裝顯示卡的 Vulkan 驅動程式（AMD 與 Intel 用 `mesa-vulkan-drivers`，NVIDIA 用 NVIDIA 驅動程式）。沒有的話，App 會用 CPU 執行。
 3. 設定精靈的做法和 Windows 一樣。
 
-**專案裡沒有人有 Linux 電腦。** Linux 版只在 GitHub 的 Ubuntu 22.04 機器上建置與試跑，沒有顯示卡，也沒有螢幕。它沒有在真正的 Linux 桌面或顯示卡上執行過，也沒有速度數據。要核對下載的檔案，執行 `sha256sum <檔名>`，和 `SHA256SUMS.txt` 比對。機器證明了什麼，見原始碼裡的 `docs/LINUX.md`。 `${LINUX_SOURCES}` 裡有 App 所含的 FFmpeg、它用到的函式庫和 whisper.cpp 的完整原始碼，以及 AppImage 裡系統函式庫的 Ubuntu 原始碼套件。
+**專案裡沒有人有 Linux 電腦。** Linux 版只在 GitHub 的 Ubuntu 22.04 機器上建置與試跑，沒有顯示卡，也沒有螢幕。它沒有在真正的 Linux 桌面或顯示卡上執行過，Wayland 和視窗裡的影片播放也沒有試過，也沒有速度數據。要核對下載的檔案，執行 `sha256sum <檔名>`，和 `SHA256SUMS.txt` 比對。機器證明了什麼，見原始碼裡的 `docs/LINUX.md`。 `${LINUX_SOURCES}` 裡有 App 所含的 FFmpeg、它用到的函式庫和 whisper.cpp 的完整原始碼，以及 AppImage 裡系統函式庫的 Ubuntu 原始碼套件。
 
 **更新。** AppImage 會換掉它自己的檔案，所以那個檔案必須是你可以寫入的。`.deb` 會用 `pkexec` 安裝較新的 `.deb`，會要你輸入密碼；這還沒有試過。如果更新失敗，請手動安裝較新的檔案：專案和模型都會保留。
 

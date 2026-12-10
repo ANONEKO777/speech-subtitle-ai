@@ -20,6 +20,7 @@ linux-x86_64 and the .deb as linux-x86_64-deb (scripts/linux_release.py adds the
 the programs inside the Windows installer; --linux requires the same for the Linux app. Each zip
 is what scripts/release_sources.py collected, as installer/source-pins.json pins it, and every
 file in it is checked against the SHA-256 in its sources.json (scripts/source_release.py adds it).
+Every file must be under 2 GiB, which is GitHub's limit for one release file.
 Prints the installer's name. Standard library only.
 """
 
@@ -37,6 +38,9 @@ from pathlib import Path
 from typing import Any, NamedTuple, cast
 
 SUMS = "SHA256SUMS.txt"
+# GitHub refuses a release asset of 2 GiB or more, and it would refuse it only after the others
+# were uploaded to the draft.
+ASSET_LIMIT = 2 * 1024**3
 ROOT = Path(__file__).resolve().parents[1]
 TAURI_CONF = ROOT / "app" / "src-tauri" / "tauri.conf.json"
 MAC_PINS = ROOT / "installer" / "mac-tools.json"
@@ -486,6 +490,9 @@ def problems(
     else:
         out.append(f"{SUMS} is missing")
     for name in files:
+        size = (folder / name).stat().st_size
+        if size >= ASSET_LIMIT:
+            out.append(f"{name} is {size} bytes: GitHub refuses a release file of 2 GiB or more")
         if name == SUMS:
             continue
         with (folder / name).open("rb") as data:
