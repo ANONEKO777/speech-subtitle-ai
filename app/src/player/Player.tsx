@@ -149,9 +149,17 @@ export function Player(props: Props) {
     },
   });
 
+  // a message about the lines of one language, such as "press Ctrl+Z", does not follow the switch to another
   useEffect(() => {
     setStatus(notice);
-  }, [notice]);
+  }, [notice, lang]);
+  // nor does it outlive an undo of the change it was about
+  const depth = own.state.undo.length;
+  const deepest = useRef(depth);
+  useEffect(() => {
+    if (depth < deepest.current) setStatus(notice);
+    deepest.current = depth;
+  }, [depth, notice]);
   useEffect(() => () => window.clearTimeout(osdTimer.current), []);
 
   const undo = editing.undo;

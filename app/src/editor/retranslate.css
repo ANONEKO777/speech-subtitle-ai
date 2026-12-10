@@ -38,8 +38,13 @@
   font-size: var(--text-xs);
 }
 
+/* the two actions take a row of their own under the text, so the text keeps the note's width */
+.failed-note:has(.failed-actions) {
+  flex-wrap: wrap;
+}
+
 .failed-note .failed-actions {
-  flex: none;
+  flex: 0 0 100%;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -69,13 +74,15 @@
   background: transparent;
   color: var(--danger);
   border-radius: var(--radius-sm);
+  box-shadow: none;
 }
 
 .cues li[data-failed] button.row-retranslate:hover:not(:disabled) {
   background: var(--danger-soft);
 }
 
-.cues li[data-failed] button.row-retranslate::before {
+.cues li[data-failed] button.row-retranslate::before,
+.cues .editor button.editor-retranslate::before {
   content: none;
 }
 
@@ -108,9 +115,14 @@
   height: 24px;
   margin: 0;
   padding: 0 var(--space-2);
+  background: transparent;
   border: 1px solid var(--hairline-strong);
   font-size: var(--text-xs);
   white-space: nowrap;
+}
+
+.cues .editor button.editor-retranslate:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 .cues .editor button.editor-retranslate .icon {
