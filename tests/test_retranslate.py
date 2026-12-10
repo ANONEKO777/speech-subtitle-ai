@@ -374,3 +374,22 @@ def test_a_reseeded_session_of_the_resolver_sends_the_new_seed(
         assert llm.reseed is not None
         llm.reseed(77).translate([], 0.0)
     assert sent == [LLM_SEED, 77]
+
+
+def test_a_line_is_translated_again_with_the_term_lists_the_project_has_on(
+    client: Client, translated: str, model: Model
+) -> None:
+    from backend.core.term_lists import TermChoice
+
+    pid = translated
+    entry = {"said": ["King Dedede"], "wanted": {"zh-TW": "帝帝帝大王"}}
+    body = {"name": "Kirby", "entries": [entry]}
+    list_id = client.post("/api/term-lists", json=body).json()["id"]
+    assert (
+        client.put(f"/api/projects/{pid}/term-lists", json={"lists": [list_id]}).status_code == 200
+    )
+
+    response = retranslate(client, pid, [subtitles(client, pid)[0]["id"]])
+    assert events(client, response.json()["id"])[-1][0] == "done"
+
+    assert model.seen[-1].terms == TermChoice((list_id,))

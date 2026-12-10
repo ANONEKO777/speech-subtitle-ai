@@ -354,9 +354,9 @@ def test_no_glossary_section_without_a_glossary() -> None:
 
 
 def test_glossary_entry_rejects_blank_and_multiline() -> None:
-    for args in [("",), ("  ",), ("a\nb",), ("a", "b\nc")]:
+    for term, zh in [("", ""), ("  ", ""), ("a\nb", ""), ("a", "b\nc")]:
         with pytest.raises(ValueError):
-            GlossaryEntry(*args)
+            GlossaryEntry(term, zh)
 
 
 def test_plan_batches_chunks_each_untranslated_run() -> None:

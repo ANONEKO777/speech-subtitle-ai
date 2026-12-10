@@ -83,6 +83,8 @@ const guess = (code: string | null, over: object = {}) => ({
   ...over,
 });
 
+/** No term list is on, which every job says in so the project does not keep an older choice. */
+const NO_TERMS = { lists: [], prefer: {} };
 let jobs: unknown[] = [];
 /** Videos whose project the backend is slow to open, by path, each with how to answer at last: a failure unless it opens. */
 let slow: Map<string, (opens?: boolean) => void>;
@@ -215,7 +217,7 @@ describe.each(ENTRIES)("a new video through %s", (_name, open, start) => {
     await answer(guess("ja"));
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW", term_lists: NO_TERMS }]);
     expect(screen.getByTestId("importing-source").textContent).toBe("影片語言：日文（自動偵測），字幕：繁體中文");
     expect(screen.queryByTestId("language-gate")).toBeNull();
   });
@@ -236,7 +238,7 @@ describe.each(ENTRIES)("a new video through %s", (_name, open, start) => {
     press("language-gate-confirm");
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW", term_lists: NO_TERMS }]);
     expect(screen.getByTestId("importing-source").textContent).toBe("影片語言：日文，字幕：繁體中文");
   });
 });
@@ -317,7 +319,7 @@ describe("the detecting state", () => {
     press("language-gate-confirm");
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en" }]);
+    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en", term_lists: NO_TERMS }]);
   });
 
   it("stays on the list of languages when the person chose to pick, whatever is heard afterwards", async () => {
@@ -347,7 +349,7 @@ describe("the detecting state", () => {
     expect(detections[0]!.signal.aborted).toBe(false);
     await answer(guess("ja"));
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW", term_lists: NO_TERMS }]);
   });
 
   it("does not wait when the language was already heard for the typed path", async () => {
@@ -360,7 +362,7 @@ describe("the detecting state", () => {
     press("import");
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW", term_lists: NO_TERMS }]);
     expect(detections).toHaveLength(1);
   });
 });
@@ -385,7 +387,7 @@ describe("a language the person picked by hand", () => {
     press("language-gate-extra");
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "en", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "en", target_lang: "zh-TW", term_lists: NO_TERMS }]);
   });
 
   it("can be changed to the language heard", async () => {
@@ -395,7 +397,7 @@ describe("a language the person picked by hand", () => {
     press("language-gate-confirm");
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "ja", target_lang: "zh-TW", term_lists: NO_TERMS }]);
   });
 
   it.each([
@@ -408,7 +410,7 @@ describe("a language the person picked by hand", () => {
     await answer(body, status);
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "en", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "en", target_lang: "zh-TW", term_lists: NO_TERMS }]);
   });
 
   it("can start without waiting for the detection", async () => {
@@ -417,7 +419,7 @@ describe("a language the person picked by hand", () => {
     press("language-gate-extra");
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "en", target_lang: "zh-TW" }]);
+    expect(jobs).toEqual([{ source_lang: "en", target_lang: "zh-TW", term_lists: NO_TERMS }]);
   });
 
   it("holds for one new video only", async () => {
@@ -607,7 +609,7 @@ describe("the switch that keeps the characters", () => {
     await answer(guess("zh"));
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en" }]);
+    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en", term_lists: NO_TERMS }]);
   });
 
   it("is offered when the question can change the video to Chinese", async () => {
@@ -621,6 +623,6 @@ describe("the switch that keeps the characters", () => {
     press("language-gate-confirm");
 
     await screen.findByTestId("importing");
-    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en", keep_script: true }]);
+    expect(jobs).toEqual([{ source_lang: "zh", target_lang: "en", keep_script: true, term_lists: NO_TERMS }]);
   });
 });

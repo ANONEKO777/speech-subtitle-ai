@@ -34,7 +34,7 @@ from backend.core.pipeline import (
 )
 from backend.core.project_folders import FilesInUse
 from backend.core.source_langs import default_target
-from backend.core.translate import GlossaryEntry
+from backend.core.term_lists import TermChoice
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +71,8 @@ class JobKind(StrEnum):
     RUN = "run"
     SUMMARY = "summary"
     RERECOGNIZE = "rerecognize"
+    TERM_FIX = "term_fix"
+    """Correct a finished translation with the term lists that are on (`term_fix`)."""
     RETRANSLATE = "retranslate"
     """Lines of a finished translation that a person asked the model for again."""
 
@@ -147,13 +149,15 @@ class JobOptions:
     llm: str
     llm_model: str | None
     cpu: bool
-    glossary: tuple[GlossaryEntry, ...]
     summary_en: bool
     batch_size: int
     target_lang: str = ""
     """Empty takes the source's own default, so after construction it is always a code."""
     source_lang: str = DEFAULT_SOURCE
     keep_script: bool = False
+    terms: TermChoice | None = None
+    """The term lists the translation uses. None is the ones the project in the folder the
+    options are resolved for remembers (`term_lists.read_choice`)."""
 
     def __post_init__(self) -> None:
         if not self.target_lang:

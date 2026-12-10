@@ -80,7 +80,7 @@ def _without_a_gpu(found: dict[str, Entry], tmp: Path) -> None:
         mp.setattr(sys, "platform", "linux")
         mp.setattr(resolve, "resolve", resolved)
         mp.setattr(app_main, "compute_for", lambda _data: Compute(True, True))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
-        options = JobOptions("whispercpp", "qwen3-8b-q4_k_m", None, False, (), False, 20)
+        options = JobOptions("whispercpp", "qwen3-8b-q4_k_m", None, False, False, 20)
         [warning] = app_main.default_resolver(tmp)(options, tmp)[1].warnings
     found["run.gpuUncheckedLinux"] = _said(warning)
 

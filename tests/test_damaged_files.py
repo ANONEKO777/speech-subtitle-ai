@@ -114,11 +114,11 @@ _UNREADABLE: dict[str, tuple[str, object]] = {
     "list-as-target": ("options", _options(target_lang=["zh-TW"])),
     "list-as-source": ("options", _options(source_lang=["en"])),
     "list-as-engine": ("options", _options(engine=["whispercpp"])),
-    "list-as-term": ("options", _options(glossary=[{"term": ["a"], "zh": ""}])),
+    "number-as-term-list": ("options", _options(terms={"lists": [1], "prefer": {}})),
     "text-as-switch": ("options", _options(cpu="no")),
     "half-a-character": ("options", _options(llm="\ud800")),
     "deep-options": ("options", _DEEP),
-    "deep-glossary": ("options", '{"glossary": ' + _DEEP + "}"),
+    "deep-term-lists": ("options", '{"terms": ' + _DEEP + "}"),
     "text-as-position": ("position", "first"),
     "text-as-time": ("created_at_ms", "today"),
 }

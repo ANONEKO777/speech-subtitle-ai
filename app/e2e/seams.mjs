@@ -28,7 +28,7 @@ export function profileSeam(env) {
 export function stubNativeWindows({ exportsToFolder }) {
   if (window.__vstNative) return;
   const IPC = "http://ipc.localhost/";
-  const answers = { pick_video: null, pick_videos: [], pick_folder: null, update_install: null };
+  const answers = { pick_video: null, pick_videos: [], pick_text_file: null, pick_folder: null, update_install: null };
   if (!exportsToFolder) answers.save_export = null;
   const calls = [];
   const notifications = [];

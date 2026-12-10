@@ -1,5 +1,5 @@
 import { ArrowDownToLine, FileVideo, FolderOpen } from "lucide-react";
-import { type Ref, useEffect, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useState } from "react";
 import { pickVideo } from "../api/backend";
 import { SOURCE_LANGS, type SourceLang, type Unavailable, offered } from "../api/sourceLang";
 import type { Target } from "../api/targets";
@@ -119,9 +119,11 @@ interface Props extends PickProps, TargetProps {
   readonly onPath: (videoPath: string) => void;
   /** The path box, for a caller that hands focus back to it. */
   readonly pathBox?: Ref<HTMLInputElement>;
+  /** The picker of term lists, beside the subtitle language. */
+  readonly termPick?: ReactNode;
 }
 
-export function ImportPanel({ busy, sourceLang, unavailable, onSourceLang, targets, target, onTarget, withPicker, onImport, onPath, pathBox }: Props) {
+export function ImportPanel({ busy, sourceLang, unavailable, onSourceLang, targets, target, onTarget, withPicker, onImport, onPath, pathBox, termPick }: Props) {
   const { t } = useT();
   const [path, setPath] = useState("");
 
@@ -157,6 +159,7 @@ export function ImportPanel({ busy, sourceLang, unavailable, onSourceLang, targe
       </div>
       {withPicker && <SourcePick busy={busy} sourceLang={sourceLang} unavailable={unavailable} onSourceLang={onSourceLang} />}
       {withPicker && <TargetPick busy={busy} targets={targets} target={target} onTarget={onTarget} />}
+      {withPicker && termPick}
       <button type="button" title={t("import.pick")} onClick={() => void browse()} disabled={busy}>
         <FolderOpen className="icon" aria-hidden />
         <span className="collapsible">{t("import.pick")}</span>

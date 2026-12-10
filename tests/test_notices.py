@@ -85,6 +85,7 @@ def test_every_code_has_a_scenario_so_the_window_proves_its_chinese() -> None:
                     "pl2",
                     "del",
                     "lx",
+                    "terms",
                     "v3p",
                 )
             ),
@@ -117,6 +118,8 @@ _TRANSLATION_DATA = frozenset(
         "core/line_breaks.py",
         "core/segmenter.py",
         "core/source_langs.py",
+        "core/term_fix.py",
+        "core/term_miss.py",
         "core/translate.py",
         "core/unspaced.py",
         "core/zh_routes.py",

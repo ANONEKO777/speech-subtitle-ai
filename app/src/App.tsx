@@ -68,7 +68,7 @@ import { whyFailed } from "./rerun/words";
 import { fetchSetup } from "./manage/api";
 import { SetupCard } from "./manage/SetupCard";
 import type { Setup, ProfileId } from "./manage/types";
-import { SettingsPage } from "./settings/SettingsPage";
+import { type Section, SettingsPage } from "./settings/SettingsPage";
 import { ProblemBanner } from "./settings/ProblemBanner";
 import { UpdateBanner } from "./settings/UpdateBanner";
 import { START_DELAY_MS, useUpdates } from "./settings/useUpdates";
@@ -79,6 +79,14 @@ import { SKIPPED_KEY, needsWizard } from "./wizard/firstRun";
 import { Wizard } from "./wizard/Wizard";
 import { KEY, parseSettings } from "./settings/settings";
 import { readStored, writeStored } from "./storage";
+import { NO_TERMS, type TermChoice } from "./api/termLists";
+import { TermFixView } from "./terms/TermFixView";
+import { TermListPick } from "./terms/TermListPick";
+import { useTermsEditor } from "./terms/useTermsEditor";
+import { TermTools } from "./terms/TermTools";
+import { useLastChoice, useProjectTerms } from "./terms/useChoice";
+import { useTermFix } from "./terms/useTermFix";
+import { useTermLists } from "./terms/useTermLists";
 
 /** Why the window went home. `processing` is a job that failed, and a null `reason` is its lost connection. */
 interface ImportError {
@@ -95,7 +103,8 @@ const failedImport = (error: unknown): Screen => ({ kind: "idle", error: { proce
 
 type Screen =
   | { readonly kind: "idle"; readonly error?: ImportError }
-  | { readonly kind: "settings" }
+  /** `section` is the one the page opens on, such as the term lists from a picker. */
+  | { readonly kind: "settings"; readonly section?: Section }
   | {
       readonly kind: "importing";
       readonly videoPath: string;
@@ -139,6 +148,8 @@ interface Gate {
   readonly wanted: string | null;
   readonly picked: SourceLang | null;
   readonly keepScript: boolean;
+  /** The term lists the person had on when they asked, which the run uses when the language is settled. */
+  readonly terms: TermChoice;
   /** `looking`: not yet known whether the video is new. `choosing`: the person will not wait for the guess. */
   readonly stage: "looking" | "detecting" | "choosing";
 }
@@ -260,6 +271,7 @@ export function App() {
   const { t, plural, locale } = texts;
   const [status, setStatus] = useState<BackendStatus>({ kind: "starting" });
   const [screen, setScreen] = useState<Screen>({ kind: "idle" });
+  const termsEditor = useTermsEditor();
   const [settings, setSettings] = useState(() => parseSettings(readStored(KEY)));
   const [queue, setQueue] = useState(() => parseQueue(readStored(QUEUE_KEY)));
   const [projects, setProjects] = useState<Projects>(NO_PROJECTS);
@@ -434,7 +446,7 @@ export function App() {
    * subtitles read since the request, so it changes only the notice of the player that is there.
    */
   const sayFailed = useCallback(
-    (projectId: string, key: "app.switchLanguageFailed" | "app.addTargetFailed" | "app.summaryFailed" | "rerun.dismissFailed", e: unknown) => {
+    (projectId: string, key: "app.switchLanguageFailed" | "app.addTargetFailed" | "app.summaryFailed" | "rerun.dismissFailed" | "terms.pick.saveFailed", e: unknown) => {
       const notice = t(key, { reason: word(whyFailed(e, t), locale) });
       setScreen((s) => (s.kind === "playing" && s.projectId === projectId ? { ...s, notice } : s));
     },
@@ -457,12 +469,12 @@ export function App() {
   );
 
   const startImport = useCallback(
-    async (videoPath: string, prefer: string | null = null, spoken: Spoken | null = null, wanted: string | null = null) => {
+    async (videoPath: string, prefer: string | null = null, spoken: Spoken | null = null, wanted: string | null = null, terms: TermChoice | null = null) => {
       if (!backend) return;
       const turn = ++importTurn.current;
       const waiting = gateRef.current;
       if (waiting !== null && waiting.videoPath !== videoPath) showToast({ text: t("gate.replaced", { video: fileName(waiting.videoPath) }), error: true });
-      setGate(spoken?.kind === "pick" ? { videoPath, prefer, wanted, picked: spoken.lang, keepScript: spoken.keepScript, stage: "looking" } : null);
+      setGate(spoken?.kind === "pick" ? { videoPath, prefer, wanted, picked: spoken.lang, keepScript: spoken.keepScript, terms: terms ?? NO_TERMS, stage: "looking" } : null);
       try {
         await allowVideo(videoPath);
         const project = await createProject(backend, videoPath);
@@ -489,7 +501,7 @@ export function App() {
         const theirs = project.activeJob === null ? null : (project.activeJobLangs ?? null);
         const source = project.activeJob === null ? plan.source : { ...project.source, lang: theirs?.source ?? project.source.lang };
         const goal = theirs?.target ?? plan.target;
-        const jobId = project.activeJob ?? (await startJob(backend, project.id, source, plan.target, t));
+        const jobId = project.activeJob ?? (await startJob(backend, project.id, source, plan.target, t, terms));
         const detected = project.activeJob === null && spoken?.kind === "settled" && spoken.detected;
         if (spoken?.kind === "settled") setPicked(null);
         const run: RunKind = project.activeJobKind === "summary" ? "summary" : plan.addsTarget ? "target" : "full";
@@ -512,6 +524,11 @@ export function App() {
         await allowVideo(videoPath);
         const project = await createProject(backend, videoPath);
         const { id: projectId, activeJob: jobId, activeJobLangs: langs } = project;
+        /* a correction with term lists runs over finished subtitles, which the player shows and follows */
+        if (project.activeJobKind === "term_fix") {
+          if (turn === importTurn.current && screenRef.current.kind === "idle") await show(backend, videoPath, project.id);
+          return;
+        }
         if (turn !== importTurn.current || jobId === null || !langs) return;
         const source = { ...project.source, lang: langs.source };
         const run: RunKind = project.activeJobKind === "summary" ? "summary" : project.translatedLangs.length > 0 ? "target" : "full";
@@ -520,7 +537,7 @@ export function App() {
         /* the lists still show the video */
       }
     },
-    [backend],
+    [backend, show],
   );
 
   const addTarget = useCallback(
@@ -559,7 +576,7 @@ export function App() {
   const verdict = gate !== null && waitingPath !== null ? judge(gate.picked, heardOf(detections, waitingPath), languageSet.unavailable, t) : null;
   const settleGate = useCallback(
     (waited: Gate, lang: SourceLang, detected: boolean, keep: boolean) =>
-      void startImport(waited.videoPath, waited.prefer, { kind: "settled", source: pickedSource(lang, keep), detected }, waited.wanted),
+      void startImport(waited.videoPath, waited.prefer, { kind: "settled", source: pickedSource(lang, keep), detected }, waited.wanted, waited.terms),
     [startImport],
   );
   const cancelGate = () => {
@@ -576,6 +593,29 @@ export function App() {
   useEffect(() => {
     if (playingId !== null && playingLang !== null) rememberShown(playingId, playingLang);
   }, [playingId, playingLang]);
+  const termLibrary = useTermLists(backend, screenKind);
+  const [importTerms, setImportTerms] = useLastChoice(termLibrary.lists);
+  const termsFailed = useCallback((projectId: string, error: unknown) => sayFailed(projectId, "terms.pick.saveFailed", error), [sayFailed]);
+  const projectTerms = useProjectTerms(backend, playingId, termsFailed);
+  /** Reads the cues of `lang` again after the backend changed them (a correction, an undo), which resets the editor over them. */
+  const refreshCues = useCallback(
+    async (lang: string) => {
+      if (!backend || playingId === null) return;
+      const projectId = playingId;
+      const seen = ++cuesReplaced.current;
+      try {
+        const loaded = await load(backend, projectId, lang);
+        if (cuesReplaced.current !== seen) return;
+        setScreen((s) => (s.kind === "playing" && s.projectId === projectId && s.lang === lang ? { ...s, loaded } : s));
+      } catch (e) {
+        if (cuesReplaced.current === seen) sayFailed(projectId, "app.switchLanguageFailed", e);
+      }
+    },
+    [backend, playingId, load, sayFailed],
+  );
+  const termFix = useTermFix(backend, playingId, playingLang, refreshCues);
+  const termsBusy = (projectId: string): string | null => (termFix.run !== null && projectId === playingId ? t("terms.busy") : null);
+  const manageTerms = () => setScreen({ kind: "settings", section: "terms" });
   /* a put back asked from the player is about the video on screen, so it goes when the play queue moves on */
   useEffect(() => {
     if (playingId !== null) setAsking((a) => (a?.kind === "putBack" && a.projectId !== playingId ? null : a));
@@ -618,7 +658,7 @@ export function App() {
       const [first] = paths;
       /* the guess about a typed path says nothing about a dropped one */
       const into = targetFor(languageSet, picked ?? "", wantedTarget);
-      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, { kind: "pick", lang: picked, keepScript: keepScript && picked === CHINESE }, into);
+      if (first && paths.length === 1 && classifyPath(first) === "file") void startImport(first, null, { kind: "pick", lang: picked, keepScript: keepScript && picked === CHINESE }, into, importTerms);
       else if (paths.length > 0) setAdding(rowsFor(paths, [into], picked));
     },
     setDropping,
@@ -689,7 +729,7 @@ export function App() {
   };
   /** One rerun at a time, so another video's rerun blocks a new one too. */
   const rerunBlocked = (projectId: string): string | null =>
-    running && running.projectId !== projectId ? t("rerun.busyElsewhere") : replaceBlocked(projectId);
+    termsBusy(projectId) ?? (running && running.projectId !== projectId ? t("rerun.busyElsewhere") : replaceBlocked(projectId));
 
   const startedRerun = (asked: Asking, jobId: string) => {
     follow(asked.projectId, asked.videoPath, jobId);
@@ -787,7 +827,7 @@ export function App() {
   const playingScreen = screen.kind === "playing" ? screen : null;
   const batchRunsThis = playingScreen !== null && batchRuns(playingScreen.projectId);
   const runningHere = playingScreen !== null && running?.projectId === playingScreen.projectId ? running : null;
-  const addBlocked = runningHere ? t("rerun.busyThis") : batchRunsThis ? t("app.addTargetBlocked") : null;
+  const addBlocked = runningHere ? t("rerun.busyThis") : playingScreen && termsBusy(playingScreen.projectId) ? t("terms.busy") : batchRunsThis ? t("app.addTargetBlocked") : null;
   const ask = (kind: Asking["kind"]) => {
     if (playingScreen) setAsking({ kind, projectId: playingScreen.projectId, videoPath: playingScreen.videoPath });
   };
@@ -942,7 +982,10 @@ export function App() {
             target={target}
             onTarget={setWantedTarget}
             withPicker={screen.kind !== "playing"}
-            onImport={(p) => void startImport(p, null, { kind: "pick", lang: picked, keepScript: keepScript && shownSource === CHINESE }, target)}
+            onImport={(p) => void startImport(p, null, { kind: "pick", lang: picked, keepScript: keepScript && shownSource === CHINESE }, target, importTerms)}
+            termPick={
+              <TermListPick backend={backend} library={termLibrary} choice={importTerms} onChange={setImportTerms} targets={[target]} onManage={manageTerms} />
+            }
             onPath={setTypedPath}
             pathBox={pathBox}
           />
@@ -981,7 +1024,7 @@ export function App() {
             <p>{t("app.checkingModels")}</p>
           </div>
         )}
-        {backend && screen.kind === "settings" && <SettingsPage backend={backend} updates={updates} />}
+        {backend && screen.kind === "settings" && <SettingsPage key={screen.section ?? ""} backend={backend} updates={updates} initial={screen.section} termsEditor={termsEditor} />}
         {failure && (
           <ImportErrorBox
             occasion={failure.error}
@@ -1042,8 +1085,8 @@ export function App() {
             openTab={screen.openTab}
             onMakeSummary={() => void makeSummary()}
             onSaved={rereadPending}
-            summaryBlocked={runningHere ? t("rerun.busyThis") : batchRunsThis ? t("app.summaryBlocked") : null}
-            locked={runningHere ? t("rerun.locked") : null}
+            summaryBlocked={runningHere ? t("rerun.busyThis") : termsBusy(screen.projectId) ? t("terms.busy") : batchRunsThis ? t("app.summaryBlocked") : null}
+            locked={runningHere ? t("rerun.locked") : termFix.run ? t("terms.locked") : null}
             notices={
               <SideRecognition
                 state={screen.recognition}
@@ -1051,7 +1094,7 @@ export function App() {
                 sourceLang={screen.source.lang}
                 languages={languageSet}
                 rerunBlocked={rerunBlocked(screen.projectId)}
-                putBackBlocked={replaceBlocked(screen.projectId)}
+                putBackBlocked={termsBusy(screen.projectId) ?? replaceBlocked(screen.projectId)}
                 onRerun={askRerun}
                 onPutBack={() => ask("putBack")}
                 onDismiss={() => void dismissOlder(screen.projectId)}
@@ -1059,18 +1102,30 @@ export function App() {
               />
             }
             langTools={
-              <button
-                type="button"
-                className="ghost icon-button"
-                data-testid="rerecognize"
-                title={rerunBlocked(screen.projectId) ?? t("rerun.action")}
-                aria-label={t("rerun.action")}
-                disabled={rerunBlocked(screen.projectId) !== null}
-                onClick={askRerun}
-              >
-                <AudioLines className="icon" aria-hidden />
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="ghost icon-button"
+                  data-testid="rerecognize"
+                  title={rerunBlocked(screen.projectId) ?? t("rerun.action")}
+                  aria-label={t("rerun.action")}
+                  disabled={rerunBlocked(screen.projectId) !== null}
+                  onClick={askRerun}
+                >
+                  <AudioLines className="icon" aria-hidden />
+                </button>
+                <TermTools
+                  backend={backend}
+                  library={termLibrary}
+                  terms={projectTerms}
+                  lang={screen.lang}
+                  fix={termFix}
+                  blocked={replaceBlocked(screen.projectId)}
+                  onManage={manageTerms}
+                />
+              </>
             }
+            terms={({ cues, seek }) => <TermFixView backend={backend} fix={termFix} cues={cues} onSeek={seek} />}
             failures={screen.failedCues[screen.lang]}
             loaded={screen.loaded}
             notice={screen.notice}
@@ -1095,6 +1150,10 @@ export function App() {
           processed={new Map(library.map((i) => [pathKey(i.videoPath), i.sourceLang]))}
           playlists={playlists}
           onClose={() => setAdding(null)}
+          onManageTerms={() => {
+            setAdding(null);
+            manageTerms();
+          }}
           onAdded={(n) => {
             if (n === 0) return;
             if (adding.some((row) => row.source !== null)) setPicked(null);

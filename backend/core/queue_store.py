@@ -42,7 +42,7 @@ from backend.core.notices import (
     to_json,
 )
 from backend.core.source_langs import SOURCES
-from backend.core.translate import GlossaryEntry
+from backend.core.term_lists import TermChoice
 
 log = logging.getLogger(__name__)
 
@@ -164,13 +164,18 @@ def options_json(options: JobOptions) -> str:
     doc = asdict(options)
     if not options.keep_script:
         del doc["keep_script"]
+    del doc["terms"]
+    if options.terms is not None:
+        doc["terms"] = options.terms.to_json()
+    # a release before term lists reads this field, which only the per-job glossary filled
+    doc["glossary"] = []
     return json.dumps(doc, ensure_ascii=False)
 
 
 _OPTION_TYPES: dict[str, tuple[type, ...]] = {
     name: get_args(hint) or (hint,)
     for name, hint in get_type_hints(JobOptions).items()
-    if name != "glossary"
+    if name != "terms"
 }
 
 
@@ -195,13 +200,12 @@ def _known(value: object, kind: type) -> Any:
 
 def options_from_json(text: str) -> JobOptions:
     raw = cast("dict[str, Any]", parse_json(text))
-    glossary = tuple(
-        GlossaryEntry(_checked("term", g["term"], (str,)), _checked("zh", g["zh"], (str,)))
-        for g in raw.pop("glossary")
-    )
+    # only the HTTP API could fill the old per-job glossary, and term lists replace it
+    raw.pop("glossary", None)
+    terms = TermChoice.parse(raw.pop("terms")) if "terms" in raw else None
     for name in raw.keys() & _OPTION_TYPES.keys():
         _checked(name, raw[name], _OPTION_TYPES[name])
-    return JobOptions(glossary=glossary, **raw)
+    return JobOptions(terms=terms, **raw)
 
 
 def _stored_notices(text: str | None) -> tuple[Notice, ...]:

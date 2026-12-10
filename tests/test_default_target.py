@@ -22,7 +22,7 @@ def test_the_english_and_japanese_sources_still_default_to_traditional_chinese(
     assert Request(source_lang=source).target_lang == "zh-TW"
     assert JobBody(source_lang=source).options().target_lang == "zh-TW"
     assert (
-        JobOptions("whispercpp", "m", None, False, (), False, 10, source_lang=source).target_lang
+        JobOptions("whispercpp", "m", None, False, False, 10, source_lang=source).target_lang
         == "zh-TW"
     )
     assert Settings("e", "a", "v", "l", source_lang=source).target_lang == "zh-TW"

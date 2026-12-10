@@ -152,14 +152,14 @@ def test_a_job_that_falls_to_the_cpu_for_that_reason_carries_the_warning(
 
     def resolved(request: resolve.Request, _folder: Path) -> tuple[Settings, Ports]:
         requests.append(request)
-        return rig.resolve(JobOptions("fake", "fake", None, False, (), False, 20), tmp_path)
+        return rig.resolve(JobOptions("fake", "fake", None, False, False, 20), tmp_path)
 
     def computed(user_data: Path) -> Compute:
         return compute_for(user_data, lambda: UNCHECKED)
 
     monkeypatch.setattr(resolve, "resolve", resolved)
     monkeypatch.setattr(app_main, "compute_for", computed)
-    options = JobOptions("whispercpp", "qwen3-8b-q4_k_m", None, asked_cpu, (), False, 20)
+    options = JobOptions("whispercpp", "qwen3-8b-q4_k_m", None, asked_cpu, False, 20)
 
     _, ports = default_resolver(tmp_path)(options, tmp_path)
 

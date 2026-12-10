@@ -41,7 +41,7 @@ from dataclasses import astuple, dataclass
 from functools import cache
 from pathlib import Path
 
-from backend.core import cue_edits, cue_failures, notices
+from backend.core import cue_edits, cue_failures, notices, term_fix, term_lists
 from backend.core.audio import partial_name
 from backend.core.languages import LANGUAGES
 from backend.core.notices import noticed
@@ -253,12 +253,14 @@ def _swap(folders: Folders, incoming: Path) -> None:
 
 
 def _carry_over(live: Path, incoming: Path) -> None:
-    """Where the person stopped, the subtitle offset and what they dismissed stay with the video.
-    The thumbnail is not carried: it is made again from the video, which may have changed."""
-    state = live / PLAYBACK_JSON
-    if state.is_file():
-        _make_writable(incoming / PLAYBACK_JSON)
-        write_bytes_file(incoming / PLAYBACK_JSON, state.read_bytes())
+    """Where the person stopped, the subtitle offset, what they dismissed and the term lists they
+    turned on stay with the video. The thumbnail is not carried: it is made again from the video,
+    which may have changed."""
+    for name in (PLAYBACK_JSON, term_lists.CHOICE_FILE):
+        state = live / name
+        if state.is_file():
+            _make_writable(incoming / name)
+            write_bytes_file(incoming / name, state.read_bytes())
 
 
 def _undo(folders: Folders) -> None:
@@ -352,11 +354,17 @@ def claim(live: Path) -> None:
 def _app_files() -> frozenset[str]:
     """The name of every file the app keeps in a project folder."""
     names = {PROJECT_JSON, LLM_LOG, RERUN_JSON, PLAYBACK_JSON, THUMB, partial_name(File.AUDIO)}
+    names.add(term_lists.CHOICE_FILE)
     names.update(f.value for f in File)
     for lang in LANGUAGES.values():
         names.update(astuple(lang.files))
         names.update(
-            (translate_draft(lang), cue_failures.failures_file(lang), cue_edits.edits_file(lang))
+            (
+                translate_draft(lang),
+                cue_failures.failures_file(lang),
+                cue_edits.edits_file(lang),
+                term_fix.fixes_file(lang),
+            )
         )
     for source in SOURCES.values():
         names.update(astuple(source.files))

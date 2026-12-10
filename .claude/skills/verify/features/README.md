@@ -27,4 +27,5 @@ This directory is the maintained source for verifying what a user does in the Yi
 - [Subtitle modes and list](./subtitles-and-list.md) covers English, Chinese and bilingual modes, jump to a cue, auto-scroll, and the style settings that persist.
 - [Window size and formats](./window-and-formats.md) covers the 1280x720 window and the MKV notice.
 - [Playlists](./playlists.md) covers the lists at the top of the library, filling them from a video's card and from the batch dialog, reordering, continue, playing on to the next video, and the stored file.
+- [Term lists](./term-lists.md) covers the Settings list editor with CSV and JSON import and export, the picker on the import page, the batch add dialog and the player, the conflict choice, "Correct with term lists" with progress and Cancel, the review panel, and the automatic fix after a translation.
 - [Library delete, recognition again, summary note, window language, icon color](./library-rerun-and-settings.md) lists the ids and texts of those screens. No lane drives them yet.

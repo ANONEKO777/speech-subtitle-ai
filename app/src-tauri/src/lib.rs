@@ -159,6 +159,43 @@ async fn save_export(app: AppHandle, folders: tauri::State<'_, Folders>, name: S
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// What `pick_text_file` read: the file's name without its extension, and its text.
+#[derive(serde::Serialize)]
+struct TextFile {
+    name: String,
+    text: String,
+}
+
+/// The most a term list file may hold, which is what the backend accepts to import.
+const TEXT_FILE_MAX: u64 = 4_000_000;
+
+/// Opens the native file dialog for one CSV, JSON or text file and returns its name and its text,
+/// read as UTF-8, or None when the person cancelled. The dialog runs here, not in the page, so a
+/// page script cannot name a file to read. `filter_name` names the file filter in the window's language.
+#[tauri::command]
+async fn pick_text_file(app: AppHandle, folders: tauri::State<'_, Folders>, filter_name: String) -> Result<Option<TextFile>, Said> {
+    let Some(file) = app
+        .dialog()
+        .file()
+        .add_filter(filter_name, &["csv", "json", "txt"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(Said::plain)?;
+    folders.chose(&path).map_err(Said::plain)?;
+    let shown = path.display().to_string();
+    let unreadable = |error: String| notice::FILE_UNREADABLE.with(&[("path", &shown), ("error", &error)]);
+    let size = std::fs::metadata(&path).map_err(|e| unreadable(e.to_string()))?.len();
+    if size > TEXT_FILE_MAX {
+        return Err(unreadable(format!("the file is larger than {TEXT_FILE_MAX} bytes")));
+    }
+    let bytes = std::fs::read(&path).map_err(|e| unreadable(e.to_string()))?;
+    let text = String::from_utf8(bytes).map_err(|e| unreadable(e.to_string()))?;
+    let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or_default().to_owned();
+    Ok(Some(TextFile { name, text }))
+}
+
 /// Opens the native folder dialog and returns the folder picked, or None when the person cancelled.
 /// The dialog runs here, not in the page, so a page script cannot forge a pick.
 #[tauri::command]
@@ -267,7 +304,7 @@ pub fn run() {
         .manage(updater::Pending::default())
         .manage(Folders::new(folders::user_data()))
         .manage(AppIcon::new(folders::user_data()))
-        .invoke_handler(tauri::generate_handler![backend_info, backend_failure, backend_ended, pick_video, allow_video, save_export, pick_folder, open_folder, open_url, pick_videos, updater::update_build_info, updater::update_check, updater::update_download, updater::update_install, appicon::app_icon, appicon::set_app_icon])
+        .invoke_handler(tauri::generate_handler![backend_info, backend_failure, backend_ended, pick_video, allow_video, save_export, pick_text_file, pick_folder, open_folder, open_url, pick_videos, updater::update_build_info, updater::update_check, updater::update_download, updater::update_install, appicon::app_icon, appicon::set_app_icon])
         .setup(|app| {
             sidecar::start(app.handle().clone());
             #[cfg(windows)]

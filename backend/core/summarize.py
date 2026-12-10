@@ -19,7 +19,7 @@ from backend.core.model import Cue, FormatError
 from backend.core.notices import noticed
 from backend.core.source_langs import ENGLISH_SOURCE, SourceLanguage
 from backend.core.subtitle_io import parse_subs, read_text_file, write_text_file
-from backend.core.translate import GlossaryEntry, glossary_block
+from backend.core.translate import GlossaryEntry, glossary_block, relevant
 from backend.core.zh_script import traditional
 from backend.llm.ask import (
     MAX_RETRIES,
@@ -983,7 +983,13 @@ def run(
     if not maps:
         raise noticed(SummaryError, notices.SUMMARY_NO_PART())
     reduce_job = ReduceInput(
-        lang, lines[0].start_ms, lines[-1].end_ms, maps, gaps, tuple(glossary), source
+        lang,
+        lines[0].start_ms,
+        lines[-1].end_ms,
+        maps,
+        gaps,
+        relevant(glossary, " ".join(line.text for line in lines)),
+        source,
     )
     result = job.reduce(reduce_job)
     if any(part.degraded for part in maps):

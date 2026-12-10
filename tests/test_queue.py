@@ -109,7 +109,7 @@ def client(tmp_path: Path, rig: QueueRig, power: Power) -> Generator[Client]:
 
 
 def options_for(lang: str) -> JobOptions:
-    return JobOptions("whispercpp", "q", None, False, (), False, 8, lang)
+    return JobOptions("whispercpp", "q", None, False, False, 8, lang)
 
 
 def video(tmp_path: Path, name: str, ext: str = ".mp4") -> Path:
