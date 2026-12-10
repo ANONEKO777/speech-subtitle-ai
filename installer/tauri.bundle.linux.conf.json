@@ -1,0 +1,22 @@
+{
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "resources": {
+      "../../installer/build/backend/": "backend/",
+      "../../installer/build/ffmpeg/": "ffmpeg/",
+      "../../installer/build/lib/": "lib/",
+      "../../installer/build/runtimes/": "runtimes/",
+      "../../installer/THIRD_PARTY.md": null,
+      "../../installer/THIRD_PARTY-linux.md": "THIRD_PARTY.md"
+    },
+    "linux": {
+      "deb": {
+        "section": "video",
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libvulkan1", "libgomp1", "libssl3 | libssl3t64"]
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  }
+}
