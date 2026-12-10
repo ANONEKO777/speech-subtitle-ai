@@ -26,7 +26,7 @@ export interface CueEditing {
   /** Saves the draft. True when the edit is over: saved, or nothing changed. */
   readonly commit: (id: number, draft: Draft) => Promise<boolean>;
   readonly undo: () => Promise<void>;
-  /** Takes the texts the backend saved for `ids`, such as lines the model translated again, as one change that undo puts back. */
+  /** Takes the texts the backend saved for `ids`, such as lines the model translated again, as one change that undo puts back. A line whose text is already the saved one is left out of that change. Rejects when the saved cues cannot be read. */
   readonly adopt: (ids: readonly number[]) => Promise<void>;
 }
 
@@ -149,7 +149,8 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
       if (current.current !== from) return;
       const wanted = new Set(ids);
       setState((s) => {
-        const next = edited(s, now.filter((c) => wanted.has(c.id)));
+        const had = new Map(s.cues.map((c) => [c.id, c]));
+        const next = edited(s, now.filter((c) => wanted.has(c.id) && !sameCue(had.get(c.id) ?? c, c)));
         return marks ? withEdited(next, marks) : next;
       });
       onSaved?.();

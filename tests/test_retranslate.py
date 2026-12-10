@@ -143,6 +143,51 @@ def test_unknown_ids_are_refused_before_any_request() -> None:
     assert model.requests == []
 
 
+def failing_after(model: Model, answered: int) -> None:
+    good = model.reply
+    sent = 0
+
+    def reply(messages: Sequence[Message]) -> str:
+        nonlocal sent
+        sent += 1
+        if sent > answered:
+            raise llm_client.LlmError("the model server is gone")
+        return good(messages)
+
+    model.reply = reply
+
+
+def test_lines_done_before_the_model_failed_are_returned_and_the_rest_are_not_done() -> None:
+    model = Model()
+    failing_after(model, 2)
+    before = cues("一。", "二。", "三。", "四。")
+    after, outcome = translate_lines(
+        before, [0, 1, 2, 3], model.session(0), SETTINGS, seed=1, cancel=threading.Event()
+    )
+    assert [(line.id, line.result) for line in outcome.lines] == [
+        (0, LineResult.CHANGED),
+        (1, LineResult.CHANGED),
+        (2, LineResult.NOT_DONE),
+        (3, LineResult.NOT_DONE),
+    ]
+    assert "the model server is gone" in outcome.lines[2].error
+    assert [c.zh for c in after[2:]] == ["三。", "四。"] and after[0].zh != "一。"
+
+
+def test_a_model_that_fails_at_the_first_line_fails_the_run() -> None:
+    model = Model()
+    failing_after(model, 0)
+    with pytest.raises(llm_client.LlmError):
+        translate_lines(
+            cues("一。", "二。"),
+            [0, 1],
+            model.session(0),
+            SETTINGS,
+            seed=1,
+            cancel=threading.Event(),
+        )
+
+
 def test_a_cancel_stops_before_the_next_request() -> None:
     model = Model()
     stop = threading.Event()
@@ -251,6 +296,26 @@ def test_a_cancelled_run_saves_nothing(client: Client, translated: str, model: M
     assert client.get(f"/api/projects/{pid}/edits?target_lang=zh-TW").json()["ids"] == []
 
 
+def test_a_model_that_fails_part_way_leaves_the_finished_lines_saved(
+    client: Client, translated: str, model: Model
+) -> None:
+    pid = translated
+    old = subtitles(client, pid)
+    ids = [c["id"] for c in old]
+    assert len(ids) >= 2
+    failing_after(model, 1)
+    job = retranslate(client, pid, ids).json()
+    stream = events(client, job["id"])
+    assert stream[-1][0] == "done"
+    assert [line["result"] for line in stream[-1][1]["lines"]] == [
+        "changed",
+        *["not_done"] * (len(ids) - 1),
+    ]
+    new = subtitles(client, pid)
+    assert new[0]["zh"].startswith("新") and new[1:] == old[1:]
+    assert client.get(f"/api/projects/{pid}/edits?target_lang=zh-TW").json()["ids"] == [ids[0]]
+
+
 def test_it_waits_for_the_job_of_another_project_and_the_library_does_not_follow_it(
     client: Client, translated: str, model: Model, tmp_path: Path
 ) -> None:
@@ -277,6 +342,7 @@ def test_refusals(client: Client, translated: str, model: Model) -> None:
     first_id, second_id = (c["id"] for c in subtitles(client, pid)[:2])
     assert retranslate(client, pid, [9999]).status_code == 422
     assert retranslate(client, pid, []).status_code == 422
+    assert retranslate(client, pid, [True]).status_code == 422
     assert retranslate(client, "0" * 16, [first_id]).status_code == 404
     body = {"target_lang": "ja", "ids": [first_id]}
     other = client.post(f"/api/projects/{pid}/retranslate", json=body)

@@ -4,24 +4,26 @@ import type { PluralTranslate, Translate } from "../i18n";
 /**
  * A request that the model translate lines again, from the click to its end. `starting` waits for
  * the backend to take it, `waiting` for another job to finish, `running` reports each line once
- * it is settled. Once the job ends the state is idle again and a message says what happened.
+ * it is settled. Once the job ends, `settling` reads the saved lines back, and edits stay blocked until
+ * that worked (`failed` once it gave up). Then the state is idle again and a message says what happened.
  */
 export type Retranslation =
   | { readonly kind: "idle" }
   | { readonly kind: "starting"; readonly ids: readonly number[] }
-  | { readonly kind: "waiting" | "running"; readonly ids: readonly number[]; readonly jobId: string; readonly done: number; readonly cancelling: boolean };
+  | { readonly kind: "waiting" | "running"; readonly ids: readonly number[]; readonly jobId: string; readonly done: number; readonly cancelling: boolean }
+  | { readonly kind: "settling"; readonly ids: readonly number[]; readonly failed: boolean };
 
 export const IDLE: Retranslation = { kind: "idle" };
 
-/** What the model did with one line: a new text, the text it had, or nothing because every reply failed the checks. */
-export type LineResult = "changed" | "same" | "kept";
+/** What the model did with one line: a new text, the text it had, nothing because every reply failed the checks, or nothing because the model stopped answering. */
+export type LineResult = "changed" | "same" | "kept" | "not_done";
 
 export interface LineOutcome {
   readonly id: number;
   readonly result: LineResult;
 }
 
-const RESULTS: readonly LineResult[] = ["changed", "same", "kept"];
+const RESULTS: readonly LineResult[] = ["changed", "same", "kept", "not_done"];
 
 /** The lines of a `done` event. An entry that is not a line is left out. */
 export function parseLines(data: unknown): LineOutcome[] {
@@ -52,6 +54,7 @@ export const asked = (run: Retranslation): ReadonlySet<number> => new Set(run.ki
 export function progressText(run: Retranslation, t: Translate): string {
   if (run.kind === "idle" || run.kind === "starting") return t("retranslate.starting");
   if (run.kind === "waiting") return t("retranslate.waiting");
+  if (run.kind === "settling") return t(run.failed ? "retranslate.lost" : "retranslate.settling");
   if (run.cancelling) return t("retranslate.cancelling");
   return t("retranslate.progress", { done: run.done, total: run.ids.length });
 }
@@ -64,6 +67,7 @@ export function outcomeMessage(lines: readonly LineOutcome[], t: Translate, plur
     changed > 0 ? plural("retranslate.changed", changed) : "",
     count("same") > 0 ? plural("retranslate.same", count("same")) : "",
     count("kept") > 0 ? plural("retranslate.kept", count("kept")) : "",
+    count("not_done") > 0 ? plural("retranslate.notDone", count("not_done")) : "",
   ].filter(Boolean);
   const said = parts.join(t("player.failedJoin"));
   return changed > 0 ? t("retranslate.doneUndo", { said }) : t("retranslate.done", { said });

@@ -75,9 +75,9 @@ function RetranslateProgress({ run, onCancel }: Pick<Retranslate, "run" | "onCan
   const { t } = useT();
   if (run.kind === "idle") return null;
   const total = run.ids.length;
-  const done = run.kind === "running" ? run.done : 0;
+  const done = run.kind === "running" ? run.done : run.kind === "settling" ? total : 0;
   const percent = Math.round((done / total) * 100);
-  const cancelling = run.kind !== "starting" && run.cancelling;
+  const cancelling = run.kind !== "starting" && run.kind !== "settling" && run.cancelling;
   return (
     <div className="retranslate-note" role="status" data-testid="retranslate-status" data-state={run.kind} data-done={done} data-total={total}>
       <RefreshCw className="icon spin" aria-hidden />
@@ -87,7 +87,7 @@ function RetranslateProgress({ run, onCancel }: Pick<Retranslate, "run" | "onCan
           <div className="bar-fill" style={{ width: `${percent}%` }} />
         </div>
       </div>
-      <button type="button" className="ghost" data-testid="retranslate-cancel" disabled={run.kind === "starting" || cancelling} onClick={onCancel}>
+      <button type="button" className="ghost" data-testid="retranslate-cancel" disabled={run.kind === "starting" || run.kind === "settling" || cancelling} onClick={onCancel}>
         {t("retranslate.cancel")}
       </button>
     </div>
