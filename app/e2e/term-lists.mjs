@@ -1,6 +1,8 @@
 // Term lists in the real window, with the real model: make two lists, turn both on and pick the
-// wording where they differ, translate a video, plant a wrong term by hand, correct it with the
-// lists, undo one fix, and check the review and the edits after a restart.
+// wording where they differ (the picker must stay inside a 960 px window), translate a video and see
+// the fixes the translation made by itself, plant wrong terms by hand, correct them with the lists,
+// undo one fix, check the review and the edits after a restart, then list a look-alike as a term of
+// its own and see it kept.
 // node app/e2e/term-lists.mjs <projects-dir> <video> <shots-dir>
 // Uses the VST_USER_DATA, VST_CDP_PORT and VST_APP_EXE of the environment.
 import { launch, sleep } from "./lib.mjs";
@@ -59,6 +61,9 @@ await p.waitForSelector(T("terms-section"));
 await makeList(p, "Fan names", [
   ["King Dedede", "德德德大王"],
   ["Meta Knight", "魅塔騎士"],
+  // spelled as the person writes it, not as recognition does, so the model writes Kirby and the run after the
+  // translation must replace it
+  ["Kirbi", "Kirbi"],
 ]);
 await app.shot("01a-fan-list.png");
 await p.click(T("terms-back"));
@@ -84,6 +89,18 @@ for (const list of lists) await p.check(T(`term-pick-list-${list.id}`));
 await p.waitForSelector(T("term-conflicts"));
 const before = await p.$eval(T("term-conflicts"), (el) => el.innerText);
 await app.shot("02a-both-on-conflict.png");
+const session = await p.context().newCDPSession(p);
+const { windowId } = await session.send("Browser.getWindowForTarget");
+for (const width of [960, 1280]) {
+  await session.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal", width, height: 760 } });
+  await sleep(700);
+  const box = await p.$eval(T("term-pick-popover"), (el) => {
+    const r = el.getBoundingClientRect();
+    return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight, scroll: document.documentElement.scrollWidth };
+  });
+  check(`the picker stays inside the window at ${width} px`, box.left >= 0 && box.right <= box.vw && box.bottom <= box.vh && box.scroll <= box.vw, JSON.stringify(box));
+  await app.shot(`02c-picker-${width}.png`);
+}
 const radio = `[data-testid^="term-conflict-"][data-testid$="-${official}"][type="radio"]`;
 await p.check(radio);
 const picked = await p.$eval(radio, (el) => el.checked);
@@ -102,16 +119,34 @@ for (const c of translated) console.log(`  ${c.id}: ${c.zh}`);
 check("the listed wording is used", allText.includes("帝帝帝大王") && !allText.includes("德德德大王"), `帝帝帝大王 ${allText.split("帝帝帝大王").length - 1}x, 瓦豆魯迪 ${allText.split("瓦豆魯迪").length - 1}x`);
 await app.shot("03-translated.png");
 
-// ---------- 4. plant a wrong term ----------
-// a line that names the king once: one with a right and a wrong mention is left by an 8B model
-const target = translated.find((c) => c.zh.split("帝帝帝大王").length === 2) ?? translated.find((c) => c.zh.includes("帝帝帝大王"));
-const planted = target.zh.replace("帝帝帝大王", "德德大王");
-await p.dblclick(`${T(`cue-${target.id}`)} button`);
-await p.waitForSelector(`${T(`cue-${target.id}`)} ${T("cue-editor")}`);
-await p.fill(`${T(`cue-${target.id}`)} ${T("edit-text")}`, planted);
-await p.press(`${T(`cue-${target.id}`)} ${T("edit-text")}`, "Enter");
-await sleep(800);
-check("wrong term planted", (await zhOf(p, target.id)) === planted, planted);
+// ---------- 3b. the fixes the translation made by itself ----------
+await p.waitForSelector(T("term-fix-auto"), { timeout: 30000 });
+const autoRows = await p.$$eval('[data-testid^="term-fix-row-"]', (items) => items.map((i) => i.innerText.replace(/\s+/g, " ")));
+for (const r of autoRows) console.log(`  auto fix ${r}`);
+check("the translation replaced the look-alike of a listed term by itself", autoRows.length > 0 && !allText.includes("Kirby") && allText.includes("Kirbi"), `${autoRows.length} fixes`);
+await app.shot("03b-auto-review.png");
+await p.click(T("term-fix-done"));
+await p.waitForSelector(T("term-fix-panel"), { state: "detached" });
+
+// ---------- 4. plant wrong terms ----------
+async function plant(id, text) {
+  await p.dblclick(`${T(`cue-${id}`)} button`);
+  await p.waitForSelector(`${T(`cue-${id}`)} ${T("cue-editor")}`);
+  await p.fill(`${T(`cue-${id}`)} ${T("edit-text")}`, text);
+  await p.press(`${T(`cue-${id}`)} ${T("edit-text")}`, "Enter");
+  await sleep(800);
+  check(`planted in line ${id}`, (await zhOf(p, id)) === text, text);
+}
+const named = (await cues(p)).filter((c) => !/帝帝帝大王|瓦豆魯迪|魅塔騎士|Kirbi/.test(c.zh));
+/* one right and one wrong mention, the wrong one only, and an ordinary word that looks a little like the term */
+const target = (await cues(p)).find((c) => c.zh.split("帝帝帝大王").length === 2);
+const both = `帝帝帝大王來了，德德大王也笑了。`;
+const only = named.at(-1);
+const plain = named.at(-2);
+await plant(target.id, both);
+await plant(only.id, "德德大王生氣了。");
+await plant(plain.id, "魔王出現了。");
+const planted = both;
 await app.shot("04-planted.png");
 
 // ---------- 5. correct ----------
@@ -122,14 +157,15 @@ const fixedText = await zhOf(p, target.id);
 const rows = await p.$$eval('[data-testid^="term-fix-row-"]', (items) => items.map((i) => ({ id: i.dataset.testid.slice(13), state: i.dataset.state, text: i.innerText.replace(/\s+/g, " ") })));
 const counts = await p.$eval(T("term-fix-counts"), (el) => el.innerText).catch(() => "");
 for (const r of rows) console.log(`  fix ${r.id} [${r.state}] ${r.text}`);
-check("the planted term corrected", fixedText.includes("帝帝帝大王") && !fixedText.includes("德德大王"), `${fixedText}; ${rows.length} fixes; ${counts}`);
-const others = (await cues(p)).filter((c) => c.id !== target.id);
-const untouched = others.filter((c) => translated.find((t) => t.id === c.id)?.zh === c.zh).length;
-console.log(`other lines unchanged: ${untouched} of ${others.length}`);
+check("one right and one wrong mention: the wrong one replaced", fixedText === "帝帝帝大王來了，帝帝帝大王也笑了。", `${fixedText}; ${rows.length} fixes; ${counts}`);
+check("the wrong mention alone replaced", (await zhOf(p, only.id)) === "帝帝帝大王生氣了。", await zhOf(p, only.id));
+check("an ordinary look-alike word left as it is", (await zhOf(p, plain.id)) === "魔王出現了。", await zhOf(p, plain.id));
+const others = (await cues(p)).filter((c) => ![target.id, only.id, plain.id].includes(c.id));
+console.log(`other lines: ${others.map((c) => `\n  ${c.id}: ${c.zh}`).join("")}`);
 await app.shot("05-review.png");
 
 // ---------- 6. undo ----------
-const fix = rows.find((r) => r.text.includes("德德大王"));
+const fix = rows.find((r) => r.id === target.id);
 await p.click(T(`term-fix-undo-${fix.id}`));
 await p.waitForFunction((sel) => document.querySelector(sel)?.dataset.state === "undone", T(`term-fix-row-${fix.id}`));
 await sleep(500);
@@ -152,6 +188,28 @@ await p.waitForFunction((sel) => document.querySelector(sel)?.dataset.state === 
 await sleep(500);
 check("redo applies the fix again", (await zhOf(p, target.id)).includes("帝帝帝大王"), await zhOf(p, target.id));
 await app.shot("08-redone.png");
+
+// ---------- 8. a look-alike the person lists keeps its wording ----------
+await p.click(T("settings-open"));
+await p.click(T("section-terms"));
+await p.click(T(`terms-list-${official}`));
+await p.waitForSelector(T("terms-editor"));
+await p.click(T("terms-add-row"));
+await p.fill(T("terms-said-2"), "Dede Daiou");
+await p.fill(T("terms-wanted-2-zh-TW"), "德德大王");
+await p.click(T("terms-save"));
+await p.waitForFunction((sel) => document.querySelector(sel)?.disabled === true, T("terms-save"));
+await app.shot("09a-listed-look-alike.png");
+await p.click(T("terms-back"));
+await openVideo(p);
+await p.waitForSelector('[data-testid="cue-list"] li', { timeout: 60000 });
+await plant(only.id, "德德大王又來了。");
+await p.click(T("terms-correct"));
+await p.waitForSelector(T("term-fix-run"), { timeout: 30000 });
+await p.waitForSelector(T("term-fix-run"), { state: "detached", timeout: 10 * 60 * 1000 });
+await sleep(1500);
+check("a look-alike listed as a term of its own is kept", (await zhOf(p, only.id)) === "德德大王又來了。", await zhOf(p, only.id));
+await app.shot("09b-look-alike-kept.png");
 const end = await app.closeWindow();
 check("nothing left after the last close", end.leftovers.length === 0, end.leftovers.join(", ") || "none");
 process.exit(results.every(Boolean) ? 0 : 1);
