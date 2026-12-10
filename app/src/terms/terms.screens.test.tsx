@@ -102,9 +102,9 @@ const REPORT: FixReport = {
   unchecked: 2,
   auto: false,
   fixes: [
-    { id: 1, before: "Dede is here", after: "DD the King is here", terms: ["DD the King"], state: "applied" },
-    { id: 2, before: "Mu", after: "Moo", terms: ["Moo"], state: "undone" },
-    { id: 3, before: "old", after: "DD the Lord", terms: ["DD the Lord"], state: "changed" },
+    { id: 1, before: "Dede is here", after: "DD the King is here", terms: ["DD the King"], suggested: false, state: "applied" },
+    { id: 2, before: "Mu", after: "Moo", terms: ["Moo"], suggested: false, state: "undone" },
+    { id: 3, before: "old", after: "DD the Lord", terms: ["DD the Lord"], suggested: false, state: "changed" },
   ],
 };
 const noop = () => undefined;

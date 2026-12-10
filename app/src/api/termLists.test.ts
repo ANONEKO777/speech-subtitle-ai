@@ -78,10 +78,14 @@ describe("reading term lists", () => {
 });
 
 describe("the review of a correction", () => {
-  const report = { lang: "zh-TW", made_at_ms: 5, looked: 4, unchecked: 1, fixes: [{ id: 3, before: "a", after: "b", terms: ["b"], state: "applied" }, { id: 4, before: "c", after: "d", terms: [], state: "weird" }] };
+  const report = { lang: "zh-TW", made_at_ms: 5, looked: 4, unchecked: 1, fixes: [{ id: 3, before: "a", after: "b", terms: ["b"], state: "applied" }, { id: 4, before: "c", after: "d", terms: [], state: "weird" }, { id: 5, before: "e", after: "f", terms: ["f"], suggested: true, state: "suggested" }] };
 
   it("reads the counts and each fix, and skips a fix whose state is unknown", () => {
-    expect(parseReport({ report })).toEqual({ lang: "zh-TW", madeAtMs: 5, looked: 4, unchecked: 1, auto: false, fixes: [{ id: 3, before: "a", after: "b", terms: ["b"], state: "applied" }] });
+    expect(parseReport({ report })).toEqual({ lang: "zh-TW", madeAtMs: 5, looked: 4, unchecked: 1, auto: false, fixes: [
+        { id: 3, before: "a", after: "b", terms: ["b"], suggested: false, state: "applied" },
+        { id: 5, before: "e", after: "f", terms: ["f"], suggested: true, state: "suggested" },
+      ],
+    });
   });
 
   it("marks a report a translation made by itself", () => {

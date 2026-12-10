@@ -372,6 +372,16 @@
   color: var(--text-muted);
 }
 
+/* a suggestion has not changed the line: what it has now is not struck out */
+.term-fix-row[data-state="suggested"] {
+  border-style: dashed;
+}
+
+.term-fix-row[data-state="suggested"] .term-fix-before {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
 .term-fix-text {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

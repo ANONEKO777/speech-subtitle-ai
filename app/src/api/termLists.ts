@@ -36,8 +36,11 @@ export interface TermConflict {
   readonly chosen: string;
 }
 
-/** `applied`: the line has the fixed text. `undone`: it has the text from before. `changed`: the person changed it since. */
-export type FixState = "applied" | "undone" | "changed";
+/**
+ * `applied`: the line has the fixed text. `undone`: it has the text from before again. `suggested`: a suggestion the
+ * line does not have, never applied or undone. `changed`: the person changed the line since.
+ */
+export type FixState = "applied" | "undone" | "suggested" | "changed";
 
 export interface TermFix {
   readonly id: number;
@@ -45,6 +48,8 @@ export interface TermFix {
   readonly after: string;
   /** The wanted forms the fix wrote into the line. */
   readonly terms: readonly string[];
+  /** Only offered: the evidence was too weak to change the line by itself. */
+  readonly suggested: boolean;
   readonly state: FixState;
 }
 
@@ -105,7 +110,7 @@ export function parseConflicts(raw: unknown): TermConflict[] {
   });
 }
 
-const FIX_STATES: readonly FixState[] = ["applied", "undone", "changed"];
+const FIX_STATES: readonly FixState[] = ["applied", "undone", "suggested", "changed"];
 
 /** A reply with no report is `null`, which is how the backend says there is nothing to review. */
 export function parseReport(raw: unknown): FixReport | null {
@@ -118,7 +123,7 @@ export function parseReport(raw: unknown): FixReport | null {
     const f = asRecord(item);
     const state = FIX_STATES.find((s) => s === f?.["state"]);
     if (typeof f?.["id"] !== "number" || typeof f["before"] !== "string" || typeof f["after"] !== "string" || !state) return [];
-    return [{ id: f["id"], before: f["before"], after: f["after"], terms: strings(f["terms"]), state }];
+    return [{ id: f["id"], before: f["before"], after: f["after"], terms: strings(f["terms"]), suggested: f["suggested"] === true, state }];
   });
   return { lang: o["lang"], madeAtMs: typeof o["made_at_ms"] === "number" ? o["made_at_ms"] : 0, looked: o["looked"], unchecked: o["unchecked"], auto: o["auto"] === true, fixes };
 }

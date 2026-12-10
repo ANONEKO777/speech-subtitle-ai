@@ -64,6 +64,7 @@ const PINS: Record<PluralBase, Pin> = {
   },
   "terms.count": { args: {}, one: "1 term", other: "2 terms" },
   "terms.fix.fixed": { args: {}, one: "1 line was fixed. It is saved as your own edit.", other: "2 lines were fixed. They are saved as your own edits." },
+  "terms.fix.offered": { args: {}, one: "1 line has a suggestion. It changes only if you apply it.", other: "2 lines have a suggestion. They change only if you apply them." },
   "terms.fix.looked": { args: {}, one: "1 line was checked.", other: "2 lines were checked." },
   "terms.fix.unchecked": { args: {}, one: "1 line could not be checked and stays as it was.", other: "2 lines could not be checked and stay as they were." },
   "terms.imported": { args: { name: "X" }, one: "Imported \"X\" with 1 term.", other: "Imported \"X\" with 2 terms." },

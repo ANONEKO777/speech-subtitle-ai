@@ -1,4 +1,4 @@
-import { CheckCheck, Redo2, Undo2 } from "lucide-react";
+import { Check, CheckCheck, Redo2, Undo2 } from "lucide-react";
 import { useMemo } from "react";
 import type { FixReport, TermFix } from "../api/termLists";
 import { formatClock } from "../editor/validate";
@@ -27,18 +27,20 @@ function Marked({ text, terms }: { readonly text: string; readonly terms: readon
 }
 
 /**
- * What a correction with term lists changed, one row for each line: the time, the text before and after with the
- * wanted term marked, whether it still stands, and an undo or a redo. A click on a row goes to the line in the video.
- * "Done" closes the review and leaves the lines as they are, as hand edits.
+ * What a correction with term lists changed or only suggests, one row for each line: the time, the text before and
+ * after with the wanted term marked, whether it stands, and an undo, a redo, or an apply for a suggestion. A click on a
+ * row goes to the line in the video. "Done" closes the review and leaves the lines as they are, as hand edits.
  */
 export function TermFixPanel({ report, cues, onSeek, onUndo, onRedo, onDone, acting }: Props) {
   const { t, plural } = useT();
   const byId = useMemo(() => new Map(cues.map((c) => [c.id, c])), [cues]);
   const applied = report.fixes.filter((f) => f.state === "applied").map((f) => f.id);
+  const changed = report.fixes.filter((f) => !f.suggested).length;
+  const offered = report.fixes.length - changed;
   const row = (fix: TermFix) => {
     const cue = byId.get(fix.id);
     return (
-      <li key={fix.id} className="term-fix-row" data-testid={`term-fix-row-${fix.id}`} data-state={fix.state}>
+      <li key={fix.id} className="term-fix-row" data-testid={`term-fix-row-${fix.id}`} data-state={fix.state} data-suggested={fix.suggested}>
         <button
           type="button"
           className="term-fix-text"
@@ -71,6 +73,12 @@ export function TermFixPanel({ report, cues, onSeek, onUndo, onRedo, onDone, act
             {t("terms.fix.redo")}
           </button>
         )}
+        {fix.state === "suggested" && (
+          <button type="button" className="ghost" data-testid={`term-fix-apply-${fix.id}`} disabled={acting} onClick={() => onRedo([fix.id])}>
+            <Check className="icon" aria-hidden />
+            {t("terms.fix.apply")}
+          </button>
+        )}
       </li>
     );
   };
@@ -94,12 +102,17 @@ export function TermFixPanel({ report, cues, onSeek, onUndo, onRedo, onDone, act
         </p>
       ) : (
         <>
-          <p className="term-fix-summary">{plural("terms.fix.fixed", report.fixes.length)}</p>
+          {changed > 0 && <p className="term-fix-summary">{plural("terms.fix.fixed", changed)}</p>}
+          {offered > 0 && (
+            <p className="term-fix-summary" data-testid="term-fix-offered">
+              {plural("terms.fix.offered", offered)}
+            </p>
+          )}
           <ul className="term-fix-list">{report.fixes.map(row)}</ul>
         </>
       )}
       <div className="term-fix-actions">
-        {report.fixes.length > 0 && (
+        {changed > 0 && (
           <button type="button" data-testid="term-fix-undo-all" disabled={acting || applied.length === 0} onClick={() => onUndo(applied)}>
             <Undo2 className="icon" aria-hidden />
             {t("terms.fix.undoAll")}

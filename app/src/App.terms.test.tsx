@@ -49,7 +49,7 @@ const LIBRARY = [
   { id: "b", name: "Anime", langs: ["zh-TW"], entries: [{ said: ["Dee Dee"], wanted: { "zh-TW": "DD lord" }, note: "" }] },
 ];
 
-type Fix = { id: number; before: string; after: string; terms: string[]; state: "applied" | "undone" | "changed" };
+type Fix = { id: number; before: string; after: string; terms: string[]; suggested?: boolean; state: "applied" | "undone" | "suggested" | "changed" };
 interface Fake {
   /** The lists the project has on, as the backend keeps them. */
   chosen: { lists: string[]; prefer: Record<string, string> };
@@ -133,7 +133,7 @@ function answer(method: string, url: URL, body: unknown): { status: number; body
   if (path === "/api/projects/p1/term-fix/undo" || path === "/api/projects/p1/term-fix/redo") {
     const ids = (body as { ids: number[] }).ids;
     const undo = path.endsWith("undo");
-    for (const f of fake.report?.fixes ?? []) if (ids.includes(f.id)) f.state = undo ? "undone" : "applied";
+    for (const f of fake.report?.fixes ?? []) if (ids.includes(f.id)) f.state = !undo ? "applied" : f.suggested ? "suggested" : "undone";
     fake.line = undo ? "DD? is king" : "DD king is here";
     return ok(reportBody());
   }
@@ -375,6 +375,29 @@ describe("correcting with term lists", () => {
       await find("term-fix-redo-1");
       expect(sent.filter((s) => s.path.endsWith("/undo")).map((s) => s.body)).toEqual([{ ids: [1] }, { ids: [1] }]);
       expect(get("term-fix-undo-all").disabled).toBe(true);
+    });
+
+    it("applies a suggestion with one click, and its undo makes it a suggestion again", async () => {
+      fake.report = {
+        looked: 0,
+        unchecked: 0,
+        fixes: [{ id: 1, before: "DD? is here", after: "DD king is here", terms: ["DD king"], suggested: true, state: "suggested" }],
+      };
+      await player();
+      await find("term-fix-panel");
+      expect(get("term-fix-state-1").textContent).toBe("Suggestion");
+      expect(get("term-fix-offered").textContent).toContain("1 line has a suggestion");
+      expect(there("term-fix-undo-all")).toBe(false);
+      expect(there("term-fix-undo-1")).toBe(false);
+      const reads = cueReads;
+      click("term-fix-apply-1");
+      await find("term-fix-undo-1");
+      expect(sent.find((s) => s.path.endsWith("/redo"))?.body).toEqual({ ids: [1] });
+      expect(get("term-fix-state-1").textContent).toBe("Fixed");
+      await waitFor(() => expect(cueReads).toBeGreaterThan(reads));
+      click("term-fix-undo-1");
+      await find("term-fix-apply-1");
+      expect(get("term-fix-state-1").textContent).toBe("Suggestion");
     });
 
     it("closes with Done and stays closed", async () => {

@@ -51,6 +51,7 @@ const AT_ONE: Record<PluralBase, Pin> = {
   "terms.conflict.intro": { "zh-CN": "有 1 个词在已启用的表里译法不同。请选择要用的译名。", ja: "オンにしたリストの間で、1 語の訳が異なります。使う訳語を選んでください。" },
   "terms.count": { "zh-CN": "1 个词", ja: "1 語" },
   "terms.fix.fixed": { "zh-CN": "已修正 1 句，并保存为你自己的编辑。", ja: "1 行を修正しました。自分の編集として保存されます。" },
+  "terms.fix.offered": { "zh-CN": "有 1 句只是建议，按“应用”才会修改。", ja: "1 行は提案だけです。「適用」を押すまで変わりません。" },
   "terms.fix.looked": { "zh-CN": "已检查 1 句。", ja: "1 行を確認しました。" },
   "terms.fix.unchecked": { "zh-CN": "有 1 句无法检查，保持原样。", ja: "1 行は確認できず、そのままです。" },
   "terms.imported": { "zh-CN": "已导入“X”，共 1 个词。", ja: "「X」をインポートしました（1 語）。" },
