@@ -21,15 +21,20 @@ export interface Skipped {
   readonly reason: Said;
 }
 
-/** `keepScript` is for the Chinese videos of the request. */
-export async function addToQueue(b: Backend, entries: readonly AddEntry[], keepScript = false): Promise<{ added: number; skipped: Skipped[] }> {
+/** `keepScript` is for the Chinese videos of the request. Each video joins `playlist`, if given, once it has its subtitles. */
+export async function addToQueue(
+  b: Backend,
+  entries: readonly AddEntry[],
+  keepScript = false,
+  playlist: string | null = null,
+): Promise<{ added: number; skipped: Skipped[] }> {
   const targets = (e: AddEntry) => (e.langs.length === 1 ? { target_lang: e.langs[0] } : { target_langs: e.langs });
   const items = entries.filter((e) => !e.folder).map((e) => ({ path: e.path, ...targets(e), source_lang: e.source }));
   const folders = entries.flatMap((e) =>
     e.folder ? [{ path: e.path, ...targets(e), source_lang: e.source, recursive: e.folder.recursive }] : [],
   );
   const options = keepScript && entries.some((e) => e.source === CHINESE) ? { options: { keep_script: true } } : {};
-  const body = asRecord(await call(b, "/api/queue/items", { method: "POST", body: JSON.stringify({ items, folders, ...options }) }));
+  const body = asRecord(await call(b, "/api/queue/items", { method: "POST", body: JSON.stringify({ items, folders, ...options, ...(playlist === null ? {} : { playlist }) }) }));
   const skipped = (Array.isArray(body?.["skipped"]) ? (body["skipped"] as unknown[]) : []).flatMap((s): Skipped[] => {
     const o = asRecord(s);
     return typeof o?.["path"] === "string" ? [{ path: o["path"], reason: saidField(o, "reason") }] : [];

@@ -15,6 +15,8 @@ import { type AddEntry, type Skipped, addToQueue } from "./api";
 import { baseName, classifyPath } from "./paths";
 import { TargetChoice } from "./TargetChoice";
 import { type Said, said, word } from "../i18n/notice";
+import { type After, AfterChoice, NO_LIST, afterReady } from "../playlists/AfterChoice";
+import type { Playlists } from "../playlists/usePlaylists";
 
 /** A video or a folder waiting to be queued. */
 export interface Draft {
@@ -57,6 +59,8 @@ interface Props {
   readonly initialKeepScript?: boolean;
   readonly onClose: () => void;
   readonly onAdded: (count: number) => void;
+  /** The playlists a batch can fill. Without them the dialog offers none. */
+  readonly playlists?: Playlists;
 }
 
 function SourceSelect({ value, unavailable, onChange, label, testid, disabled, invalid }: {
@@ -106,7 +110,8 @@ function RowDetect({ standing, onSwitch }: { standing: Standing; onSwitch: (code
 
 const NOTHING: ReadonlyMap<string, string> = new Map();
 
-export function AddDialog({ backend, languages, initial, processed = NOTHING, initialKeepScript = false, onClose, onAdded }: Props) {
+export function AddDialog({ backend, languages, initial, processed = NOTHING, initialKeepScript = false, onClose, onAdded, playlists }: Props) {
+  const [after, setAfter] = useState<After>(NO_LIST);
   const { t, locale } = useT();
   const [defaultSource, setDefaultSource] = useState<SourceLang | null>(initial[0]?.source ?? null);
   const [defaultLangs, setDefaultLangs] = useState<readonly string[]>(() =>
@@ -145,7 +150,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
   const waiting = standings.filter((s) => s.verdict.kind === "wait");
   const differing = standings.some((s) => s.verdict.kind === "differs");
   /* a row with a pick of its own need not wait to hear whether the video disagrees */
-  const ready = rows.length > 0 && !asking && waiting.every((s) => s.row.source !== null);
+  const ready = rows.length > 0 && !asking && waiting.every((s) => s.row.source !== null) && afterReady(after, playlists?.lists ?? []);
 
   const spoken = [defaultSource, ...standings.map((s) => s.source)].flatMap((code) => code ?? []);
   const hasChinese = spoken.includes(CHINESE);
@@ -174,6 +179,13 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
     const path = await pickFolder();
     if (path) append([{ path, langs: defaultLangs, source: defaultSource, folder: { recursive: true } }]);
   }
+  /** The id of the list the videos join. A new list is made first, and the choice then names it, so a second try does not make it again. */
+  async function listOf(chosen: After): Promise<string | null> {
+    if (chosen.kind !== "new" || !playlists) return chosen.kind === "list" ? chosen.id : null;
+    const made = await playlists.create(chosen.name);
+    setAfter({ kind: "list", id: made.id });
+    return made.id;
+  }
   async function submit() {
     if (held()) return;
     if (differing && !warned) {
@@ -187,7 +199,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
     setBusy(true);
     setError(null);
     try {
-      const result = await addToQueue(backend, entries, keepScript);
+      const result = await addToQueue(backend, entries, keepScript, await listOf(after));
       if (result.skipped.length === 0) {
         onAdded(result.added);
         onClose();
@@ -336,6 +348,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
           </p>
         )}
         <div className="add-foot">
+          {playlists && <AfterChoice lists={playlists.lists} value={after} onChange={setAfter} />}
           <button type="button" className="ghost" ref={cancel} onClick={onClose}>
             {skipped.length > 0 ? t("common.close") : t("common.cancel")}
           </button>
