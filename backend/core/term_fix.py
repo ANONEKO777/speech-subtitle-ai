@@ -79,15 +79,15 @@ def _near(wanted: str, text: str) -> bool:
 
 
 def suspects(cue: Cue, entries: Sequence[GlossaryEntry]) -> tuple[GlossaryEntry, ...]:
-    """The entries `cue` may have wrong: its source says the term and its translation lacks the
-    wanted form, or its translation has a near miss of the wanted form."""
+    """The entries `cue` may have wrong: its source says the term more often than its translation
+    has the wanted form, or its translation lacks the wanted form and has a near miss of it."""
     if not cue.zh:
         return ()
     found: dict[str, GlossaryEntry] = {}
     for entry in entries:
-        if entry.zh in found or entry.zh in cue.zh:
+        if entry.zh in found:
             continue
-        if entry.said_in(cue.src) or _near(entry.zh, cue.zh):
+        if entry.said_times(cue.src) > cue.zh.count(entry.zh) or _near(entry.zh, cue.zh):
             found[entry.zh] = entry
     return tuple(found.values())
 

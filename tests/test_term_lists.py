@@ -167,17 +167,19 @@ KING = (
 
 
 def test_a_line_is_looked_at_when_its_source_says_a_term_or_its_translation_nearly_has_it() -> None:
-    said, near, right, other = _cues(
+    said, near, right, other, once_of_two = _cues(
         ("デデデ大王が来た。", "德德大王來了。"),
         ("あの王様が来た。", "帝帝大王來了。"),
         ("デデデ大王が来た。", "帝帝帝大王來了。"),
         ("カービィは強い。", "卡比很強。"),
+        ("デデデ大王が来た。デデデ大王は笑った。", "德德大王來了。帝帝帝大王笑了。"),
     )
 
     assert term_fix.suspects(said, KING) == (KING[0],)
     assert term_fix.suspects(near, KING) == (KING[0],)
     assert term_fix.suspects(right, KING) == ()
     assert term_fix.suspects(other, KING) == ()
+    assert term_fix.suspects(once_of_two, KING) == (KING[0],)
 
 
 def _fixer(*answers: dict[int, str] | str) -> tuple[list[str], Any]:

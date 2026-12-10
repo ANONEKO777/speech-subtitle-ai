@@ -26,6 +26,7 @@ async function makeList(p, name, rows) {
   await p.click(T("terms-new"));
   await p.waitForSelector(T("terms-editor"));
   await p.fill(T("terms-name"), name);
+  // a new list opens with one empty row
   for (const [at, [said, wanted]] of rows.entries()) {
     if (at > 0) await p.click(T("terms-add-row"));
     await p.fill(T(`terms-said-${at}`), said);
@@ -41,7 +42,16 @@ async function openVideo(p) {
 }
 
 // ---------- 1. two lists ----------
-let app = await launch({ projects, shots, port: Number(process.env.VST_CDP_PORT ?? 9335) });
+let app;
+/** Closes the window when a step fails, so no app stays open. */
+const bail = async (error) => {
+  console.error(error);
+  await app?.closeWindow().catch(() => app.kill());
+  process.exit(1);
+};
+process.on("unhandledRejection", bail);
+process.on("uncaughtException", bail);
+app = await launch({ projects, shots, port: Number(process.env.VST_CDP_PORT ?? 9335) });
 let p = app.page;
 await p.click(T("settings-open"));
 await p.click(T("section-terms"));

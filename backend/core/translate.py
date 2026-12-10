@@ -83,15 +83,18 @@ class GlossaryEntry:
             own["listed"] = True
         return own
 
-    def said_in(self, text: str) -> bool:
-        """Whether `text` has the term, in any capitalisation. A term that starts or ends with a
+    def said_times(self, text: str) -> int:
+        """How often `text` has the term, in any capitalisation. A term that starts or ends with a
         letter or digit is matched as a whole word there."""
         term = re.escape(self.term)
         if self.term[0].isascii() and self.term[0].isalnum():
             term = rf"(?<![A-Za-z0-9]){term}"
         if self.term[-1].isascii() and self.term[-1].isalnum():
             term = rf"{term}(?![A-Za-z0-9])"
-        return re.search(term, text, re.IGNORECASE) is not None
+        return len(re.findall(term, text, re.IGNORECASE))
+
+    def said_in(self, text: str) -> bool:
+        return self.said_times(text) > 0
 
 
 _PRODUCT_NAMES = (
