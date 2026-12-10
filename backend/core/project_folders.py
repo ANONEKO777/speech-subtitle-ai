@@ -253,12 +253,14 @@ def _swap(folders: Folders, incoming: Path) -> None:
 
 
 def _carry_over(live: Path, incoming: Path) -> None:
-    """Where the person stopped, the subtitle offset and what they dismissed stay with the video.
-    The thumbnail is not carried: it is made again from the video, which may have changed."""
-    state = live / PLAYBACK_JSON
-    if state.is_file():
-        _make_writable(incoming / PLAYBACK_JSON)
-        write_bytes_file(incoming / PLAYBACK_JSON, state.read_bytes())
+    """Where the person stopped, the subtitle offset, what they dismissed and the term lists they
+    turned on stay with the video. The thumbnail is not carried: it is made again from the video,
+    which may have changed."""
+    for name in (PLAYBACK_JSON, term_lists.CHOICE_FILE):
+        state = live / name
+        if state.is_file():
+            _make_writable(incoming / name)
+            write_bytes_file(incoming / name, state.read_bytes())
 
 
 def _undo(folders: Folders) -> None:

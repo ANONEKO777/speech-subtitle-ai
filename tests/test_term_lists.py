@@ -394,3 +394,21 @@ def test_the_app_resolver_gives_the_lists_the_project_remembers_when_a_job_names
     default_resolver(data)(replace(options, terms=TermChoice()), folder)
 
     assert [e.zh for e in seen[0]] == ["帝帝帝大王", "帝帝帝大王"] and seen[1] == ()
+
+
+def test_the_lists_a_video_has_on_stay_with_it_when_new_recognition_is_swapped_in(
+    tmp_path: Path,
+) -> None:
+    from backend.core import project_folders
+
+    live = tmp_path / "0123456789abcdef"
+    live.mkdir()
+    (live / "project.json").write_text("{}", encoding="utf-8")
+    term_lists.write_choice(live, TermChoice((KIRBY.id,)))
+    folders = project_folders.Folders(live)
+    folders.ready.mkdir()
+    (folders.ready / "project.json").write_text("{}", encoding="utf-8")
+
+    project_folders.swap_in(folders)
+
+    assert term_lists.read_choice(live) == TermChoice((KIRBY.id,))
