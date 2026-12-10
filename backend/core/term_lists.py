@@ -30,7 +30,11 @@ CHOICE_FILE = "term-choice.json"
 LIBRARY_SCHEMA = 1
 EXPORT_FORMAT = "yimu-term-list"
 SAID_SEPARATOR = "|"
-"""Between the spellings of one term in a CSV cell."""
+"""Between the spellings of one term in a CSV cell. A `|` or a backslash inside a spelling gets
+a backslash before it, so the term comes back as it was."""
+FORMULA_STARTS = "=+-@\t\r"
+"""A spreadsheet reads a cell that starts with one of these as a formula."""
+CELL_QUOTE = "'"
 
 MAX_NAME = 100
 MAX_TEXT = 200
@@ -60,6 +64,11 @@ def _line(name: str, text: object, limit: int, *, required: bool = True) -> str:
         raise TermListError(f"{name} is empty")
     if "\n" in text or "\r" in text:
         raise TermListError(f"{name} must be one line: {text!r}")
+    for char in text:
+        if unicodedata.category(char) in ("Cc", "Cs"):
+            raise TermListError(
+                f"{name} has a control character (U+{ord(char):04X}): {text[:40]!r}"
+            )
     if len(text) > limit:
         raise TermListError(f"{name} is longer than {limit} characters: {text[:40]!r}")
     return text
@@ -369,25 +378,70 @@ def export_json(lst: TermList) -> str:
     return json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
 
 
+def _cell_out(text: str) -> str:
+    """A cell a spreadsheet shows as text: a leading quote stops a formula, and a text that starts
+    with a quote gets a second one, so `_cell_in` takes exactly one off."""
+    return CELL_QUOTE + text if text[:1] in FORMULA_STARTS + CELL_QUOTE and text else text
+
+
+def _cell_in(cell: str) -> str:
+    """The text of a cell `_cell_out` wrote. A lone quote before an ordinary letter stays, as in
+    a file somebody typed."""
+    cell = cell.strip()
+    if cell[:1] == CELL_QUOTE and cell[1:2] and cell[1] in FORMULA_STARTS + CELL_QUOTE:
+        return cell[1:]
+    return cell
+
+
+def _said_out(said: Iterable[str]) -> str:
+    escaped = (s.replace("\\", "\\\\").replace(SAID_SEPARATOR, "\\" + SAID_SEPARATOR) for s in said)
+    return f" {SAID_SEPARATOR} ".join(escaped)
+
+
+def _said_in(cell: str) -> list[str]:
+    spellings: list[str] = []
+    current: list[str] = []
+    chars = iter(cell)
+    for char in chars:
+        if char == "\\":
+            following = next(chars, "")
+            if following in ("\\", SAID_SEPARATOR):
+                current.append(following)
+            else:
+                current.append(char + following)
+        elif char == SAID_SEPARATOR:
+            spellings.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    spellings.append("".join(current))
+    return [s.strip() for s in spellings if s.strip()]
+
+
 def export_csv(lst: TermList) -> str:
     """A spreadsheet opens it: a byte order mark, then a header `said,<language codes>,note`.
-    The spellings of a term share one cell, separated by `|`."""
+    The spellings of a term share one cell, separated by `|`. A cell that would open as a formula
+    gets a leading quote."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(["said", *lst.langs, "note"])
     for entry in lst.entries:
         writer.writerow(
-            [
-                f" {SAID_SEPARATOR} ".join(entry.said),
+            _cell_out(cell)
+            for cell in (
+                _said_out(entry.said),
                 *(entry.wanted.get(code, "") for code in lst.langs),
                 entry.note,
-            ]
+            )
         )
     return "﻿" + out.getvalue()
 
 
 def _from_csv(text: str, name: str) -> dict[str, Any]:
-    rows = [row for row in csv.reader(io.StringIO(text)) if any(cell.strip() for cell in row)]
+    try:
+        rows = [row for row in csv.reader(io.StringIO(text)) if any(cell.strip() for cell in row)]
+    except csv.Error as exc:
+        raise TermListError(f"the file is not a readable CSV: {exc}") from exc
     if not rows:
         raise TermListError("the file has no rows")
     header = [cell.strip() for cell in rows[0]]
@@ -403,16 +457,16 @@ def _from_csv(text: str, name: str) -> dict[str, Any]:
     entries: list[dict[str, Any]] = []
     for row in rows[1:]:
         cells = [*row, *[""] * (len(header) - len(row))]
-        said = [s.strip() for s in cells[0].split(SAID_SEPARATOR) if s.strip()]
+        said = _said_in(_cell_in(cells[0]))
         if not said:
             continue
         wanted = {
-            code: cells[at].strip()
+            code: _cell_in(cells[at])
             for at, code in enumerate(header[1:], start=1)
             if at != note_at and code
             for code in (_lang(code),)
         }
-        note = cells[note_at].strip() if note_at is not None else ""
+        note = _cell_in(cells[note_at]) if note_at is not None else ""
         entries.append({"said": said, "wanted": wanted, "note": note})
     return {"name": name, "langs": langs, "entries": entries}
 
