@@ -385,7 +385,7 @@ describe("correcting with term lists", () => {
       };
       await player();
       await find("term-fix-panel");
-      expect(get("term-fix-state-1").textContent).toBe("Suggestion");
+      expect(get("term-fix-state-1").textContent).toBe("Suggestion, not applied yet");
       expect(get("term-fix-offered").textContent).toContain("1 line has a suggestion");
       expect(there("term-fix-undo-all")).toBe(false);
       expect(there("term-fix-undo-1")).toBe(false);
@@ -397,7 +397,7 @@ describe("correcting with term lists", () => {
       await waitFor(() => expect(cueReads).toBeGreaterThan(reads));
       click("term-fix-undo-1");
       await find("term-fix-apply-1");
-      expect(get("term-fix-state-1").textContent).toBe("Suggestion");
+      expect(get("term-fix-state-1").textContent).toBe("Suggestion, not applied yet");
     });
 
     it("closes with Done and stays closed", async () => {

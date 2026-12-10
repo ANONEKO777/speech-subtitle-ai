@@ -102,7 +102,7 @@ export const terms = {
   "terms.fix.auto": "翻訳の完了時に自動で確認しました。用語リストの語に似ていて、有効なリストのどれにもない語は、元の発言がその用語を言っていてモデルも認めた場合だけ修正し、それ以外は提案にしています。1 件ずつ元に戻すか適用できます。残したい語は用語リストに追加してください。",
   "terms.fix.state.applied": "修正済み",
   "terms.fix.state.undone": "元に戻した",
-  "terms.fix.state.suggested": "提案",
+  "terms.fix.state.suggested": "提案（まだ適用していません）",
   "terms.fix.state.changed": "その後に編集",
   "terms.fix.undo": "元に戻す",
   "terms.fix.redo": "やり直す",
