@@ -231,7 +231,7 @@ def list_projects(request: Request) -> dict[str, Any]:
     for pid in store.ids():
         try:
             job = jobs.active(pid)
-            if job and job.kind is not JobKind.RERECOGNIZE and pid not in held:
+            if job and job.kind in (JobKind.RUN, JobKind.SUMMARY) and pid not in held:
                 if followed is None or job.status is JobStatus.RUNNING:
                     followed, running = job, str(Path(store.info(pid).project.video_path))
             langs = store.translated_langs(pid)

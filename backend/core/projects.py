@@ -269,7 +269,8 @@ class ProjectStore:
             raise noticed(BadCues, notices.CUES_WRONG_IDS())
         langs = {c.id: c.lang for c in self.cues(pid, lang.code)}
         cues = [replace(c, lang=langs[c.id]) for c in cues]
-        problems = cue_edits.check(self.cues(pid, lang.code), cues)
+        origin = cue_edits.origins(info.folder, lang)
+        problems = cue_edits.check(self.cues(pid, lang.code), cues, origin)
         if problems:
             raise BadCues(f"{len(problems)} cues cannot be saved", problems)
         project_folders.claim(info.folder)
