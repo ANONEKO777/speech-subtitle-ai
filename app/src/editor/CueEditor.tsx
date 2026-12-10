@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { type KeyboardEvent, useContext, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import type { Cue } from "../player/cues";
@@ -12,6 +13,10 @@ export interface EditorHooks {
   readonly refusal: string | null;
   readonly onCommit: (draft: Draft) => Promise<boolean>;
   readonly onCancel: () => void;
+  /** Drops the draft and asks the model to translate the cue again. */
+  readonly onRetranslate: () => void;
+  /** Why the model cannot be asked now, or null. */
+  readonly retranslateBlocked: string | null;
 }
 
 /** Inline editor for one cue: the target language text and the two times. The source line is shown for reference and cannot be changed. */
@@ -49,6 +54,11 @@ export function CueEditor({ cue, hooks, marks, targetLang }: { readonly cue: Cue
   const cancel = () => {
     over.current = true;
     hooks.onCancel();
+  };
+
+  const retranslate = () => {
+    over.current = true;
+    hooks.onRetranslate();
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -130,7 +140,20 @@ export function CueEditor({ cue, hooks, marks, targetLang }: { readonly cue: Cue
           {problem}
         </p>
       )}
-      <p className="editor-hint">{t("editor.hint")}</p>
+      <div className="editor-foot">
+        <p className="editor-hint">{t("editor.hint")}</p>
+        <button
+          type="button"
+          className="ghost editor-retranslate"
+          data-testid="retranslate-line"
+          disabled={hooks.retranslateBlocked !== null}
+          title={hooks.retranslateBlocked ?? t("retranslate.lineTitle")}
+          onClick={retranslate}
+        >
+          <RefreshCw className="icon" aria-hidden />
+          {t("retranslate.line")}
+        </button>
+      </div>
     </div>
   );
 }

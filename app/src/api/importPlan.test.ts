@@ -37,6 +37,12 @@ describe("what an import does with the project of the video", () => {
     expect(planImport(project({}), of("ja"), "zh-TW", known)).toEqual({ kind: "play", prefer: "zh-TW" });
   });
 
+  it("plays a project whose lines the model is translating again, and never follows that job as an import", () => {
+    const busy = project({ activeJob: "j", activeJobKind: "retranslate" });
+    expect(planImport(busy, of("ja"), "zh-TW", known)).toEqual({ kind: "play", prefer: "zh-TW" });
+    expect(planImport(busy, of("ja"), "en", known)).toEqual({ kind: "play", prefer: "en" });
+  });
+
   it("plays a project as it stands when the import names no language", () => {
     expect(planImport(project({ translatedLangs: ["en"], activeLang: "en" }), null, null, known)).toEqual({ kind: "play", prefer: null });
   });

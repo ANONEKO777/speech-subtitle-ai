@@ -26,6 +26,8 @@ function Harness() {
         refusal: editing.refusal,
         onCommit: (d) => editing.commit(cue.id, d),
         onCancel: editing.cancel,
+        onRetranslate: () => undefined,
+        retranslateBlocked: null,
       }}
     />
   );

@@ -1,4 +1,4 @@
-import { TriangleAlert, Undo2 } from "lucide-react";
+import { RefreshCw, TriangleAlert, Undo2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { LanguageInfo } from "../api/client";
 import type { Target } from "../api/targets";
@@ -7,6 +7,7 @@ import { ExportMenu, type ExportAction } from "../export/ExportMenu";
 import type { ExportItem } from "../export/exports";
 import { useT } from "../i18n/I18nProvider";
 import { SummaryView } from "../summary/SummaryView";
+import { type Retranslation, asked, progressText } from "../editor/retranslate";
 import type { Backend } from "../api/client";
 import { AddTarget } from "./AddTarget";
 import { CueList } from "./CueList";
@@ -43,6 +44,7 @@ interface Props {
   readonly addBlocked: string | null;
   /** The cues of `lang` the translator could not do. */
   readonly failed: ReadonlyMap<number, FailedKind>;
+  readonly retranslate: Retranslate;
   readonly summary: string | null | undefined;
   readonly summaryDegraded: boolean;
   readonly summaryFailed?: boolean;
@@ -61,6 +63,37 @@ interface Props {
 }
 
 
+/** Asking the model to translate lines again: the request under way, why none can start now (null when one can), and the two actions. */
+export interface Retranslate {
+  readonly run: Retranslation;
+  readonly blocked: string | null;
+  readonly onLines: (ids: readonly number[]) => void;
+  readonly onCancel: () => void;
+}
+
+function RetranslateProgress({ run, onCancel }: Pick<Retranslate, "run" | "onCancel">) {
+  const { t } = useT();
+  if (run.kind === "idle") return null;
+  const total = run.ids.length;
+  const done = run.kind === "running" ? run.done : 0;
+  const percent = Math.round((done / total) * 100);
+  const cancelling = run.kind !== "starting" && run.cancelling;
+  return (
+    <div className="retranslate-note" role="status" data-testid="retranslate-status" data-state={run.kind} data-done={done} data-total={total}>
+      <RefreshCw className="icon spin" aria-hidden />
+      <div className="retranslate-body">
+        <span data-testid="retranslate-text">{progressText(run, t)}</span>
+        <div className="bar" role="progressbar" aria-label={t("retranslate.title")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+          <div className="bar-fill" style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+      <button type="button" className="ghost" data-testid="retranslate-cancel" disabled={run.kind === "starting" || cancelling} onClick={onCancel}>
+        {t("retranslate.cancel")}
+      </button>
+    </div>
+  );
+}
+
 export function SidePanel(p: Props) {
   const { t, plural, locale } = useT();
   const { editing } = p;
@@ -70,6 +103,8 @@ export function SidePanel(p: Props) {
   const optionText = (l: LanguageInfo) => (p.experimental.has(l.code) ? t("import.targetExperimental", { name: languageName(locale, l) }) : languageName(locale, l));
   const { cues, edited, undo } = editing.state;
   const note = editing.failure ?? p.status;
+  const again = p.retranslate;
+  const cannot = again.blocked ?? (again.run.kind === "idle" ? null : t("retranslate.busy"));
   return (
     <aside className="side" data-testid="side-panel">
       <div className="side-head">
@@ -131,13 +166,26 @@ export function SidePanel(p: Props) {
         </div>
       )}
       {p.notices}
+      {p.tab === "cues" && <RetranslateProgress run={again.run} onCancel={again.onCancel} />}
       {p.tab === "cues" && p.failed.size > 0 && (
         <div className="failed-note" role="status" data-testid="failed-note" data-count={p.failed.size}>
           <TriangleAlert className="icon" aria-hidden />
           <span data-testid="failed-summary">{failureSummary(p.failed, target, { t, plural }, p.spokenIn)}</span>
-          <button type="button" className="ghost" data-testid="failed-filter" aria-pressed={onlyFailed} onClick={() => setOnlyFailed((v) => !v)}>
-            {onlyFailed ? t("player.failedShowAll") : t("player.failedOnly")}
-          </button>
+          <span className="failed-actions">
+            <button
+              type="button"
+              className="ghost"
+              data-testid="retranslate-failed"
+              disabled={cannot !== null}
+              title={cannot ?? t("retranslate.failedAllTitle")}
+              onClick={() => again.onLines(cues.filter((c) => p.failed.has(c.id)).map((c) => c.id))}
+            >
+              {t("retranslate.failedAll")}
+            </button>
+            <button type="button" className="ghost" data-testid="failed-filter" aria-pressed={onlyFailed} onClick={() => setOnlyFailed((v) => !v)}>
+              {onlyFailed ? t("player.failedShowAll") : t("player.failedOnly")}
+            </button>
+          </span>
         </div>
       )}
       {p.tab === "cues" ? (
@@ -152,11 +200,19 @@ export function SidePanel(p: Props) {
           target={target}
           targetLang={p.lang}
           editingId={editing.editingId}
+          asked={asked(again.run)}
+          retranslateBlocked={cannot}
+          onRetranslate={(id) => again.onLines([id])}
           editor={(cue) => ({
             validate: (draft) => editing.validate(cue.id, draft),
             refusal: editing.refusal,
             onCommit: (draft) => editing.commit(cue.id, draft),
             onCancel: editing.cancel,
+            retranslateBlocked: cannot,
+            onRetranslate: () => {
+              editing.cancel();
+              again.onLines([cue.id]);
+            },
           })}
           onSeek={p.onSeekCue}
           onEdit={editing.begin}
