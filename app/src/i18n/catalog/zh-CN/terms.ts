@@ -35,6 +35,7 @@ export const terms = {
   "terms.discard.ask": "这个表有尚未保存的更改。",
   "terms.discard.yes": "放弃更改",
   "terms.discard.keep": "继续编辑",
+  "terms.nav.unsaved": "有尚未保存的专有名词表",
   "terms.err.nameEmpty": "请给这个表取个名称。",
   "terms.err.nameLong": "名称超过 {limit} 个字符。",
   "terms.err.nameTaken": "已经有另一个表使用这个名称。",

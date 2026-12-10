@@ -33,6 +33,7 @@ export const terms = {
   "terms.discard.ask": "This list has changes that are not saved.",
   "terms.discard.yes": "Discard changes",
   "terms.discard.keep": "Keep editing",
+  "terms.nav.unsaved": "Unsaved term list",
   "terms.err.nameEmpty": "Give the list a name.",
   "terms.err.nameLong": "The name is longer than {limit} characters.",
   "terms.err.nameTaken": "Another list already has this name.",

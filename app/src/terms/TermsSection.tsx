@@ -1,5 +1,5 @@
 import { ArrowLeft, Download, FileDown, FilePlus, FileUp, Save, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickTextFile, saveExport } from "../api/backend";
 import { type Backend, type LanguageInfo, fetchLanguageSet } from "../api/client";
 import {
@@ -15,28 +15,24 @@ import {
 import { useT } from "../i18n/I18nProvider";
 import { languageName } from "../i18n/languageName";
 import { type Said, said, word } from "../i18n/notice";
-import { type ListDraft, blankDraft, draftOf, fingerprint, problemsOf, bodyOf } from "./draft";
+import { type ListDraft, blankDraft, draftOf, problemsOf, bodyOf } from "./draft";
 import { ListEditor } from "./ListEditor";
 import { fileNameFor, flaggedRows, problemText } from "./problemText";
-
-type View =
-  | { readonly kind: "lists" }
-  /** `id` is null for a list not saved yet. `base` is what the draft held when it was read or saved. */
-  | { readonly kind: "edit"; readonly id: string | null; readonly draft: ListDraft; readonly base: string };
+import { LISTS_VIEW, type TermsEditor, type TermsView, editing, isUnsaved, useTermsEditor } from "./useTermsEditor";
 
 type Status = { readonly text: string } | null;
-
-const editing = (id: string | null, draft: ListDraft): View => ({ kind: "edit", id, draft, base: fingerprint(draft) });
 
 /** The most problems listed at once. */
 const SHOWN = 5;
 
-export function TermsSection({ backend }: { backend: Backend }) {
+/** `editor` is where the draft lives when the window keeps it past this section, which is how the settings page calls it. */
+export function TermsSection({ backend, editor }: { backend: Backend; editor?: TermsEditor }) {
   const { t, plural, locale } = useT();
   const [lists, setLists] = useState<readonly TermList[] | null>(null);
   const [languages, setLanguages] = useState<readonly LanguageInfo[]>([]);
   const [defaultLang, setDefaultLang] = useState("zh-TW");
-  const [view, setView] = useState<View>({ kind: "lists" });
+  const own = useTermsEditor();
+  const { view, setView } = editor ?? own;
   const [error, setError] = useState<Said | null>(null);
   const [status, setStatus] = useState<Status>(null);
   const [attempted, setAttempted] = useState(false);
@@ -63,14 +59,22 @@ export function TermsSection({ backend }: { backend: Backend }) {
 
   const update = useCallback((change: (draft: ListDraft) => ListDraft) => {
     setView((v) => (v.kind === "edit" ? { ...v, draft: change(v.draft) } : v));
-  }, []);
+  }, [setView]);
 
   const draft = view.kind === "edit" ? view.draft : null;
   const others = useMemo(() => (lists ?? []).filter((l) => view.kind !== "edit" || l.id !== view.id).map((l) => l.name), [lists, view]);
   const problems = useMemo(() => (draft ? problemsOf(draft, others) : []), [draft, others]);
-  const dirty = view.kind === "edit" && fingerprint(view.draft) !== view.base;
+  const dirty = isUnsaved(view);
+  const unsaved = useRef(dirty);
+  unsaved.current = dirty;
+  useEffect(
+    () => () => {
+      if (!unsaved.current) setView(LISTS_VIEW);
+    },
+    [setView],
+  );
 
-  const open = (next: View) => {
+  const open = (next: TermsView) => {
     setView(next);
     setError(null);
     setStatus(null);
@@ -112,7 +116,7 @@ export function TermsSection({ backend }: { backend: Backend }) {
     try {
       await deleteTermList(backend, id);
       setLists((all) => (all ?? []).filter((l) => l.id !== id));
-      open({ kind: "lists" });
+      open(LISTS_VIEW);
       setStatus({ text: t("terms.deleted", { name }) });
     } catch (e) {
       failed(e);
@@ -157,7 +161,7 @@ export function TermsSection({ backend }: { backend: Backend }) {
 
   const back = () => {
     if (dirty && confirm !== "discard") setConfirm("discard");
-    else open({ kind: "lists" });
+    else open(LISTS_VIEW);
   };
   const shownProblems = attempted ? problems : [];
 
@@ -265,7 +269,7 @@ export function TermsSection({ backend }: { backend: Backend }) {
           {confirm === "discard" && (
             <div className="note warn terms-confirm" role="alertdialog" aria-label={t("terms.discard.aria")} data-testid="terms-discard-confirm">
               <span>{t("terms.discard.ask")}</span>
-              <button type="button" className="danger" data-testid="terms-discard-yes" onClick={() => open({ kind: "lists" })}>
+              <button type="button" className="danger" data-testid="terms-discard-yes" onClick={() => open(LISTS_VIEW)}>
                 {t("terms.discard.yes")}
               </button>
               <button type="button" className="ghost" onClick={() => setConfirm(null)}>
