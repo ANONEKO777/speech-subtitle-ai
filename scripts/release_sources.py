@@ -308,11 +308,12 @@ def is_elf(path: Path) -> bool:
 
 def bundled_system_files(appdir: Path) -> list[Path]:
     """The programs and libraries linuxdeploy copied into the AppDir from the system, not those
-    of the app: its own resources are under usr/lib/Yimu and its program is in usr/bin."""
+    of the app: its own resources are under usr/lib/Yimu and its program is in usr/bin. The
+    AppRun at the root of the AppDir is Tauri's."""
     own = (appdir / "usr" / "lib" / "Yimu", appdir / "usr" / "bin")
     return sorted(
         p
-        for p in appdir.rglob("*")
+        for p in (appdir / "usr").rglob("*")
         if p.is_file()
         and not p.is_symlink()
         and not any(p.is_relative_to(folder) for folder in own)

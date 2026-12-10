@@ -184,3 +184,18 @@ def test_the_same_stage_packs_to_the_same_bytes(tmp_path: Path) -> None:
         sources.fetch_stage("20-zlib", tmp_path / "dl" / "20-zlib.dl", shims, out)
         hashes.append(sources.sha256_of(out / "libraries" / "20-zlib.tar.xz"))
     assert hashes[0] == hashes[1]
+
+
+def test_only_the_libraries_under_usr_are_taken_for_system_libraries(tmp_path: Path) -> None:
+    elf = b"\x7fELF" + bytes(12)
+    for name in (
+        "AppRun.wrapped",
+        "usr/lib/libgtk-3.so.0",
+        "usr/lib/Yimu/backend/libown.so",
+        "usr/bin/video-subtitle-translator",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(elf)
+    (tmp_path / "usr" / "lib" / "notes.txt").write_text("not a program", encoding="utf-8")
+    taken = sources.bundled_system_files(tmp_path)
+    assert [p.relative_to(tmp_path).as_posix() for p in taken] == ["usr/lib/libgtk-3.so.0"]
