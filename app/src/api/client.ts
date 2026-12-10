@@ -272,6 +272,12 @@ export async function cancelJob(b: Backend, jobId: string): Promise<void> {
   await call(b, `/api/jobs/${jobId}/cancel`, { method: "POST" });
 }
 
+/** Whether the job has ended, whatever way. A job the backend no longer knows has not ended as far as this tells, so the call throws. */
+export async function jobEnded(b: Backend, jobId: string): Promise<boolean> {
+  const status = asRecord(await call(b, `/api/jobs/${jobId}`))?.["status"];
+  return status === "done" || status === "failed" || status === "cancelled";
+}
+
 const targetQuery = (lang: string) => `target_lang=${encodeURIComponent(lang)}`;
 
 /**

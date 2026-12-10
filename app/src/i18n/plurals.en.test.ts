@@ -76,6 +76,11 @@ const PINS: Record<PluralBase, Pin> = {
     one: "1 line kept as it was, because the model's answers failed the checks",
     other: "2 lines kept as they were, because the model's answers failed the checks",
   },
+  "retranslate.notDone": {
+    args: {},
+    one: "1 line not done, because the model stopped answering",
+    other: "2 lines not done, because the model stopped answering",
+  },
 };
 
 const say = plural as (locale: "en", base: PluralBase, n: number, args: Pin["args"]) => string;

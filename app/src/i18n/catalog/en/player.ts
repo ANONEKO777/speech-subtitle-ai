@@ -108,6 +108,8 @@ export const player = {
   "player.failedEnglish": "{n} shown in English instead",
   "player.failedEmptyTitle": "This subtitle has no {target} translation (the model's answers failed the checks several times). A bilingual file shows only the original for it. Double-click to fill it in yourself.",
   "player.failedEnglishTitle": "This subtitle failed to translate, so its English is shown (the model's answers failed the checks several times). Double-click to edit it yourself.",
+  "player.failedSource": "{n} kept in the original language (not translated into {target})",
+  "player.failedSourceTitle": "This subtitle failed to translate, so it keeps the original words (the model's answers failed the checks several times). Double-click to edit it yourself, or ask the model to translate it again.",
   "player.failedJoin": ", ",
 
   "player.addTarget": "Add a subtitle language",

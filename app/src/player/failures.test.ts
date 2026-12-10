@@ -39,4 +39,21 @@ describe("the cues a translation could not do", () => {
     expect(failureTitle("empty", "简体中文")).toContain("雙語字幕只會顯示原文");
     expect(failureTitle("english", "한국어")).toContain("顯示的是英文");
   });
+
+  it("counts a failed cue that kept the speaker's words until it has other text or the person edits it", () => {
+    const kept = [{ ...cue(1, "こんにちは") }, cue(2, "もう一度。"), { ...cue(3, "こんにちは") }];
+    const failures = { failed: [1, 3], english: [] };
+    expect([...openFailures(failures, kept, new Set())]).toEqual([
+      [1, "source"],
+      [3, "source"],
+    ]);
+    const again = [{ ...cue(1, "你好。") }, kept[1]!, kept[2]!];
+    expect([...openFailures(failures, again, new Set([3])).keys()]).toEqual([]);
+  });
+
+  it("says how many kept the original words, and what the mark on one tells", () => {
+    const open = openFailures({ failed: [1], english: [] }, [cue(1, "こんにちは")], new Set());
+    expect(failureSummary(open, "繁體中文")).toContain("1 則沿用原文，沒有翻成繁體中文");
+    expect(failureTitle("source", "繁體中文")).toContain("沿用的是原文");
+  });
 });
