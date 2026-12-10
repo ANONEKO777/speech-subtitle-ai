@@ -642,3 +642,10 @@ def test_signing_refuses_a_folder_that_holds_anything_else(tmp_path: Path) -> No
     assert result.returncode != 0
     assert "extra.exe" in result.stdout + result.stderr
     assert not (root / "args.json").exists(), "nothing was signed"
+
+
+def test_no_link_in_the_release_notes_template_swallows_full_width_punctuation() -> None:
+    """GitHub takes full-width punctuation that touches a bare URL as part of the address."""
+    text = (ROOT / "installer/release-notes.md").read_text(encoding="utf-8")
+
+    assert not re.findall(r"https?://[!-~]*(?<![)>\]])[（）。，、：；「」]", text)

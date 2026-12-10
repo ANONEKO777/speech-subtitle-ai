@@ -109,6 +109,9 @@ def test_the_page_says_what_was_run_on_one_mac_and_lists_what_a_mac_must_prove()
     flat = " ".join(text.split())
     assert "the project owner ran a 0.2.0 trial build on one Mac" in flat
     assert "no other Mac or macOS version has been tried" in flat
-    assert "the in-app update could not be tried before a release exists" in flat
+    assert (
+        "the in-app update has not been tried, because no release newer than 0.2.0 exists yet"
+        in flat
+    )
     assert "What only a Mac can prove" in text
     assert "Intel" in text

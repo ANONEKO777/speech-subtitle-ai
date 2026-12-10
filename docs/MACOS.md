@@ -3,7 +3,8 @@
 Status: written on Windows. **On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and
 reported no problems** (install, first start, translation from Japanese and English, language
 detection, delete, icon color, re-recognize, a Chinese talk); no other Mac or macOS version has been
-tried, and the in-app update could not be tried before a release exists. The disk image is built and
+tried, and the in-app update has not been tried, because no release newer than 0.2.0 exists yet.
+The disk image is built and
 tried on a GitHub Apple-silicon runner ("What the runner proves" below); the check on a real Mac is
 `docs/MAC-CHECK.zh-TW.md`. Speed and memory numbers do not exist yet: any figure you see in the
 profiles is a design limit, not a measurement.
@@ -370,4 +371,4 @@ covered the app's own features, not this list:
   force-quitting the window ends the backend within a few seconds;
 - whether the macOS web view (WebKit) plays the files and draws the page as the Windows one does.
 
-Not run on a Mac that anyone owns: every line above, as a checklist. On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and reported no problems with install, first start, translation from Japanese and English, language detection, delete, icon color, re-recognize and a Chinese talk. That check did not go through the list above line by line, and the in-app update could not be tried before a release exists.
+Not run on a Mac that anyone owns: every line above, as a checklist. On 2026-12-09 the project owner ran a 0.2.0 trial build on one Mac and reported no problems with install, first start, translation from Japanese and English, language detection, delete, icon color, re-recognize and a Chinese talk. That check did not go through the list above line by line, and the in-app update has not been tried, because no release newer than 0.2.0 exists yet.
