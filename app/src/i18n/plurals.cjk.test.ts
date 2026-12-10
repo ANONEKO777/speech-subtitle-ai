@@ -28,6 +28,7 @@ const AT_ONE: Record<PluralBase, Pin> = {
     ja: "原文が変わったため、修正 1 件は適用されませんでした。プロジェクトフォルダーの edits ファイルには残っています",
   },
   "queue.added": { "zh-CN": "已将 1 项加入队列", ja: "1 件をバッチに追加しました" },
+  "playlist.count": { "zh-CN": "1 个视频", ja: "動画 1 本" },
   "libraryDelete.lost.edits": { "zh-CN": "你手动修改过的 1 句字幕", ja: "手動で修正した 1 行" },
   "libraryDelete.lost.backupEdits": { "zh-CN": "备份里你手动修改过的 1 句字幕", ja: "バックアップ内の手動で修正した 1 行" },
   "libraryDelete.lost.setAside": { "zh-CN": "本软件另外移开保存的 1 个损坏文件", ja: "このアプリが別に保管した破損ファイル 1 件" },

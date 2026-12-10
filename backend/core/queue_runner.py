@@ -53,6 +53,7 @@ from backend.core.notices import (
     to_json,
 )
 from backend.core.pipeline import PipelineError, Ports, Settings, source_refusal
+from backend.core.playlists import Entry
 from backend.core.power import COUNTDOWN_S, Countdown, PowerAction, PowerExecutor
 from backend.core.projects import ProjectStore, UnknownProject
 from backend.core.queue_eta import Live, etas, live_from_overall, step_rates
@@ -195,8 +196,11 @@ class QueueRunner:
         executor: PowerExecutor | None = None,
         countdown_s: float = COUNTDOWN_S,
         probe: Probe = audio.probe_duration_s,
+        on_done: Callable[[str, Entry], None] = lambda _list, _entry: None,
     ) -> None:
+        """`on_done` puts the video of an item that made its subtitles into the item's playlist."""
         self.events = EventLog()
+        self._on_done = on_done
         self._store = store
         self._projects = projects
         self._book = book
@@ -380,7 +384,23 @@ class QueueRunner:
                 self._store.move(item.id, [ItemState.RUNNING], state, _now_ms())
             else:
                 self._store.finish(item.id, state, _now_ms(), error, notices)
+        self._join_playlist(item.id)
         self._emit_item(item.id)
+
+    def _join_playlist(self, item_id: str) -> None:
+        """An item that made its subtitles, a failed summary notwithstanding, puts its video in
+        its playlist. A playlist that cannot be written loses that, and the queue goes on."""
+        item = self._store.get(item_id)
+        if item is None or item.playlist is None:
+            return
+        if item.state is not ItemState.DONE and self._subtitles_summary(item) is None:
+            return
+        try:
+            self._on_done(
+                item.playlist, Entry(item.project_id, item.video_path, item.created_at_ms)
+            )
+        except OSError:
+            log.warning("%s was not put in its playlist", item.video_path, exc_info=True)
 
     def _execute(self, item: QueueItem) -> tuple[ItemState, str | None, tuple[Notice, ...]]:
         video = Path(item.video_path)
@@ -522,6 +542,7 @@ class QueueRunner:
             "started_at_ms": item.started_at_ms,
             "finished_at_ms": item.finished_at_ms,
             "audio_s": item.audio_s,
+            "playlist": item.playlist,
             "job_id": live.job_id if live else None,
             **(warned(job.warnings) if job else {}),
         }
@@ -545,13 +566,14 @@ class QueueRunner:
             "settings": _settings_json(self._store.settings()),
         }
 
-    def add(self, entries: Sequence[tuple[Path, JobOptions]]) -> Added:
+    def add(self, entries: Sequence[tuple[Path, JobOptions]], playlist: str | None = None) -> Added:
         """Queue each media file with its options. A path that is not a file with a media extension,
         is already queued for that language, or is a video whose finished translation was made
         from other speech (`source_refusal`), is skipped with the reason. A file that is not
         really a video is queued, and fails alone when it runs. The length of each video is
         probed for the ETA until `PROBE_BUDGET_S` is used up. The rest are probed in the
-        background, so a big folder does not hold the request."""
+        background, so a big folder does not hold the request. Each video joins `playlist`, if
+        given, once it has its subtitles."""
         added: list[QueueItem] = []
         skipped: list[tuple[str, str, tuple[Notice, ...]]] = []
         late: list[tuple[str, Path]] = []
@@ -585,7 +607,7 @@ class QueueRunner:
                     # The video may have been deleted from the library since the first look.
                     self._projects.create(path)
                     item = self._store.add(
-                        str(path.absolute()), info.id, options, audio_s, _now_ms()
+                        str(path.absolute()), info.id, options, audio_s, _now_ms(), playlist
                     )
             except (QueueError, UnknownProject, OSError) as exc:
                 skipped.append((str(path), str(exc), notices_of(exc)))
