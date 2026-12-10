@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import shutil
 from collections.abc import AsyncIterator
 from functools import partial
@@ -13,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from backend.api.deps import refused
 from backend.api.projects import jobs_of, store_of
-from backend.core import rerecognize
+from backend.core import rerecognize, retranslate
 from backend.core.jobs import (
     EventLog,
     Job,
@@ -24,17 +25,19 @@ from backend.core.jobs import (
     ProjectBusy,
     Resolver,
 )
+from backend.core.languages import UnknownLanguage
 from backend.core.languages import get as get_language
 from backend.core.model import DEFAULT_SOURCE, Step, StepStatus
 from backend.core.notices import (
     CUES_NO_TRANSLATION,
+    CUES_WRONG_IDS,
     RERUN_NO_SPACE,
     UNKNOWN_PROJECT,
     VIDEO_GONE,
     noticed,
     unique,
 )
-from backend.core.pipeline import Ports, Settings, lost_record_refusal, source_refusal
+from backend.core.pipeline import Ports, Progress, Settings, lost_record_refusal, source_refusal
 from backend.core.project_folders import Folders
 from backend.core.projects import ProjectInfo, UnknownProject
 from backend.core.source_langs import default_engine, default_target, get_source
@@ -130,6 +133,12 @@ class RerunBody(BaseModel):
     @classmethod
     def _known_source(cls, code: str | None) -> str | None:
         return None if code is None else get_source(code).code
+
+
+class RetranslateBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    target_lang: str
+    ids: list[int] = Field(min_length=1, max_length=100_000)
 
 
 def resolver_of(request: Request) -> Resolver:
@@ -275,6 +284,63 @@ def rerecognize_project(
             partial(rerecognize.run_again, video, info.folder, parts),
             partial(store_of(request).folder, pid),
         )
+    except ProjectBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except UnknownProject:
+        said = UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
+    return job.describe()
+
+
+@router.post("/projects/{pid}/retranslate", status_code=202)
+def retranslate_lines(pid: str, body: RetranslateBody, request: Request) -> dict[str, Any]:
+    """Translate the lines `ids` of the `target_lang` subtitles again, with the model, prompt,
+    glossary and checks the project's translation was made with, and save the new texts as a
+    person's correction. The job waits behind any other, so one model runs at a time. The video
+    is not needed."""
+    store, jobs = store_of(request), jobs_of(request)
+    try:
+        info = store.info(pid)
+        lang = get_language(body.target_lang)
+    except UnknownProject:
+        said = UNKNOWN_PROJECT(id=repr(pid))
+        raise HTTPException(404, said.message) from noticed(ValueError, said)
+    except UnknownLanguage as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if info.project.state(Step.TRANSLATE, lang.code).status is not StepStatus.DONE:
+        raise refused(409, CUES_NO_TRANSLATION(lang=lang))
+    lines = {cue.id for cue in store.cues(pid, lang.code)}
+    if not lines.issuperset(body.ids):
+        raise refused(422, CUES_WRONG_IDS())
+    options = JobBody(
+        source_lang=info.project.source_lang,
+        keep_script=info.project.keep_script,
+        target_lang=lang.code,
+    ).options()
+    try:
+        settings, ports = resolver_of(request)(options, info.folder)
+    except OptionsError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    job = Job(pid, ports.warnings, kind=JobKind.RETRANSLATE)
+
+    def progress(step: Progress, done: int, total: int, cue: int) -> None:
+        about = {"done": done, "total": total, **({"cue": cue} if cue >= 0 else {})}
+        job.on_progress(step, overall=step.fraction, about=about)
+
+    def work(job: Job) -> retranslate.Outcome:
+        return retranslate.run(
+            partial(store.cues, pid, lang.code),
+            partial(store.save_cues, pid, target=lang.code),
+            ports.open_llm,
+            settings,
+            body.ids,
+            seed=secrets.randbelow(2**31),
+            cancel=job.cancel,
+            progress=progress,
+        )
+
+    try:
+        jobs.start(job, work, partial(store.folder, pid))
     except ProjectBusy as exc:
         raise HTTPException(409, str(exc)) from exc
     except UnknownProject:

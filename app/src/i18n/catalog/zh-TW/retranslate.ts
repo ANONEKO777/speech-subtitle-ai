@@ -1,0 +1,27 @@
+import type { retranslate as en } from "../en/retranslate";
+
+export const retranslate = {
+  "retranslate.line": "請模型重新翻譯",
+  "retranslate.lineTitle": "請模型重新翻譯這一句，可以按 Ctrl+Z 復原",
+  "retranslate.row": "重新翻譯這一句",
+  "retranslate.failedAll": "全部重新翻譯",
+  "retranslate.failedAllTitle": "請模型把這個語言翻譯失敗的字幕全部重新翻譯",
+  "retranslate.title": "重新翻譯",
+  "retranslate.starting": "正在啟動模型…",
+  "retranslate.waiting": "等待其他工作完成…",
+  "retranslate.progress": "正在重新翻譯：已完成 {done}／{total} 則",
+  "retranslate.cancelling": "正在取消…",
+  "retranslate.cancel": "取消",
+  "retranslate.changed.one": "{n} 則已重新翻譯",
+  "retranslate.changed.other": "{n} 則已重新翻譯",
+  "retranslate.same.one": "{n} 則模型給的翻譯和原本相同",
+  "retranslate.same.other": "{n} 則模型給的翻譯和原本相同",
+  "retranslate.kept.one": "{n} 則模型的回答沒有通過檢查，維持原樣",
+  "retranslate.kept.other": "{n} 則模型的回答沒有通過檢查，維持原樣",
+  "retranslate.done": "{said}。",
+  "retranslate.doneUndo": "{said}。按 Ctrl+Z 可以復原。",
+  "retranslate.cancelled": "已取消重新翻譯，字幕沒有改變。",
+  "retranslate.failed": "無法重新翻譯：{reason}",
+  "retranslate.lost": "和背景服務的連線中斷了，不確定哪些字幕已經改變。請重新開啟這部影片查看。",
+  "retranslate.busy": "正在重新翻譯字幕，完成後才能編輯。",
+} satisfies Record<keyof typeof en, string>;

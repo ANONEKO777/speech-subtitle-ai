@@ -110,6 +110,8 @@ function Editing({ id }: { readonly id: number }) {
             refusal: editing.refusal,
             onCommit: (d) => editing.commit(id, d),
             onCancel: editing.cancel,
+            onRetranslate: () => undefined,
+            retranslateBlocked: null,
           }}
         />
       )}

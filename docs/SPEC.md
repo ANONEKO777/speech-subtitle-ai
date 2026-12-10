@@ -313,6 +313,7 @@ GET  /api/jobs/{id}                       # job 狀態與總進度
 POST /api/jobs/{id}/cancel
 GET  /api/projects/{id}/subtitles?lang=en|zh|bilingual&format=srt|vtt|ass|json&target_lang=<代碼>   # zh 指目標語言的文字；target_lang 預設為最近處理的語言
 PUT  /api/projects/{id}/subtitles?target_lang=<代碼>   # 使用者手動校對後存回該語言
+POST /api/projects/{id}/retranslate   # body: {target_lang, ids}；請模型把指定的字幕重新翻譯，排進同一個工作佇列（一次只跑一個模型）。每一則單獨送出，提示、詞彙表、前後句與檢查都和翻譯步驟相同，但每次要求用新的 seed；沒通過檢查的維持原樣，不走退讓。結果像手動校對一樣存檔（edits、匯出），取消則不存。done 事件帶 `lines:[{id, result: changed|same|kept, error?}]`。未知語言或字幕編號回 422，該語言沒有翻譯或專案忙碌回 409
 GET  /api/projects/{id}/summary?lang=<代碼>|en          # 預設為最近處理的語言
 ```
 ### 9.1 工作佇列（批次處理）

@@ -224,10 +224,17 @@ const CHANGED_BY_V3L: Readonly<Record<string, string>> = {
   "notice.selftest.whisperUsedCpuVulkan": "V3L: the same",
 };
 
+const ADDED_BY_V3B: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("retranslate."))
+    .map((key) => [key, "V3B: new, asking the model to translate subtitle lines again"]),
+);
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...CHANGED_BY_V3L,
     "lic.ffmpeg.b": "PL4: a space between the licence name and the Chinese after it",
+    ...ADDED_BY_V3B,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
@@ -266,6 +273,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   },
   en: {
     ...CHANGED_BY_V3L,
+    ...ADDED_BY_V3B,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
