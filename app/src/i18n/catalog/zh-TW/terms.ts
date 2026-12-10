@@ -34,6 +34,7 @@ export const terms = {
   "terms.discard.ask": "這個表有尚未儲存的變更。",
   "terms.discard.yes": "捨棄變更",
   "terms.discard.keep": "繼續編輯",
+  "terms.nav.unsaved": "有尚未儲存的專有名詞表",
   "terms.err.nameEmpty": "請為這個表取個名稱。",
   "terms.err.nameLong": "名稱超過 {limit} 個字元。",
   "terms.err.nameTaken": "已經有另一個表使用這個名稱。",

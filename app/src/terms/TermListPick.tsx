@@ -5,6 +5,7 @@ import type { TermChoice } from "../api/termLists";
 import { useT } from "../i18n/I18nProvider";
 import { word } from "../i18n/notice";
 import { pickFor, toggleList } from "./choice";
+import { useStayInView } from "./useStayInView";
 import { type TermLibrary, useConflicts } from "./useTermLists";
 
 interface Props {
@@ -29,6 +30,8 @@ export function TermListPick({ backend, library, choice, onChange, targets, onMa
   const { t, plural, locale } = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useStayInView(open, pop);
   const { conflicts, error } = useConflicts(backend, choice, targets);
   useEffect(() => {
     if (!open) return;
@@ -83,7 +86,7 @@ export function TermListPick({ backend, library, choice, onChange, targets, onMa
         {conflicts.length > 0 && <TriangleAlert className="icon term-pick-warn" aria-hidden />}
       </button>
       {open && (
-        <div className="menu-list term-pop" role="group" aria-label={t("terms.pick.heading")} data-testid="term-pick-popover">
+        <div className="menu-list term-pop" ref={pop} role="group" aria-label={t("terms.pick.heading")} data-testid="term-pick-popover">
           <p className="term-pop-title">{t("terms.pick.heading")}</p>
           {library.error && (
             <p className="term-pop-note bad" role="alert" data-testid="term-pick-error">

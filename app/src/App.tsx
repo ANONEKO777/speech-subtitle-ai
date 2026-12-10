@@ -79,6 +79,7 @@ import { readStored, writeStored } from "./storage";
 import { NO_TERMS, type TermChoice } from "./api/termLists";
 import { TermFixView } from "./terms/TermFixView";
 import { TermListPick } from "./terms/TermListPick";
+import { useTermsEditor } from "./terms/useTermsEditor";
 import { TermTools } from "./terms/TermTools";
 import { useLastChoice, useProjectTerms } from "./terms/useChoice";
 import { useTermFix } from "./terms/useTermFix";
@@ -267,6 +268,7 @@ export function App() {
   const { t, plural, locale } = texts;
   const [status, setStatus] = useState<BackendStatus>({ kind: "starting" });
   const [screen, setScreen] = useState<Screen>({ kind: "idle" });
+  const termsEditor = useTermsEditor();
   const [settings, setSettings] = useState(() => parseSettings(readStored(KEY)));
   const [queue, setQueue] = useState(() => parseQueue(readStored(QUEUE_KEY)));
   const [projects, setProjects] = useState<Projects>(NO_PROJECTS);
@@ -993,7 +995,7 @@ export function App() {
             <p>{t("app.checkingModels")}</p>
           </div>
         )}
-        {backend && screen.kind === "settings" && <SettingsPage key={screen.section ?? ""} backend={backend} updates={updates} initial={screen.section} />}
+        {backend && screen.kind === "settings" && <SettingsPage key={screen.section ?? ""} backend={backend} updates={updates} initial={screen.section} termsEditor={termsEditor} />}
         {failure && (
           <ImportErrorBox
             occasion={failure.error}

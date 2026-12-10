@@ -398,3 +398,51 @@ describe("correcting with term lists", () => {
     expect(get("terms-correct").disabled).toBe(true);
   });
 });
+
+describe("a term list typed in the settings and not saved", () => {
+  const typeNewList = async (name: string) => {
+    renderApp();
+    await find("settings-open");
+    click("settings-open");
+    click("section-terms");
+    click(await find("terms-new").then(() => "terms-new"));
+    fireEvent.change(get("terms-name"), { target: { value: name } });
+  };
+  const nameOnScreen = async () => {
+    click("section-terms");
+    return ((await find("terms-name")) as HTMLInputElement).value;
+  };
+
+  it("is still there after leaving by another section of the settings", async () => {
+    await typeNewList("Draft list");
+    click("section-models");
+    await waitFor(() => expect(there("terms-section")).toBe(false));
+    expect(get("terms-unsaved").getAttribute("aria-label")).toBe("Unsaved term list");
+    expect(await nameOnScreen()).toBe("Draft list");
+    expect(there("terms-unsaved")).toBe(false);
+  });
+
+  it("is still there after leaving the settings for the home screen", async () => {
+    await typeNewList("Draft list");
+    click("home");
+    await waitFor(() => expect(there("settings-page")).toBe(false));
+    click("settings-open");
+    await find("settings-page");
+    expect(there("terms-unsaved")).toBe(true);
+    expect(await nameOnScreen()).toBe("Draft list");
+  });
+
+  it("is gone once it is discarded with Back, and a list that was only opened is not kept", async () => {
+    await typeNewList("Draft list");
+    click("terms-back");
+    click("terms-discard-yes");
+    click("section-models");
+    click("settings-open");
+    click("settings-open");
+    await find("settings-page");
+    expect(there("terms-unsaved")).toBe(false);
+    click("section-terms");
+    await find("terms-new");
+    expect(there("terms-name")).toBe(false);
+  });
+});

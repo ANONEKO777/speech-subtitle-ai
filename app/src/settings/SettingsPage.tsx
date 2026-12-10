@@ -7,6 +7,7 @@ import { useDownloads } from "../manage/useDownloads";
 import { ModelsSection } from "../models-page/ModelsSection";
 import { StorageCard } from "../models-page/StorageCard";
 import { TermsSection } from "../terms/TermsSection";
+import type { TermsEditor } from "../terms/useTermsEditor";
 import { AppIconSection } from "./AppIconSection";
 import { HardwareSection } from "./HardwareSection";
 import { LanguageSection } from "./LanguageSection";
@@ -30,7 +31,15 @@ const SECTIONS: readonly NavItem[] = [
   { id: "icon", key: "appicon.nav", icon: Palette },
 ];
 
-export function SettingsPage({ backend, updates, initial = "models" }: { backend: Backend; updates: Updates; initial?: Section }) {
+interface Props {
+  readonly backend: Backend;
+  readonly updates: Updates;
+  readonly initial?: Section;
+  /** The term list being edited, kept by the window so that leaving the settings does not lose it. */
+  readonly termsEditor?: TermsEditor;
+}
+
+export function SettingsPage({ backend, updates, initial = "models", termsEditor }: Props) {
   const { t } = useT();
   const [section, setSection] = useState<Section>(initial);
   const [folderKey, setFolderKey] = useState(0);
@@ -52,6 +61,9 @@ export function SettingsPage({ backend, updates, initial = "models" }: { backend
             >
               <Icon className="icon" aria-hidden />
               {t(item.key)}
+              {id === "terms" && section !== id && termsEditor?.unsaved && (
+                <span className="nav-unsaved" role="img" data-testid="terms-unsaved" aria-label={t("terms.nav.unsaved")} title={t("terms.nav.unsaved")} />
+              )}
             </button>
           );
         })}
@@ -65,7 +77,7 @@ export function SettingsPage({ backend, updates, initial = "models" }: { backend
         )}
         {section === "hardware" && <HardwareSection backend={backend} downloads={downloads} onOpenLlm={() => setSection("llm")} />}
         {section === "llm" && <LlmSection backend={backend} />}
-        {section === "terms" && <TermsSection backend={backend} />}
+        {section === "terms" && <TermsSection backend={backend} editor={termsEditor} />}
         {section === "licenses" && <LicensesSection backend={backend} />}
         {section === "update" && <UpdateSection updates={updates} />}
         {section === "language" && <LanguageSection backend={backend} />}

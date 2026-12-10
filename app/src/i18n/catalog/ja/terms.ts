@@ -35,6 +35,7 @@ export const terms = {
   "terms.discard.ask": "このリストには保存していない変更があります。",
   "terms.discard.yes": "変更を破棄",
   "terms.discard.keep": "編集を続ける",
+  "terms.nav.unsaved": "未保存の用語リストがあります",
   "terms.err.nameEmpty": "リストに名前を付けてください。",
   "terms.err.nameLong": "名前が {limit} 文字を超えています。",
   "terms.err.nameTaken": "同じ名前のリストが既にあります。",
