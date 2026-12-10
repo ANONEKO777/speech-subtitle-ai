@@ -287,3 +287,46 @@ def test_a_list_that_cannot_be_written_is_said_and_the_video_joins_it_at_the_nex
         assert names(c) == {"talks": []}
     with open_client(make_app(tmp_path, rig, None)) as c:
         assert names(c) == {"talks": []}
+
+
+def test_clearing_finished_items_keeps_one_that_still_owes_its_video_to_an_unwritable_list(
+    tmp_path: Path, rig: QueueRig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = playlists_module.write_text_file
+
+    def full_disk(path: Path, text: str) -> None:
+        raise OSError("disk full")
+
+    with open_client(make_app(tmp_path, rig, None)) as c:
+        talks = create(c, "talks")
+        monkeypatch.setattr(playlists_module, "write_text_file", full_disk)
+        add(c, video(tmp_path, "one"), playlist=talks["id"])
+        wait_for(c, {"one": "done"})
+        assert c.delete("/api/queue/finished").json()["removed"] == []
+        assert [i["playlist"] for i in c.get("/api/queue").json()["items"]] == [talks["id"]]
+        monkeypatch.setattr(playlists_module, "write_text_file", real)
+        assert len(c.delete("/api/queue/finished").json()["removed"]) == 1
+        assert names(c) == {"talks": ["one"]}
+        assert c.get("/api/queue").json()["items"] == []
+
+
+def test_a_video_taken_out_of_a_list_by_hand_is_not_put_back_by_the_next_start(
+    tmp_path: Path, rig: QueueRig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = playlists_module.write_text_file
+
+    def full_disk(path: Path, text: str) -> None:
+        raise OSError("disk full")
+
+    with open_client(make_app(tmp_path, rig, None)) as c:
+        talks = create(c, "talks")
+        monkeypatch.setattr(playlists_module, "write_text_file", full_disk)
+        add(c, video(tmp_path, "one"), playlist=talks["id"])
+        wait_for(c, {"one": "done"})
+        monkeypatch.setattr(playlists_module, "write_text_file", real)
+        pid = c.get("/api/projects").json()["projects"][0]["id"]
+        assert c.post(f"/api/playlists/{talks['id']}/entries", json={"project_id": pid}).is_success
+        assert c.delete(f"/api/playlists/{talks['id']}/entries/{pid}").is_success
+        assert [i["playlist"] for i in c.get("/api/queue").json()["items"]] == [None]
+    with open_client(make_app(tmp_path, rig, None)) as c:
+        assert names(c) == {"talks": []}
