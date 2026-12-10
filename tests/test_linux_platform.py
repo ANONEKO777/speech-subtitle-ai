@@ -13,7 +13,8 @@ from backend.core import render
 from backend.core.fonts import fonts_for, no_source_font
 from backend.core.notices import notices_of
 from backend.core.power import PowerAction, system_power
-from backend.manager import hardware, profiles, registry
+from backend.manager import hardware, profiles, registry, switch
+from backend.manager.context import build_context
 from backend.manager.hardware import detect
 from backend.manager.platforms import LINUX_X64, WIN_X64
 from backend.manager.profiles import Device, ProfileId
@@ -175,3 +176,33 @@ def test_sleep_and_shutdown_on_linux_ask_systemd() -> None:
     system_power(PowerAction.SHUTDOWN, "linux", lambda c: ran.append(c) or 0)
 
     assert ran == [("systemctl", "suspend"), ("systemctl", "poweroff")]
+
+
+@pytest.mark.parametrize(
+    ("platform", "failed", "code"),
+    [
+        (LINUX_X64, False, "profile.why.noGpuLinux"),
+        (LINUX_X64, True, "profile.why.gpuProbeFailedLinux"),
+        (WIN_X64, False, "profile.why.noNvidiaGpu"),
+        (WIN_X64, True, "profile.why.gpuProbeFailed"),
+    ],
+)
+def test_only_linux_says_it_looked_for_an_amd_card_too(
+    platform: str, failed: bool, code: str
+) -> None:
+    machine = hardware.Hardware(None, None, None, 65536, 500000, platform, gpu_probe_failed=failed)
+    table = registry.load(platform=platform)
+    why = profiles.explain(profiles.select(machine, table), table)
+    reasons = [n for n in why.notices if n.code.startswith("profile.why.")]
+    assert [n.code for n in reasons] == [code]
+    assert ("AMD" in reasons[0].message) == (platform == LINUX_X64)
+
+
+def test_a_switch_to_a_gpu_profile_with_no_readable_card_says_amd_on_linux_only() -> None:
+    gpu_8gb = profiles.ALL_PROFILES[ProfileId.GPU_8GB]
+    for platform, code in ((LINUX_X64, "switch.noGpuLinux"), (WIN_X64, "switch.noGpu")):
+        machine = hardware.Hardware(None, None, None, 65536, 500000, platform)
+        context = build_context(Path("unused"), detect_hardware=lambda m=machine: m)
+        [said] = switch.warnings_for(context, gpu_8gb)
+        assert said.code == code
+        assert ("AMD" in said.message) == (platform == LINUX_X64)

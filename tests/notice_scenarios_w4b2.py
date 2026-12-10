@@ -46,7 +46,7 @@ from backend.main import AppConfig, create_app
 from backend.manager import llm_check, maintain, secrets, storage_move, switch
 from backend.manager.download import JobState
 from backend.manager.hardware import Hardware
-from backend.manager.platforms import MACOS_ARM64
+from backend.manager.platforms import LINUX_X64, MACOS_ARM64
 from backend.manager.profiles import ALL_PROFILES, WHISPER_RUNTIME, WHISPER_TURBO, ProfileId
 from backend.manager.secrets import SecretError
 from backend.manager.settings import LlmSettings, LlmSource, SettingsStore
@@ -394,6 +394,8 @@ def _profiles(found: dict[str, Entry], rig: Rig) -> None:
     reply = rig.client.put("/api/profile", json={"profile": "gpu-24gb"}).json()
     found["switch.lowVram"] = _entry(reply["warnings"][0], reply.get("warnings_notices"))
     found["switch.noGpu"] = _switch_warning(rig, NO_GPU, ProfileId.GPU_8GB)
+    linux = Hardware(None, None, None, 65536, 500000, LINUX_X64)
+    found["switch.noGpuLinux"] = _switch_warning(rig, linux, ProfileId.GPU_8GB)
     mac = Hardware(None, None, None, 16384, 500000, MACOS_ARM64, "Apple M2")
     found["switch.lowMemory"] = _switch_warning(rig, mac, ProfileId.METAL_32GB)
     unknown = Hardware(None, None, None, None, 500000, MACOS_ARM64, "Apple M2")

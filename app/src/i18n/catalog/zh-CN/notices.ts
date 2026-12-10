@@ -89,6 +89,7 @@ export const notices = {
   "notice.profile.why.memoryTooSmall": "原因：这台 Mac 的内存低于最小的 Metal 配置方案的要求。",
   "notice.profile.why.memoryUnknown": "原因：无法读取 Mac 的内存大小。",
   "notice.profile.why.noNvidiaGpu": "原因：没有找到 NVIDIA 显卡，所以不使用 GPU 版可执行文件。",
+  "notice.profile.why.noGpuLinux": "原因：没有找到 NVIDIA 或 AMD 显卡（检测不到 Intel 显卡），所以不使用 GPU 版可执行文件。",
   "notice.profile.why.userChoice": "原因：这是你自己选的配置方案。",
   "notice.profile.why.vramFits": "原因：显卡的显存足够使用这个配置方案。",
   "notice.profile.why.vramTooSmall": "原因：显卡的显存低于最小的 GPU 配置方案的要求。",

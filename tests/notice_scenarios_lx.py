@@ -16,12 +16,23 @@ from types import SimpleNamespace
 import pytest
 from notice_scenarios import _cues, _encoder, _no_encoder, _no_font  # pyright: ignore[reportPrivateUsage]
 from notice_scenarios_f1 import Entry, _entry, _raised  # pyright: ignore[reportPrivateUsage]
+from test_pipeline import SETTINGS, Fakes
 
+from backend import main as app_main
 from backend.core import render
 from backend.core.fonts import burn_font
-from backend.core.notices import notices_of, to_json
-from backend.manager import selftest
+from backend.core.jobs import JobOptions
+from backend.core.notices import Notice, notices_of, to_json
+from backend.core.pipeline import Ports, Settings
+from backend.manager import profiles, resolve, selftest
+from backend.manager import registry as registry_module
+from backend.manager.active import Compute
+from backend.manager.hardware import Hardware
+from backend.manager.platforms import LINUX_X64
 from backend.manager.profiles import Device
+
+NO_GPU = Hardware(None, None, None, 65536, 500000, LINUX_X64)
+UNCHECKED = Hardware(None, None, None, 65536, 500000, LINUX_X64, gpu_probe_failed=True)
 
 
 def _probe(stage: str, printed: str, tmp: Path) -> Entry:
@@ -47,8 +58,36 @@ def _probe(stage: str, printed: str, tmp: Path) -> Entry:
     return _entry(said.message, to_json([said]), tmp)
 
 
+def _said(notice: Notice) -> Entry:
+    return {"text": notice.message, "notices": to_json((notice,))}
+
+
+def _without_a_gpu(found: dict[str, Entry], tmp: Path) -> None:
+    """What a Linux machine with no card the app reads (an Intel GPU, or none) is told."""
+    registry = registry_module.load(platform=LINUX_X64)
+    for hardware, code in (
+        (NO_GPU, "profile.why.noGpuLinux"),
+        (UNCHECKED, "profile.why.gpuProbeFailedLinux"),
+    ):
+        why = profiles.explain(profiles.select(hardware, registry), registry)
+        [line] = [n for n in why.notices if n.code == code]
+        found[code] = _said(line)
+
+    def resolved(_request: resolve.Request, _folder: Path) -> tuple[Settings, Ports]:
+        return SETTINGS, Fakes().ports()
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(sys, "platform", "linux")
+        mp.setattr(resolve, "resolve", resolved)
+        mp.setattr(app_main, "compute_for", lambda _data: Compute(True, True))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+        options = JobOptions("whispercpp", "qwen3-8b-q4_k_m", None, False, (), False, 20)
+        [warning] = app_main.default_resolver(tmp)(options, tmp)[1].warnings
+    found["run.gpuUncheckedLinux"] = _said(warning)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found: dict[str, Entry] = {}
+    _without_a_gpu(found, tmp)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(sys, "platform", "linux")
         found["font.japaneseLinux"] = _raised(lambda: burn_font(_cues("日本語です"), _no_font), tmp)

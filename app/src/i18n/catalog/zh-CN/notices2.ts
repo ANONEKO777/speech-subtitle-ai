@@ -108,6 +108,7 @@ export const notices2 = {
   "notice.switch.lowMemory": "这台电脑的内存是 {have} MiB，“{profile}”需要 {need} MiB。如果 GPU 无法运行，自检会改用 CPU。",
   "notice.switch.lowVram": "这台电脑的显存是 {have} MiB，“{profile}”需要 {need} MiB。如果 GPU 无法运行，自检会改用 CPU。",
   "notice.switch.noGpu": "这台电脑没有 NVIDIA 显卡，“{profile}”需要 {need} MiB 的显存。自检会改用 CPU。",
+  "notice.switch.noGpuLinux": "这台电脑没有程序读得到的 NVIDIA 或 AMD 显卡，“{profile}”需要 {need} MiB 的显存。自检会改用 CPU。",
   "notice.switch.unknownMemory": "无法得知这台电脑的内存大小，“{profile}”需要 {need} MiB。如果 GPU 无法运行，自检会改用 CPU。",
   "notice.service.dataInUse": "另一个软件窗口或它的后台服务正在使用文件夹 {folder}；请先关闭它，再重新打开软件",
   "notice.move.sameDirectory": "{target} 和 {source} 是同一个文件夹，只是路径写法不同，所以什么都没有移动",

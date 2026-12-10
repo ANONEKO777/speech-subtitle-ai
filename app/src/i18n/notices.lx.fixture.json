@@ -1,4 +1,37 @@
 {
+  "profile.why.noGpuLinux": {
+    "text": "Why:           No NVIDIA or AMD GPU was found (an Intel GPU is not detected), so GPU runtimes are not used.",
+    "notices": [
+      {
+        "code": "profile.why.noGpuLinux",
+        "params": {},
+        "message": "Why:           No NVIDIA or AMD GPU was found (an Intel GPU is not detected), so GPU runtimes are not used."
+      }
+    ],
+    "zh": "原因：沒有找到 NVIDIA 或 AMD 顯示卡（偵測不到 Intel 顯示卡），所以不使用 GPU 版的執行檔。"
+  },
+  "profile.why.gpuProbeFailedLinux": {
+    "text": "Why:           The graphics card could not be checked (nvidia-smi did not answer and no AMD card was found), so GPU runtimes are not used.",
+    "notices": [
+      {
+        "code": "profile.why.gpuProbeFailedLinux",
+        "params": {},
+        "message": "Why:           The graphics card could not be checked (nvidia-smi did not answer and no AMD card was found), so GPU runtimes are not used."
+      }
+    ],
+    "zh": "原因：無法檢查顯示卡（nvidia-smi 沒有回應，也沒有找到 AMD 顯示卡），所以不使用 GPU 版的執行檔。"
+  },
+  "run.gpuUncheckedLinux": {
+    "text": "The graphics card could not be checked (nvidia-smi did not answer and no AMD card was found), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again.",
+    "notices": [
+      {
+        "code": "run.gpuUncheckedLinux",
+        "params": {},
+        "message": "The graphics card could not be checked (nvidia-smi did not answer and no AMD card was found), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again."
+      }
+    ],
+    "zh": "無法檢查顯示卡（nvidia-smi 沒有回應，也沒有找到 AMD 顯示卡），所以這部影片改用 CPU 處理，速度會慢很多。如果想再試一次顯示卡，請取消這部影片後重新開始。"
+  },
   "font.japaneseLinux": {
     "text": "This computer has no font that can show Japanese subtitles (tried Noto Sans CJK JP, Noto Sans JP, Source Han Sans JP, IPAexGothic, IPAGothic, TakaoGothic), so burned-in Japanese would turn into empty boxes. Install the Noto CJK fonts (on Ubuntu or Debian, run sudo apt install fonts-noto-cjk in a terminal), then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
     "notices": [

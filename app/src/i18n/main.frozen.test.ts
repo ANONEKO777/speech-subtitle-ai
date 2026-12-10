@@ -225,6 +225,10 @@ const CHANGED_BY_V3L: Readonly<Record<string, string>> = {
   "hw.noGpu.linux": "V3L: no graphics card on Linux names AMD as well as NVIDIA",
   "profile.blurb.gpu-24gb.linux": "V3L: the 24 GB profile card on Linux names Vulkan and an AMD example",
   "profile.blurb.cpu.linux": "V3L: the processor-only card on Linux names AMD as well as NVIDIA",
+  "notice.profile.why.noGpuLinux": "V3L: on Linux the app also looks for an AMD card, so the line says so",
+  "notice.profile.why.gpuProbeFailedLinux": "V3L: the same, when nvidia-smi gave no answer",
+  "notice.switch.noGpuLinux": "V3L: the same, for a switch to a GPU profile",
+  "notice.run.gpuUncheckedLinux": "V3L: the same, for a job that runs on the CPU for that reason",
 };
 const ADDED_BY_V3P: Readonly<Record<string, string>> = Object.fromEntries(
   Object.keys(CATALOGS.en)

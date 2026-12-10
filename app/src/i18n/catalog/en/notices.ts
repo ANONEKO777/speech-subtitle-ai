@@ -91,6 +91,7 @@ export const notices = {
   "notice.profile.why.memoryTooSmall": "Why:           The Mac has less memory than the smallest Metal profile needs.",
   "notice.profile.why.memoryUnknown": "Why:           The Mac's memory size could not be read.",
   "notice.profile.why.noNvidiaGpu": "Why:           No NVIDIA GPU was found, so GPU runtimes are not used.",
+  "notice.profile.why.noGpuLinux": "Why:           No NVIDIA or AMD GPU was found (an Intel GPU is not detected), so GPU runtimes are not used.",
   "notice.profile.why.userChoice": "Why:           You chose this profile.",
   "notice.profile.why.vramFits": "Why:           The GPU has enough VRAM for this profile.",
   "notice.profile.why.vramTooSmall": "Why:           The GPU has less VRAM than the smallest GPU profile needs.",

@@ -256,6 +256,15 @@ WHY_GPU_PROBE_FAILED = _why(
     "The graphics card could not be checked (nvidia-smi did not answer), so GPU runtimes are "
     "not used.",
 )
+WHY_NO_GPU_LINUX = _why(
+    "noGpuLinux",
+    "No NVIDIA or AMD GPU was found (an Intel GPU is not detected), so GPU runtimes are not used.",
+)
+WHY_GPU_PROBE_FAILED_LINUX = _why(
+    "gpuProbeFailedLinux",
+    "The graphics card could not be checked (nvidia-smi did not answer and no AMD card was "
+    "found), so GPU runtimes are not used.",
+)
 WHY_VRAM_UNKNOWN = _why("vramUnknown", "An NVIDIA GPU was found but its VRAM could not be read.")
 WHY_VRAM_TOO_SMALL = _why(
     "vramTooSmall", "The GPU has less VRAM than the smallest GPU profile needs."
@@ -1224,6 +1233,14 @@ SWITCH_NO_GPU = _template(
     need="text",
 )
 
+SWITCH_NO_GPU_LINUX = _template(
+    "switch.noGpuLinux",
+    "This machine has no NVIDIA or AMD GPU that the app can read; “{profile}” needs {need} MiB of "
+    "VRAM. " + _FALLS_BACK,
+    profile="word",
+    need="text",
+)
+
 # The player (`api/player.py`, `core/render.py`, `api/jobs.py`, `api/projects.py`): a still, a
 # thumbnail or a burn-in export that failed or was refused. `output` is what ffmpeg said.
 PLAYER_THUMBNAIL_FAILED = _template(
@@ -1382,6 +1399,12 @@ RUN_GPU_UNCHECKED = _template(
     "The graphics card could not be checked (nvidia-smi did not answer), so this video is "
     "processed on the CPU, which is much slower. To try the graphics card again, cancel this "
     "video and start it again.",
+)
+RUN_GPU_UNCHECKED_LINUX = _template(
+    "run.gpuUncheckedLinux",
+    "The graphics card could not be checked (nvidia-smi did not answer and no AMD card was "
+    "found), so this video is processed on the CPU, which is much slower. To try the graphics "
+    "card again, cancel this video and start it again.",
 )
 SWITCH_GPU_UNCHECKED = _template(
     "switch.gpuUnchecked",

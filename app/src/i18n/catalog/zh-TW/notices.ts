@@ -88,6 +88,7 @@ export const notices = {
   "notice.profile.why.memoryTooSmall": "原因：這台 Mac 的記憶體比最小的 Metal 設定檔需要的還少。",
   "notice.profile.why.memoryUnknown": "原因：讀不到 Mac 的記憶體大小。",
   "notice.profile.why.noNvidiaGpu": "原因：沒有找到 NVIDIA 顯示卡，所以不使用 GPU 版的執行檔。",
+  "notice.profile.why.noGpuLinux": "原因：沒有找到 NVIDIA 或 AMD 顯示卡（偵測不到 Intel 顯示卡），所以不使用 GPU 版的執行檔。",
   "notice.profile.why.userChoice": "原因：這是你自己選的設定檔。",
   "notice.profile.why.vramFits": "原因：顯示卡的顯示記憶體足夠使用這個設定檔。",
   "notice.profile.why.vramTooSmall": "原因：顯示卡的顯示記憶體比最小的 GPU 設定檔需要的還少。",

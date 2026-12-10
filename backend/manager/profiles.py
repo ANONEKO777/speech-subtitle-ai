@@ -454,6 +454,15 @@ _REASONS: Mapping[Cause, notices.Template] = MappingProxyType(
 )
 
 
+_LINUX_REASONS: Mapping[Cause, notices.Template] = MappingProxyType(
+    {
+        Cause.NO_NVIDIA_GPU: notices.WHY_NO_GPU_LINUX,
+        Cause.GPU_PROBE_FAILED: notices.WHY_GPU_PROBE_FAILED_LINUX,
+    }
+)
+"""Linux reads an NVIDIA card with nvidia-smi and an AMD card from sysfs, so it says both."""
+
+
 def _stage_line(template: notices.Template, stage: Stage, registry: Registry) -> notices.Notice:
     model = registry.models[stage.model]
     runtime = registry.runtimes[stage.runtime]
@@ -486,7 +495,8 @@ def explain(selection: Selection, registry: Registry) -> Explanation:
             )
         )
     else:
-        lines.append(_REASONS[selection.reason]())
+        reasons = {**_REASONS, **_LINUX_REASONS} if profile.platform == LINUX_X64 else _REASONS
+        lines.append(reasons[selection.reason]())
     lines.append(_stage_line(notices.ASR_LINE, profile.asr, registry))
     if selection.asr_fallback:
         lines.append(_stage_line(notices.ASR_FALLBACK_LINE, selection.asr_fallback, registry))

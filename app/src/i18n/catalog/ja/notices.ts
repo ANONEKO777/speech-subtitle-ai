@@ -89,6 +89,7 @@ export const notices = {
   "notice.profile.why.memoryTooSmall": "理由：この Mac のメモリは、最小の Metal プロファイルに必要な量より少ないです。",
   "notice.profile.why.memoryUnknown": "理由：Mac のメモリ容量を読み取れませんでした。",
   "notice.profile.why.noNvidiaGpu": "理由：NVIDIA GPU が見つからないため、GPU 版の実行ファイルは使いません。",
+  "notice.profile.why.noGpuLinux": "理由：NVIDIA または AMD の GPU が見つからないため（Intel の GPU は検出しません）、GPU 版の実行ファイルは使いません。",
   "notice.profile.why.userChoice": "理由：ご自身で選んだプロファイルです。",
   "notice.profile.why.vramFits": "理由：GPU の VRAM はこのプロファイルに十分です。",
   "notice.profile.why.vramTooSmall": "理由：GPU の VRAM が、最小の GPU プロファイルに必要な量より少ないです。",

@@ -1021,6 +1021,10 @@
     "english": "Why:           The graphics card could not be checked (nvidia-smi did not answer), so GPU runtimes are not used.",
     "params": {}
   },
+  "profile.why.gpuProbeFailedLinux": {
+    "english": "Why:           The graphics card could not be checked (nvidia-smi did not answer and no AMD card was found), so GPU runtimes are not used.",
+    "params": {}
+  },
   "profile.why.memoryFits": {
     "english": "Why:           This profile was chosen by the Mac's unified memory size, not by a measurement.",
     "params": {}
@@ -1031,6 +1035,10 @@
   },
   "profile.why.memoryUnknown": {
     "english": "Why:           The Mac's memory size could not be read.",
+    "params": {}
+  },
+  "profile.why.noGpuLinux": {
+    "english": "Why:           No NVIDIA or AMD GPU was found (an Intel GPU is not detected), so GPU runtimes are not used.",
     "params": {}
   },
   "profile.why.noNvidiaGpu": {
@@ -1255,6 +1263,10 @@
   },
   "run.gpuUnchecked": {
     "english": "The graphics card could not be checked (nvidia-smi did not answer), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again.",
+    "params": {}
+  },
+  "run.gpuUncheckedLinux": {
+    "english": "The graphics card could not be checked (nvidia-smi did not answer and no AMD card was found), so this video is processed on the CPU, which is much slower. To try the graphics card again, cancel this video and start it again.",
     "params": {}
   },
   "run.inputIsOutput": {
@@ -1620,6 +1632,13 @@
   },
   "switch.noGpu": {
     "english": "This machine has no NVIDIA GPU; “{profile}” needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "params": {
+      "profile": "word",
+      "need": "text"
+    }
+  },
+  "switch.noGpuLinux": {
+    "english": "This machine has no NVIDIA or AMD GPU that the app can read; “{profile}” needs {need} MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
     "params": {
       "profile": "word",
       "need": "text"
