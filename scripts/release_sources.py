@@ -43,6 +43,8 @@ PINS = ROOT / "installer" / "source-pins.json"
 MANIFEST = "sources.json"
 README = "README.txt"
 _LAUNCHPAD = "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles"
+_ARCHIVES = ("http://archive.ubuntu.com/ubuntu", "http://security.ubuntu.com/ubuntu")
+_PARTS = ("main", "universe", "restricted", "multiverse")
 _ATTEMPTS = 3
 _ELF = b"\x7fELF"
 
@@ -383,19 +385,37 @@ def fetch(url: str) -> bytes:
     raise SourceError(f"cannot download {url}: {last}")
 
 
+def source_bases(source: str, plain: str) -> list[str]:
+    """Where a source package's files can be had: Launchpad, which keeps every published version,
+    then the Ubuntu archive and its security archive, which keep the current ones."""
+    prefix = source[:4] if source.startswith("lib") else source[0]
+    pool = [f"{host}/pool/{part}/{prefix}/{source}" for host in _ARCHIVES for part in _PARTS]
+    return [f"{_LAUNCHPAD}/{source}/{plain}", *pool]
+
+
+def fetch_from(bases: list[str], name: str) -> tuple[bytes, str]:
+    errors: list[str] = []
+    for base in bases:
+        try:
+            return fetch(f"{base}/{name}"), base
+        except SourceError as error:
+            errors.append(str(error))
+    raise SourceError("; ".join(errors))
+
+
 def fetch_ubuntu_source(source: str, version: str, out: Path) -> list[dict[str, Any]]:
     plain = version.split(":", 1)[-1]
-    base = f"{_LAUNCHPAD}/{source}/{plain}"
     folder = out / "ubuntu" / f"{source}_{plain}"
     folder.mkdir(parents=True, exist_ok=True)
-    dsc = fetch(f"{base}/{source}_{plain}.dsc")
+    dsc, base = fetch_from(source_bases(source, plain), f"{source}_{plain}.dsc")
+    print(f"{source} {plain}: {base}", flush=True)
     (folder / f"{source}_{plain}.dsc").write_bytes(dsc)
     listed = parse_dsc(dsc.decode("utf-8", errors="replace"))
     if not listed:
         raise SourceError(f"{source}_{plain}.dsc lists no SHA-256")
     files: list[dict[str, Any]] = []
     for name, digest, size in listed:
-        data = fetch(f"{base}/{name}")
+        data, _ = fetch_from([base], name)
         if hashlib.sha256(data).hexdigest() != digest or len(data) != size:
             raise SourceError(f"{name} of {source} {plain} is not the file its .dsc lists")
         (folder / name).write_bytes(data)

@@ -199,3 +199,11 @@ def test_only_the_libraries_under_usr_are_taken_for_system_libraries(tmp_path: P
     (tmp_path / "usr" / "lib" / "notes.txt").write_text("not a program", encoding="utf-8")
     taken = sources.bundled_system_files(tmp_path)
     assert [p.relative_to(tmp_path).as_posix() for p in taken] == ["usr/lib/libgtk-3.so.0"]
+
+
+def test_a_source_package_is_looked_for_at_launchpad_then_in_the_archives() -> None:
+    bases = sources.source_bases("libcap2", "2.44-1ubuntu0.22.04.3")
+    assert bases[0].endswith("/+sourcefiles/libcap2/2.44-1ubuntu0.22.04.3")
+    assert "http://archive.ubuntu.com/ubuntu/pool/main/libc/libcap2" in bases
+    assert "http://security.ubuntu.com/ubuntu/pool/universe/libc/libcap2" in bases
+    assert sources.source_bases("glib2.0", "2.72.4-0ubuntu2")[1].endswith("/main/g/glib2.0")
