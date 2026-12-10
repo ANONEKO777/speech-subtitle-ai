@@ -317,7 +317,7 @@ GET  /api/projects/{id}/summary?lang=<代碼>|en          # 預設為最近處�
 ```
 ### 9.1 工作佇列（批次處理）
 
-佇列存在使用者資料夾的 `queue.db`（SQLite，WAL）。項目有影片路徑、`target_lang` 與其他 job 設定、狀態（`queued`、`running`、`paused`、`done`、`failed`、`cancelled`）、時間戳、`attempts` 與 `last_error`。後端啟動時，上次沒跑完的 `running` 項目回到 `queued`，靠管線快取續跑。佇列一次只跑一個項目（GPU 單工），一個項目失敗只影響自己（P26a：同一支影片的多個目標是各自的項目，第一個目標做完語音步驟，其餘只重跑翻譯以後；某個目標失敗，其餘照常跑完）。
+佇列存在使用者資料夾的 `queue.db`（SQLite，WAL）。項目有影片路徑、`target_lang` 與其他 job 設定、狀態（`queued`、`running`、`paused`、`done`、`failed`、`cancelled`）、時間戳、`attempts` 與 `last_error`。後端啟動時，上次沒跑完的 `running` 項目回到 `queued`，靠管線快取續跑。專案的步驟也一樣：被殺掉的行程留下 `running` 的步驟（`project.json`），後端啟動時改回 `pending` 並保留快取鍵，下一次執行從它的檔案接續。佇列一次只跑一個項目（GPU 單工），一個項目失敗只影響自己（P26a：同一支影片的多個目標是各自的項目，第一個目標做完語音步驟，其餘只重跑翻譯以後；某個目標失敗，其餘照常跑完）。
 
 ```
 GET    /api/queue                          # paused、settings、running、eta_s、counts、items（state、step、progress、eta_s、job_id、last_error…）

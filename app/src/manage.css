@@ -872,9 +872,11 @@ input[type="password"]::-ms-reveal {
 /*
  * A narrow window cannot hold seven columns: the table scrolled sideways and the profiles and dependants sat under the
  * pinned actions column. There each asset is a block instead: its name, its fields under their column names, its buttons.
+ * The table needs 947 px (Simplified Chinese) to 1032 px (Japanese) beside the 267 px of navigation and padding, so a
+ * window narrower than 1360 px scrolls it in at least one language, which is where 1100 to 1280 px overflowed.
  * The license and wizard tables share `.inv` and hide nothing, so only the models table changes.
  */
-@media (max-width: 1099px) {
+@media (max-width: 1359px) {
   table.inventory,
   table.inventory tbody {
     display: block;
