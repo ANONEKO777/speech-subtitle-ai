@@ -41,7 +41,7 @@ MIN_HEARD_LATIN = 6
 like too much."""
 
 _HIDDEN = "\0"
-_PARTICLES = frozenset(
+PARTICLES = frozenset(
     "的了也和與与跟及或是在就都把被给給讓让叫對对向從从到說说看見见找問问嗎吗呢吧啊呀喔哦嘛"
     "又還还很才再著着過过們们個个位名這这那"
 )
@@ -132,7 +132,7 @@ def _edge(outside: str, inside: str, term_end: str) -> bool:
     return (
         not outside
         or _script(outside) != _script(inside[-1])
-        or outside in _PARTICLES
+        or outside in PARTICLES
         or inside == term_end
     )
 
@@ -141,7 +141,7 @@ def _whole(text: str, start: int, stop: int, wanted: str) -> bool:
     """Whether `text[start:stop]` is a word of its own, not cut from a longer one, and does not
     take in a particle beside it (位帝帝大王 of 這位帝帝大王)."""
     first, last = text[start], text[stop - 1]
-    if (first in _PARTICLES and first != wanted[0]) or (last in _PARTICLES and last != wanted[-1]):
+    if (first in PARTICLES and first != wanted[0]) or (last in PARTICLES and last != wanted[-1]):
         return False
     return _edge(text[start - 1 : start], text[start : start + 2][::-1], wanted[:2][::-1]) and (
         _edge(text[stop : stop + 1], text[stop - 2 : stop], wanted[-2:])

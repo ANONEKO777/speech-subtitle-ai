@@ -310,6 +310,26 @@ def test_a_line_whose_talk_says_the_term_more_often_than_it_has_it_is_reviewed()
 
 
 @pytest.mark.parametrize(
+    ("term", "listed", "line", "reply"),
+    [
+        ("ライトマップ", "Lightmap", "Bake the lightmap.", "Bake the Lightmap."),
+        ("リンク", "Link", "Click the link.", "Click Link."),
+    ],
+)
+def test_a_correct_latin_translation_is_not_rewritten_for_its_capitals(
+    term: str, listed: str, line: str, reply: str
+) -> None:
+    cues = _cues((f"{term}を見て。", line))
+    asked, chat = _model({0: reply})
+
+    report = term_fix.correct(
+        cues, (GlossaryEntry(term, listed, listed=True),), chat, ZH, JA, sleep=lambda s: None
+    )
+
+    assert asked == [] and report.fixes == ()
+
+
+@pytest.mark.parametrize(
     "reply",
     [
         "帝帝帝大王來了。帝帝帝大王",
@@ -377,10 +397,29 @@ def test_review_replies_that_stay_broken_leave_the_lines_as_they_were_and_are_co
 
 
 def test_a_reviewed_fix_that_fails_the_translate_checks_is_asked_again() -> None:
-    cues = _cues(("デデデ大王が来た。", "國王來了。"))
+    cues = _cues(("デデデ大王が来た。", "國王が來了。"))
     _, chat = _model({0: "帝帝帝大王が來了。"}, {0: "帝帝帝大王來了。"})
 
     assert [f.after for f in _correct(cues, chat).fixes] == ["帝帝帝大王來了。"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    ["帝帝帝大王,卡比生氣了。", "帝帝帝大王和卡比生氣了。", "卡比生氣了。帝帝帝大王"],
+)
+def test_a_review_does_not_put_in_a_name_the_line_lacked(reply: str) -> None:
+    mine = (*KING, GlossaryEntry("カービィ", "卡比", listed=True))
+    cues = _cues(("デデデ大王が怒った。", "他生氣了。"))
+    _, chat = _model({0: reply})
+
+    assert term_fix.correct(cues, mine, chat, ZH, JA, sleep=lambda s: None).fixes == ()
+
+
+def test_a_review_may_add_a_particle_beside_the_term() -> None:
+    cues = _cues(("デデデ大王が怒った。", "他生氣了。"))
+    _, chat = _model({0: "帝帝帝大王的生氣了。"})
+
+    assert [f.after for f in _correct(cues, chat).fixes] == ["帝帝帝大王的生氣了。"]
 
 
 def test_a_reply_missing_a_line_is_rejected() -> None:

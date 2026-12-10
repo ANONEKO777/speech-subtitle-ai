@@ -42,7 +42,7 @@ from backend.core.languages import Language
 from backend.core.model import Cue
 from backend.core.source_langs import SourceLanguage
 from backend.core.subtitle_io import read_text_file, write_text_file
-from backend.core.term_miss import Miss, copied, corrected, is_cjk, misheard, misses
+from backend.core.term_miss import PARTICLES, Miss, copied, corrected, is_cjk, misheard, misses
 from backend.core.translate import (
     GlossaryEntry,
     check_line,
@@ -142,10 +142,20 @@ def _heard(zh: str, entries: Sequence[GlossaryEntry], source: str) -> int:
     return max(_said(e, source) for e in entries if e.zh == zh)
 
 
+def _spelled(zh: str) -> re.Pattern[str]:
+    """How a listed translation is found in a line: a Latin one in any capitalisation, since the
+    model may not rewrite a correct "lightmap" as "Lightmap", and a CJK one letter for letter."""
+    return re.compile(re.escape(zh), 0 if is_cjk(zh) else re.IGNORECASE)
+
+
+def _times(zh: str, text: str) -> int:
+    return len(_spelled(zh).findall(text))
+
+
 def _wanting(zh: str, cue: Cue, entries: Sequence[GlossaryEntry]) -> int:
     """How many more times the talk of `cue` says the term that `zh` translates than its
     translation has `zh`."""
-    return _heard(zh, entries, cue.src) - cue.zh.count(zh)
+    return _heard(zh, entries, cue.src) - _times(zh, cue.zh)
 
 
 def suspects(cue: Cue, entries: Sequence[GlossaryEntry]) -> tuple[GlossaryEntry, ...]:
@@ -170,10 +180,25 @@ def _places(text: str, words: Collection[str]) -> list[tuple[int, int]]:
     return places
 
 
+_ARTICLES = frozenset({"a", "an", "the"})
+
+
+def _brings_in(before: str, after: str, j1: int, j2: int, places: Sequence[tuple[int, int]]) -> bool:
+    """Whether `after[j1:j2]`, away from the terms written in it, holds a word that `before` does
+    not have and that is no article or particle: a name or word the model put in beside a term
+    (他生氣了 becoming 帝帝帝大王,卡比生氣了)."""
+    beside = "".join(after[k] for k in range(j1, j2) if not any(s <= k < e for s, e in places))
+    return any(
+        not (word in PARTICLES or word.casefold() in _ARTICLES or word in before)
+        for word in _UNIT.findall(beside)
+    )
+
+
 def _changed_beside(before: str, after: str, terms: Collection[str]) -> int | None:
     """How many characters other than spaces `after` changes from `before`, when each change
     writes one of `terms`, or adds or drops a few characters right beside one (an article, a
-    particle). None when anything else changed: a word swapped for another away from a term."""
+    particle). None when anything else changed: a word swapped for another away from a term, or
+    a name or word put in that the line lacked."""
     places = _places(after, terms)
     changed = 0
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
@@ -183,7 +208,7 @@ def _changed_beside(before: str, after: str, terms: Collection[str]) -> int | No
         beside = tag != "replace" and any(
             j1 <= e + EXTRA_CHARS and j2 >= s - EXTRA_CHARS for s, e in places
         )
-        if not (writes or beside):
+        if not (writes or beside) or _brings_in(before, after, j1, j2, places):
             return None
         changed += max(len("".join(before[i1:i2].split())), len("".join(after[j1:j2].split())))
     return changed
@@ -233,17 +258,18 @@ def _kept(
     the talk says the term, each in place of a word or two, with every change beside one of
     them, and none in place of what an enabled list wants written."""
     before = cue.zh
-    added = {e.zh: after.count(e.zh) - before.count(e.zh) for e in found}
+    added = {e.zh: _times(e.zh, after) - _times(e.zh, before) for e in found}
     added = {zh: n for zh, n in added.items() if n > 0}
-    if not added or any(after.count(zh) > _heard(zh, entries, cue.src) for zh in added):
+    if not added or any(_times(zh, after) > _heard(zh, entries, cue.src) for zh in added):
         return ()
-    if any(after.count(e.zh) < before.count(e.zh) for e in entries if e.zh):
+    if any(_times(e.zh, after) < _times(e.zh, before) for e in entries if e.zh):
         return ()
     if _changed_beside(before, after, added) is None or not _in_place(before, after, added):
         return ()
     rest_after, rest_before = after, before
     for word in sorted(added, key=len, reverse=True):
-        rest_after, rest_before = rest_after.replace(word, ""), rest_before.replace(word, "")
+        spelled = _spelled(word)
+        rest_after, rest_before = spelled.sub("", rest_after), spelled.sub("", rest_before)
     # the spaces around a Latin name in a Chinese line go with it
     rest_after, rest_before = "".join(rest_after.split()), "".join(rest_before.split())
     blocks = SequenceMatcher(None, rest_after, rest_before, autojunk=False).get_matching_blocks()
