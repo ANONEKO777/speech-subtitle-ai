@@ -24,6 +24,7 @@ from scripts.check_release_files import (
     problems,
     windows_sources_name,
 )
+from scripts.version import found
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
@@ -710,3 +711,12 @@ def test_no_link_in_the_release_notes_template_swallows_full_width_punctuation()
     text = (ROOT / "installer/release-notes.md").read_text(encoding="utf-8")
 
     assert not re.findall(r"https?://[!-~]*(?<![)>\]])[（）。，、：；「」]", text)
+
+
+def test_the_tag_message_of_this_version_is_written_and_git_keeps_every_line() -> None:
+    """The release job reads what changed from the annotated tag, made with `git tag -a -F` from
+    this file, and git's default cleanup drops a line that starts with `#`."""
+    version = found(ROOT)[0][1]
+    text = (ROOT / "docs" / "release-notes" / f"v{version}.md").read_text(encoding="utf-8")
+    assert [line for line in text.splitlines() if line.lstrip().startswith("#")] == []
+    assert text.strip(), "the notes are empty"
