@@ -32,6 +32,7 @@ let onDisk: Cue[];
 let calls: string[];
 let puts: string[][];
 let jobStatus: string;
+let jobScript: string[];
 let readFails: number;
 
 beforeEach(() => {
@@ -40,6 +41,7 @@ beforeEach(() => {
   calls = [];
   puts = [];
   jobStatus = "done";
+  jobScript = [];
   readFails = 0;
   vi.stubGlobal("EventSource", Stream);
   vi.stubGlobal(
@@ -50,7 +52,11 @@ beforeEach(() => {
       const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
       if (url.includes("/retranslate")) return json({ id: "j1" });
       if (url.includes("/cancel")) return json({});
-      if (url.endsWith("/api/jobs/j1") || url.includes("/api/jobs/j1?")) return json({ status: jobStatus });
+      if (url.endsWith("/api/jobs/j1") || url.includes("/api/jobs/j1?")) {
+        const step = jobScript.shift();
+        if (step === "fail") return Promise.reject(new TypeError("Failed to fetch"));
+        return json({ status: step ?? jobStatus });
+      }
       if (url.includes("/subtitles") && method === "GET" && readFails > 0) {
         readFails -= 1;
         return Promise.reject(new TypeError("Failed to fetch"));
@@ -190,6 +196,23 @@ describe("translating lines again from the player", () => {
     jobStatus = "cancelled";
     await waitFor(() => expect(hook.result.current.again.run.kind).toBe("idle"), { timeout: 4000 });
     expect(hook.result.current.editing.state.cues[1]?.zh).toBe("新二");
+  });
+
+  it("keeps following a job that still runs when transient errors are spread over a long wait", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { hook, stream } = await started([2]);
+      act(() => stream.emit("status", { status: "running" }));
+      jobScript = ["fail", "running", "fail", "running", "fail", "running", "fail", "running", "fail", "running", "done"];
+      onDisk = [cue(1, "一"), cue(2, "新二"), cue(3, "三")];
+      await act(async () => stream.onerror?.());
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(hook.result.current.again.run.kind).toBe("idle");
+      expect(hook.result.current.editing.state.cues[1]?.zh).toBe("新二");
+      expect(hook.result.current.said).toEqual(["和背景服務的連線中斷過，已重新讀取字幕。"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops following the job when the window leaves the screen", async () => {

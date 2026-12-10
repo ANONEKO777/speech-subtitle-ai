@@ -44,8 +44,9 @@ _HIDDEN = "\0"
 PARTICLES = frozenset(
     "的了也和與与跟及或是在就都把被给給讓让叫對对向從从到說说看見见找問问嗎吗呢吧啊呀喔哦嘛"
     "又還还很才再著着過过們们個个位名這这那"
+    "のがはをにでともへ"
 )
-"""Chinese words that stand next to a name without being part of it."""
+"""Chinese and Japanese words that stand next to a name without being part of it."""
 _WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 
 

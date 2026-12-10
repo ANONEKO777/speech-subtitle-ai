@@ -42,7 +42,16 @@ from backend.core.languages import Language
 from backend.core.model import Cue
 from backend.core.source_langs import SourceLanguage
 from backend.core.subtitle_io import read_text_file, write_text_file
-from backend.core.term_miss import PARTICLES, Miss, copied, corrected, is_cjk, misheard, misses
+from backend.core.term_miss import (
+    PARTICLES,
+    Miss,
+    copied,
+    corrected,
+    is_cjk,
+    misheard,
+    misses,
+    pattern,
+)
 from backend.core.translate import (
     GlossaryEntry,
     check_line,
@@ -143,9 +152,10 @@ def _heard(zh: str, entries: Sequence[GlossaryEntry], source: str) -> int:
 
 
 def _spelled(zh: str) -> re.Pattern[str]:
-    """How a listed translation is found in a line: a Latin one in any capitalisation, since the
-    model may not rewrite a correct "lightmap" as "Lightmap", and a CJK one letter for letter."""
-    return re.compile(re.escape(zh), 0 if is_cjk(zh) else re.IGNORECASE)
+    """How a listed translation is found in a line: in any capitalisation, since the model may
+    not rewrite a correct "lightmap" as "Lightmap", and as a whole word where it starts or ends
+    with a Latin letter or digit, so "unity" in "community" is not "Unity"."""
+    return pattern(zh)
 
 
 def _times(zh: str, text: str) -> int:

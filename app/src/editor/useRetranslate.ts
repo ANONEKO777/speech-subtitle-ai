@@ -4,7 +4,7 @@ import { useT } from "../i18n/I18nProvider";
 import { plainText, said, saidField, word } from "../i18n/notice";
 import { IDLE, type Retranslation, outcomeMessage, parseLines, reduceRetranslation } from "./retranslate";
 
-/** Pauses between the tries at reading the saved lines back. When the last one fails the window stays blocked. */
+/** Pauses between the tries at reading the saved lines back or asking whether the job ended. When a run of failed tries uses them all the window stays blocked. */
 const SETTLE_RETRY_MS = [500, 1000, 2000, 4000];
 const RUNNING_POLL_MS = 1000;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -103,7 +103,9 @@ export function useRetranslate(
         if (stopped()) return;
         try {
           if (!over) {
-            if (!(await jobEnded(backend, jobId))) {
+            const ended = await jobEnded(backend, jobId);
+            tries = 0;
+            if (!ended) {
               await pause(RUNNING_POLL_MS);
               continue;
             }
