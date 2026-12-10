@@ -237,7 +237,7 @@ Yimu has no account, no analytics of its own and no server run by this project. 
 
 ## What stays on your computer
 
-Your videos, audio, transcripts, subtitles, summaries and settings are stored on your computer. By default the app's data is in `%LOCALAPPDATA%\video-subtitle-translator`, and a project made from the command line is written next to the video. The local API listens on 127.0.0.1 only.
+Your videos, audio, transcripts, subtitles, summaries and settings are stored on your computer. By default the app's data is in `%LOCALAPPDATA%\video-subtitle-translator` on Windows and in `~/Library/Application Support/video-subtitle-translator` on a Mac, and a project made from the command line is written next to the video. The local API listens on 127.0.0.1 only.
 
 ## When the app uses the network
 
@@ -251,19 +251,24 @@ Your videos, audio, transcripts, subtitles, summaries and settings are stored on
 ## Components made by others
 
 - **Microsoft Edge WebView2** draws the app window, and connects to Microsoft on its own while the app is open. In a test run with an idle window it contacted `config.edge.skype.com`, `edge.microsoft.com` and `msedge.b.tlu.dl.delivery.mp.microsoft.com`. It collects diagnostic data as described in [Data and privacy in WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy). Windows' diagnostic data setting controls the optional part.
+- **WebKit** draws the app window on a Mac. We have not examined what it connects to.
 - **ONNX Runtime** by Microsoft runs voice detection. The privacy notice in its Python package says telemetry is on by default in official builds. When the app loads ONNX Runtime, it turns off what ONNX Runtime lets an application turn off. On Windows, a few start-up events are still written to Windows event tracing before that is possible. In our test of version 1.31.1 they held the processor name and number of logical processors, the amount of memory, the graphics card names and driver versions, the runtime's version and processor backend, and a few technical flags, and nothing from the video. Windows may collect these events and, depending on your Windows diagnostic data settings, send them to Microsoft. If a Windows trace session enables ONNX Runtime's event provider again, or asks it for its state, while voice detection is running, more than the start-up events can be written: in our test, entries for the runs of the voice detector with their number and total time, and, on the state request, also the model's file name (`silero_vad.onnx`) and technical details of the model. See [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).
 - GitHub, Hugging Face and any language model service you choose handle requests under their own privacy policies: [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement), [Hugging Face](https://huggingface.co/privacy).
 
 ## Removing your data
 
-Uninstalling offers a box that also deletes the downloaded models, runtimes and projects in the app's data folder. It is not ticked by default. If you moved the models folder or created projects elsewhere, delete those folders yourself.
+On Windows, uninstalling offers a box that also deletes the downloaded models, runtimes and projects in the app's data folder. It is not ticked by default.
+
+On a Mac, dragging Yimu from **Applications** to the Trash removes the app but not your data. To remove the data, delete the folder `~/Library/Application Support/video-subtitle-translator` (in Finder, choose **Go**, then **Go to Folder**, and paste the path). It holds the downloaded models and runtimes, your projects and the app's settings files.
+
+On either system, if you moved the models folder or created projects elsewhere, delete those folders yourself.
 
 ## Questions
 
 Open an issue at https://github.com/ANONEKO777/speech-subtitle-ai/issues.
 ```
 
-放上線之前要核對：GitHub 和 Hugging Face 的隱私頁連結在 2026-12-05 能開啟，內容沒有讀。解除安裝是否會刪到搬移後的模型資料夾，我只讀了 `installer/hooks.nsh`（它只刪 `%LOCALAPPDATA%\video-subtitle-translator`），沒有實測。
+放上線之前要核對：GitHub 和 Hugging Face 的隱私頁連結在 2026-12-05 能開啟，內容沒有讀。解除安裝是否會刪到搬移後的模型資料夾，我只讀了 `installer/hooks.nsh`（它只刪 `%LOCALAPPDATA%\video-subtitle-translator`），沒有實測。Mac 的資料夾路徑讀自 `backend/manager/storage.py` 和 `docs/MACOS.md`。「把 App 拖進垃圾桶不會刪資料」是從 Mac 版沒有解除安裝程式推論的，沒有在 Mac 上實測。WebKit 把視窗的小設定（視窗語言、更新偏好）存在哪裡，沒有查，草稿裡沒有寫。
 
 ## 拿到憑證之後，發布流程要改什麼
 
@@ -278,7 +283,7 @@ Open an issue at https://github.com/ANONEKO777/speech-subtitle-ai/issues.
 ### GitHub 端
 
 - 在現有的 `release` 環境加秘密值 `SIGNPATH_API_TOKEN`，由你自己貼。組織 ID、專案代號、政策代號放變數。
-- 目前 `main` 沒有分支保護，也沒有任何 ruleset。建議為 `main` 和 `v*` 標籤加上規則。這不是 SignPath 條件頁列出的要求。
+- 目前 `main` 沒有分支保護。儲存庫有一個名為 `main` 的 ruleset（2026-12-09 建立，2026-12-10 用 `gh api repos/ANONEKO777/speech-subtitle-ai/rulesets` 查到），但它是停用的（`enforcement` 是 `disabled`），規則只有禁止刪除和禁止非快轉推送，套用的分支清單是空的，所以現在沒有任何效果。`v*` 標籤沒有規則。建議啟用 `main` 的規則（並補上套用的分支），再為 `v*` 標籤加上規則。這不是 SignPath 條件頁列出的要求。
 
 ### `release.yml` 與打包腳本
 
