@@ -118,3 +118,54 @@ def test_a_spelling_the_translation_kept_from_the_talk_is_a_miss() -> None:
     assert kept("デデデ大王が来た", "デデデ大王", "デデデ大王が来た", "帝帝帝大王") == [
         ("デデデ大王", "帝帝帝大王")
     ]
+
+
+GAME_ZH = ("材質球", "遊戲引擎", "碰撞體", "關卡設計", "你的名字", "渲染管線")
+GAME_JA = ("コライダー", "物理エンジン", "デデデ大王", "シェーダー", "レベルデザイン", "メタナイト")
+GAME_EN = ("Unity", "Shader", "Collider", "Level Design", "Game Engine", "Meta Knight")
+
+
+@pytest.mark.parametrize(
+    ("listed", "line"),
+    [
+        (GAME_ZH, "材質編輯器可以調整顏色。"),
+        (GAME_ZH, "這套遊戲開發引擎很好用。"),
+        (GAME_ZH, "碰撞檢測是最容易出錯的部分。"),
+        (GAME_ZH, "這種關卡式的設計很少見。"),
+        (GAME_ZH, "雲端 LLM 會收到你的逐字稿。"),
+        (GAME_ZH, "這張材質貼圖的解析度太低了。"),
+        (GAME_JA, "ドライバーを更新してください。"),
+        (GAME_JA, "音声認識エンジンを使います。"),
+        (GAME_JA, "デデデ城の中は意外と広いです。"),
+        (GAME_JA, "レベルデザイナーは大変です。"),
+        (GAME_JA, "メタルナイトは別の作品の敵です。"),
+        (GAME_JA, "よりリアルに見えます。"),
+        (GAME_JA, "このエンジンは速い。"),
+        (JA, "德德德大王が来た"),
+        (GAME_EN, "Shaders are small programs."),
+        (GAME_EN, "Colliders should be simple."),
+        (GAME_EN, "Level Designers work with artists."),
+        (GAME_EN, "Game Engines are a big topic."),
+        (GAME_EN, "Meta Knights and Metal Knights differ."),
+    ],
+)
+def test_a_stretch_cut_from_a_longer_word_or_a_longer_form_of_the_term_is_not_a_miss(
+    listed: tuple[str, ...], line: str
+) -> None:
+    assert misses(line, listed) == ()
+
+
+@pytest.mark.parametrize(
+    ("listed", "line", "found"),
+    [
+        (GAME_ZH, "碰撞器的形狀要簡單。", [("碰撞器", "碰撞體")]),
+        (GAME_ZH, "渲染管道很重要。", [("渲染管道", "渲染管線")]),
+        (ZH, "他看到德德大王了。", [("德德大王", "帝帝帝大王")]),
+        (ZH, "這位帝帝大王", [("帝帝大王", "帝帝帝大王")]),
+        (GAME_EN, "Unit tests come first.", [("Unit", "Unity")]),
+    ],
+)
+def test_a_whole_word_look_alike_is_still_a_miss(
+    listed: tuple[str, ...], line: str, found: list[tuple[str, str]]
+) -> None:
+    assert [(m.wrong, m.wanted) for m in misses(line, listed)] == found

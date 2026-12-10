@@ -1,36 +1,48 @@
 """Correct with term lists: a finished translation gets the listed terms right.
 
-The lists are the authority. A stretch of a translated line that looks like a listed
-translation and is none (德德大王 where the list wants 帝帝帝大王) is a miss (`term_miss`). The
-model is told which stretch to replace with which term, and its line is kept only when that is
-all it changed, give or take a word of grammar next to the term; otherwise the stretch is
-replaced as it stands.
+The lists are the authority. A stretch of a translated line that looks like a listed translation
+and is in no list that is on (德德大王 where the list wants 帝帝帝大王) is a miss (`term_miss`),
+and so is a spelling of the term the translation kept as the talk wrote it. A miss changes the
+line by itself only on strong evidence:
 
-The model also reads, by its own judgement, the lines whose talk says a listed term (or what
-speech recognition made of it, Waldo D for Waddle Dee) more often than the translation has the
-term. Such a change is kept only when it writes the listed term where the talk says it and
-changes nothing away from it.
+- the talk of the line says the term (a listed spelling, or what speech recognition made of it),
+- the translation has the listed translation fewer times than the talk says the term,
+- the miss is a whole word (`term_miss` never offers a stretch cut from a longer word), and
+- the model, asked whether that stretch in that line means that term, says yes.
+
+The model is then told which stretch to replace with which term, and its line is kept only when
+that is all it changed, give or take a word of grammar next to the term; otherwise the stretch
+is replaced as it stands. A miss with weaker evidence changes nothing: it is offered in the review
+as a suggestion the person applies with one click, or ignores. A Latin look-alike whose talk does
+not say the term is not even offered, since a word like Unit or Kirkby is far more often a word
+of its own than a misspelling of Unity or Kirby.
+
+The model also reads, by its own judgement, the lines whose talk says a listed term more often
+than the translation has it and that have no miss. Such a change is kept only when it puts the
+listed term in place of a word or two, no more often than the talk says it, and changes nothing
+away from it.
 
 Both run after every translation with term lists on, and when the person asks. Every change is
-saved as a person's correction, and the report of them stays in `term-fixes.<code>.json` until
-the person dismisses it, so the review survives a restart.
+saved as a person's correction, and the report of the changes and the suggestions stays in
+`term-fixes.<code>.json` until the person dismisses it, so the review survives a restart.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Any, TypeAlias, cast
+from typing import Any, TypeAlias, TypeVar, cast
 
 from backend.core.languages import Language
 from backend.core.model import Cue
 from backend.core.source_langs import SourceLanguage
 from backend.core.subtitle_io import read_text_file, write_text_file
-from backend.core.term_miss import Miss, copied, corrected, misheard, misses
+from backend.core.term_miss import Miss, copied, corrected, is_cjk, misheard, misses
 from backend.core.translate import (
     GlossaryEntry,
     check_line,
@@ -43,6 +55,11 @@ from backend.llm.client import Message
 BATCH_LINES = 8
 EXTRA_CHARS = 3
 """Characters a fixed line may add or drop next to the term, for a particle or an article."""
+EXTRA_UNITS = 1
+"""Words a reviewed change may take out beyond the length of the term it writes in their place:
+國王 may become 帝帝帝大王, a clause may not."""
+
+_T = TypeVar("_T")
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +68,10 @@ class TermFix:
     before: str
     after: str
     terms: tuple[str, ...]
-    """The listed translations the change wrote."""
+    """The listed translations the change writes."""
+    suggested: bool = False
+    """Only offered: the evidence was too weak to change the line, which keeps `before` until the
+    person applies `after`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,15 +80,27 @@ class FixReport:
     looked: int
     """Lines the model was asked about."""
     unchecked: int
-    """Lines of the review whose replies failed every attempt, so they stay as they were."""
+    """Lines whose replies failed every attempt: they stay as they were, and their misses are
+    only offered."""
     made_at_ms: int
     auto: bool = False
     """Made by a translation with term lists on, not by the person asking."""
 
 
 @dataclass(frozen=True, slots=True)
+class _Question:
+    """A miss in a line whose talk says the term more often than the translation has it: the
+    model is asked whether the stretch means the term."""
+
+    index: int
+    miss: Miss
+    said: str
+    """The term as the term list says the talk says it."""
+
+
+@dataclass(frozen=True, slots=True)
 class _Replace:
-    """A line with misses: the model is told what to replace."""
+    """A line with misses the model confirmed: it is told what to replace."""
 
     index: int
     found: tuple[Miss, ...]
@@ -76,8 +108,8 @@ class _Replace:
 
 @dataclass(frozen=True, slots=True)
 class _Review:
-    """A line whose talk says a listed term more often than its translation has it: the model
-    judges."""
+    """A line with no miss whose talk says a listed term more often than its translation has
+    it: the model judges."""
 
     index: int
     found: tuple[GlossaryEntry, ...]
@@ -95,14 +127,21 @@ def listed(entries: Sequence[GlossaryEntry]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(e.zh for e in entries if e.zh))
 
 
+def _said(entry: GlossaryEntry, source: str) -> int:
+    """How often the talk says `entry`'s term, in any of its spellings or as speech recognition
+    misspelled it."""
+    return entry.said_times(source) + len(misheard(entry.term, entry.said_pattern(), source))
+
+
 def _heard(zh: str, entries: Sequence[GlossaryEntry], source: str) -> int:
-    """How often the talk says the term that `zh` translates, in any of its spellings or as
-    speech recognition misspelled it."""
-    return max(
-        (e.said_times(source) + len(misheard(e.term, e.said_pattern(), source)))
-        for e in entries
-        if e.zh == zh
-    )
+    """How often the talk says the term that `zh` translates."""
+    return max(_said(e, source) for e in entries if e.zh == zh)
+
+
+def _wanting(zh: str, cue: Cue, entries: Sequence[GlossaryEntry]) -> int:
+    """How many more times the talk of `cue` says the term that `zh` translates than its
+    translation has `zh`."""
+    return _heard(zh, entries, cue.src) - cue.zh.count(zh)
 
 
 def suspects(cue: Cue, entries: Sequence[GlossaryEntry]) -> tuple[GlossaryEntry, ...]:
@@ -112,11 +151,7 @@ def suspects(cue: Cue, entries: Sequence[GlossaryEntry]) -> tuple[GlossaryEntry,
         return ()
     found: dict[str, GlossaryEntry] = {}
     for entry in entries:
-        if (
-            entry.zh
-            and entry.zh not in found
-            and _heard(entry.zh, entries, cue.src) > cue.zh.count(entry.zh)
-        ):
+        if entry.zh and entry.zh not in found and _wanting(entry.zh, cue, entries) > 0:
             found[entry.zh] = entry
     return tuple(found.values())
 
@@ -163,17 +198,42 @@ def _accepted(expected: str, got: str, found: Sequence[Miss]) -> bool:
     return changed is not None and changed <= EXTRA_CHARS
 
 
+_TERM = "\0"
+_CJK_CHAR = "぀-ヿ㐀-䶿一-鿿가-힯豈-﫿"
+_UNIT = re.compile(rf"\0|[{_CJK_CHAR}]|[^\W{_CJK_CHAR}]+")
+
+
+def _units(text: str, terms: Collection[str] = ()) -> list[str]:
+    """`text` as the units a person counts it in, a character of a CJK script and a word of any
+    other, with each of `terms` one unit of its own."""
+    for term in sorted(terms, key=len, reverse=True):
+        text = text.replace(term, _TERM)
+    return _UNIT.findall(text)
+
+
+def _in_place(before: str, after: str, added: Collection[str]) -> bool:
+    """Whether the `added` terms `after` writes take the place of a word or two of `before` each:
+    not added on with nothing taken out, and not in place of a whole clause."""
+    old, new = _units(before, added), _units(after, added)
+    terms = new.count(_TERM) - old.count(_TERM)
+    blocks = SequenceMatcher(None, old, new, autojunk=False).get_matching_blocks()
+    removed = len(old) - sum(block.size for block in blocks)
+    longest = max(len(_units(term)) for term in added)
+    return terms <= removed <= terms * longest + EXTRA_UNITS
+
+
 def _kept(
     cue: Cue, after: str, found: Sequence[GlossaryEntry], entries: Sequence[GlossaryEntry]
 ) -> tuple[str, ...]:
     """The listed translations a reviewed change writes, when it may be kept: no more often than
-    the talk says the term, and with every change beside one of them."""
+    the talk says the term, each in place of a word or two, and with every change beside one of
+    them."""
     before = cue.zh
     added = {e.zh: after.count(e.zh) - before.count(e.zh) for e in found}
     added = {zh: n for zh, n in added.items() if n > 0}
     if not added or any(after.count(zh) > _heard(zh, entries, cue.src) for zh in added):
         return ()
-    if _changed_beside(before, after, added) is None:
+    if _changed_beside(before, after, added) is None or not _in_place(before, after, added):
         return ()
     rest_after, rest_before = after, before
     for word in sorted(added, key=len, reverse=True):
@@ -188,6 +248,19 @@ def _kept(
         return ()
     return tuple(added)
 
+
+_ASK_SYSTEM = (
+    "You check names and terms in subtitle lines translated from {source} into {target}.\n"
+    "Each question gives a line's source text (source), its translation (translation), a "
+    "stretch of the translation (stretch), a term the source says (term) and how the person's "
+    "term list writes that term in {target} (listed). The source may write the term the way "
+    "speech recognition misheard it.\n"
+    'Answer "yes" only when, in this line, the stretch is the translation\'s rendering of that '
+    'term: the same name or thing, written wrongly. Answer "no" when the stretch is another '
+    "word, another name or thing, or part of a longer word, or when you are not sure.\n"
+    'Reply with JSON only: {{"answers": [{{"id": <id>, "answer": "yes" or "no"}}]}}, one '
+    "entry for every question, in the same order."
+)
 
 _REPLACE_SYSTEM = (
     "You correct names and terms in subtitle lines translated from {source} into {target}. "
@@ -218,6 +291,25 @@ def _review_system(source: SourceLanguage, lang: Language, terms: Sequence[Gloss
         'Reply with JSON only: {"lines": [{"id": <id>, "text": "<the translation>"}]}, one '
         "entry for every line, in the same order."
     )
+
+
+def _ask_messages(
+    batch: Sequence[_Question], cues: Sequence[Cue], lang: Language, source: SourceLanguage
+) -> list[Message]:
+    system = _ASK_SYSTEM.format(source=source.name, target=lang.prompt.target)
+    questions = [
+        {
+            "id": at,
+            "source": cues[q.index].src,
+            "translation": cues[q.index].zh,
+            "stretch": q.miss.wrong,
+            "term": q.said,
+            "listed": q.miss.wanted,
+        }
+        for at, q in enumerate(batch)
+    ]
+    user = json.dumps({"questions": questions}, ensure_ascii=False)
+    return [Message(role="system", content=system), Message(role="user", content=user)]
 
 
 def _messages(
@@ -252,21 +344,35 @@ def _messages(
     return [Message(role="system", content=system), Message(role="user", content=user)]
 
 
-def _replies(text: str, ids: Collection[int]) -> dict[int, str]:
+def _items(text: str, key: str, ids: Collection[int], field: str) -> dict[int, object]:
+    """The `field` of each entry of the reply's `key` list, by id, when every id is there."""
     doc = parse_json_reply(text)
-    items = cast("dict[str, object]", doc).get("lines") if isinstance(doc, dict) else None
+    items = cast("dict[str, object]", doc).get(key) if isinstance(doc, dict) else None
     if not isinstance(items, list):
-        raise ReplyError('the reply must be {"lines": [{"id": n, "text": "..."}]}')
-    got: dict[int, str] = {}
+        raise ReplyError(f'the reply must be {{"{key}": [{{"id": n, "{field}": "..."}}]}}')
+    got: dict[int, object] = {}
     for item in cast("list[object]", items):
         entry = cast("dict[str, object]", item) if isinstance(item, dict) else {}
-        cue_id, line = entry.get("id"), entry.get("text")
-        if type(cue_id) is not int or not isinstance(line, str) or cue_id not in ids:
-            raise ReplyError(f"each entry needs one of the ids {sorted(ids)} and a text")
-        got[cue_id] = line
+        cue_id, value = entry.get("id"), entry.get(field)
+        if type(cue_id) is not int or not isinstance(value, str | bool) or cue_id not in ids:
+            raise ReplyError(f"each entry needs one of the ids {sorted(ids)} and a {field}")
+        got[cue_id] = value
     if missing := sorted(set(ids) - set(got)):
         raise ReplyError(f"missing ids {missing}")
     return got
+
+
+def _replies(text: str, ids: Collection[int]) -> dict[int, str]:
+    got = _items(text, "lines", ids, "text")
+    if bad := sorted(i for i, line in got.items() if not isinstance(line, str)):
+        raise ReplyError(f"the text of ids {bad} must be a string")
+    return cast("dict[int, str]", got)
+
+
+def _answers(text: str, count: int) -> list[bool]:
+    """Which of `count` questions the reply answers yes. Anything but a yes is a no."""
+    got = _items(text, "answers", range(count), "answer")
+    return [got[at] is True or str(got[at]).strip().casefold() == "yes" for at in range(count)]
 
 
 def _replaced(
@@ -277,8 +383,8 @@ def _replaced(
     source: SourceLanguage,
     entries: Sequence[GlossaryEntry],
 ) -> TermFix:
-    """The fix of a line with misses: the model's line when it did only what it was told, else
-    the line with the misses replaced as they stand."""
+    """The fix of a line with confirmed misses: the model's line when it did only what it was
+    told, else the line with the misses replaced as they stand."""
     cue = cues[line.index]
     expected = corrected(cue.zh, line.found)
     after = expected
@@ -332,8 +438,8 @@ def _parse(
 
 
 def _wrong(cue: Cue, entries: Sequence[GlossaryEntry], terms: Sequence[str]) -> tuple[Miss, ...]:
-    """What cue writes wrong for certain: a look-alike of a listed translation, and a spelling of
-    a listed term the translation kept as the talk wrote it."""
+    """The misses of `cue`: a look-alike of a listed translation, and a spelling of a listed term
+    the translation kept as the talk wrote it."""
     found = list(misses(cue.zh, terms))
     taken = [(m.start, m.stop) for m in found] + _places(cue.zh, terms)
     for entry in entries:
@@ -344,25 +450,78 @@ def _wrong(cue: Cue, entries: Sequence[GlossaryEntry], terms: Sequence[str]) -> 
     return tuple(sorted(found, key=lambda m: m.start))
 
 
-def _lines(
+def _said_as(zh: str, cue: Cue, entries: Sequence[GlossaryEntry]) -> str:
+    """The term `zh` translates, in the spelling of the entry the talk of `cue` says most."""
+    return max((e for e in entries if e.zh == zh), key=lambda e: _said(e, cue.src)).term
+
+
+@dataclass(frozen=True, slots=True)
+class _Plan:
+    questions: list[_Question]
+    offered: dict[int, tuple[Miss, ...]]
+    """Lines whose misses are only offered, by cue index."""
+    reviews: list[_Review]
+
+
+def _plan(
     cues: Sequence[Cue],
     entries: Sequence[GlossaryEntry],
     *,
     only: Collection[int] | None,
     skip: Collection[int],
     review: bool,
-) -> tuple[list[_Replace], list[_Review]]:
+) -> _Plan:
     terms = listed(entries)
-    told: list[_Replace] = []
-    reviews: list[_Review] = []
+    plan = _Plan([], {}, [])
     for index, cue in enumerate(cues):
         if not cue.zh or cue.id in skip or (only is not None and cue.id not in only):
             continue
-        if found := _wrong(cue, entries, terms):
-            told.append(_Replace(index, found))
-        elif review and (heard := suspects(cue, entries)):
-            reviews.append(_Review(index, heard))
-    return told, reviews
+        asked = len(plan.questions)
+        weak: list[Miss] = []
+        for miss in _wrong(cue, entries, terms):
+            if _wanting(miss.wanted, cue, entries) > 0:
+                plan.questions.append(_Question(index, miss, _said_as(miss.wanted, cue, entries)))
+            elif is_cjk(miss.wanted) or is_cjk(miss.wrong):
+                weak.append(miss)
+        if weak:
+            plan.offered[index] = tuple(weak)
+        if weak or len(plan.questions) > asked:
+            continue
+        if review and (heard := suspects(cue, entries)):
+            plan.reviews.append(_Review(index, heard))
+    return plan
+
+
+def _confirmed(
+    questions: Sequence[_Question],
+    yes: Sequence[bool],
+    cues: Sequence[Cue],
+    entries: Sequence[GlossaryEntry],
+) -> tuple[dict[int, tuple[Miss, ...]], dict[int, tuple[Miss, ...]]]:
+    """The misses to replace and the misses to offer, by cue index. A line takes no more
+    replacements of a term than its translation lacks of it; a miss the model said no to, or
+    one past that count, is offered instead, unless its line changes anyway."""
+    sure: dict[int, list[Miss]] = {}
+    unsure: dict[int, list[Miss]] = {}
+    for question, said_yes in zip(questions, yes, strict=True):
+        cue = cues[question.index]
+        wanted = question.miss.wanted
+        taken = sum(m.wanted == wanted for m in sure.get(question.index, ()))
+        if said_yes and taken < _wanting(wanted, cue, entries):
+            sure.setdefault(question.index, []).append(question.miss)
+        else:
+            unsure.setdefault(question.index, []).append(question.miss)
+    offered = {i: tuple(found) for i, found in unsure.items() if i not in sure}
+    return {i: tuple(found) for i, found in sure.items()}, offered
+
+
+def _chunks(items: Sequence[_T]) -> Iterator[Sequence[_T]]:
+    return (items[at : at + BATCH_LINES] for at in range(0, len(items), BATCH_LINES))
+
+
+def _offer(cue: Cue, found: Sequence[Miss]) -> TermFix:
+    terms = tuple(dict.fromkeys(m.wanted for m in found))
+    return TermFix(cue.id, cue.zh, corrected(cue.zh, found), terms, suggested=True)
 
 
 def correct(
@@ -381,34 +540,64 @@ def correct(
     retries: int = MAX_RETRIES,
 ) -> FixReport:
     """Fix every line of `cues` (or of the ids `only`, less `skip`) with a miss of a listed
-    translation of `entries`, and with `review` let the model judge the lines whose talk says a
-    listed term more often than they have it. `auto` marks the report as made by a translation.
-    `BATCH_LINES` lines go in each request.
-    `on_progress(done, total)` follows the lines, and may raise to stop the run."""
-    told, reviews = _lines(cues, entries, only=only, skip=skip, review=review)
-    batches: list[Sequence[_Line]] = [
-        *(told[at : at + BATCH_LINES] for at in range(0, len(told), BATCH_LINES)),
-        *(reviews[at : at + BATCH_LINES] for at in range(0, len(reviews), BATCH_LINES)),
-    ]
-    total = len(told) + len(reviews)
-    fixes: list[TermFix] = []
-    unchecked = done = 0
-    for batch in batches:
+    translation of `entries` that has strong evidence, offer the misses that have less, and with
+    `review` let the model judge the lines with no miss whose talk says a listed term more often
+    than they have it. `auto` marks the report as made by a translation. `BATCH_LINES` questions
+    or lines go in each request. `on_progress(done, total)` follows the lines, and may raise to
+    stop the run."""
+    plan = _plan(cues, entries, only=only, skip=skip, review=review)
+    asked_lines = {q.index for q in plan.questions}
+    total = len(asked_lines) + len(plan.reviews)
+    done = 0
+    unchecked: set[int] = set()
+    yes: list[bool] = []
+
+    def run(messages: list[Message], parse: Callable[[str], _T], label: str) -> _T:
         if on_progress:
             on_progress(done, total)
+        found, _ = ask(
+            chat,
+            messages,
+            parse,
+            reprompt=lambda reason: (
+                f"That reply was rejected: {reason}. Reply again with the complete JSON "
+                "for every entry."
+            ),
+            label=label,
+            retries=retries,
+            sleep=sleep,
+        )
+        return found
+
+    for batch in _chunks(plan.questions):
         first, last = cues[batch[0].index].id, cues[batch[-1].index].id
         try:
-            found, _ = ask(
-                chat,
+            yes.extend(
+                run(
+                    _ask_messages(batch, cues, lang, source),
+                    lambda text, batch=batch: _answers(text, len(batch)),
+                    f"term question about cues {first}-{last}",
+                )
+            )
+        except RepliesRejected:
+            yes.extend(False for _ in batch)
+            unchecked.update(q.index for q in batch)
+        done = len({q.index for q in plan.questions[: len(yes)]})
+    sure, unsure = _confirmed(plan.questions, yes, cues, entries)
+    offered = {i: found for i, found in plan.offered.items() if i not in sure}
+    for index, found in unsure.items():
+        offered[index] = tuple(sorted((*offered.get(index, ()), *found), key=lambda m: m.start))
+
+    fixes: list[TermFix] = [_offer(cues[i], found) for i, found in offered.items()]
+    told = [_Replace(index, found) for index, found in sorted(sure.items())]
+    batches: list[Sequence[_Line]] = [*_chunks(told), *_chunks(plan.reviews)]
+    for batch in batches:
+        first, last = cues[batch[0].index].id, cues[batch[-1].index].id
+        try:
+            found = run(
                 _messages(batch, cues, lang, source),
                 lambda text, batch=batch: _parse(text, batch, cues, lang, source, entries),
-                reprompt=lambda reason: (
-                    f"That reply was rejected: {reason}. Reply again with the complete JSON "
-                    "for every line."
-                ),
-                label=f"term check of cues {first}-{last}",
-                retries=retries,
-                sleep=sleep,
+                f"term check of cues {first}-{last}",
             )
         except RepliesRejected:
             if isinstance(batch[0], _Replace):
@@ -418,19 +607,26 @@ def correct(
                 ]
             else:
                 found = []
-                unchecked += len(batch)
+                unchecked.update(line.index for line in batch)
         fixes.extend(found)
-        done += len(batch)
+        if isinstance(batch[0], _Review):
+            done += len(batch)
     if on_progress:
         on_progress(total, total)
     fixes.sort(key=lambda f: f.cue_id)
-    return FixReport(tuple(fixes), total, unchecked, time.time_ns() // 1_000_000, auto=auto)
+    made_at = time.time_ns() // 1_000_000
+    return FixReport(tuple(fixes), total, len(unchecked), made_at, auto=auto)
 
 
 def apply(cues: Sequence[Cue], report: FixReport) -> list[Cue]:
-    """`cues` with the fixes of `report` written in."""
-    fixed = {f.cue_id: f.after for f in report.fixes}
+    """`cues` with the fixes of `report` written in. A suggestion waits for the person."""
+    fixed = {f.cue_id: f.after for f in report.fixes if not f.suggested}
     return [replace(c, zh=fixed[c.id]) if c.id in fixed else c for c in cues]
+
+
+def changes(report: FixReport) -> bool:
+    """Whether `report` changed a line, not only offered one."""
+    return any(not f.suggested for f in report.fixes)
 
 
 def merged(old: FixReport | None, new: FixReport, ids: Collection[int]) -> FixReport:
@@ -455,7 +651,13 @@ def write_report(folder: Path, lang: Language, report: FixReport) -> None:
         "unchecked": report.unchecked,
         "auto": report.auto,
         "fixes": [
-            {"id": f.cue_id, "before": f.before, "after": f.after, "terms": list(f.terms)}
+            {
+                "id": f.cue_id,
+                "before": f.before,
+                "after": f.after,
+                "terms": list(f.terms),
+                **({"suggested": True} if f.suggested else {}),
+            }
             for f in report.fixes
         ],
     }
@@ -470,7 +672,13 @@ def read_report(folder: Path, lang: Language) -> FixReport | None:
     try:
         doc = cast("dict[str, Any]", json.loads(read_text_file(path)))
         fixes = tuple(
-            TermFix(int(f["id"]), str(f["before"]), str(f["after"]), tuple(map(str, f["terms"])))
+            TermFix(
+                int(f["id"]),
+                str(f["before"]),
+                str(f["after"]),
+                tuple(map(str, f["terms"])),
+                suggested=f.get("suggested") is True,
+            )
             for f in doc["fixes"]
         )
         return FixReport(
@@ -480,7 +688,7 @@ def read_report(folder: Path, lang: Language) -> FixReport | None:
             int(doc["made_at_ms"]),
             auto=doc.get("auto") is True,
         )
-    except (ValueError, KeyError, TypeError, OSError):
+    except (ValueError, KeyError, TypeError, OSError, AttributeError):
         return None
 
 

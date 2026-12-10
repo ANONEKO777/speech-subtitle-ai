@@ -170,7 +170,8 @@ def test_a_term_broken_over_two_lines_of_a_cue_is_still_said() -> None:
 
 
 class FixRig(Fakes):
-    """The pipeline's fakes, whose model also answers a term check by adding the wanted term."""
+    """The pipeline's fakes, whose model also answers a term check by writing the wanted term in
+    place of the last character of each line."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -185,10 +186,14 @@ class FixRig(Fakes):
     def open_llm(self, cancel: Any) -> Generator[LlmSession]:
         def chat(messages: Sequence[Message], temperature: float) -> str:
             body = json.loads(messages[1]["content"])
+            if "questions" in body:
+                told = [{"id": q["id"], "answer": "yes"} for q in body["questions"]]
+                return json.dumps({"answers": told})
             if "lines" not in body:
                 return self.translate(messages, temperature)
             lines = [
-                {"id": ln["id"], "text": ln["translation"] + self.wanted} for ln in body["lines"]
+                {"id": ln["id"], "text": ln["translation"][:-1] + self.wanted}
+                for ln in body["lines"]
             ]
             return json.dumps({"lines": lines}, ensure_ascii=False)
 
@@ -274,7 +279,8 @@ def test_correcting_saves_hand_edits_lists_them_and_undo_puts_the_line_back(
     report = client.get(f"/api/projects/{pid}/term-fix").json()["report"]
     fixed = [f for f in report["fixes"] if f["id"] == cues[0]["id"]]
 
-    assert fixed and fixed[0]["after"] == cues[0]["zh"] + "詞彙" and fixed[0]["state"] == "applied"
+    assert fixed and fixed[0]["after"] == cues[0]["zh"][:-1] + "詞彙"
+    assert fixed[0]["state"] == "applied" and fixed[0]["suggested"] is False
     assert cues[0]["id"] in client.get(f"/api/projects/{pid}/edits").json()["ids"]
     undone = client.post(f"/api/projects/{pid}/term-fix/undo", json={"ids": [cues[0]["id"]]})
     assert [f["state"] for f in undone.json()["report"]["fixes"] if f["id"] == cues[0]["id"]] == [

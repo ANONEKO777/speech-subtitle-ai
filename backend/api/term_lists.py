@@ -218,11 +218,16 @@ def _report_json(
     report: term_fix.FixReport, current: dict[int, str], lang: Language
 ) -> dict[str, Any]:
     """`state` of each fix: `applied` while the line has the fixed text, `undone` when it has the
-    text before again, and `changed` when the person changed it since."""
+    text before again, `suggested` when that text is a suggestion's that was never applied or was
+    undone, and `changed` when the person changed the line since."""
 
     def state(fix: term_fix.TermFix) -> str:
         now = current.get(fix.cue_id)
-        return "applied" if now == fix.after else "undone" if now == fix.before else "changed"
+        if now == fix.after:
+            return "applied"
+        if now == fix.before:
+            return "suggested" if fix.suggested else "undone"
+        return "changed"
 
     return {
         "lang": lang.code,
@@ -236,6 +241,7 @@ def _report_json(
                 "before": f.before,
                 "after": f.after,
                 "terms": list(f.terms),
+                "suggested": f.suggested,
                 "state": state(f),
             }
             for f in report.fixes
@@ -277,8 +283,8 @@ def dismiss_fixes(
 def _set_lines(
     request: Request, pid: str, target_lang: str | None, ids: list[int], *, undo: bool
 ) -> dict[str, Any]:
-    """Put back the text before the fix of each of `ids` (`undo`), or the fixed text again. A line
-    the person changed since is left as it is."""
+    """Put back the text before the fix of each of `ids` (`undo`), or the fixed text again, which
+    is how a suggestion is applied. A line the person changed since is left as it is."""
     store, jobs = store_of(request), jobs_of(request)
     info = _project(store, pid)
     lang = _lang_of(info, target_lang)
@@ -356,7 +362,7 @@ def _fix_body(
         )
     if job.cancel.is_set():
         raise Cancelled("the term check was cancelled")
-    if report.fixes:
+    if term_fix.changes(report):
         store.save_cues(pid, term_fix.apply(cues, report), lang.code)
     term_fix.write_report(folder, lang, report)
     return RunReport((), time.monotonic() - started)

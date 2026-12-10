@@ -2,12 +2,17 @@
 
 A term list says how a term must be written (帝帝帝大王 for King Dedede). A stretch of a
 translated line that looks like a listed translation and is not one (德德大王, 帝帝大王,
-德德德大王) is a miss, and the lists win: it is replaced. A stretch that is itself the listed
-translation of an entry that is on is never a miss. That is how a person keeps a name that
-really is different: they list it too.
+德德德大王) is a miss. Whether a miss is changed or only offered is `term_fix`'s call, on what the
+talk says. A stretch that is itself the listed translation of an entry that is on is never a
+miss. That is how a person keeps a name that really is different: they list it too.
 
 Chinese, Japanese and Korean are compared character by character, since they write no spaces
-between words. A script with spaces is compared word by word.
+between words. Without a dictionary of words, a stretch counts as a whole word when it is written
+in the same scripts as the term, and each of its ends either sits at a boundary (the line's end,
+punctuation, a change of script, a particle) or ends the way the term does: 德德大王 in
+德德大王生氣了 ends with 王 as 帝帝帝大王 does, while 碰撞檢 in 碰撞檢測 cuts 檢測 in two. A script
+with spaces is compared word by word, and a plural or a longer form of a term (Colliders, Meta
+Knights) is the term used as a word, not a look-alike of it.
 
 The source side asks the same question of the talk: how often a line says something speech
 recognition may have made of a listed term (king dedeat for King Dedede).
@@ -19,10 +24,12 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from functools import lru_cache
 from itertools import pairwise
 
-NEAR_CJK = 0.6
-"""Share of a listed translation a stretch must keep to be taken for it."""
+CJK_LOST_PER = 4
+"""A CJK stretch may lose one character of a listed translation for every this many, and at
+least one: 德德大王 loses one of 帝帝帝大王, ドライバー loses two of コライダー."""
 NEAR_LATIN = 0.75
 NEAR_LATIN_INITIALS = 0.5
 """For a name of two or more words whose stretch has as many words with the same first letters
@@ -34,6 +41,11 @@ MIN_HEARD_LATIN = 6
 like too much."""
 
 _HIDDEN = "\0"
+_PARTICLES = frozenset(
+    "的了也和與与跟及或是在就都把被给給讓让叫對对向從从到說说看見见找問问嗎吗呢吧啊呀喔哦嘛"
+    "又還还很才再著着過过們们個个位名這这那"
+)
+"""Chinese words that stand next to a name without being part of it."""
 _WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 
 
@@ -89,6 +101,53 @@ def _wordlike(span: str) -> bool:
     return all(ch.isalnum() or ch in "・·ー" for ch in span)
 
 
+def _script(char: str) -> str:
+    """The script of a character of a CJK line, or "" for punctuation, a space or a hidden term."""
+    o = ord(char)
+    if 0x3040 <= o <= 0x309F:
+        return "hiragana"
+    if 0x30A0 <= o <= 0x30FF or 0x31F0 <= o <= 0x31FF or 0xFF66 <= o <= 0xFF9F:
+        return "katakana"
+    if 0xAC00 <= o <= 0xD7AF or 0x1100 <= o <= 0x11FF or 0x3130 <= o <= 0x318F:
+        return "hangul"
+    if 0x3400 <= o <= 0x9FFF or 0xF900 <= o <= 0xFAFF or o >= 0x20000 or char in "々〆":
+        return "han"
+    return "latin" if char.isalnum() else ""
+
+
+def _scripts(text: str) -> tuple[str, ...]:
+    """The scripts `text` is written in, in order, a run of one script counted once."""
+    found: list[str] = []
+    for char in text:
+        if (script := _script(char)) and (not found or found[-1] != script):
+            found.append(script)
+    return tuple(found)
+
+
+def _edge(outside: str, inside: str, term_end: str) -> bool:
+    """Whether a stretch may end between `inside`, its two characters at that end with the one at
+    the edge last, and `outside`, the character past the edge ("" at the line's end): at a
+    boundary, or with the two characters the term has there (大王 of 德德大王 and 帝帝帝大王; the
+    one 字 of 你的逐字 in 你的逐字稿 is not enough)."""
+    return (
+        not outside
+        or _script(outside) != _script(inside[-1])
+        or outside in _PARTICLES
+        or inside == term_end
+    )
+
+
+def _whole(text: str, start: int, stop: int, wanted: str) -> bool:
+    """Whether `text[start:stop]` is a word of its own, not cut from a longer one, and does not
+    take in a particle beside it (位帝帝大王 of 這位帝帝大王)."""
+    first, last = text[start], text[stop - 1]
+    if (first in _PARTICLES and first != wanted[0]) or (last in _PARTICLES and last != wanted[-1]):
+        return False
+    return _edge(text[start - 1 : start], text[start : start + 2][::-1], wanted[:2][::-1]) and (
+        _edge(text[stop : stop + 1], text[stop - 2 : stop], wanted[-2:])
+    )
+
+
 def _one_repeat(text: str) -> bool:
     return len(text) >= 2 and len(set(text)) == 1
 
@@ -96,11 +155,14 @@ def _one_repeat(text: str) -> bool:
 def _cjk_likeness(span: str, wanted: str) -> float:
     """The share of `wanted` that `span` keeps, or 0 when `span` is not a rendering of it.
 
-    `span` must be about as long as `wanted`, share a run of two characters with it, and stop
-    where it does: a span with an extra character at either end reaches into the words around
-    the term. A run of one character said again in place of another such run counts as kept,
-    the way 德德 is said for 帝帝帝."""
+    `span` must be about as long as `wanted`, be written in the same scripts, share a run of two
+    characters with it, and stop where it does: a span with an extra character at either end
+    reaches into the words around the term. A run of one character said again in place of
+    another such run counts as kept, the way 德德 is said for 帝帝帝. A span longer than the term
+    is a longer word (メタルナイト, 碰撞檢測) unless all it adds is such a run."""
     if len(span) < MIN_CJK or abs(len(span) - len(wanted)) > 1 or span == wanted:
+        return 0.0
+    if _scripts(span) != _scripts(wanted):
         return 0.0
     ops = SequenceMatcher(None, wanted, span, autojunk=False).get_opcodes()
     if ops[0][0] == "insert" or ops[-1][0] == "insert":
@@ -108,11 +170,18 @@ def _cjk_likeness(span: str, wanted: str) -> float:
     if not any(tag == "equal" and i2 - i1 >= 2 for tag, i1, i2, _, _ in ops):
         return 0.0
     kept = 0
+    repeats = True
     for tag, i1, i2, j1, j2 in ops:
         if tag == "equal":
             kept += i2 - i1
         elif tag == "replace" and _one_repeat(wanted[i1:i2]) and _one_repeat(span[j1:j2]):
             kept += min(i2 - i1, j2 - j1)
+        else:
+            repeats = False
+    if len(span) > len(wanted) and not repeats:
+        return 0.0
+    if len(wanted) - kept > max(1, len(wanted) // CJK_LOST_PER):
+        return 0.0
     return kept / len(wanted)
 
 
@@ -125,7 +194,11 @@ def _latin_likeness(words: Sequence[str], wanted: Sequence[str], *, names: bool)
     `names`, a stretch must be capitalised where the term is, as a name is in a translation;
     speech recognition writes a misheard name in lower case as often as not."""
     joined, term = "".join(words).casefold(), "".join(wanted).casefold()
-    if joined == term or joined[:1] != term[:1]:
+    if joined.startswith(term) or joined[:1] != term[:1]:
+        return 0.0
+    if len(words) == len(wanted) and all(
+        w.casefold().startswith(t.casefold()) for w, t in zip(words, wanted, strict=True)
+    ):
         return 0.0
     if names:
         if all(map(_capitalised, wanted)) and not all(map(_capitalised, words)):
@@ -151,11 +224,19 @@ class _Found:
 
 
 def _cjk_found(text: str, wanted: str) -> list[_Found]:
+    pairs = {wanted[at : at + 2] for at in range(len(wanted) - 1)}
+    shared = [at for at in range(len(text) - 1) if text[at : at + 2] in pairs]
     found: list[_Found] = []
     for size in range(max(MIN_CJK, len(wanted) - 1), len(wanted) + 2):
-        for start in range(len(text) - size + 1):
+        # a look-alike shares a run of two characters with the term, so it holds one of these
+        starts = {s for at in shared for s in range(at + 2 - size, at + 1)}
+        for start in sorted(s for s in starts if 0 <= s <= len(text) - size):
             span = text[start : start + size]
-            if _wordlike(span) and (score := _cjk_likeness(span, wanted)) >= NEAR_CJK:
+            if (
+                _wordlike(span)
+                and (score := _cjk_likeness(span, wanted))
+                and _whole(text, start, start + size, wanted)
+            ):
                 found.append(_Found(start, start + size, score, wanted))
     return found
 
@@ -224,15 +305,16 @@ def _latin_at(line: str, at: int) -> bool:
     return 0 <= at < len(line) and line[at].isalnum() and not is_cjk(line[at])
 
 
-def misheard(term: str, said: re.Pattern[str], source: str) -> list[str]:
+@lru_cache(maxsize=4096)
+def misheard(term: str, said: re.Pattern[str], source: str) -> tuple[str, ...]:
     """The stretches of `source` that look like `term` without being one of its spellings
     (`said`), the way speech recognition misspells a name. A short term is not looked for."""
     latin = not is_cjk(term)
     if len(term) < (MIN_HEARD_LATIN if latin else MIN_CJK):
-        return []
+        return ()
     plain = source.replace("\n", " " if latin else "")
     text = said.sub(lambda m: _HIDDEN * len(m.group()), plain)
-    return [plain[f.start : f.stop] for f in _apart(_found(text, term, names=False))]
+    return tuple(plain[f.start : f.stop] for f in _apart(_found(text, term, names=False)))
 
 
 def copied(line: str, term: str, said: re.Pattern[str], source: str, wanted: str) -> list[Miss]:

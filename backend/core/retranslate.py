@@ -133,8 +133,8 @@ def translate_lines(
 
 
 def _fix_terms(cues: list[Cue], outcome: Outcome, llm: LlmSession, settings: Settings) -> Outcome:
-    """outcome with the fixes the term lists that are on make in the lines that changed, as
-    after a whole translation (	erm_fix)."""
+    """`outcome` with the fixes and suggestions the term lists that are on make in the lines that
+    changed, as after a whole translation (`term_fix`)."""
     entries = [e for e in settings.glossary if e.listed]
     changed = {line.id for line in outcome.lines if line.result is LineResult.CHANGED}
     if not entries or not changed:

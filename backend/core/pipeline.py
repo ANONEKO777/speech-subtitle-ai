@@ -382,9 +382,9 @@ def _translate(ctx: _Ctx) -> None:
 
 
 def _fix_terms(ctx: _Ctx) -> None:
-    """With term lists on, correct the listed terms the translation got wrong (	erm_fix), as
-    the person's corrections, and keep the report for the review. A line the person corrected is
-    theirs and stays as it is."""
+    """With term lists on, correct the listed terms the translation got wrong (`term_fix`), as
+    the person's corrections, and keep the report of them and of the suggestions for the review.
+    A line the person corrected is theirs and stays as it is."""
     entries = [e for e in ctx.settings.glossary if e.listed]
     lang = ctx.settings.lang
     term_fix.drop_report(ctx.dir, lang)
@@ -403,10 +403,11 @@ def _fix_terms(ctx: _Ctx) -> None:
         skip={c.id for c in cue_edits.applied(ctx.dir, lang)},
         on_progress=lambda done, total: ctx.progress(0.99),
     )
-    if report.fixes:
+    if term_fix.changes(report):
         fixed = term_fix.apply(cues, report)
         cue_edits.record(ctx.dir, lang, cues, fixed)
         write_text_file(path, render_subs(fixed))
+    if report.fixes:
         term_fix.write_report(ctx.dir, lang, report)
 
 

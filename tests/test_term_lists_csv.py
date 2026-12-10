@@ -118,6 +118,17 @@ def test_a_control_character_in_any_field_is_refused_with_its_reason(text: str) 
             TermList.parse(raw)
 
 
+@pytest.mark.parametrize("char", ["​", "‍", "‏", "‮", "⁦", "﻿"], ids=repr)
+def test_a_zero_width_or_direction_character_in_a_term_is_refused(char: str) -> None:
+    said = {"name": "n", "entries": [{"said": [f"King{char} Dedede"]}]}
+    wanted = {"name": "n", "entries": [{"said": ["a"], "wanted": {"zh-TW": f"帝帝{char}帝大王"}}]}
+    for raw in (said, wanted):
+        with pytest.raises(TermListError, match=rf"invisible character \(U\+{ord(char):04X}\)"):
+            TermList.parse(raw)
+    with pytest.raises(TermListError, match="invisible character"):
+        term_lists.import_text(f"said,zh-TW\na{char}b,c\n", "Mine")
+
+
 def test_a_control_character_in_a_csv_cell_is_refused() -> None:
     with pytest.raises(TermListError, match=r"control character \(U\+0000\)"):
         term_lists.import_text("said,zh-TW\na,b\x00c\n", "Mine")

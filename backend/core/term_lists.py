@@ -41,6 +41,9 @@ MAX_TEXT = 200
 MAX_NOTE = 500
 MAX_ENTRIES = 5000
 MAX_LISTS = 200
+_INVISIBLE = frozenset("᠎​‌‍‎‏‪‫‬‭‮⁠⁡⁢⁣⁤⁦⁧⁨⁩﻿")
+"""Zero-width and text-direction characters: a term with one would look like another term and
+match nothing, or reorder the line it is written into."""
 
 
 class TermListError(ValueError):
@@ -68,6 +71,10 @@ def _line(name: str, text: object, limit: int, *, required: bool = True) -> str:
         if unicodedata.category(char) in ("Cc", "Cs"):
             raise TermListError(
                 f"{name} has a control character (U+{ord(char):04X}): {text[:40]!r}"
+            )
+        if char in _INVISIBLE:
+            raise TermListError(
+                f"{name} has an invisible character (U+{ord(char):04X}): {text[:40]!r}"
             )
     if len(text) > limit:
         raise TermListError(f"{name} is longer than {limit} characters: {text[:40]!r}")
