@@ -646,6 +646,6 @@ def test_signing_refuses_a_folder_that_holds_anything_else(tmp_path: Path) -> No
 
 def test_no_link_in_the_release_notes_template_swallows_full_width_punctuation() -> None:
     """GitHub takes full-width punctuation that touches a bare URL as part of the address."""
-    text = (Path(__file__).resolve().parents[1] / "installer/release-notes.md").read_text(encoding="utf-8")
+    text = (ROOT / "installer/release-notes.md").read_text(encoding="utf-8")
 
     assert not re.findall(r"https?://[!-~]*(?<![)>\]])[（）。，、：；「」]", text)
