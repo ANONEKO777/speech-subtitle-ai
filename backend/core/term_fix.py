@@ -183,7 +183,9 @@ def _places(text: str, words: Collection[str]) -> list[tuple[int, int]]:
 _ARTICLES = frozenset({"a", "an", "the"})
 
 
-def _brings_in(before: str, after: str, j1: int, j2: int, places: Sequence[tuple[int, int]]) -> bool:
+def _brings_in(
+    before: str, after: str, j1: int, j2: int, places: Sequence[tuple[int, int]]
+) -> bool:
     """Whether `after[j1:j2]`, away from the terms written in it, holds a word that `before` does
     not have and that is no article or particle: a name or word the model put in beside a term
     (他生氣了 becoming 帝帝帝大王,卡比生氣了)."""

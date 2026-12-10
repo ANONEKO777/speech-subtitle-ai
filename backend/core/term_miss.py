@@ -191,9 +191,9 @@ def _capitalised(word: str) -> bool:
 
 def _clipped_hearing(words: Sequence[str], wanted: Sequence[str]) -> bool:
     """Whether a stretch with a word in lower case, whose words start as the term's do, can be
-    the term as speech recognition cut it (waldo d for Waddle Dee): every word is a lone initial
-    or shares its first two letters with the term's word and is at least half alike to it. Ordinary words that only start with the same letters (with Dee,
-    behind the, was dead) are not."""
+    the term as speech recognition cut it (waldo d for Waddle Dee): every word is a lone initial,
+    or shares its first two letters with the term's word and is at least half alike to it.
+    Ordinary words that only start like the term's (with Dee, behind the, was dead) are not."""
     return all(
         len(w) == 1
         or (
