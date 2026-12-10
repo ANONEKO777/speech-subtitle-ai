@@ -82,7 +82,7 @@ function RetranslateProgress({ run, onCancel }: Pick<Retranslate, "run" | "onCan
   const cancelling = run.kind !== "starting" && run.kind !== "settling" && run.cancelling;
   return (
     <div className="retranslate-note" role="status" data-testid="retranslate-status" data-state={run.kind} data-done={done} data-total={total}>
-      <RefreshCw className="icon spin" aria-hidden />
+      <RefreshCw className={run.kind === "settling" && run.failed ? "icon" : "icon spin"} aria-hidden />
       <div className="retranslate-body">
         <span data-testid="retranslate-text">{progressText(run, t)}</span>
         <div className="bar" role="progressbar" aria-label={t("retranslate.title")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>

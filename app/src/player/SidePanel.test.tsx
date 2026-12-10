@@ -192,6 +192,15 @@ describe("asking the model to translate lines again", () => {
     expect(screen.getByTestId("cue-1").dataset["retranslating"]).toBeUndefined();
   });
 
+  it("stops the spinner once the lines could not be read back", () => {
+    const spinning = () => screen.getByTestId("retranslate-status").querySelector("svg")?.classList.contains("spin");
+    panel({ retranslate: { ...idle, run: { kind: "settling", ids: [2], failed: false } } });
+    expect(spinning()).toBe(true);
+    cleanup();
+    panel({ retranslate: { ...idle, run: { kind: "settling", ids: [2], failed: true } } });
+    expect(spinning()).toBe(false);
+  });
+
   it("says why it cannot start while the subtitles are locked", () => {
     const why = "正在重新辨識這部影片";
     panel({ retranslate: { ...idle, blocked: why } });

@@ -45,6 +45,13 @@ export function useRetranslate(
   runRef.current = run;
   const scopeNow = useRef(scope);
   scopeNow.current = scope;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const start = useCallback(
     (ids: readonly number[]) => {
@@ -81,41 +88,55 @@ export function useRetranslate(
     const failed = (reason: string) => t("retranslate.failed", { reason });
     const asked = (): readonly number[] => (runRef.current.kind === "idle" ? [] : runRef.current.ids);
     const scopeAtStart = scopeNow.current;
-    /** Reads the lines `ids` back, then ends the run with `message`. `over` is false when the job may still be running. */
+    const toSettling = (ids: readonly number[], failed: boolean) =>
+      setRun((r) => ({ kind: "settling", ids: r.kind === "idle" || r.kind === "starting" ? ids : r.ids, failed }));
+    /**
+     * Reads the lines `ids` back, then ends the run with `message`. `over` is false when the job may still
+     * be running: the run then keeps showing the job as it was, with cancel working, until it ended.
+     */
     const settle = async (ids: readonly number[], message: () => string, over: boolean) => {
       source.close();
-      setRun((r) => ({ kind: "settling", ids: r.kind === "idle" || r.kind === "starting" ? ids : r.ids, failed: false }));
+      const stopped = () => scopeNow.current !== scopeAtStart || !mounted.current;
       let tries = 0;
+      let settling = false;
       for (;;) {
-        if (scopeNow.current !== scopeAtStart) return;
+        if (stopped()) return;
         try {
-          if (!over && !(await jobEnded(backend, jobId))) {
-            await pause(RUNNING_POLL_MS);
-            continue;
+          if (!over) {
+            if (!(await jobEnded(backend, jobId))) {
+              await pause(RUNNING_POLL_MS);
+              continue;
+            }
+            over = true;
           }
-          over = true;
+          if (!settling) {
+            settling = true;
+            toSettling(ids, false);
+          }
           await latest.current.adopt(ids);
           break;
         } catch (err) {
           const wait = SETTLE_RETRY_MS[tries++];
           if (wait === undefined) {
-            if (scopeNow.current !== scopeAtStart) return;
-            setRun((r) => (r.kind === "settling" ? { ...r, failed: true } : r));
-            latest.current.say(failed(word(said(err), locale)));
+            if (stopped()) return;
+            toSettling(ids, true);
+            latest.current.say(t("retranslate.lost"));
             return;
           }
           await pause(wait);
         }
       }
-      if (scopeNow.current !== scopeAtStart) return;
+      if (stopped()) return;
       setRun(IDLE);
       latest.current.say(message());
     };
     for (const name of ["status", "progress"] as const) source.addEventListener(name, (e) => setRun((r) => reduceRetranslation(r, name, data(e))));
     source.addEventListener("done", (e) => {
       const lines = parseLines(data(e));
+      const wanted = asked();
+      const understood = lines.length === wanted.length;
       const changed = lines.filter((l) => l.result === "changed").map((l) => l.id);
-      void settle(changed, () => outcomeMessage(lines, t, plural), true);
+      void settle(understood ? changed : wanted, () => (lines.length === 0 ? t("retranslate.reread") : outcomeMessage(lines, t, plural)), true);
     });
     source.addEventListener("failed", (e) => {
       const o = asRecord(data(e));

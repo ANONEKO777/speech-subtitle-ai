@@ -35,7 +35,8 @@ class LineResult(StrEnum):
     KEPT = "kept"
     """Every reply failed the checks, so the line is as it was."""
     NOT_DONE = "not_done"
-    """The model stopped answering before this line, so it was not asked for and is as it was."""
+    """The model stopped answering and the line is as it was. The first of these lines was asked
+    for and failed; the ones after it were never asked."""
 
 
 @dataclass(frozen=True, slots=True)

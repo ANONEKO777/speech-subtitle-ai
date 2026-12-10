@@ -152,7 +152,8 @@ describe("translating lines again from the player", () => {
       await act(async () => stream.emit("done", { lines: [{ id: 2, result: "changed" }] }));
       await act(async () => vi.advanceTimersByTimeAsync(10_000));
       expect(hook.result.current.again.run).toMatchObject({ kind: "settling", failed: true });
-      expect(hook.result.current.said[0]).toContain("無法重新翻譯");
+      expect(hook.result.current.said).toEqual([expect.stringContaining("可能已經重新翻譯並存檔")]);
+      expect(hook.result.current.said[0]).not.toContain("Failed to fetch");
       act(() => hook.result.current.again.start([3]));
       expect(calls.filter((c) => c.includes("/retranslate"))).toHaveLength(1);
     } finally {
@@ -173,17 +174,42 @@ describe("translating lines again from the player", () => {
     expect(hook.result.current.said).toEqual(["和背景服務的連線中斷過，已重新讀取字幕。"]);
   });
 
-  it("waits for a job that is still running after the stream was lost before it reads the lines", async () => {
+  it("keeps showing the job and lets it be cancelled while the stream is lost and the job still runs", async () => {
+    const { hook, stream } = await started([2, 3]);
+    act(() => stream.emit("status", { status: "running" }));
+    act(() => stream.emit("progress", { done: 1, total: 2, cue: 2 }));
+    jobStatus = "running";
+    await act(async () => stream.onerror?.());
+    await waitFor(() => expect(calls.filter((c) => c === "GET /api/jobs/j1").length).toBeGreaterThan(0));
+    expect(hook.result.current.again.run).toMatchObject({ kind: "running", done: 1, cancelling: false });
+    expect(calls.filter((c) => c.includes("/subtitles"))).toEqual([]);
+    act(() => hook.result.current.again.cancel());
+    await waitFor(() => expect(calls).toContain("POST /api/jobs/j1/cancel"));
+    expect(hook.result.current.again.run).toMatchObject({ kind: "running", cancelling: true });
+    onDisk = [cue(1, "一"), cue(2, "新二"), cue(3, "三")];
+    jobStatus = "cancelled";
+    await waitFor(() => expect(hook.result.current.again.run.kind).toBe("idle"), { timeout: 4000 });
+    expect(hook.result.current.editing.state.cues[1]?.zh).toBe("新二");
+  });
+
+  it("stops following the job when the window leaves the screen", async () => {
     const { hook, stream } = await started([2]);
     jobStatus = "running";
     await act(async () => stream.onerror?.());
     await waitFor(() => expect(calls.filter((c) => c === "GET /api/jobs/j1").length).toBeGreaterThan(0));
-    expect(hook.result.current.again.run.kind).toBe("settling");
-    expect(calls.filter((c) => c.includes("/subtitles"))).toEqual([]);
+    hook.unmount();
+    const seen = calls.length;
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(calls.length).toBeLessThanOrEqual(seen + 1);
+  });
+
+  it("reads the asked lines back when a finished job's lines cannot be understood", async () => {
+    const { hook, stream } = await started([2]);
     onDisk = [cue(1, "一"), cue(2, "新二"), cue(3, "三")];
-    jobStatus = "done";
-    await waitFor(() => expect(hook.result.current.again.run.kind).toBe("idle"), { timeout: 4000 });
+    await act(async () => stream.emit("done", { lines: "nonsense" }));
+    await waitFor(() => expect(hook.result.current.again.run.kind).toBe("idle"));
     expect(hook.result.current.editing.state.cues[1]?.zh).toBe("新二");
+    expect(hook.result.current.said).toEqual(["已重新讀取字幕。"]);
   });
 
   it("says the lines the model did not get to", async () => {
