@@ -459,7 +459,7 @@ def collect_ubuntu(appdir: Path, out: Path) -> None:
         "bundled": by_package,
         "not_in_a_package": unmapped,
     }
-    manifest["platform"] = manifest["platform"] or "linux"
+    manifest.update(platform="linux", pins=load_pins())
     write_manifest(out, manifest)
     print(f"{len(sources)} Ubuntu source packages for {len(by_package)} packages")
     for name in unmapped:

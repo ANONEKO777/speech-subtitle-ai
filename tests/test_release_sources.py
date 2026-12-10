@@ -207,3 +207,38 @@ def test_a_source_package_is_looked_for_at_launchpad_then_in_the_archives() -> N
     assert "http://archive.ubuntu.com/ubuntu/pool/main/libc/libcap2" in bases
     assert "http://security.ubuntu.com/ubuntu/pool/universe/libc/libcap2" in bases
     assert sources.source_bases("glib2.0", "2.72.4-0ubuntu2")[1].endswith("/main/g/glib2.0")
+
+
+def test_the_ubuntu_collection_leaves_a_readme_and_a_manifest_that_pass_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    appdir, out = tmp_path / "squashfs-root", tmp_path / "out"
+    library = appdir / "usr" / "lib" / "libglib-2.0.so.0"
+    library.parent.mkdir(parents=True)
+    library.write_bytes(b"\x7fELF")
+
+    def package_of(path: str) -> str:
+        return "libglib2.0-0"
+
+    def system_paths(appdir: Path, bundled: Path) -> list[str]:
+        return ["/lib/libglib"]
+
+    def source_of(package: str) -> tuple[str, str]:
+        return "glib2.0", "2.72.4-0ubuntu2.11"
+
+    monkeypatch.setattr(sources, "package_of", package_of)
+    monkeypatch.setattr(sources, "system_paths", system_paths)
+    monkeypatch.setattr(sources, "source_of", source_of)
+
+    def fetched(source: str, version: str, out: Path) -> list[dict[str, object]]:
+        (out / "ubuntu" / f"{source}_{version}").mkdir(parents=True)
+        return [{"name": f"{source}_{version}.dsc", "sha256": "0" * 64, "size": 1}]
+
+    monkeypatch.setattr(sources, "fetch_ubuntu_source", fetched)
+    out.mkdir()
+    sources.collect_ubuntu(appdir, out)
+    manifest = sources.read_manifest(out)
+    assert manifest["platform"] == "linux"
+    assert manifest["pins"]["ffmpeg"]["commit"]
+    assert manifest["ubuntu"]["sources"][0]["source"] == "glib2.0"
+    assert "ubuntu/" in (out / sources.README).read_text(encoding="utf-8")
