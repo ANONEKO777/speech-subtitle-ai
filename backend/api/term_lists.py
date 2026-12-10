@@ -7,7 +7,7 @@ import time
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NoReturn
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -71,28 +71,29 @@ def library_of(request: Request) -> TermLibrary:
     return TermLibrary(request.app.state.user_data)
 
 
-def _invalid(exc: TermListError) -> HTTPException:
-    return refused(422, notices.TERMS_INVALID(reason=str(exc)))
+def _invalid(exc: TermListError) -> NoReturn:
+    """Raise the refusal with its notice. A `raise ... from exc` would drop the notice."""
+    raise refused(422, notices.TERMS_INVALID(reason=str(exc)))
 
 
-def _unreadable(exc: LibraryUnreadable) -> HTTPException:
-    return refused(500, notices.TERMS_UNREADABLE(error=str(exc)))
+def _unreadable(exc: LibraryUnreadable) -> NoReturn:
+    raise refused(500, notices.TERMS_UNREADABLE(error=str(exc)))
 
 
 def _lists(library: TermLibrary) -> list[TermList]:
     try:
         return library.lists()
     except LibraryUnreadable as exc:
-        raise _unreadable(exc) from exc
+        _unreadable(exc)
 
 
 def _save(library: TermLibrary, raw: dict[str, Any], list_id: str) -> dict[str, Any]:
     try:
         return library.save(TermList.parse(raw, list_id)).to_json()
     except TermListError as exc:
-        raise _invalid(exc) from exc
+        _invalid(exc)
     except LibraryUnreadable as exc:
-        raise _unreadable(exc) from exc
+        _unreadable(exc)
 
 
 def _known_list(library: TermLibrary, list_id: str) -> TermList:
@@ -126,7 +127,7 @@ def delete_list(list_id: str, request: Request) -> dict[str, Any]:
     try:
         deleted = library_of(request).delete(list_id)
     except LibraryUnreadable as exc:
-        raise _unreadable(exc) from exc
+        _unreadable(exc)
     if not deleted:
         raise refused(404, notices.TERMS_UNKNOWN_LIST(id=repr(list_id)))
     return {"deleted": list_id}
@@ -144,9 +145,9 @@ def import_list(body: ImportBody, request: Request) -> dict[str, Any]:
             name, n = f"{made.name} ({n})", n + 1
         return library.save(replace(made, name=name)).to_json()
     except TermListError as exc:
-        raise _invalid(exc) from exc
+        _invalid(exc)
     except LibraryUnreadable as exc:
-        raise _unreadable(exc) from exc
+        _unreadable(exc)
 
 
 @router.get("/term-lists/{list_id}/export")
@@ -382,7 +383,7 @@ def start_fix(pid: str, request: Request, body: FixBody | None = None) -> dict[s
     try:
         entries = library_of(request).entries_for(choice, lang.code)
     except LibraryUnreadable as exc:
-        raise _unreadable(exc) from exc
+        _unreadable(exc)
     if not entries:
         raise refused(409, notices.TERMS_NONE_FOR_LANGUAGE(lang=lang))
     if busy := jobs.active(pid):

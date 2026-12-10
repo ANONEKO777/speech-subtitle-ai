@@ -180,8 +180,9 @@ def _parse(
         after = clean_line(lang, line.strip(), cue.src, said, entries)
         if after == cue.zh:
             continue
-        check_line(lang, cue_id, after, cue.src, said)
         if added := _kept(cue.zh, after, found):
+            # a term fix that fails a check is asked again; a change that is not kept never is
+            check_line(lang, cue_id, after, cue.src, said)
             fixes.append(TermFix(cue_id, cue.zh, after, added))
     return fixes
 
