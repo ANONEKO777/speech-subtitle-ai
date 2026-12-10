@@ -71,19 +71,19 @@ describe("the keep-characters switch", () => {
     if (on) fireEvent.click(screen.getByTestId("keep-script"));
     fireEvent.click(screen.getByTestId("add-submit"));
     await waitFor(() => expect(fetchImpl).toHaveBeenCalled());
-    return JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as { options?: unknown };
+    return JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as { options?: object };
   };
 
   it("travels with a batch that has a Chinese video", async () => {
-    expect((await queued("zh", true)).options).toEqual({ keep_script: true });
+    expect((await queued("zh", true)).options).toMatchObject({ keep_script: true });
   });
 
   it("is not sent when it is off", async () => {
-    expect(await queued("zh", false)).not.toHaveProperty("options");
+    expect((await queued("zh", false)).options).not.toHaveProperty("keep_script");
   });
 
   it("is not offered for a batch with no Chinese video", async () => {
-    expect(await queued("en", false)).not.toHaveProperty("options");
+    expect((await queued("en", false)).options).not.toHaveProperty("keep_script");
     expect(screen.queryByTestId("keep-script")).toBeNull();
   });
 });

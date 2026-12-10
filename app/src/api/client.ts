@@ -4,6 +4,7 @@ import type { Cue, ScreenText } from "../player/cues";
 import { DEFAULT_SOURCE, ENGLISH_SOURCE, type ProjectSource, type Unavailable, parseSourceCode, parseUnavailable } from "./sourceLang";
 import { type DefaultTargets, type SourceTargets, parseDefaultTargets, parseSourceTargets } from "./targets";
 import { type Notice, parseNotices } from "../i18n/said";
+import { type TermChoice, termBody } from "./termLists";
 
 export interface Backend {
   readonly port: number;
@@ -225,7 +226,8 @@ export async function createProject(b: Backend, videoPath: string): Promise<Proj
 }
 
 /**
- * Starts the pipeline. `targetLang` is left out for the default language, as the first release asked. The backend
+ * Starts the pipeline. `targetLang` is left out for the default language, as the first release asked. `terms` are the
+ * term lists to use, which the project then remembers. Without them it keeps the lists it had. The backend
  * refuses a second job on a project with "job <id> is already running", which a person should not have to read.
  */
 export async function startJob(
@@ -234,11 +236,13 @@ export async function startJob(
   source: ProjectSource = ENGLISH_SOURCE,
   targetLang: string | null = null,
   t: Translate = tZhTW,
+  terms: TermChoice | null = null,
 ): Promise<string> {
   const request = {
     source_lang: source.lang,
     ...(source.keepScript ? { keep_script: true } : {}),
     ...(targetLang === null ? {} : { target_lang: targetLang }),
+    ...(terms === null ? {} : { term_lists: termBody(terms) }),
   };
   return submitJob(b, projectId, request, t);
 }
