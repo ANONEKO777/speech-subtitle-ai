@@ -99,6 +99,46 @@ def test_the_talk_is_searched_for_what_speech_recognition_made_of_a_term(
     assert len(misheard(term, pattern(term), source)) == count
 
 
+ORDINARY_ENGLISH = (
+    "We started with Dee and moved on after lunch.",
+    "She stood behind the counter the whole time.",
+    "Check the logs before the build runs and before them too.",
+    "The script garbles English text when the locale is wrong.",
+    "Switching to the Chinese line of the table fixes it.",
+    "That was done a long time ago, so what decides the order?",
+    "He walked with a dog down the hill.",
+    "It behaves the same in the browser and in the app.",
+    "Click the link below and then pick a lightmap from the list.",
+    "The engine was dead and the game was over.",
+    "Level headed people design with care.",
+    "A meta level knight move is rare.",
+)
+TERMS = ("Waddle Dee", "Behavior tree", "King Dedede", "Game Engine", "Click Link")
+
+
+def test_ordinary_english_lines_are_not_taken_for_a_misheard_term() -> None:
+    hits = [
+        (term, stretch)
+        for line in ORDINARY_ENGLISH
+        for term in TERMS
+        for stretch in misheard(term, pattern(term), line)
+    ]
+    assert hits == []
+
+
+@pytest.mark.parametrize(
+    ("term", "source"),
+    [
+        ("Waddle Dee", "and waldo d said it"),
+        ("Waddle Dee", "Wado D and Waldo D"),
+        ("King Dedede", "King Didit arrives"),
+        ("King Dedede", "and king dedeat said no"),
+    ],
+)
+def test_a_cut_or_misspelt_name_is_still_found_in_any_case(term: str, source: str) -> None:
+    assert misheard(term, pattern(term), source)
+
+
 def test_a_spelling_the_translation_kept_from_the_talk_is_a_miss() -> None:
     def kept(line: str, term: str, source: str, wanted: str) -> list[tuple[str, str]]:
         return [(m.wrong, m.wanted) for m in copied(line, term, pattern(term), source, wanted)]

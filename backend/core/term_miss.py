@@ -189,6 +189,21 @@ def _capitalised(word: str) -> bool:
     return word[:1].isupper()
 
 
+def _clipped_hearing(words: Sequence[str], wanted: Sequence[str]) -> bool:
+    """Whether a stretch with a word in lower case, whose words start as the term's do, can be
+    the term as speech recognition cut it (waldo d for Waddle Dee): every word is a lone initial
+    or shares its first two letters with the term's word and is at least half alike to it. Ordinary words that only start with the same letters (with Dee,
+    behind the, was dead) are not."""
+    return all(
+        len(w) == 1
+        or (
+            w.casefold().startswith(t.casefold()[:2])
+            and SequenceMatcher(None, t.casefold(), w.casefold(), autojunk=False).ratio() >= 0.5
+        )
+        for w, t in zip(words, wanted, strict=True)
+    )
+
+
 def _latin_likeness(words: Sequence[str], wanted: Sequence[str], *, names: bool) -> float:
     """How alike the words of a stretch and of a term are, or 0 when they are not alike. With
     `names`, a stretch must be capitalised where the term is, as a name is in a translation;
@@ -208,7 +223,12 @@ def _latin_likeness(words: Sequence[str], wanted: Sequence[str], *, names: bool)
     same_initials = len(words) == len(wanted) >= 2 and all(
         w[0].casefold() == t[0].casefold() for w, t in zip(words, wanted, strict=True)
     )
+    clipped = same_initials and not all(map(_capitalised, words))
+    if clipped and not _clipped_hearing(words, wanted):
+        same_initials = False
     low, high = (0.5, 1.6) if same_initials else (0.8, 1.25)
+    if clipped and same_initials:
+        high = 1.25
     if not low <= len(joined) / len(term) <= high:
         return 0.0
     ratio = SequenceMatcher(None, term, joined, autojunk=False).ratio()
