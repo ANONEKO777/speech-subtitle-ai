@@ -35,6 +35,7 @@ need uv "install it from https://docs.astral.sh/uv/"
 need cargo "install Rust from https://rustup.rs, then open a new terminal"
 need cmake "sudo apt install cmake"
 need git "sudo apt install git"
+need patchelf "sudo apt install patchelf"
 pkg-config --exists webkit2gtk-4.1 || fail "the WebKitGTK headers are missing: sudo apt install libwebkit2gtk-4.1-dev (docs/LINUX.md lists every package)"
 
 echo "1/4 Fetching FFmpeg and building whisper-cli from the pinned sources ..."

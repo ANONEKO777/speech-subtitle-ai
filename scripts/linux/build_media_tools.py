@@ -152,10 +152,13 @@ def ffmpeg(pin: dict[str, str]) -> None:
         folder.mkdir(parents=True)
     for name in ("ffmpeg", "ffprobe"):
         shutil.copy2(top / "bin" / name, programs / name)
-    # The programs find the libraries by their soname; the development links are left out.
+    # The programs find the libraries by their soname; the development links are left out. Each
+    # library is told to look for the others beside it: the build leaves that to the programs'
+    # RPATH, and linuxdeploy, which packs the AppImage, follows every library's own dependencies.
     for library in sorted((top / "lib").glob("lib*.so.*")):
         if _SONAME.fullmatch(library.name):
             shutil.copyfile(library.resolve(), libraries / library.name)
+            run(["patchelf", "--set-rpath", "$ORIGIN", str(libraries / library.name)])
     shutil.copyfile(top / "LICENSE.txt", programs / "LICENSE-FFmpeg-LGPL-3.0.txt")
     for text in ("FFmpeg-external-libraries.txt", "FFmpeg-external-libraries-linux.txt"):
         shutil.copyfile(LICENSES / text, programs / text)
