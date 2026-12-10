@@ -1,0 +1,13 @@
+Yimu (video-subtitle-translator)
+Source: https://github.com/ANONEKO777/speech-subtitle-ai
+
+Yimu is free software under the GNU Affero General Public License, version 3 or
+later (AGPL-3.0-or-later). The full text is in /usr/lib/Yimu/LICENSE. Debian
+does not carry the AGPL among its common licenses, so the text is not at
+/usr/share/common-licenses.
+
+The package also holds FFmpeg (LGPL-3.0-or-later) and whisper-cli with ggml
+(MIT), and the backend is a PyInstaller build of Python libraries under their
+own licenses. Who wrote each part, under which license, and where its source
+is are in /usr/lib/Yimu/THIRD_PARTY.md, /usr/lib/Yimu/THIRD-PARTY-NOTICES.md
+and the files in /usr/lib/Yimu/licenses.

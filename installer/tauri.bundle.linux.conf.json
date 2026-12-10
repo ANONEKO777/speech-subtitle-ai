@@ -12,7 +12,10 @@
     "linux": {
       "deb": {
         "section": "video",
-        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libvulkan1", "libgomp1", "libssl3 | libssl3t64"]
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libvulkan1", "libgomp1", "libssl3 | libssl3t64"],
+        "files": {
+          "/usr/share/doc/yimu/copyright": "../../installer/linux-copyright"
+        }
       },
       "appimage": {
         "bundleMediaFramework": false

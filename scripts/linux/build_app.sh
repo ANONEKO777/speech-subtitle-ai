@@ -56,16 +56,29 @@ npm --prefix "$ROOT/app" ci
 
 echo "4/4 Building the frontend, the app, the AppImage and the .deb ..."
 cd "$ROOT/app"
+# The bundler takes AppRun, linuxdeploy and linuxdeploy-plugin-appimage from its tool folder,
+# which is $XDG_CACHE_HOME/tauri, and downloads them only when they are missing; the plugin's
+# appimagetool fetches the AppImage runtime unless LDAI_RUNTIME_FILE names one. Both would come
+# from names whose files can be replaced, so pin_bundler_tools.py puts SHA-256-checked files of
+# fixed releases there first and fails the build when the bundler downloaded anything anyway.
+TOOLS_CACHE="$BUILD/bundler-cache"
+uv run --no-project --python 3.11 python "$ROOT/scripts/linux/pin_bundler_tools.py" seed --cache "$TOOLS_CACHE"
 # linuxdeploy, which packs the AppImage, is itself an AppImage; APPIMAGE_EXTRACT_AND_RUN runs it
 # without FUSE. NO_STRIP keeps it from stripping the backend: a PyInstaller program carries its
 # archive after the ELF part, which strip would cut off.
-APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true npx tauri build --verbose --bundles appimage,deb     --config ../installer/tauri.bundle.linux.conf.json
+TAURI_LOG="$BUILD/tauri-build.log"
+XDG_CACHE_HOME="$TOOLS_CACHE" LDAI_RUNTIME_FILE="$TOOLS_CACHE/tauri/runtime-x86_64" \
+  APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true \
+  npx tauri build --verbose --bundles appimage,deb --config ../installer/tauri.bundle.linux.conf.json 2>&1 \
+  | tee "$TAURI_LOG"
 
 BUNDLE="$ROOT/app/src-tauri/target/release/bundle"
 APPIMAGE="$(find "$BUNDLE/appimage" -maxdepth 1 -name '*.AppImage' | head -n 1)"
 DEB="$(find "$BUNDLE/deb" -maxdepth 1 -name '*.deb' | head -n 1)"
 [ -n "$APPIMAGE" ] || fail "no AppImage was produced under $BUNDLE/appimage"
 [ -n "$DEB" ] || fail "no .deb was produced under $BUNDLE/deb"
+uv run --no-project --python 3.11 python "$ROOT/scripts/linux/pin_bundler_tools.py" verify \
+  --cache "$TOOLS_CACHE" --log "$TAURI_LOG" --appimage "$APPIMAGE"
 
 echo
 echo "AppImage: $APPIMAGE"

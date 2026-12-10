@@ -6,7 +6,7 @@ import { useT } from "../i18n/I18nProvider";
 import { chooseProfile, fetchLastSelfTest, fetchProfile, runSelfTest } from "../manage/api";
 import { isActive } from "../manage/downloads";
 import { bytes, mib } from "../manage/format";
-import { chipOrGpu, deviceLabel, isCpuProfile, isMac } from "../manage/hardwareText";
+import { chipOrGpu, deviceLabel, isCpuProfile, isLinux, isMac } from "../manage/hardwareText";
 import { MissingItems } from "../manage/MissingItems";
 import { localBuildText, toBuild, toDownload } from "../manage/localBuild";
 import { profileBlurb, profileName } from "../manage/profileText";
@@ -211,7 +211,7 @@ export function HardwareSection({ backend, downloads, onOpenLlm }: Props) {
                   {isCpuProfile(p.id) ? <Cpu className="icon" aria-hidden /> : <Zap className="icon" aria-hidden />}
                   <strong>{profileName(p.id, t)}</strong>
                 </div>
-                <p className="sub">{profileBlurb(p.id, t)}</p>
+                <p className="sub">{profileBlurb(p.id, t, isLinux(view.hardware))}</p>
                 <div className="chips">
                   {p.active && <span className="chip-tag on">{t("hw.inUse")}</span>}
                   {p.recommended && <span className="chip-tag rec">{t("hw.recommendedTag")}</span>}

@@ -222,6 +222,9 @@ const CHANGED_BY_V3L: Readonly<Record<string, string>> = {
   "notice.selftest.noVulkanDevice": "V3L: the self-test of a Vulkan GPU profile",
   "notice.selftest.vulkanSeen": "V3L: the same",
   "notice.selftest.whisperUsedCpuVulkan": "V3L: the same",
+  "hw.noGpu.linux": "V3L: no graphics card on Linux names AMD as well as NVIDIA",
+  "profile.blurb.gpu-24gb.linux": "V3L: the 24 GB profile card on Linux names Vulkan and an AMD example",
+  "profile.blurb.cpu.linux": "V3L: the processor-only card on Linux names AMD as well as NVIDIA",
 };
 
 const ADDED_BY_V3B: Readonly<Record<string, string>> = Object.fromEntries(

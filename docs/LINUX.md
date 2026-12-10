@@ -37,6 +37,17 @@ Not available:
 - The app icon color page. It is hidden on Linux.
 - An `.rpm`. Fedora and openSUSE users run the AppImage.
 
+## Removing the app
+
+- A `.deb`: `sudo apt remove yimu`. The package keeps no settings of its own, so `purge` does the same.
+- An AppImage: delete the file you downloaded.
+
+Neither removes your data. Delete `~/.local/share/video-subtitle-translator` for that, and the models
+folder or the projects you put somewhere else yourself. The app does not read `XDG_DATA_HOME`. The window's own small settings, such as the language, are
+kept by WebKitGTK, by Tauri's default under the app's identifier, in
+`~/.local/share/app.videosubtitletranslator` and `~/.cache/app.videosubtitletranslator`. That is read
+from the code and has not been checked on a Linux system.
+
 ## Updating
 
 The app checks GitHub for a new release as on Windows and installs nothing until you click.
@@ -59,7 +70,7 @@ desktop session with a password prompt.
 | inside the AppImage, `usr/lib/Yimu/` | the same resources |
 | `~/.local/share/video-subtitle-translator/` | settings, models, the downloaded runtimes, logs |
 
-The data folder follows `VST_USER_DATA` when it is set. The resources are:
+The `.deb` also installs `/usr/share/doc/yimu/copyright`. The data folder follows `VST_USER_DATA` when it is set. The resources are:
 
 | Folder | Holds |
 |---|---|
@@ -81,12 +92,18 @@ Playback in the window has not been tried. Burned subtitles use the fonts fontco
 Sans CJK for Chinese, Japanese and Korean (`fonts-noto-cjk` on Ubuntu), Liberation Sans or DejaVu
 Sans for Latin and Cyrillic, and Noto Sans Thai for Thai. The window says so when a font is missing.
 
+Thai subtitles may break inside a word. Where to break a Thai line comes from the ICU library's word dictionary, which the app reads from Windows (`icu.dll`) and macOS (`libicucore`) and does not read from Linux (`backend/core/thai_words.py`), so on Linux a Thai line breaks wherever its letters allow. The letters stay readable, and a line may end inside a word. The app does not load a Linux ICU because its function names carry the library's version number (`ubrk_open_70`) and nobody on the project can try it on a real Linux system.
+
 ## What the runner proves
 
 `.github/workflows/linux-bundle.yml` runs on every tag and on each pull request that touches the
 app or the release files. On an `ubuntu-22.04` runner it:
 
-1. Builds FFmpeg and `whisper-cli` from the pins, the backend, and the AppImage and `.deb`.
+1. Builds FFmpeg and `whisper-cli` from the pins, the backend, and the AppImage and `.deb`. The
+   programs the AppImage is packed with (AppRun, linuxdeploy, linuxdeploy-plugin-appimage and the
+   AppImage runtime) come from the fixed releases and SHA-256 values in
+   `installer/linux-bundler-tools.json` (`scripts/linux/pin_bundler_tools.py`). The build fails if
+   the bundler downloads anything else or if the AppImage does not start with the pinned runtime.
 2. Opens the AppImage and checks that every program and library in it needs glibc 2.35 at most,
    that FFmpeg has OpenH264 and no GPL part, and that both `whisper-cli` copies start.
 3. Starts the packaged backend as the app does, asks `/api/health` and `/api/hardware`, installs

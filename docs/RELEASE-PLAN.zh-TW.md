@@ -53,6 +53,8 @@
 | Linux | 這次不做 | App 目前明確不支援 Linux。要做等於新增一個平台，需要另外規劃，還需要有機器能測。 |
 | Intel Mac、Windows ARM | 不做 | 目前不支援，也沒有機器能測 |
 
+**2026-12-10 的更新（0.3.0）：** 上表的 Linux 那一列是 2026-11-27 的判斷，保留不改。0.3.0 新增 Linux x86_64 版（AppImage 和 `.deb`，詳見 `docs/LINUX.md`），由 `.github/workflows/linux-bundle.yml` 在 GitHub 的 `ubuntu-22.04` 執行器上建置並測試。專案裡沒有人有 Linux 電腦，所以這個版本只在執行器上試過，沒有在真正的 Linux 桌面或顯示卡上試過。Linux ARM 仍然不支援。
+
 安裝檔不含模型，模型照舊由 App 下載，所以安裝檔不會很大。現在的上限是 150 MB。
 
 ## 兩種「簽章」是不同的東西
