@@ -158,6 +158,8 @@ await p.waitForSelector(tid("add-dialog"), { state: "detached", timeout: 30000 }
 await until("Encore filled by the batch", () => stored().playlists.find((l) => l.name === "Encore")?.entries.length === 2, 120000, 500);
 note("3b batch into a new list", true, `Encore made by the dialog and holds festival-02 and festival-03`);
 await openList("Lanterns");
+// the window reads the lists again after the queue has finished a video, which can come just after the list opens
+await until("the open list shows its rows", async () => (await rows()).length === lanterns().length, 15000);
 const shown = await rows();
 note("3c the open list shows them", shown.join() === lanterns().join(), `rows ${shown.length}, the library hides the other sections: ${(await p.locator(tid("library-list")).count()) === 0}`);
 await shotAt("03-lanterns", "playlist-panel");
