@@ -34,12 +34,17 @@ class ReplyError(ValueError):
 class RepliesRejected(Exception):
     """Every attempt got an answer that failed validation, or a server error after one that did."""
 
-    def __init__(self, reason: str, attempts: int, reply: str = "") -> None:
+    def __init__(
+        self, reason: str, attempts: int, reply: str = "", replies: Sequence[str] = ()
+    ) -> None:
         super().__init__(f"{attempts} attempts: {reason}")
         self.reason = reason
         self.attempts = attempts
         self.reply = reply
         """The last reply the server gave, whatever was wrong with it."""
+        self.replies = tuple(replies) if replies else ((reply,) if reply else ())
+        """Every reply that `parse` rejected, oldest first, ending with `reply` unless that one
+        was cut off or never came."""
 
 
 def json_chat(config: LlmConfig, max_tokens: int | None = None, *, whole: bool = False) -> ChatFn:
@@ -96,6 +101,7 @@ def ask(
     echoed = False
     """Whether `sent` carries a rejected reply back."""
     reason, text = "", ""
+    rejected: list[str] = []
     said_why: Exception | None = None
     """What gave `reason`, so the error raised at the end carries its notice."""
     server_error: LlmError | None = None
@@ -133,6 +139,7 @@ def ask(
             return parse(text), attempt
         except ReplyError as exc:
             reason, said_why = str(exc), exc
+            rejected.append(text)
             log.warning("%s attempt %d rejected: %s", label, attempt, reason)
             echoed = echo_limit is None or len(text) <= echo_limit
             sent = [
@@ -142,4 +149,4 @@ def ask(
             ]
     if server_error and not answered:
         raise server_error
-    raise RepliesRejected(reason, attempts, text) from said_why
+    raise RepliesRejected(reason, attempts, text, rejected) from said_why

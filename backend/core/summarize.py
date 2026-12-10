@@ -20,6 +20,7 @@ from backend.core.notices import noticed
 from backend.core.source_langs import ENGLISH_SOURCE, SourceLanguage
 from backend.core.subtitle_io import parse_subs, read_text_file, write_text_file
 from backend.core.translate import GlossaryEntry, glossary_block
+from backend.core.zh_script import traditional
 from backend.llm.ask import (
     MAX_RETRIES,
     ChatFn,
@@ -478,6 +479,9 @@ def _localised(
     if job.lang == ENGLISH:
         return text
     language = get(job.lang)
+    if not prose and language.is_default:
+        # A title the model wrote in Simplified characters is the same title in Traditional ones.
+        text = traditional([text])[0]
     text = job.source.clean(language.terms_from(job.source.code, text))
     if not job.check_language:
         return text
@@ -662,6 +666,25 @@ def _mended_reduce(job: ReduceInput, reply: str) -> ReduceResult | None:
     return replace(read, key_points=key_points, takeaways=takeaways, degraded=too_long)
 
 
+def _snapped_reduce(job: ReduceInput, failure: RepliesRejected) -> ReduceResult | None:
+    """The first reply of `failure`, the last one first, that passes every check once its last
+    chapter moves to the first note that is late enough."""
+    for reply in reversed(failure.replies):
+        try:
+            return parse_reduce(reply, replace(job, snap_last=True))
+        except ReplyError:
+            continue
+    return None
+
+
+def _mended_of_any(job: ReduceInput, failure: RepliesRejected) -> ReduceResult | None:
+    """`_mended_reduce` of the first reply of `failure`, the last one first, that it can mend."""
+    for reply in reversed(failure.replies):
+        if mended := _mended_reduce(job, reply):
+            return mended
+    return None
+
+
 def _map_json(part: MapResult) -> dict[str, object]:
     return {
         "start_ms": part.start_ms,
@@ -835,28 +858,23 @@ class _Run:
         self, job: ReduceInput, messages: Sequence[Message], label: str
     ) -> ReduceResult:
         """Ask for the summary; when no reply passes, give up chapters before giving up the
-        summary. First the last reply with its last chapter moved to the first late enough note,
-        for a model that keeps starting it a few seconds early. Then, for a talk whose notes are
-        checked, that reply as `_mended_reduce` makes it. Then one chapter, which needs no
-        placement, mended the same way. Then the last reply as it is, with its language checks
-        waived: a summary with one wrong glyph in a transliterated name serves the reader better
-        than none, and the model repeats such a glyph however it is told. That result is marked
-        `degraded`, and never passes for a normal one."""
+        summary. First a rejected reply, the last one first, with its last chapter moved to the
+        first late enough note, for a model that keeps starting it a few seconds early. Then, for a
+        talk whose notes are checked, a rejected reply as `_mended_reduce` makes it. Then one
+        chapter, which needs no placement, mended the same way. Then the last reply as it is, with
+        its language checks waived: a summary with one wrong glyph in a transliterated name serves
+        the reader better than none, and the model repeats such a glyph however it is told. That
+        result is marked `degraded`, and never passes for a normal one."""
         try:
             return self.ask_reduce(job, messages, label)
         except RepliesRejected as exc:
             failure = exc
         log.warning("%s gave up after %d attempts: %s", label, failure.attempts, failure.reason)
-        if job.bounds != (1, 1):
-            try:
-                result = parse_reduce(failure.reply, replace(job, snap_last=True))
-            except ReplyError:
-                pass
-            else:
-                log.warning("%s: moved the last chapter to a late enough note", label)
-                return result
-        if mended := _mended_reduce(job, failure.reply):
-            log.warning("%s: using the last reply without its refused lines", label)
+        if job.bounds != (1, 1) and (snapped := _snapped_reduce(job, failure)):
+            log.warning("%s: moved the last chapter to a late enough note", label)
+            return snapped
+        if mended := _mended_of_any(job, failure):
+            log.warning("%s: using a reply without its refused lines", label)
             return mended
         if job.bounds != (1, 1):
             job = replace(job, single_chapter=True)
@@ -865,8 +883,8 @@ class _Run:
             except RepliesRejected as exc:
                 failure = exc
             log.warning("%s (1 chapter) gave up: %s", label, failure.reason)
-            if mended := _mended_reduce(job, failure.reply):
-                log.warning("%s (1 chapter): using the last reply without its refused lines", label)
+            if mended := _mended_of_any(job, failure):
+                log.warning("%s (1 chapter): using a reply without its refused lines", label)
                 return mended
         try:
             result = parse_reduce(failure.reply, replace(job, check_language=False))
