@@ -28,6 +28,20 @@
     ],
     "zh": "播放清單檔案 <tmp>/data/playlists.json 已損壞，而且無法移到別處：another program has it open。請關閉佔用該檔案的程式，再重新開啟 App"
   },
+  "playlists.notJoined": {
+    "text": "<tmp>/talk.mp4 is processed, but it could not be added to its playlist: disk full. It is in the library. The app tries to add it again the next time it starts.",
+    "notices": [
+      {
+        "code": "playlists.notJoined",
+        "params": {
+          "video": "<tmp>/talk.mp4",
+          "error": "disk full"
+        },
+        "message": "<tmp>/talk.mp4 is processed, but it could not be added to its playlist: disk full. It is in the library. The app tries to add it again the next time it starts."
+      }
+    ],
+    "zh": "<tmp>/talk.mp4 已處理完成，但無法加入它的播放清單：disk full。它已在媒體庫中，App 下次啟動時會再試著加入。"
+  },
   "playlists.nameTaken": {
     "text": "A playlist named \"kirby\" already exists. Choose another name.",
     "notices": [

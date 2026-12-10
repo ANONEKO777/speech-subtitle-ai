@@ -33,16 +33,19 @@ export function stepInList(list: Playlist, library: readonly LibraryItem[], curr
 
 /**
  * Where "continue" goes: the video last opened from the list, at its saved position. One watched to its end
- * gives way to the next video that can play; with no such video, or none opened yet, the first that can play.
+ * gives way to the next video that can play. When that video's file is gone, so does it, so the list goes on
+ * from where it stood. With no such video after it, or none opened yet, the first that can play.
  */
 export function continueAt(list: Playlist, library: readonly LibraryItem[]): LibraryItem | null {
-  const views = entryViews(list, library).filter(playable);
-  const last = views.find((v) => v.entry.projectId === list.last)?.item;
-  if (last) {
-    const ended = last.positionS > 5 && resumeAt(last.positionS, last.durationS) === 0;
-    return ended ? (stepInList(list, library, last.id, 1) ?? last) : last;
+  const views = entryViews(list, library);
+  const lastAt = views.findIndex((v) => v.entry.projectId === list.last);
+  const last = views[lastAt];
+  if (last && playable(last)) {
+    const ended = last.item.positionS > 5 && resumeAt(last.item.positionS, last.item.durationS) === 0;
+    return ended ? (stepInList(list, library, last.item.id, 1) ?? last.item) : last.item;
   }
-  return views[0]?.item ?? null;
+  const after = lastAt < 0 ? undefined : views.slice(lastAt + 1).find(playable);
+  return after?.item ?? views.find(playable)?.item ?? null;
 }
 
 /** `ids` with the one at `from` moved to `to`. */

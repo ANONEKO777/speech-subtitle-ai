@@ -14,8 +14,12 @@ from notice_scenarios_f1 import Entry, _raised  # pyright: ignore[reportPrivateU
 
 from backend.core import damaged, playlists
 from backend.core.damaged import ProblemLog
-from backend.core.notices import noticed
+from backend.core.notices import PLAYLIST_NOT_JOINED, noticed
 from backend.core.playlists import PLAYLISTS_FILE, PlaylistStore
+
+
+def _stamp(_format: str, *_when: object) -> str:
+    return "20261210-120000"
 
 
 def _damaged(tmp: Path) -> Path:
@@ -29,7 +33,7 @@ def _set_aside(tmp: Path) -> Entry:
     folder = _damaged(tmp)
     problems = ProblemLog(folder)
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(damaged.time, "strftime", lambda *_: "20261210-120000")
+        patch.setattr(damaged.time, "strftime", _stamp)
         PlaylistStore(folder, problems)
     [[told]] = problems.all()
 
@@ -50,10 +54,18 @@ def _cannot_set_aside(tmp: Path) -> Entry:
         return _raised(lambda: PlaylistStore(folder, ProblemLog(folder)), tmp)
 
 
+def _not_joined(tmp: Path) -> Entry:
+    def said() -> None:
+        raise noticed(OSError, PLAYLIST_NOT_JOINED(video=str(tmp / "talk.mp4"), error="disk full"))
+
+    return _raised(said, tmp)
+
+
 def collect(tmp: Path) -> dict[str, Entry]:
     found = {
         "playlists.setAside": _set_aside(tmp),
         "playlists.cannotSetAside": _cannot_set_aside(tmp),
+        "playlists.notJoined": _not_joined(tmp),
     }
     store = PlaylistStore(tmp, ProblemLog(tmp))
     store.create("Kirby")

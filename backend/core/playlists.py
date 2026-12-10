@@ -52,7 +52,7 @@ class Entry:
     video_path: str
     queued_at_ms: int | None = None
     """When the queue item that put the video here was added. Videos that the queue finishes out of
-    that order still stand in it."""
+    that order still stand in it, until the list is reordered by hand, which forgets it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +81,7 @@ def appended(playlist: Playlist, entry: Entry) -> Playlist:
 
 def joined(playlist: Playlist, entry: Entry) -> Playlist:
     """`playlist` with a video the queue finished, before the first video that a later queue item
-    put there, else at the end."""
+    put there and that nobody has placed by hand since, else at the end."""
     if playlist.has(entry.project_id) or entry.queued_at_ms is None:
         return appended(playlist, entry)
     key = entry.queued_at_ms
@@ -98,7 +98,7 @@ def joined(playlist: Playlist, entry: Entry) -> Playlist:
 
 
 def without(playlist: Playlist, project_id: str) -> Playlist:
-    """`playlist` without the video. The last watched one stays named, since nothing plays it."""
+    """`playlist` without the video. When it was the last one watched, the list names none."""
     kept = tuple(e for e in playlist.entries if e.project_id != project_id)
     last = None if playlist.last == project_id else playlist.last
     return replace(playlist, entries=kept, last=last)
@@ -107,11 +107,12 @@ def without(playlist: Playlist, project_id: str) -> Playlist:
 def ordered(playlist: Playlist, project_ids: Sequence[str]) -> Playlist:
     """`playlist` with the listed videos first, in that order, and the others after them in the
     order they had. An id the list does not hold is passed over, so an order sent while the queue
-    added a video loses neither."""
-    by_id = {e.project_id: e for e in playlist.entries}
+    added a video loses neither. Every video is then placed by hand, so a video the queue finishes
+    later stands after them all."""
+    by_id = {e.project_id: replace(e, queued_at_ms=None) for e in playlist.entries}
     first = [by_id[p] for p in dict.fromkeys(project_ids) if p in by_id]
     named = {e.project_id for e in first}
-    rest = [e for e in playlist.entries if e.project_id not in named]
+    rest = [by_id[e.project_id] for e in playlist.entries if e.project_id not in named]
     return replace(playlist, entries=(*first, *rest))
 
 

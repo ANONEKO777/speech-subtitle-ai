@@ -199,7 +199,13 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
     setBusy(true);
     setError(null);
     try {
-      const result = await addToQueue(backend, entries, keepScript, await listOf(after));
+      const listId = await listOf(after);
+      const result = await addToQueue(backend, entries, keepScript, listId);
+      if (after.kind === "new" && listId && result.added === 0) {
+        // Every file was skipped, so the list this dialog made would stay empty. A retry makes it again.
+        playlists?.remove(listId);
+        setAfter(after);
+      }
       if (result.skipped.length === 0) {
         onAdded(result.added);
         onClose();

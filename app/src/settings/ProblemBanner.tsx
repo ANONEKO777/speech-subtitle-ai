@@ -9,9 +9,10 @@ import { dismissProblems, fetchProblems } from "../manage/api";
 /**
  * What the backend set aside because it could not read it. It stays until dismissed. It is asked for
  * again after each change of `screen` or of the queue, since opening or queueing a video can set a
- * damaged project aside, whether or not the import then succeeds.
+ * damaged project aside, whether or not the import then succeeds, and a finished item can say that
+ * its video did not reach its playlist.
  */
-export function ProblemBanner({ backend, screen, queued }: { backend: Backend; screen: object; queued: number }) {
+export function ProblemBanner({ backend, screen, queued, finished }: { backend: Backend; screen: object; queued: number; finished: number }) {
   const { t, locale } = useT();
   const [problems, setProblems] = useState<readonly Said[]>([]);
 
@@ -24,7 +25,7 @@ export function ProblemBanner({ backend, screen, queued }: { backend: Backend; s
     return () => {
       alive = false;
     };
-  }, [backend, screen, queued]);
+  }, [backend, screen, queued, finished]);
 
   if (problems.length === 0) return null;
   return (

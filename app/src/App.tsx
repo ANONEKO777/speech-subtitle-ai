@@ -26,7 +26,7 @@ import { AddDialog, type Draft, pathKey, rowsFor } from "./batch/AddDialog";
 import { cancelPower } from "./batch/api";
 import { BatchPanel } from "./batch/BatchPanel";
 import { CountdownModal } from "./batch/CountdownModal";
-import { type BatchItem, finishedText, formatEta, overall } from "./batch/model";
+import { type BatchItem, finishedText, formatEta, isFinished, overall } from "./batch/model";
 import { notifyWindows } from "./batch/notify";
 import { classifyPath } from "./batch/paths";
 import { useBatch } from "./batch/useBatch";
@@ -348,7 +348,7 @@ export function App() {
   );
   const banners = (
     <>
-      {backend && <ProblemBanner backend={backend} screen={screen} queued={batch.items.length} />}
+      {backend && <ProblemBanner backend={backend} screen={screen} queued={batch.items.length} finished={batch.items.filter((i) => isFinished(i.state)).length} />}
       <UpdateBanner updates={updates} />
     </>
   );

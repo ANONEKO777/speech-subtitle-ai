@@ -34,4 +34,5 @@ export const playlists = {
   "notice.playlists.setAside": "播放清單檔案 {file} 已損壞，已把它移到 {moved}，App 以沒有播放清單的狀態啟動。影片和字幕沒有受影響。原因：{error}",
   "notice.playlists.unknown": "找不到這個播放清單（{id}），可能已經刪除了。",
   "notice.playlists.nameTaken": "已經有名為「{name}」的播放清單，請換一個名稱。",
+  "notice.playlists.notJoined": "{video} 已處理完成，但無法加入它的播放清單：{error}。它已在媒體庫中，App 下次啟動時會再試著加入。",
 } satisfies Record<keyof typeof en, string>;

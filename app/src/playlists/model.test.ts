@@ -59,6 +59,12 @@ describe("a playlist over the library", () => {
     expect(continueAt(list(["c", "b"], "b"), library)?.id).toBe("c");
     expect(continueAt(list(["b", "gone"]), library)).toBeNull();
   });
+
+  it("goes on from a last video whose file is gone, not back to the first", () => {
+    expect(continueAt(list(["a", "b", "gone", "c"], "b"), library)?.id).toBe("c");
+    expect(continueAt(list(["a", "gone", "c", "d"], "gone"), library)?.id).toBe("c");
+    expect(continueAt(list(["a", "c", "b"], "b"), library)?.id).toBe("a");
+  });
 });
 
 describe("moving a video", () => {

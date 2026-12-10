@@ -32,4 +32,5 @@ export const playlists = {
   "notice.playlists.setAside": "the playlists file {file} was damaged, so it was moved to {moved} and the app started with no playlists. Videos and subtitles are not touched. The reason: {error}",
   "notice.playlists.unknown": "There is no playlist {id}. It may have been deleted.",
   "notice.playlists.nameTaken": "A playlist named \"{name}\" already exists. Choose another name.",
+  "notice.playlists.notJoined": "{video} is processed, but it could not be added to its playlist: {error}. It is in the library. The app tries to add it again the next time it starts.",
 } as const;

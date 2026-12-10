@@ -18,14 +18,14 @@ interface Stored {
 }
 
 /** The playlist routes over a list in memory, and a queue that takes anything. */
-function fakeBackend(lists: Stored[]) {
+function fakeBackend(lists: Stored[], queued: unknown = { added: [{}, {}], skipped: [] }) {
   let made = 0;
   const reply = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
   const fetchImpl = vi.fn((url: string, init: RequestInit = {}) => {
     const path = new URL(url).pathname;
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     const method = init.method ?? "GET";
-    if (path === "/api/queue/items") return reply({ added: [{}, {}], skipped: [] }, 201);
+    if (path === "/api/queue/items") return reply(queued, 201);
     if (path === "/api/playlists" && method === "GET") return reply({ playlists: lists });
     if (path === "/api/playlists" && method === "POST") {
       const list = { id: `new${++made}`, name: String(body["name"]), entries: [], last: null };
@@ -188,6 +188,28 @@ describe("filling lists", () => {
     await waitFor(() => expect(sent("POST", "/api/queue/items")).toHaveLength(1));
     expect(sent("POST", "/api/playlists")).toEqual([{ name: "Kirby season 2" }]);
     expect(sent("POST", "/api/queue/items")[0].playlist).toBe("new1");
+  });
+
+  it("the batch dialog takes back the list it made when every file was skipped, and makes it again on a retry", async () => {
+    const lists: Stored[] = [{ id: "k", name: "Kirby", entries: [], last: null }];
+    const skipped = { added: [], skipped: [{ path: "D:/a.mp4", reason: { text: "not a video", notices: [] } }] };
+    const { sent } = fakeBackend(lists, skipped);
+    const languages = { defaultCode: "zh-TW", languages: [], unavailable: {}, targets: {} };
+    function Batch() {
+      const playlists = usePlaylists(backend, null, () => undefined);
+      return <AddDialog backend={backend} languages={languages} initial={rowsFor(["D:/a.mp4"], ["zh-TW"], "en")} onClose={() => undefined} onAdded={() => undefined} playlists={playlists} />;
+    }
+    render(wrap(<Batch />));
+    await screen.findByRole("option", { name: "Kirby" });
+    fireEvent.change(screen.getByTestId("add-playlist"), { target: { value: "+new" } });
+    fireEvent.change(screen.getByTestId("add-playlist-name"), { target: { value: "Season 2" } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("add-submit"));
+    });
+    await waitFor(() => expect(sent("DELETE", "/new1")).toHaveLength(1));
+    expect(lists.map((l) => l.name)).toEqual(["Kirby"]);
+    expect((screen.getByTestId("add-playlist") as HTMLSelectElement).value).toBe("+new");
+    expect((screen.getByTestId("add-playlist-name") as HTMLInputElement).value).toBe("Season 2");
   });
 
   it("the batch dialog queues into a list that exists, and into none by default", async () => {

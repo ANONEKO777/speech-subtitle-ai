@@ -35,4 +35,5 @@ export const playlists = {
   "notice.playlists.setAside": "プレイリストのファイル {file} が壊れていたため {moved} に移動し、プレイリストのない状態でアプリを起動しました。動画と字幕に影響はありません。理由：{error}",
   "notice.playlists.unknown": "プレイリスト {id} が見つかりません。削除された可能性があります。",
   "notice.playlists.nameTaken": "「{name}」という名前のプレイリストがすでにあります。別の名前にしてください。",
+  "notice.playlists.notJoined": "{video} の処理は終わりましたが、プレイリストに追加できませんでした：{error}。動画はライブラリにあります。アプリは次回の起動時にもう一度追加を試みます。",
 } satisfies Record<keyof typeof en, string>;

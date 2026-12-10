@@ -9,6 +9,7 @@ import pytest
 from test_api import Client, open_client
 from test_queue import QueueRig, add, make_app, video, wait_for
 
+from backend.core import playlists as playlists_module
 from backend.core.damaged import ProblemLog
 from backend.core.playlists import (
     PLAYLISTS_FILE,
@@ -127,6 +128,21 @@ def test_videos_the_queue_finishes_out_of_order_stand_in_the_order_they_were_add
     s.finished("gone", Entry("d", "d", 4))
 
 
+def test_a_video_the_queue_finishes_late_stands_after_those_a_hand_reorder_placed(
+    tmp_path: Path,
+) -> None:
+    s = store(tmp_path)
+    one = s.create("one")
+    s.finished(one.id, Entry("b", "b", 2))
+    s.finished(one.id, Entry("c", "c", 3))
+    s.reorder(one.id, ["c", "b"])
+    s.finished(one.id, Entry("a", "a", 1))
+    assert ids(s, one.id) == ["c", "b", "a"]
+    s.finished(one.id, Entry("e", "e", 5))
+    s.finished(one.id, Entry("d", "d", 4))
+    assert ids(store(tmp_path), one.id) == ["c", "b", "a", "d", "e"]
+
+
 def test_a_damaged_file_is_set_aside_said_and_the_lists_start_empty(tmp_path: Path) -> None:
     path = tmp_path / PLAYLISTS_FILE
     for damage in ('{"playlists": [{"id": 1}]}', "not json", '{"playlists": null}'):
@@ -239,3 +255,35 @@ def test_deleting_a_video_from_the_library_takes_it_out_of_every_list(
     again = client.post(f"/api/playlists/{one}/entries", json={"project_id": pid["a"]})
     assert again.status_code == 404
     assert names(client) == {"one": ["b"], "two": ["b"]}
+
+
+def test_a_list_that_cannot_be_written_is_said_and_the_video_joins_it_at_the_next_start(
+    tmp_path: Path, rig: QueueRig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = playlists_module.write_text_file
+
+    def full_disk(path: Path, text: str) -> None:
+        raise OSError("disk full")
+
+    with open_client(make_app(tmp_path, rig, None)) as c:
+        talks = create(c, "talks")
+        monkeypatch.setattr(playlists_module, "write_text_file", full_disk)
+        add(c, video(tmp_path, "one"), playlist=talks["id"])
+        wait_for(c, {"one": "done"})
+        assert names(c) == {"talks": []}
+        [problem] = c.get("/api/problems").json()["problems"]
+        assert problem["message_notices"][0]["code"] == "playlists.notJoined"
+        assert "disk full" in problem["message"]
+        waiting = c.get("/api/queue").json()["items"]
+        assert [i["playlist"] for i in waiting] == [talks["id"]]
+        monkeypatch.setattr(playlists_module, "write_text_file", real)
+    with open_client(make_app(tmp_path, rig, None)) as c:
+        assert names(c) == {"talks": ["one"]}
+        assert [i["playlist"] for i in c.get("/api/queue").json()["items"]] == [None]
+    with open_client(make_app(tmp_path, rig, None)) as c:
+        c.delete(
+            f"/api/playlists/{talks['id']}/entries/{c.get('/api/projects').json()['projects'][0]['id']}"
+        )
+        assert names(c) == {"talks": []}
+    with open_client(make_app(tmp_path, rig, None)) as c:
+        assert names(c) == {"talks": []}

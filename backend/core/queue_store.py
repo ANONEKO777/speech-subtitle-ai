@@ -102,7 +102,8 @@ class QueueItem:
     last_error_notices: tuple[Notice, ...] = ()
     """The notices inside `last_error`, so the window can word it."""
     playlist: str | None = None
-    """The playlist the video joins once the item has made its subtitles."""
+    """The playlist the video joins once the item has made its subtitles. It is cleared once
+    the video is in the list, so an item that still names one has not put its video there."""
 
     @property
     def target_lang(self) -> str:
@@ -521,17 +522,26 @@ class QueueStore:
         now_ms: int,
         error: str | None,
         notices: Sequence[Notice] = (),
+        *,
+        joined: bool = False,
     ) -> None:
+        """`joined` says that the video is in the item's playlist now, which then waits for
+        nothing more from the item."""
         stored = json.dumps(to_json(notices), ensure_ascii=False) if notices else None
         self._tx(
             [
                 (
                     "UPDATE items SET state = ?, finished_at_ms = ?, last_error = ?, "
-                    "last_error_notices = ? WHERE id = ?",
-                    (state.value, now_ms, error, stored, item_id),
+                    "last_error_notices = ?, "
+                    "playlist = CASE WHEN ? THEN NULL ELSE playlist END WHERE id = ?",
+                    (state.value, now_ms, error, stored, joined, item_id),
                 )
             ]
         )
+
+    def settle_playlist(self, item_id: str) -> None:
+        """A finished item's video is in its playlist, or no playlist wants it: stop waiting."""
+        self._tx([("UPDATE items SET playlist = NULL WHERE id = ?", (item_id,))])
 
     def to_end(self, item_id: str) -> None:
         """Retry: queue a finished item again, behind every other item."""

@@ -815,6 +815,13 @@ PLAYLIST_NAME_TAKEN = _template(
     'A playlist named "{name}" already exists. Choose another name.',
     name="text",
 )
+PLAYLIST_NOT_JOINED = _template(
+    "playlists.notJoined",
+    "{video} is processed, but it could not be added to its playlist: {error}. It is in the "
+    "library. The app tries to add it again the next time it starts.",
+    video="text",
+    error="text",
+)
 QUEUE_ROWS_UNREADABLE = _template(
     "queue.rowsUnreadable",
     "Entries in the processing queue {file} that could not be read: {count}. They are not listed "

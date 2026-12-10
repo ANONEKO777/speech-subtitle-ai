@@ -186,6 +186,7 @@ def create_app(config: AppConfig) -> FastAPI:
         countdown_s=config.countdown_s,
         probe=config.probe,
         on_done=playlists_store.finished,
+        on_problem=problems.add,
     )
 
     @asynccontextmanager

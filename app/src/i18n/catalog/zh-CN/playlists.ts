@@ -35,4 +35,5 @@ export const playlists = {
   "notice.playlists.setAside": "播放列表文件 {file} 已损坏，已把它移到 {moved}，软件以没有播放列表的状态启动。视频和字幕不受影响。原因：{error}",
   "notice.playlists.unknown": "找不到这个播放列表（{id}），可能已经删除了。",
   "notice.playlists.nameTaken": "已经有名为“{name}”的播放列表，请换一个名称。",
+  "notice.playlists.notJoined": "{video} 已处理完成，但无法加入它的播放列表：{error}。它已在媒体库中，软件下次启动时会再尝试加入。",
 } satisfies Record<keyof typeof en, string>;
