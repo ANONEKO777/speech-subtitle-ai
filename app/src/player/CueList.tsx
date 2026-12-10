@@ -1,4 +1,4 @@
-import { Pencil, TriangleAlert } from "lucide-react";
+import { Pencil, RefreshCw, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, memo, useContext, useEffect, useRef } from "react";
 import { useT } from "../i18n/I18nProvider";
 import { CueEditor, type EditorHooks } from "../editor/CueEditor";
@@ -28,12 +28,17 @@ interface RowProps {
   readonly target: string;
   readonly targetLang: string;
   readonly editor: EditorHooks | null;
+  /** The model is translating this cue again. */
+  readonly asked: boolean;
+  /** Why no cue can be translated again now, or null. */
+  readonly retranslateBlocked: string | null;
   readonly onSeek: (cue: Cue) => void;
   readonly onEdit: (id: number) => void;
+  readonly onRetranslate: (id: number) => void;
 }
 
 /** Memoized so a cue change re-renders the two rows whose `active` flipped, not the whole list. */
-const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, target, targetLang, editor, onSeek, onEdit }: RowProps) {
+const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, target, targetLang, editor, asked, retranslateBlocked, onSeek, onEdit, onRetranslate }: RowProps) {
   const { t } = useT();
   const spoken = useContext(SpokenLang);
   const onKey = (e: KeyboardEvent) => {
@@ -55,6 +60,7 @@ const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, tar
       data-edited={edited}
       data-failed={failed}
       data-editing={editor !== null}
+      data-retranslating={asked || undefined}
       data-start={cue.startMs}
     >
       {editor ? (
@@ -88,6 +94,19 @@ const Row = memo(function Row({ cue, n, active, mode, edited, marks, failed, tar
           </span>
         </button>
       )}
+      {!editor && failed && (
+        <button
+          type="button"
+          className="ghost icon-button row-retranslate"
+          data-testid="retranslate-row"
+          aria-label={t("retranslate.row")}
+          title={retranslateBlocked ?? t("retranslate.row")}
+          disabled={retranslateBlocked !== null}
+          onClick={() => onRetranslate(cue.id)}
+        >
+          <RefreshCw className="icon" aria-hidden />
+        </button>
+      )}
     </li>
   );
 });
@@ -108,11 +127,15 @@ interface Props {
   readonly editingId: number | null;
   /** Hooks for the editor of the cue being edited. */
   readonly editor: (cue: Cue) => EditorHooks;
+  /** The cues the model is translating again. */
+  readonly asked: ReadonlySet<number>;
+  readonly retranslateBlocked: string | null;
   readonly onSeek: (cue: Cue) => void;
   readonly onEdit: (id: number) => void;
+  readonly onRetranslate: (id: number) => void;
 }
 
-export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed, target, targetLang, editingId, editor, onSeek, onEdit }: Props) {
+export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed, target, targetLang, editingId, editor, asked, retranslateBlocked, onSeek, onEdit, onRetranslate }: Props) {
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
@@ -141,8 +164,11 @@ export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed,
           target={target}
           targetLang={targetLang}
           editor={cue.id === editingId ? editor(cue) : null}
+          asked={asked.has(cue.id)}
+          retranslateBlocked={retranslateBlocked}
           onSeek={onSeek}
           onEdit={onEdit}
+          onRetranslate={onRetranslate}
         />
         ),
       )}

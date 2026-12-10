@@ -35,9 +35,9 @@ export interface ProjectView {
   readonly failedCues: Readonly<Record<string, CueFailures>>;
 }
 
-export type JobKind = "run" | "summary" | "rerecognize" | "term_fix";
+export type JobKind = "run" | "summary" | "rerecognize" | "retranslate" | "term_fix";
 
-const JOB_KINDS: readonly JobKind[] = ["run", "summary", "rerecognize", "term_fix"];
+const JOB_KINDS: readonly JobKind[] = ["run", "summary", "rerecognize", "retranslate", "term_fix"];
 
 const jobKind = (value: unknown): JobKind | null => JOB_KINDS.find((kind) => kind === value) ?? null;
 
@@ -252,15 +252,20 @@ export function startSummary(b: Backend, projectId: string, targetLang: string, 
   return submitJob(b, projectId, { summary_only: true, target_lang: targetLang }, t);
 }
 
-async function submitJob(b: Backend, projectId: string, request: object, t: Translate): Promise<string> {
+async function submitJob(b: Backend, projectId: string, request: object, t: Translate, route = "jobs"): Promise<string> {
   const body = asRecord(
-    await call(b, `/api/projects/${projectId}/jobs`, { method: "POST", body: JSON.stringify(request) }).catch((e: unknown) => {
+    await call(b, `/api/projects/${projectId}/${route}`, { method: "POST", body: JSON.stringify(request) }).catch((e: unknown) => {
       if (e instanceof ApiError && e.status === 409 && e.notices.length === 0) throw new ApiError(409, t("errors.jobRunning"));
       throw e;
     }),
   );
   if (typeof body?.["id"] !== "string") throw new ApiError(500, "unexpected job reply");
   return body["id"];
+}
+
+/** Asks the model to translate the lines `ids` of `lang` again. The job waits behind any other, and saves the new texts as a person's correction. */
+export function startRetranslate(b: Backend, projectId: string, lang: string, ids: readonly number[], t: Translate = tZhTW): Promise<string> {
+  return submitJob(b, projectId, { target_lang: lang, ids }, t, "retranslate");
 }
 
 export async function cancelJob(b: Backend, jobId: string): Promise<void> {

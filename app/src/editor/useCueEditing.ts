@@ -3,7 +3,7 @@ import { ApiError, type Backend, fetchCues, fetchEditedIds, putCues } from "../a
 import type { Translate } from "../i18n";
 import { useT } from "../i18n/I18nProvider";
 import type { Cue } from "../player/cues";
-import { type EditState, edited, fresh, replaceCue, sameCue, undoPlan, undone, withEdited } from "./state";
+import { type EditState, edited, fresh, replaceCues, sameCue, undoPlan, undone, withEdited } from "./state";
 import { BACKEND_PROBLEM, type Draft, normalizeText, validateDraft } from "./validate";
 import type { Locale } from "../i18n/locale";
 import { said, word } from "../i18n/notice";
@@ -26,6 +26,8 @@ export interface CueEditing {
   /** Saves the draft. True when the edit is over: saved, or nothing changed. */
   readonly commit: (id: number, draft: Draft) => Promise<boolean>;
   readonly undo: () => Promise<void>;
+  /** Takes the texts the backend saved for `ids`, such as lines the model translated again, as one change that undo puts back. */
+  readonly adopt: (ids: readonly number[]) => Promise<void>;
 }
 
 const reason = (e: unknown, id: number, t: Translate, locale: Locale): string => {
@@ -94,7 +96,7 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
       setRefusal(null);
       const from = current.current;
       try {
-        await putCues(backend, projectId, lang, replaceCue(state.cues, after));
+        await putCues(backend, projectId, lang, replaceCues(state.cues, [after]));
       } catch (e) {
         if (current.current !== from) return true;
         setRefusal(reason(e, id, t, locale));
@@ -106,7 +108,7 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
       const marks = await fetchEditedIds(backend, projectId, lang).catch(() => null);
       if (current.current !== from) return true;
       setState((s) => {
-        const next = edited(s, before, { ...after, screens });
+        const next = edited(s, [{ ...after, screens }]);
         return marks ? withEdited(next, marks) : next;
       });
       setEditingId(null);
@@ -125,7 +127,7 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
       await putCues(backend, projectId, lang, plan.cues);
     } catch (e) {
       if (current.current !== from) return;
-      setFailure(t("editor.undoFailed", { reason: reason(e, plan.restore.id, t, locale) }));
+      setFailure(t("editor.undoFailed", { reason: reason(e, plan.restore[0]?.id ?? -1, t, locale) }));
       return;
     }
     onSaved?.();
@@ -139,5 +141,21 @@ export function useCueEditing(backend: Backend, projectId: string, lang: string,
     setFailure(null);
   }, [backend, projectId, lang, state, t, locale, onSaved]);
 
-  return { state, editingId, refusal, failure, begin, cancel, validate, commit, undo };
+  const adopt = useCallback(
+    async (ids: readonly number[]) => {
+      if (ids.length === 0) return;
+      const from = current.current;
+      const [now, marks] = await Promise.all([fetchCues(backend, projectId, lang), fetchEditedIds(backend, projectId, lang).catch(() => null)]);
+      if (current.current !== from) return;
+      const wanted = new Set(ids);
+      setState((s) => {
+        const next = edited(s, now.filter((c) => wanted.has(c.id)));
+        return marks ? withEdited(next, marks) : next;
+      });
+      onSaved?.();
+    },
+    [backend, projectId, lang, onSaved],
+  );
+
+  return { state, editingId, refusal, failure, begin, cancel, validate, commit, undo, adopt };
 }

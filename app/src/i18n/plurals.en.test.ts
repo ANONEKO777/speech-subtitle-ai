@@ -68,6 +68,13 @@ const PINS: Record<PluralBase, Pin> = {
   "terms.imported": { args: { name: "X" }, one: "Imported \"X\" with 1 term.", other: "Imported \"X\" with 2 terms." },
   "terms.more": { args: {}, one: "Show 1 more row", other: "Show 2 more rows" },
   "terms.pick.on": { args: {}, one: "1 on", other: "2 on" },
+  "retranslate.changed": { args: {}, one: "1 line translated again", other: "2 lines translated again" },
+  "retranslate.same": { args: {}, one: "1 line came back the same", other: "2 lines came back the same" },
+  "retranslate.kept": {
+    args: {},
+    one: "1 line kept as it was, because the model's answers failed the checks",
+    other: "2 lines kept as they were, because the model's answers failed the checks",
+  },
 };
 
 const say = plural as (locale: "en", base: PluralBase, n: number, args: Pin["args"]) => string;

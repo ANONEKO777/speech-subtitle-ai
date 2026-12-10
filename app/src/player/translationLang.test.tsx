@@ -59,6 +59,7 @@ function panel(tab: Tab, editingId: number | null = null) {
       onMakeSummary={() => undefined}
       summaryBlocked={null}
       failed={new Map<number, FailedKind>([[2, "english"]])}
+      retranslate={{ run: { kind: "idle" }, blocked: null, onLines: () => undefined, onCancel: () => undefined }}
       summary={"# 摘要\n\n- [00:01] 第一章\n"}
       summaryDegraded={false}
       exports={[]}

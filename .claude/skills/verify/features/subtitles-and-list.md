@@ -10,6 +10,7 @@ While a video plays, the subtitle area under it shows the current cue in the ori
 - `style-persist` font size, color, line height, language order and mode persist across restarts.
 - `latency` the subtitle changes within one frame of the video clock reaching a cue's start.
 - `cue-lang` in a `ja+en` project each cue shows its own language. The cue list and the editor put a 日 or 英 mark (`lang-mark`, `data-cue-lang`) beside the original line, the original line in the subtitle area carries `data-cue-lang` and `lang`, and no mark shows in an English or Japanese project. Editing never merges two neighbouring cues of different languages.
+- `retranslate` the model translates lines again on request: `retranslate-line` in the editor (any line), `retranslate-row` on a failed row, `retranslate-failed` in the failed note (every failed line of the language shown). `retranslate-status` (`data-state` starting, waiting, running; `data-done`, `data-total`) shows progress with `retranslate-cancel`; a row being asked for carries `data-retranslating`. The result is saved as a hand edit (pencil mark, `edits.<lang>.json`, exports, Ctrl+Z undoes all lines of one request), a line whose replies fail the checks keeps its text, and `side-status` says what became of the lines. The job waits in the one model queue (`POST /api/projects/{id}/retranslate`).
 
 ## How to get to it (user POV)
 
@@ -26,6 +27,7 @@ Preconditions: a player is showing a translated project with at least 200 cues.
 - **Autoscroll.** Play from cue 200 for 60 s, sampling each second. The `[data-active="true"]` row rectangle is inside the `cue-list` rectangle every time.
 - **Persist.** Fill `font-size` and `font-color`, press `mode-zh`, close the window, relaunch, import the same video. Computed `fontSize` and `color` on `subtitle` match, and `mode-zh` has `aria-pressed=true`.
 - **Latency.** A MutationObserver on `subtitle` records `video.currentTime` at each DOM change. Latency is that time minus the cue's start. This is a proxy for the screen-recording measure.
+- **Translate again (real model).** `node app/e2e/retranslate.mjs <projects> <video-dir> <shots> [port]` on the seed of `scripts/make_p26b_seed.py` with `VST_USER_DATA` holding the Qwen3 model and llama.cpp: one failed Korean line from its row, Ctrl+Z, both failed lines from the note, a Traditional Chinese line that did not fail from its editor, a cancel on the English failed line, and a restart. It counts llama-server processes while the model works (at most one) and reads the project files for the saved text and the edits.
 
 ## Gotchas
 
