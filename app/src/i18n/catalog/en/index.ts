@@ -20,7 +20,8 @@ import { robustness } from "./robustness";
 import { settings } from "./settings";
 import { shell } from "./shell";
 import { summary } from "./summary";
+import { terms } from "./terms";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const en = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } as const;
+export const en = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...terms, ...update, ...wizard } as const;

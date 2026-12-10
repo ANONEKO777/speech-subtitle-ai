@@ -56,6 +56,18 @@ const PINS: Record<PluralBase, Pin> = {
     one: "1 subtitle failed to translate: X. The model's answers failed the checks several times, for example by leaving Chinese in or having the wrong length.",
     other: "2 subtitles failed to translate: X. The model's answers failed the checks several times, for example by leaving Chinese in or having the wrong length.",
   },
+  "terms.conflict.intro": {
+    args: {},
+    one: "1 term is translated differently by the lists that are on. Pick the translation to use.",
+    other: "2 terms are translated differently by the lists that are on. Pick the translation to use for each.",
+  },
+  "terms.count": { args: {}, one: "1 term", other: "2 terms" },
+  "terms.fix.fixed": { args: {}, one: "1 line was fixed. It is saved as your own edit.", other: "2 lines were fixed. They are saved as your own edits." },
+  "terms.fix.looked": { args: {}, one: "1 line was checked.", other: "2 lines were checked." },
+  "terms.fix.unchecked": { args: {}, one: "1 line could not be checked and stays as it was.", other: "2 lines could not be checked and stay as they were." },
+  "terms.imported": { args: { name: "X" }, one: "Imported \"X\" with 1 term.", other: "Imported \"X\" with 2 terms." },
+  "terms.more": { args: {}, one: "Show 1 more row", other: "Show 2 more rows" },
+  "terms.pick.on": { args: {}, one: "1 on", other: "2 on" },
 };
 
 const say = plural as (locale: "en", base: PluralBase, n: number, args: Pin["args"]) => string;

@@ -23,6 +23,8 @@ interface Props {
   readonly notices?: ReactNode;
   /** The button beside the one that adds a subtitle language. */
   readonly langTools?: ReactNode;
+  /** The correction with term lists and its review, below the notices. It gets the cues on screen and a way to go to one. */
+  readonly terms?: (on: { readonly cues: readonly Cue[]; readonly seek: (cue: Cue) => void }) => ReactNode;
   readonly tab: Tab;
   readonly onTab: (tab: Tab) => void;
   readonly editing: CueEditing;
@@ -131,6 +133,7 @@ export function SidePanel(p: Props) {
         </div>
       )}
       {p.notices}
+      {p.terms?.({ cues, seek: p.onSeekCue })}
       {p.tab === "cues" && p.failed.size > 0 && (
         <div className="failed-note" role="status" data-testid="failed-note" data-count={p.failed.size}>
           <TriangleAlert className="icon" aria-hidden />

@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openFolder, pickFolder } from "../api/backend";
 import type { Backend, CueFailures, LanguageInfo } from "../api/client";
 import { MIXED, type ProjectSource, sourceHtmlLang } from "../api/sourceLang";
@@ -66,6 +66,8 @@ interface Props {
   /** Passed to the side column. */
   readonly notices?: ReactNode;
   readonly langTools?: ReactNode;
+  /** Passed to the side column. */
+  readonly terms?: ComponentProps<typeof SidePanel>["terms"];
   /** The library tab of the side column. */
   readonly library: ReactNode;
   /** The queue tab of the side column, and the text on its tab. */
@@ -463,6 +465,7 @@ export function Player(props: Props) {
         onStatus={setStatus}
         notices={props.notices}
         langTools={props.langTools}
+        terms={props.terms}
         onSeekCue={seekCue}
         onSeekSeconds={seekChapter}
         library={props.library}

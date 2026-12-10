@@ -8,6 +8,7 @@ import "./manage.css";
 import "./rerun/rerun.css";
 import "./deletion/deletion.css";
 import "./batch/mark.css";
+import "./terms/terms.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");

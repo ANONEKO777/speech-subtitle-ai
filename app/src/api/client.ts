@@ -4,6 +4,7 @@ import type { Cue, ScreenText } from "../player/cues";
 import { DEFAULT_SOURCE, ENGLISH_SOURCE, type ProjectSource, type Unavailable, parseSourceCode, parseUnavailable } from "./sourceLang";
 import { type DefaultTargets, type SourceTargets, parseDefaultTargets, parseSourceTargets } from "./targets";
 import { type Notice, parseNotices } from "../i18n/said";
+import { type TermChoice, termBody } from "./termLists";
 
 export interface Backend {
   readonly port: number;
@@ -15,7 +16,7 @@ export interface ProjectView {
   readonly videoPath: string;
   readonly translated: boolean;
   readonly activeJob: string | null;
-  /** What `activeJob` does. A rerun of recognition is followed in the player, the others on their own screen. */
+  /** What `activeJob` does. A rerun of recognition and a correction with term lists are followed in the player, the others on their own screen. */
   readonly activeJobKind: JobKind | null;
   /** The languages `activeJob` takes, which the project records only once the job has started. */
   readonly activeJobLangs?: { readonly source: string; readonly target: string } | null;
@@ -34,9 +35,11 @@ export interface ProjectView {
   readonly failedCues: Readonly<Record<string, CueFailures>>;
 }
 
-export type JobKind = "run" | "summary" | "rerecognize";
+export type JobKind = "run" | "summary" | "rerecognize" | "term_fix";
 
-const jobKind = (value: unknown): JobKind | null => (value === "run" || value === "summary" || value === "rerecognize" ? value : null);
+const JOB_KINDS: readonly JobKind[] = ["run", "summary", "rerecognize", "term_fix"];
+
+const jobKind = (value: unknown): JobKind | null => JOB_KINDS.find((kind) => kind === value) ?? null;
 
 const jobLangs = (source: unknown, target: unknown) => (typeof source === "string" && typeof target === "string" ? { source, target } : null);
 
@@ -110,7 +113,7 @@ function apiError(status: number, statusText: string, body: unknown): ApiError {
   return new ApiError(status, typeof o?.["message"] === "string" ? o["message"] : statusText, problems, detail, notices);
 }
 
-async function callText(b: Backend, path: string): Promise<string> {
+export async function callText(b: Backend, path: string): Promise<string> {
   const res = await fetch(base(b) + path, { headers: { authorization: `Bearer ${b.token}` } });
   if (!res.ok) throw apiError(res.status, res.statusText, await res.json().catch(() => null));
   return res.text();
@@ -223,7 +226,8 @@ export async function createProject(b: Backend, videoPath: string): Promise<Proj
 }
 
 /**
- * Starts the pipeline. `targetLang` is left out for the default language, as the first release asked. The backend
+ * Starts the pipeline. `targetLang` is left out for the default language, as the first release asked. `terms` are the
+ * term lists to use, which the project then remembers. Without them it keeps the lists it had. The backend
  * refuses a second job on a project with "job <id> is already running", which a person should not have to read.
  */
 export async function startJob(
@@ -232,11 +236,13 @@ export async function startJob(
   source: ProjectSource = ENGLISH_SOURCE,
   targetLang: string | null = null,
   t: Translate = tZhTW,
+  terms: TermChoice | null = null,
 ): Promise<string> {
   const request = {
     source_lang: source.lang,
     ...(source.keepScript ? { keep_script: true } : {}),
     ...(targetLang === null ? {} : { target_lang: targetLang }),
+    ...(terms === null ? {} : { term_lists: termBody(terms) }),
   };
   return submitJob(b, projectId, request, t);
 }

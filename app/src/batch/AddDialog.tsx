@@ -15,6 +15,9 @@ import { type AddEntry, type Skipped, addToQueue } from "./api";
 import { baseName, classifyPath } from "./paths";
 import { TargetChoice } from "./TargetChoice";
 import { type Said, said, word } from "../i18n/notice";
+import { TermListPick } from "../terms/TermListPick";
+import { useLastChoice } from "../terms/useChoice";
+import { useTermLists } from "../terms/useTermLists";
 
 /** A video or a folder waiting to be queued. */
 export interface Draft {
@@ -57,6 +60,8 @@ interface Props {
   readonly initialKeepScript?: boolean;
   readonly onClose: () => void;
   readonly onAdded: (count: number) => void;
+  /** Opens the settings page of the term lists, which closes this dialog. */
+  readonly onManageTerms?: () => void;
 }
 
 function SourceSelect({ value, unavailable, onChange, label, testid, disabled, invalid }: {
@@ -105,8 +110,9 @@ function RowDetect({ standing, onSwitch }: { standing: Standing; onSwitch: (code
 }
 
 const NOTHING: ReadonlyMap<string, string> = new Map();
+const NOTHING_TO_DO = () => undefined;
 
-export function AddDialog({ backend, languages, initial, processed = NOTHING, initialKeepScript = false, onClose, onAdded }: Props) {
+export function AddDialog({ backend, languages, initial, processed = NOTHING, initialKeepScript = false, onClose, onAdded, onManageTerms }: Props) {
   const { t, locale } = useT();
   const [defaultSource, setDefaultSource] = useState<SourceLang | null>(initial[0]?.source ?? null);
   const [defaultLangs, setDefaultLangs] = useState<readonly string[]>(() =>
@@ -120,6 +126,8 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
   const [skipped, setSkipped] = useState<readonly Skipped[]>([]);
   /** The person was told once that a pick differs from what was heard. */
   const [warned, setWarned] = useState(false);
+  const termLibrary = useTermLists(backend, 0, true);
+  const [terms, setTerms] = useLastChoice(termLibrary.lists);
   const { hold, held } = useHold();
   const root = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -141,6 +149,8 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
     const verdict = judge(row.source, found, languages.unavailable, t);
     return { row, processed: false, found, verdict, source: row.source ?? (verdict.kind === "go" ? verdict.lang : null) };
   });
+  /** The subtitle languages of every video asked for, which decide the terms the lists word differently. */
+  const askedLangs = [...new Set(rows.length === 0 ? defaultLangs : standings.flatMap((s) => targetsFor(languages, s.source ?? "", s.row.langs)))];
   const asking = standings.some((s) => s.verdict.kind === "ask");
   const waiting = standings.filter((s) => s.verdict.kind === "wait");
   const differing = standings.some((s) => s.verdict.kind === "differs");
@@ -187,7 +197,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
     setBusy(true);
     setError(null);
     try {
-      const result = await addToQueue(backend, entries, keepScript);
+      const result = await addToQueue(backend, entries, keepScript, terms);
       if (result.skipped.length === 0) {
         onAdded(result.added);
         onClose();
@@ -246,6 +256,7 @@ export function AddDialog({ backend, languages, initial, processed = NOTHING, in
               testid="add-default-lang"
             />
           </label>
+          <TermListPick backend={backend} library={termLibrary} choice={terms} onChange={setTerms} targets={askedLangs} onManage={onManageTerms ?? NOTHING_TO_DO} />
           <button
             type="button"
             data-testid="add-apply-all"

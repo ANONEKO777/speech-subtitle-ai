@@ -21,7 +21,8 @@ import { robustness } from "./robustness";
 import { settings } from "./settings";
 import { shell } from "./shell";
 import { summary } from "./summary";
+import { terms } from "./terms";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const zhCN = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } satisfies Record<Key, string>;
+export const zhCN = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...rerun, ...robustness, ...settings, ...shell, ...summary, ...terms, ...update, ...wizard } satisfies Record<Key, string>;

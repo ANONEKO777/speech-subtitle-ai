@@ -52,6 +52,17 @@ export function saveExport(name: string, content: string): Promise<string | null
   return invoke("save_export", { name, content });
 }
 
+/** A file the person picked: its name without the extension and its text, read as UTF-8. */
+export interface PickedText {
+  readonly name: string;
+  readonly text: string;
+}
+
+/** Opens the native file dialog for one CSV, JSON or text file and returns what it holds, or null when the person cancelled. */
+export function pickTextFile(filterName: string): Promise<PickedText | null> {
+  return invoke("pick_text_file", { filterName });
+}
+
 /** Opens the native folder dialog and returns the folder picked or null. */
 export function pickFolder(): Promise<string | null> {
   return invoke("pick_folder");
