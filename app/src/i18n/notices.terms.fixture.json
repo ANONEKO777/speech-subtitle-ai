@@ -1,0 +1,78 @@
+{
+  "terms.noneOn": {
+    "text": "no term list is on for this video: turn one on in Term lists first",
+    "notices": [
+      {
+        "code": "terms.noneOn",
+        "params": {},
+        "message": "no term list is on for this video: turn one on in Term lists first"
+      }
+    ],
+    "zh": "這部影片沒有啟用任何專有名詞表：請先在「專有名詞表」啟用至少一個"
+  },
+  "terms.noneForLanguage": {
+    "text": "the term lists that are on have no Japanese translations to correct with",
+    "notices": [
+      {
+        "code": "terms.noneForLanguage",
+        "params": {
+          "lang": "ja"
+        },
+        "message": "the term lists that are on have no Japanese translations to correct with"
+      }
+    ],
+    "zh": "啟用的專有名詞表沒有日本語的譯名，無法用來修正"
+  },
+  "terms.invalid": {
+    "text": "this term list can't be used: the first column must be \"said\", the term as the talk says it",
+    "notices": [
+      {
+        "code": "terms.invalid",
+        "params": {
+          "reason": "the first column must be \"said\", the term as the talk says it"
+        },
+        "message": "this term list can't be used: the first column must be \"said\", the term as the talk says it"
+      }
+    ],
+    "zh": "這個專有名詞表無法使用：the first column must be \"said\", the term as the talk says it"
+  },
+  "terms.unreadable": {
+    "text": "the term lists file can't be read: term-lists.json: not valid JSON",
+    "notices": [
+      {
+        "code": "terms.unreadable",
+        "params": {
+          "error": "term-lists.json: not valid JSON"
+        },
+        "message": "the term lists file can't be read: term-lists.json: not valid JSON"
+      }
+    ],
+    "zh": "無法讀取專有名詞表檔案：term-lists.json: not valid JSON"
+  },
+  "terms.unknownList": {
+    "text": "there is no term list '0f3a'",
+    "notices": [
+      {
+        "code": "terms.unknownList",
+        "params": {
+          "id": "'0f3a'"
+        },
+        "message": "there is no term list '0f3a'"
+      }
+    ],
+    "zh": "找不到專有名詞表 '0f3a'"
+  },
+  "terms.noReport": {
+    "text": "there are no Japanese term corrections to review",
+    "notices": [
+      {
+        "code": "terms.noReport",
+        "params": {
+          "lang": "ja"
+        },
+        "message": "there are no Japanese term corrections to review"
+      }
+    ],
+    "zh": "沒有需要檢查的日本語專有名詞修正"
+  }
+}

@@ -490,8 +490,8 @@ def _script_key(settings: Settings) -> dict[str, str]:
     return {"script": settings.conversion.key} if settings.conversion else {}
 
 
-def _glossary(settings: Settings) -> list[dict[str, str]]:
-    return [asdict(entry) for entry in settings.glossary]
+def _glossary(settings: Settings) -> list[dict[str, object]]:
+    return [entry.key() for entry in settings.glossary]
 
 
 def _summary_files(settings: Settings) -> tuple[str, ...]:

@@ -61,12 +61,37 @@ class GlossaryEntry:
 
     term: str
     zh: str = ""
+    note: str = ""
+    """What the model should know about the term, from a term list."""
+    listed: bool = False
+    """From a term list the person turned on. Such a line goes only into a request whose text
+    has the term, and its translation is kept from the wording rewrites."""
 
     def __post_init__(self) -> None:
-        if not self.term.strip() or "\n" in self.term or "\n" in self.zh:
+        if not self.term.strip() or any("\n" in text for text in (self.term, self.zh, self.note)):
             raise ValueError(
                 f"glossary term and translation must be single non-empty lines: {self}"
             )
+
+    def key(self) -> dict[str, object]:
+        """The entry as a cache key sees it. A field at its default adds nothing, so the key of a
+        run without term lists is what it was."""
+        own: dict[str, object] = {"term": self.term, "zh": self.zh}
+        if self.note:
+            own["note"] = self.note
+        if self.listed:
+            own["listed"] = True
+        return own
+
+    def said_in(self, text: str) -> bool:
+        """Whether `text` has the term, in any capitalisation. A term that starts or ends with a
+        letter or digit is matched as a whole word there."""
+        term = re.escape(self.term)
+        if self.term[0].isascii() and self.term[0].isalnum():
+            term = rf"(?<![A-Za-z0-9]){term}"
+        if self.term[-1].isascii() and self.term[-1].isalnum():
+            term = rf"{term}(?![A-Za-z0-9])"
+        return re.search(term, text, re.IGNORECASE) is not None
 
 
 _PRODUCT_NAMES = (
@@ -290,10 +315,36 @@ def glossary_block(glossary: Sequence[GlossaryEntry]) -> str:
     lines = ["", "Glossary. Whenever one of these terms appears, in any capitalisation:"]
     for entry in glossary:
         if entry.zh:
-            lines.append(f"- {_quoted(entry.term)} must be translated as {_quoted(entry.zh)}")
+            line = f"- {_quoted(entry.term)} must be translated as {_quoted(entry.zh)}"
         else:
-            lines.append(f"- {_quoted(entry.term)} must stay in its original English spelling")
+            line = f"- {_quoted(entry.term)} must stay in its original English spelling"
+        lines.append(f"{line} ({entry.note})" if entry.note else line)
     return "\n".join(lines)
+
+
+def relevant(glossary: Sequence[GlossaryEntry], text: str) -> tuple[GlossaryEntry, ...]:
+    """The glossary a request about `text` carries: every entry that is not from a term list,
+    and the term list entries `text` says, so a long list does not fill every prompt."""
+    flat = text.replace("\n", "")
+    return tuple(entry for entry in glossary if not entry.listed or entry.said_in(flat))
+
+
+_GUARD_BASE = 0xF0000
+"""Private use characters that stand for a listed translation while the wording rewrites run."""
+
+
+def guarded(text: str, glossary: Sequence[GlossaryEntry], rewrite: Callable[[str], str]) -> str:
+    """`rewrite(text)`, with the translations of the term list entries kept as they are: a term
+    list entry wins over a wording rule (the person wants 視頻號, not 影片號)."""
+    wanted = sorted({e.zh for e in glossary if e.listed and e.zh and e.zh in text}, key=len)
+    if not wanted:
+        return rewrite(text)
+    for at, word in enumerate(reversed(wanted)):
+        text = text.replace(word, chr(_GUARD_BASE + at))
+    text = rewrite(text)
+    for at, word in enumerate(reversed(wanted)):
+        text = text.replace(chr(_GUARD_BASE + at), word)
+    return text
 
 
 def system_prompt_template(lang: Language, source: SourceLanguage = ENGLISH_SOURCE) -> str:
@@ -383,9 +434,9 @@ def build_request(
         ],
     }
     spoken = source.prose([cue.src for group in groups for cue in group])
-    named = _terms_in(
-        source, f"{body['context_before']} {spoken} {body['context_after']}", glossary
-    )
+    seen = f"{body['context_before']} {spoken} {body['context_after']}"
+    glossary = relevant(glossary, seen)
+    named = _terms_in(source, seen, glossary)
     return BatchRequest(
         tuple(tuple(cue.id for cue in group) for group in groups),
         (
@@ -419,9 +470,16 @@ def _clean(
     `greeting` is False for a cue of a multi-cue unit, which already had the rule once on the whole
     unit, and for a unit that is only part of a sentence (`Unit.whole`): the greeting rule reads
     the words after it, which such a text does not hold."""
-    zh = source.clean(lang.clean(lang.terms_from(source.code, zh, greeting=greeting), en))
-    if source.fix_from_source:
-        zh = source.fix_from_source(zh, sentence or en, {entry.term for entry in glossary})
+    zh = guarded(
+        zh,
+        glossary,
+        lambda text: source.clean(
+            lang.clean(lang.terms_from(source.code, text, greeting=greeting), en)
+        ),
+    )
+    if fix := source.fix_from_source:
+        own = {entry.term for entry in glossary}
+        zh = guarded(zh, glossary, lambda text: fix(text, sentence or en, own))
     if source.mends_glossary:
         for entry in glossary:
             if entry.zh:
@@ -468,6 +526,23 @@ def _check_glossary(
             )
 
 
+def clean_line(
+    lang: Language,
+    zh: str,
+    src: str,
+    source: SourceLanguage,
+    glossary: Sequence[GlossaryEntry],
+) -> str:
+    """One cue's translation as the translate step leaves it, for a step that rewrites one line:
+    the wording rules, the source's own rewrites and the glossary mends."""
+    return _clean(lang, zh, src, source, glossary, greeting=False)
+
+
+def check_line(lang: Language, cue_id: int, zh: str, src: str, source: SourceLanguage) -> None:
+    """The checks a translated cue must pass. Raises `ReplyError` with the reason."""
+    _check_text(lang, cue_id, zh, src, source)
+
+
 def _split_at_markers(
     unit_id: int,
     zh: str,
@@ -486,7 +561,7 @@ def _split_at_markers(
         return {
             cue_ids[0]: _clean(lang, text, english[cue_ids[0]], source, glossary, greeting=whole)
         }
-    zh = lang.terms_from(source.code, zh, greeting=whole)
+    zh = guarded(zh, glossary, lambda text: lang.terms_from(source.code, text, greeting=whole))
     marks = list(_MARKER.finditer(zh))
     found = [int(m.group(1)) for m in marks]
     if found != list(cue_ids):

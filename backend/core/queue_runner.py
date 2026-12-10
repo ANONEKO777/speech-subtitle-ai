@@ -16,12 +16,12 @@ import threading
 import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from backend.core import audio
+from backend.core import audio, term_lists
 from backend.core.jobs import (
     EventLog,
     Job,
@@ -391,7 +391,8 @@ class QueueRunner:
             info, _ = self._projects.create(video)
         except UnknownProject as exc:
             return ItemState.FAILED, str(exc), notices_of(exc)
-        settings, ports = self._resolver(item.options, info.folder)
+        terms = term_lists.for_job(info.folder, item.options.terms)
+        settings, ports = self._resolver(replace(item.options, terms=terms), info.folder)
         job = self._submit(info.id, video, info.folder, settings, ports)
         if job is None:
             return ItemState.CANCELLED, None, ()

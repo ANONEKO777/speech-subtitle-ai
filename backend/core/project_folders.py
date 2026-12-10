@@ -41,7 +41,7 @@ from dataclasses import astuple, dataclass
 from functools import cache
 from pathlib import Path
 
-from backend.core import cue_edits, cue_failures, notices
+from backend.core import cue_edits, cue_failures, notices, term_fix, term_lists
 from backend.core.audio import partial_name
 from backend.core.languages import LANGUAGES
 from backend.core.notices import noticed
@@ -352,11 +352,17 @@ def claim(live: Path) -> None:
 def _app_files() -> frozenset[str]:
     """The name of every file the app keeps in a project folder."""
     names = {PROJECT_JSON, LLM_LOG, RERUN_JSON, PLAYBACK_JSON, THUMB, partial_name(File.AUDIO)}
+    names.add(term_lists.CHOICE_FILE)
     names.update(f.value for f in File)
     for lang in LANGUAGES.values():
         names.update(astuple(lang.files))
         names.update(
-            (translate_draft(lang), cue_failures.failures_file(lang), cue_edits.edits_file(lang))
+            (
+                translate_draft(lang),
+                cue_failures.failures_file(lang),
+                cue_edits.edits_file(lang),
+                term_fix.fixes_file(lang),
+            )
         )
     for source in SOURCES.values():
         names.update(astuple(source.files))
