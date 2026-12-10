@@ -61,7 +61,7 @@ from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
 from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
-from backend.core.term_lists import NO_TERMS, LibraryUnreadable, TermLibrary
+from backend.core.term_lists import LibraryUnreadable, TermLibrary, read_choice
 from backend.engines.paths import clear_abandoned_work
 from backend.manager.active import Compute, compute_for
 from backend.manager.context import ManagerContext, build_context
@@ -123,9 +123,8 @@ def default_resolver(user_data: Path) -> Resolver:
             llm, llm_model, llm_key = _configured_llm(user_data)
         compute = Compute(True) if options.cpu else compute_for(user_data)
         try:
-            glossary = TermLibrary(user_data).entries_for(
-                options.terms or NO_TERMS, options.target_lang
-            )
+            terms = options.terms if options.terms is not None else read_choice(folder)
+            glossary = TermLibrary(user_data).entries_for(terms, options.target_lang)
         except LibraryUnreadable as exc:
             raise OptionsError(str(exc)) from exc
         request = r.Request(

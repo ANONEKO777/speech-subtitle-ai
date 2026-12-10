@@ -154,8 +154,8 @@ class JobOptions:
     source_lang: str = DEFAULT_SOURCE
     keep_script: bool = False
     terms: TermChoice | None = None
-    """The term lists the translation uses. None is the ones the project remembers
-    (`term_lists.for_job`), which the job gets before the options are resolved."""
+    """The term lists the translation uses. None is the ones the project in the folder the
+    options are resolved for remembers (`term_lists.read_choice`)."""
 
     def __post_init__(self) -> None:
         if not self.target_lang:

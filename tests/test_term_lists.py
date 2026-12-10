@@ -369,3 +369,27 @@ def test_english_source_spelling_is_matched_as_a_whole_word() -> None:
     entry = GlossaryEntry("AI", "人工智慧", listed=True)
     assert entry.said_in("we use AI here") and not entry.said_in("they said so")
     assert ENGLISH_SOURCE.code == "en"
+
+
+def test_the_app_resolver_gives_the_lists_the_project_remembers_when_a_job_names_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.main import default_resolver
+    from backend.manager import resolve as resolve_module
+
+    data, folder = tmp_path / "data", tmp_path / "project"
+    folder.mkdir()
+    TermLibrary(data).save(KIRBY)
+    term_lists.write_choice(folder, TermChoice((KIRBY.id,)))
+    seen: list[tuple[GlossaryEntry, ...]] = []
+    monkeypatch.setattr(
+        resolve_module,
+        "resolve",
+        lambda request, f: seen.append(request.glossary) or (SETTINGS, None),
+    )
+    options = JobOptions("whispercpp", "q", None, True, False, 8, "zh-TW", "ja")
+
+    default_resolver(data)(options, folder)
+    default_resolver(data)(replace(options, terms=TermChoice()), folder)
+
+    assert [e.zh for e in seen[0]] == ["帝帝帝大王", "帝帝帝大王"] and seen[1] == ()
