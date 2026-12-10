@@ -50,6 +50,7 @@ from backend.core.jobs import JobBook, JobOptions, OptionsError, Resolver
 from backend.core.notices import (
     KEY_FOR_OTHER_ADDRESS,
     RUN_GPU_UNCHECKED,
+    RUN_GPU_UNCHECKED_LINUX,
     SAVED_KEY_UNREADABLE,
     notice_lines,
     noticed,
@@ -148,7 +149,10 @@ def default_resolver(user_data: Path) -> Resolver:
         except (r.SettingsError, ValueError) as exc:
             raise OptionsError(str(exc)) from exc
         if compute.unchecked_gpu:
-            ports = replace(ports, warnings=(RUN_GPU_UNCHECKED(),))
+            unchecked = (
+                RUN_GPU_UNCHECKED_LINUX if sys.platform.startswith("linux") else RUN_GPU_UNCHECKED
+            )
+            ports = replace(ports, warnings=(unchecked(),))
         return settings, ports
 
     return resolve_options

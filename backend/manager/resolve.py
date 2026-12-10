@@ -202,7 +202,7 @@ def _asr(
 
 
 def _gpu_device(runtime: Runtime) -> Device:
-    return Device.METAL if runtime.backend == "metal" else Device.CUDA
+    return {"metal": Device.METAL, "vulkan": Device.VULKAN}.get(runtime.backend, Device.CUDA)
 
 
 def _vad_model(request: Request, storage: Storage, registry: Registry) -> tuple[Path, str]:

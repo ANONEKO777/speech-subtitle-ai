@@ -3,7 +3,7 @@ import type { Backend } from "../api/client";
 import { useT } from "../i18n/I18nProvider";
 import { fetchFfmpegInApp, fetchLicenses } from "../manage/api";
 import { ExternalLink } from "../manage/ExternalLink";
-import { isMacShell } from "../platform";
+import { shellOs } from "../platform";
 import { shortVersion } from "../manage/format";
 import type { LicenseEntry } from "../manage/types";
 import { type Said, said, word } from "../i18n/notice";
@@ -46,6 +46,7 @@ function MacFfmpegNotice({ backend }: { backend: Backend }) {
 
 function BundledNotice({ backend }: { backend: Backend }) {
   const { t } = useT();
+  const os = shellOs();
   return (
     <div className="note" data-testid="bundled-notice">
       <p>
@@ -56,8 +57,18 @@ function BundledNotice({ backend }: { backend: Backend }) {
           {PROJECT_URL}
         </ExternalLink>
       </p>
-      {isMacShell() ? (
+      {os === "macos" ? (
         <MacFfmpegNotice backend={backend} />
+      ) : os === "linux" ? (
+        <p data-testid="ffmpeg-notice">
+          {t("lic.ffmpegInApp.a")}
+          <ExternalLink href={LGPL_URL}>LGPL-3.0-or-later</ExternalLink>
+          {t("lic.ffmpegLinux.b")}
+          <ExternalLink href={FFMPEG_SOURCE_URL}>{FFMPEG_SOURCE_LABEL}</ExternalLink>
+          {t("lic.ffmpeg.c")}
+          <ExternalLink href={FFMPEG_BUILD_URL}>BtbN/FFmpeg-Builds</ExternalLink>
+          {t("lic.ffmpegLinux.d")}
+        </p>
       ) : (
         <p data-testid="ffmpeg-notice">
           {t("lic.ffmpeg.a")}

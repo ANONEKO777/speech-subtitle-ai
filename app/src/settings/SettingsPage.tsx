@@ -6,6 +6,7 @@ import type { PlainKey } from "../i18n";
 import { useDownloads } from "../manage/useDownloads";
 import { ModelsSection } from "../models-page/ModelsSection";
 import { StorageCard } from "../models-page/StorageCard";
+import { isLinuxShell } from "../platform";
 import { TermsSection } from "../terms/TermsSection";
 import type { TermsEditor } from "../terms/useTermsEditor";
 import { AppIconSection } from "./AppIconSection";
@@ -20,6 +21,7 @@ export type Section = "models" | "hardware" | "llm" | "licenses" | "update" | "l
 
 type NavItem = { id: Section; icon: typeof Cpu; key: PlainKey };
 
+/** The icon color is not offered on Linux: the desktop draws the icon of the app's menu entry. */
 const SECTIONS: readonly NavItem[] = [
   { id: "models", key: "settings.nav.models", icon: HardDrive },
   { id: "hardware", key: "hw.title", icon: Cpu },
@@ -48,7 +50,7 @@ export function SettingsPage({ backend, updates, initial = "models", termsEditor
     <div className="settings-page" data-testid="settings-page">
       <nav className="settings-nav" aria-label={t("settings.title")}>
         <h1>{t("settings.title")}</h1>
-        {SECTIONS.map((item) => {
+        {SECTIONS.filter((item) => item.id !== "icon" || !isLinuxShell()).map((item) => {
           const { id, icon: Icon } = item;
           return (
             <button

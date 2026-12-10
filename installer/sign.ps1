@@ -9,7 +9,9 @@ password is TAURI_SIGNING_PRIVATE_KEY_PASSWORD; without it the Tauri CLI asks. T
 is cut from both variables. The script never prints either. The folder gets the installer's .sig,
 with -UpdateBaseUrl (or VST_UPDATE_BASE_URL) latest.json, which the app's update check reads, and a
 new SHA256SUMS.txt. When the folder also holds the Mac files (scripts/mac_release.py), the Mac
-update archive is signed with the same key and latest.json names it as darwin-aarch64. It needs the
+update archive is signed with the same key and latest.json names it as darwin-aarch64; with the
+Linux files (scripts/linux_release.py) the AppImage and the .deb are signed too and named
+linux-x86_64 and linux-x86_64-deb. It needs the
 Tauri CLI in app/node_modules (build.ps1 leaves it there; `npm --prefix app ci --ignore-scripts`
 installs it).
 #>
@@ -36,11 +38,19 @@ $updates = [ordered]@{ 'windows-x86_64' = $asset }
 $macUpdate = "Yimu_$($version)_aarch64.app.tar.gz"
 $macFiles = @($macUpdate, "Yimu_$($version)_aarch64.dmg", "Yimu_$($version)_macos-sources.zip")
 if (Test-Path (Join-Path $release $macUpdate)) { $updates['darwin-aarch64'] = $macUpdate } else { $macFiles = @() }
+# An installed .deb looks for linux-x86_64-deb first, an AppImage for linux-x86_64.
+$linuxFiles = @("Yimu_$($version)_amd64.AppImage", "Yimu_$($version)_amd64.deb")
+if (Test-Path (Join-Path $release $linuxFiles[0])) {
+    $updates['linux-x86_64'] = $linuxFiles[0]
+    $updates['linux-x86_64-deb'] = $linuxFiles[1]
+} else { $linuxFiles = @() }
+# The corresponding source of the Windows installer's programs, and of the Linux app's, which a release holds with them.
+$sourceFiles = @("Yimu_$($version)_windows-sources.zip", "Yimu_$($version)_linux-sources.zip")
 $signatures = @($updates.Values | ForEach-Object { Join-Path $release "$_.sig" })
 Remove-Item (@($signatures) + (Join-Path $release 'latest.json')) -Force -ErrorAction SilentlyContinue
 # Everything in the folder gets uploaded, so it holds nothing this script, build.ps1 and
-# scripts/mac_release.py do not write.
-$extra = @(Get-ChildItem $release -Force | Where-Object Name -notin (@($asset, 'SHA256SUMS.txt') + $macFiles))
+# scripts/mac_release.py, scripts/linux_release.py and scripts/source_release.py do not write.
+$extra = @(Get-ChildItem $release -Force | Where-Object Name -notin (@($asset, 'SHA256SUMS.txt') + $macFiles + $linuxFiles + $sourceFiles))
 if ($extra) { throw "$release holds files a release does not: $($extra.Name -join ', ')" }
 
 # A secret pasted into GitHub often ends in a line break, which is part of neither the key nor the password.

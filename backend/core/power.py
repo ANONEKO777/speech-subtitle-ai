@@ -51,6 +51,13 @@ COMMANDS: Mapping[str, Mapping[PowerAction, tuple[str, ...]]] = MappingProxyType
                 ),
             }
         ),
+        # systemd asks polkit, which lets the person at the computer do both without a password.
+        "linux": MappingProxyType(
+            {
+                PowerAction.SLEEP: ("systemctl", "suspend"),
+                PowerAction.SHUTDOWN: ("systemctl", "poweroff"),
+            }
+        ),
     }
 )
 

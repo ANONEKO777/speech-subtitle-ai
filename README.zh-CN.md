@@ -7,7 +7,7 @@
 **在自己的电脑和显卡上，把英语、日语或中文的长演讲变成时间准确的双语字幕和重点摘要。**
 
 ![license](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)
-![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D6)
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6)
 ![runs](https://img.shields.io/badge/runs-locally%20on%20your%20GPU-f0b23e)
 [![download](https://img.shields.io/badge/download-latest%20release-f0b23e)](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)
 
@@ -19,7 +19,7 @@
 
 ## 下载与安装
 
-Yimu (譯幕) 可在 64 位 Windows 和 Apple 芯片的 Mac（M1 及以后，macOS 14 或更高版本）上运行。没有 Linux 版，也没有 Intel Mac 版。所有文件都在[最新发布版本](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)页面：Windows 用 `Yimu_<version>_x64-setup.exe`，Mac 用 `Yimu_<version>_aarch64.dmg`，另有 `SHA256SUMS.txt`。请先读[系统要求](#系统要求)：默认配置方案是为大显卡准备的，较小的配置方案还没有在对应的硬件上试过。
+Yimu (譯幕) 可在 64 位 Windows、Apple 芯片的 Mac（M1 及以后，macOS 14 或更高版本），以及 glibc 2.35 或更高版本的 64 位 x86 Linux（Ubuntu 22.04、Debian 12 及以后）上运行。没有 Intel Mac 版，也没有 ARM Linux 版。Linux 版只在 GitHub 的机器上试过（见 [Linux](#linux)）。所有文件都在[最新发布版本](https://github.com/ANONEKO777/speech-subtitle-ai/releases/latest)页面：Windows 用 `Yimu_<version>_x64-setup.exe`，Mac 用 `Yimu_<version>_aarch64.dmg`，Linux 用 `Yimu_<version>_amd64.deb` 和 `Yimu_<version>_amd64.AppImage`，另有 `SHA256SUMS.txt`。请先读[系统要求](#系统要求)：默认配置方案是为大显卡准备的，较小的配置方案还没有在对应的硬件上试过。
 
 ### Windows
 
@@ -40,13 +40,23 @@ Yimu (譯幕) 可在 64 位 Windows 和 Apple 芯片的 Mac（M1 及以后，mac
 
 Mac 版自带 FFmpeg 和 `whisper-cli`，不需要另外安装其他程序。支持范围和还没有试过的部分见 [docs/MACOS.md](docs/MACOS.md)。
 
+### Linux
+
+1. 在 Ubuntu 22.04、Debian 12 及以后的版本上，下载 `Yimu_<version>_amd64.deb`，运行 `sudo apt install ./Yimu_<version>_amd64.deb`。在其他发行版上，下载 `Yimu_<version>_amd64.AppImage`，用 `chmod +x` 让它可以执行，再运行它。AppImage 需要 FUSE 2（`libfuse2`，Ubuntu 24.04 上是 `libfuse2t64`）。
+2. 安装显卡的 Vulkan 驱动：AMD 和 Intel 用 `mesa-vulkan-drivers`，NVIDIA 用 NVIDIA 驱动。没有的话，软件会用 CPU 运行。
+3. 设置向导和 Windows 上一样。
+
+**项目里没有人有 Linux 电脑。** Linux 版只在 GitHub 的 Ubuntu 22.04 机器上构建和试运行，那些机器没有显卡，也没有屏幕。它没有在真正的 Linux 桌面或真正的显卡上运行过。机器证明了什么、没有证明什么，见 [docs/LINUX.md](docs/LINUX.md)。
+
 ### 校验下载文件
 
-在 Windows 上，用 PowerShell 运行 `Get-FileHash <文件名>`。在 Mac 上，用“终端”运行 `shasum -a 256 <文件名>`。把结果和发布版本的 `SHA256SUMS.txt` 里该文件那一行比对。
+在 Windows 上，用 PowerShell 运行 `Get-FileHash <文件名>`。在 Mac 上，用“终端”运行 `shasum -a 256 <文件名>`。在 Linux 上，用终端运行 `sha256sum <文件名>`。把结果和发布版本的 `SHA256SUMS.txt` 里该文件那一行比对。
+
+发布版本里也附上程序所带的、许可证要求提供源代码的程序的完整源代码，每个系统一个 zip：`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip` 和 `Yimu_<version>_linux-sources.zip`。每一个都有 FFmpeg、编进 FFmpeg 的库和 whisper.cpp；Linux 那一个还有 AppImage 里系统库的 Ubuntu 源码包，以及 numpy 放进后端的两个 GCC 运行时库（libgfortran 和 libquadmath）的源码。里面的 `README.txt` 说明每个文件夹放什么，`sources.json` 列出每个文件和它的 SHA-256。
 
 ### 更新
 
-在 Windows 和 Mac 上，软件启动时会向 GitHub 查看最新发布的版本，每天最多一次；在设置里点“检查更新”时也会查。有新版本会在上方显示提示，你点击之前不会安装任何东西。更新在安装前会先用签名验证。在 Mac 上，如果 macOS 是从只读的位置运行软件（磁盘映像，或下载后没有移动过的文件），就无法更新：软件会告诉你，请你把它拖到“**应用程序**”，再从那里打开。macOS 也可能会要求输入管理员的名称和密码。如果你手动安装过 0.1.0 版，请手动下载并运行一次新的安装程序：更新签名密钥换过了，那个版本无法自己更新。安装程序如果要你先卸载旧版本，请不要勾选删除已下载数据的选项，这样你的模型和项目都会保留。
+在 Windows、Mac 和 Linux 上，软件启动时会向 GitHub 查看最新发布的版本，每天最多一次；在设置里点“检查更新”时也会查。有新版本会在上方显示提示，你点击之前不会安装任何东西。更新在安装前会先用签名验证。在 Mac 上，如果 macOS 是从只读的位置运行软件（磁盘映像，或下载后没有移动过的文件），就无法更新：软件会告诉你，请你把它拖到“**应用程序**”，再从那里打开。macOS 也可能会要求输入管理员的名称和密码。在 Linux 上，AppImage 会替换它自己的文件，所以那个文件必须是你可以写入的；`.deb` 用 `pkexec` 安装，会要求输入密码。如果你手动安装过 0.1.0 版，请手动下载并运行一次新的安装程序：更新签名密钥换过了，那个版本无法自己更新。安装程序如果要你先卸载旧版本，请不要勾选删除已下载数据的选项，这样你的模型和项目都会保留。
 
 ## 特色
 
@@ -130,9 +140,9 @@ Mac 版自带 FFmpeg 和 `whisper-cli`，不需要另外安装其他程序。支
 
 启动时，如果当前配置方案需要的模型或运行环境还没安装齐全，设置向导会检测你的显卡、显存、驱动、内存和可用磁盘，从三种配置方案（24 GB 显卡、8 GB 显卡、只用 CPU）里推荐一个，列出每个要下载的组件及其大小和许可证，显示下载进度并可以取消，最后做一次自检。如果 GPU 自检失败，会退回 CPU 并说明原因。
 
-齿轮按钮会打开设置页。你可以在那里校验、修复、重新下载或删除每个模型和运行环境、检查更新、移动模型文件夹、随时切换配置方案、选择语言模型（内置、Ollama，或在你同意文本会离开电脑之后使用云端模型），也能查看每个组件的许可证。在 Windows 和 Mac 上，程序启动时也会检查是否有新版本，每天最多一次，有新版本会在上方显示提示。你点击按钮之前不会安装任何东西，这项检查也可以在同一页关闭。
+齿轮按钮会打开设置页。你可以在那里校验、修复、重新下载或删除每个模型和运行环境、检查更新、移动模型文件夹、随时切换配置方案、选择语言模型（内置、Ollama，或在你同意文本会离开电脑之后使用云端模型），也能查看每个组件的许可证。在 Windows、Mac 和 Linux 上，程序启动时也会检查是否有新版本，每天最多一次，有新版本会在上方显示提示。你点击按钮之前不会安装任何东西，这项检查也可以在同一页关闭。
 
-另有两个设置页和外观有关。“窗口语言”可选繁体中文、英语、简体中文或日语，也可以跟随系统，更改立即生效，无需重新启动。简体中文和日语的窗口文字是机器翻译，没有母语者审阅过，菜单里会注明“（机器翻译）”。“软件图标”页可以从几组配色里选软件图标的颜色。更改立即生效，重新启动或更新后保持不变。在 Windows 上，它用于窗口、任务栏按钮，以及安装程序创建的“开始”菜单快捷方式和桌面快捷方式，不包括你固定到任务栏的图标和程序文件本身。在 Mac 上，软件打开时程序坞显示这个颜色。
+另有两个设置页和外观有关。“窗口语言”可选繁体中文、英语、简体中文或日语，也可以跟随系统，更改立即生效，无需重新启动。简体中文和日语的窗口文字是机器翻译，没有母语者审阅过，菜单里会注明“（机器翻译）”。“软件图标”页可以从几组配色里选软件图标的颜色。更改立即生效，重新启动或更新后保持不变。在 Windows 上，它用于窗口、任务栏按钮，以及安装程序创建的“开始”菜单快捷方式和桌面快捷方式，不包括你固定到任务栏的图标和程序文件本身。在 Mac 上，软件打开时程序坞显示这个颜色。在 Linux 上不显示这一页。
 
 | 首次使用向导 | 下载中，附进度 |
 | --- | --- |
@@ -184,6 +194,7 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 
 - **Windows 安装程序没有代码签名。** 运行时 Windows 会发出警告（见[下载与安装](#windows)）。它还没有在干净的 Windows 电脑上安装过。它的内容和解开后的副本会自动检查，真实安装的检查清单在 [installer/MANUAL_TEST.md](installer/MANUAL_TEST.md)。
 - **Mac 版没有经过 Apple 公证。** macOS 会拦下第一次启动（见[下载与安装](#mac)）。它在 GitHub 的 macOS 机器上构建和试运行。项目作者另外在一台 Mac 上试过安装、第一次启动、翻译、语言检测、删除、图标颜色、重新识别和中文视频，2026-12-10 作者又在同一台 Mac 上，用软件内更新把 0.1.0 的试用构建（更新密钥换过之后做的）更新到 0.2.0，成功了。其他 Mac 和 macOS 版本都没有试过。Windows 上的软件内更新，还没有对已发布的版本试过。Mac 上没有速度或内存的数据。
+- **Linux 版只在 GitHub 的机器上试过。** 项目里没有人有 Linux 电脑。它在 GitHub 的 Ubuntu 22.04 机器上构建，并在那里试运行：没有显卡（Vulkan 在那里用 CPU 模拟）、没有屏幕，也没有人看着。试运行确认了窗口会打开、后端会响应、语音引擎会运行。真正的显卡、Wayland 和其他发行版都没有试过。AppImage 的更新只在替身文件上试过，`.deb` 的更新完全没有试过。Linux 上没有速度或内存的数据。
 - **这个项目只在一台电脑上开发和测量**（见[系统要求](#系统要求)）。8 GB 显卡、纯 CPU 和 16 GB Mac 的配置方案都没有在对应的硬件上运行过。
 - **摘要可能有误。** 它由你电脑上的语言模型写成，软件在每份摘要下方都会这样说明。
 - **实验性目标语言**只经过自动测试和一次语言模型盲测，没有母语者评过质量（见[支持的目标语言](#支持的目标语言)）。中文译英语和中文译日语的翻译也还没有母语读者评过分。
@@ -197,7 +208,7 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 - **选音轨。** 视频有好几个音轨时，程序用第一个，不能选。
 - **其他来源语言。** 目前只支持英语、日语、普通话，以及日语与英语混合。不支持粤语。
 - **删除已保存的云端密钥。** 窗口可以保存和替换密钥，但还不能移除。
-- **Mac 上的云端密钥。** 软件在 Mac 上还没有密钥存储，所以设置页会拒绝在那里保存密钥。请使用内置模型或 Ollama。
+- **Mac 和 Linux 上的云端密钥。** 软件在 Mac 和 Linux 上还没有密钥存储，所以设置页会拒绝在那里保存密钥。请使用内置模型或 Ollama。
 - **在 Mac 的窗口里播放 `.mkv`、`.avi` 等文件。** 还没有做。
 
 ## 系统要求
@@ -219,9 +230,16 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 - 留出约 20 GB 空闲磁盘给模型和你的项目。这只是粗略的估计，不是测量值。
 - 软件自带 FFmpeg 和 `whisper-cli`，不需要另外安装其他程序。
 
+### Linux
+
+- glibc 2.35 或更高版本的 64 位 x86 Linux：Ubuntu 22.04 及以后、Debian 12 及以后，或同一时期的其他发行版。不支持 ARM Linux，软件启动时会这样告诉你。
+- GPU 配置方案需要有 Vulkan 驱动的显卡。配置方案和 Windows 相同：默认方案需要 16 GB 显存，8 GB 方案需要 7 GB。软件会读取 NVIDIA 和 AMD 显卡的显存。Intel 显卡会先用 CPU 方案，你可以在配置方案页改选。这些都没有在真正的硬件上试过。
+- 要烧录中文、日语和韩语字幕，请安装 `fonts-noto-cjk`（或其他 Noto CJK 字体）。
+- 软件自带 FFmpeg 和 `whisper-cli`，不需要另外安装其他程序。
+
 ## 从源码运行
 
-以下步骤写给开发者，构建的是 Windows 版。要使用软件，请看[下载与安装](#下载与安装)。要在 Mac 上构建或运行，请看 [docs/MACOS.md](docs/MACOS.md)。
+以下步骤写给开发者，构建的是 Windows 版。要使用软件，请看[下载与安装](#下载与安装)。要在 Mac 上构建或运行，请看 [docs/MACOS.md](docs/MACOS.md)。要构建 Linux 版，请看 [docs/LINUX.md](docs/LINUX.md)。
 
 需要 Python 3.11 以上和 [uv](https://docs.astral.sh/uv/)、Node.js 和 npm、Rust 和 MSVC 工具链（Tauri 2 的前置要求），以及 ffmpeg。
 
@@ -280,7 +298,7 @@ uv run python -m backend.cli talk.mp4 --source-lang ja+en
 
 以下是会离开你电脑的数据，以及发生的时机：
 
-- **发给云端语言模型（你选用时）。** 这个功能默认关闭，后端在你明确同意之前拒绝保存设置。同意之后，翻译和摘要会把视频的文本内容（逐字稿、由它生成的译文和摘要笔记，以及你启用的专有名词表条目）连同你的 API 密钥发给你填写的服务。在 Windows 上，API 密钥用 DPAPI 加密，只能写入、无法通过 API 读回，也不会出现在配置文件和日志里。在 Mac 上，软件还没有密钥存储，所以会拒绝在那里保存密钥。
+- **发给云端语言模型（你选用时）。** 这个功能默认关闭，后端在你明确同意之前拒绝保存设置。同意之后，翻译和摘要会把视频的文本内容（逐字稿、由它生成的译文和摘要笔记，以及你启用的专有名词表条目）连同你的 API 密钥发给你填写的服务。在 Windows 上，API 密钥用 DPAPI 加密，只能写入、无法通过 API 读回，也不会出现在配置文件和日志里。在 Mac 和 Linux 上，软件还没有密钥存储，所以会拒绝在那里保存密钥。
 - **发给另一台机器上的 Ollama（你把地址指过去时）。** 选用 Ollama 时，同样的文本会发到“Ollama 网址”里的地址。默认值 `http://127.0.0.1:11434` 就是你自己的电脑。如果你填写另一台机器的地址，那台机器会收到视频的文本内容；地址是 `http://` 时，传输不加密。
 - **发给你自己指定的服务器。** 从命令行或本机 API 把 `--llm`（API 里是 `llm`）设成服务器地址时，文本会直接发过去，不会先询问。从命令行运行时，如果环境变量 `VST_LLM_API_KEY` 里有 API 密钥（用 `--llm-key-env` 指定其他变量时则读取那一个），密钥也会发到这个地址，同样不会先询问；地址是另一台机器的 `http://` 时，命令行会报错并停止，不会通过未加密的连接发送密钥。通过本机 API 指定地址的任务不会发送密钥。
 - **点击“测试连接”时。** 程序向 Ollama 或云端地址请求它的模型列表。不会发送任何视频文本；云端服务的测试会发送你的 API 密钥。

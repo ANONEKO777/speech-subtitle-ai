@@ -68,6 +68,7 @@ export const models = {
   "storage.default": "既定の場所（ユーザーフォルダー内）",
   "storage.placeholder.win": "新しいモデルフォルダー（例：E:\\vst-models）",
   "storage.placeholder.posix": "新しいモデルフォルダー（例：/Volumes/Models/vst-models）",
+  "storage.placeholder.linux": "新しいモデルフォルダー（例：/mnt/models/vst-models）",
   "storage.pick": "選択…",
   "storage.change": "変更…",
   "storage.confirm.lead": "既存のモデルは新しいフォルダーに自動では移動されません。",

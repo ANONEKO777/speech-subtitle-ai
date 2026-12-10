@@ -11,6 +11,7 @@ from backend.manager.context import ManagerContext
 from backend.manager.download import JobStatus
 from backend.manager.inventory import active_assets, asset
 from backend.manager.maintain import plan_of
+from backend.manager.platforms import LINUX_X64
 from backend.manager.profiles import Device, Profile, ProfileId, Selection, fits, selection_for
 from backend.manager.registry import Runtime
 from backend.manager.selftest import main_stages
@@ -70,6 +71,8 @@ def warnings_for(ctx: ManagerContext, profile: Profile) -> list[Notice]:
         return [notices.SWITCH_GPU_UNCHECKED(profile=named, need=need)]
     if hardware.vram_mib:
         return [notices.SWITCH_LOW_VRAM(have=str(hardware.vram_mib), profile=named, need=need)]
+    if hardware.platform == LINUX_X64:
+        return [notices.SWITCH_NO_GPU_LINUX(profile=named, need=need)]
     return [notices.SWITCH_NO_GPU(profile=named, need=need)]
 
 

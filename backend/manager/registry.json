@@ -249,6 +249,99 @@
         "script": "scripts/mac/build_whisper_cli.sh",
         "source_url": "https://github.com/ggml-org/whisper.cpp"
       }
+    },
+    {
+      "id": "whispercpp-b5454-linux-vulkan",
+      "engine": "whispercpp",
+      "version": "b5454",
+      "platform": "linux-x64",
+      "backend": "vulkan",
+      "url": null,
+      "file": null,
+      "sha256": null,
+      "size_bytes": null,
+      "license": "MIT",
+      "license_url": "https://github.com/ggml-org/whisper.cpp/blob/b5454/LICENSE",
+      "executable": "whisper-cli",
+      "min_driver": null,
+      "ascii_paths_only": false,
+      "needs": [],
+      "build": {
+        "script": "scripts/linux/build_whisper_cli.sh",
+        "source_url": "https://github.com/ggml-org/whisper.cpp"
+      }
+    },
+    {
+      "id": "whispercpp-b5454-linux-cpu",
+      "engine": "whispercpp",
+      "version": "b5454",
+      "platform": "linux-x64",
+      "backend": "cpu",
+      "url": null,
+      "file": null,
+      "sha256": null,
+      "size_bytes": null,
+      "license": "MIT",
+      "license_url": "https://github.com/ggml-org/whisper.cpp/blob/b5454/LICENSE",
+      "executable": "whisper-cli",
+      "min_driver": null,
+      "ascii_paths_only": false,
+      "needs": [],
+      "build": {
+        "script": "scripts/linux/build_whisper_cli.sh",
+        "source_url": "https://github.com/ggml-org/whisper.cpp"
+      }
+    },
+    {
+      "id": "llama.cpp-b12068-linux-vulkan",
+      "engine": "llama.cpp",
+      "version": "b12068",
+      "platform": "linux-x64",
+      "backend": "vulkan",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12068/llama-b12068-bin-ubuntu-vulkan-x64.tar.gz",
+      "file": "llama-b12068-bin-ubuntu-vulkan-x64.tar.gz",
+      "sha256": "2e02b9f0b7883a08d0ef9506a50bb24a669b0a4390d38de4dd39e080b360a4cd",
+      "size_bytes": 35740324,
+      "license": "MIT AND Apache-2.0 WITH LLVM-exception",
+      "license_url": "https://github.com/ggml-org/llama.cpp/blob/b12068/LICENSE",
+      "executable": "llama-b12068/llama-server",
+      "min_driver": null,
+      "ascii_paths_only": false,
+      "needs": []
+    },
+    {
+      "id": "llama.cpp-b12068-linux-cpu",
+      "engine": "llama.cpp",
+      "version": "b12068",
+      "platform": "linux-x64",
+      "backend": "cpu",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12068/llama-b12068-bin-ubuntu-x64.tar.gz",
+      "file": "llama-b12068-bin-ubuntu-x64.tar.gz",
+      "sha256": "b24315bd9efc79bee5df80bf8f8f3528f7962940681f80ad9fcc10e5ff6b20b5",
+      "size_bytes": 22934017,
+      "license": "MIT AND Apache-2.0 WITH LLVM-exception",
+      "license_url": "https://github.com/ggml-org/llama.cpp/blob/b12068/LICENSE",
+      "executable": "llama-b12068/llama-server",
+      "min_driver": null,
+      "ascii_paths_only": false,
+      "needs": []
+    },
+    {
+      "id": "crispasr-v0.8.49-linux-vulkan",
+      "engine": "crispasr",
+      "version": "v0.8.49",
+      "platform": "linux-x64",
+      "backend": "vulkan",
+      "url": "https://github.com/CrispStrobe/CrispASR/releases/download/v0.8.49/crispasr-linux-x86_64-vulkan.tar.gz",
+      "file": "crispasr-linux-x86_64-vulkan.tar.gz",
+      "sha256": "aaeaf1d20739949fdc00a87d2173640f0a5e88bfb0e86462dc89a2a1b14e89d2",
+      "size_bytes": 71123343,
+      "license": "MIT AND BSD-3-Clause AND Apache-2.0 AND MIT-0 AND GPL-3.0-or-later WITH GCC-exception-3.1 AND LGPL-2.1-or-later",
+      "license_url": "https://github.com/CrispStrobe/CrispASR/blob/v0.8.49/LICENSE",
+      "executable": "crispasr-linux-x86_64-vulkan/crispasr",
+      "min_driver": null,
+      "ascii_paths_only": true,
+      "needs": []
     }
   ]
 }

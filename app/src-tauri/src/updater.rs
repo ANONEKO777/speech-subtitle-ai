@@ -195,7 +195,7 @@ pub fn update_install<R: Runtime>(app: AppHandle<R>, pending: tauri::State<'_, P
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     use std::path::PathBuf;
 
     /// A test program that builds the mock app imports `TaskDialogIndirect`, which only version 6 of
@@ -226,7 +226,7 @@ mod tests {
         }
     }
 
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     #[test]
     fn the_update_check_command_refuses_before_it_reaches_the_network_on_a_system_without_updates() {
         let app = tauri::test::mock_builder()
@@ -245,6 +245,7 @@ mod tests {
         let info = |os| serde_json::to_value(build_info(os, "0.2.0".into())).unwrap();
         assert_eq!(info(platform::Os::Windows), serde_json::json!({ "supported": true, "current": "0.2.0" }));
         assert_eq!(info(platform::Os::MacOs), serde_json::json!({ "supported": true, "current": "0.2.0" }));
+        assert_eq!(info(platform::Os::Linux), serde_json::json!({ "supported": true, "current": "0.2.0" }));
         assert_eq!(info(platform::Os::Other), serde_json::json!({ "supported": false, "current": "0.2.0" }));
     }
 
@@ -490,6 +491,60 @@ mod tests {
         assert!(sealed.status.success(), "{}", String::from_utf8_lossy(&sealed.stderr));
     }
 
+    /// The same on Linux, with the AppImage a release serves: the updater moves the installed file
+    /// aside and writes the new AppImage in its place (.github/workflows/linux-bundle.yml).
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs the built AppImage and a throwaway signature (linux-bundle.yml)"]
+    fn the_updater_replaces_an_installed_appimage_with_the_release_appimage() {
+        use std::io::{Read, Write};
+        use std::os::unix::fs::PermissionsExt;
+        let var = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
+        let appimage = std::fs::read(var("VST_UPDATE_ARCHIVE")).unwrap();
+        let signature = std::fs::read_to_string(format!("{}.sig", var("VST_UPDATE_ARCHIVE"))).unwrap();
+        let pubkey = std::fs::read_to_string(var("VST_UPDATE_PUBKEY")).unwrap();
+        let version = var("VST_UPDATE_VERSION");
+        let installed = PathBuf::from(var("VST_UPDATE_INSTALL_DIR")).join("Yimu.AppImage");
+        std::fs::write(&installed, b"\x7fELF the old app").unwrap();
+        std::fs::set_permissions(&installed, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let latest = serde_json::json!({
+            "version": version,
+            "platforms": { "linux-x86_64": { "signature": signature.trim(), "url": format!("{base}/Yimu.AppImage") } },
+        })
+        .to_string();
+        let served = appimage.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().map_while(Result::ok) {
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") && matches!(stream.read(&mut byte), Ok(1)) {
+                    request.push(byte[0]);
+                }
+                let body = if request.starts_with(b"GET /latest.json ") { latest.as_bytes() } else { &served };
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+                let _ = stream.write_all(body);
+            }
+        });
+
+        let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+        context.package_info_mut().version = "0.0.1".parse().unwrap();
+        let config = serde_json::json!({ "pubkey": pubkey.trim(), "endpoints": [format!("{base}/latest.json")], "requireSignedVersion": true, "dangerousInsecureTransportProtocol": true });
+        context.config_mut().plugins.0.insert("updater".into(), config);
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
+        let updater = app.handle().updater_builder().executable_path(&installed).build().unwrap();
+        tauri::async_runtime::block_on(async {
+            let update = updater.check().await.unwrap().expect("the served version is newer");
+            let bytes = update.download(|_, _| {}, || {}).await.unwrap();
+            update.install(bytes).unwrap();
+        });
+
+        assert!(std::fs::read(&installed).unwrap() == appimage, "the installed file is not the release AppImage");
+        assert_ne!(std::fs::metadata(&installed).unwrap().permissions().mode() & 0o111, 0, "the AppImage is no longer executable");
+    }
+
     /// A Mac has a disk image and no installer, so a sentence that sends the person to the project
     /// page names what is there for them.
     #[test]
@@ -512,7 +567,7 @@ mod tests {
         assert_eq!(can_update(true, false), Ok(()));
         assert_eq!(can_update(false, false), Err(notice::UPDATE_UNSUPPORTED.say()));
         assert_eq!(can_update(true, true), Err(notice::UPDATE_MOVE_TO_APPLICATIONS.say()));
-        let here = if cfg!(any(windows, target_os = "macos")) { Ok(()) } else { Err(notice::UPDATE_UNSUPPORTED.say()) };
+        let here = if cfg!(any(windows, target_os = "macos", target_os = "linux")) { Ok(()) } else { Err(notice::UPDATE_UNSUPPORTED.say()) };
         assert_eq!(ensure_supported(), here);
     }
 

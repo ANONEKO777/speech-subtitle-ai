@@ -237,21 +237,21 @@ Yimu has no account, no analytics of its own and no server run by this project. 
 
 ## What stays on your computer
 
-Your videos, audio, transcripts, subtitles, summaries and settings are stored on your computer. By default the app's data is in `%LOCALAPPDATA%\video-subtitle-translator` on Windows and in `~/Library/Application Support/video-subtitle-translator` on a Mac, and a project made from the command line is written next to the video. The local API listens on 127.0.0.1 only.
+Your videos, audio, transcripts, subtitles, summaries and settings are stored on your computer. By default the app's data is in `%LOCALAPPDATA%\video-subtitle-translator` on Windows, in `~/Library/Application Support/video-subtitle-translator` on a Mac, and in `~/.local/share/video-subtitle-translator` on Linux. A project made from the command line is written next to the video. The local API listens on 127.0.0.1 only.
 
 ## When the app uses the network
 
-- **Update check.** On Windows and on a Mac the app checks for a new version when it starts, at most once a day, and when you press "Check for updates". It requests `latest.json` from this project's latest release on GitHub. GitHub sees your IP address, the time, and the name and version of the updater library. No video, file name or setting is sent. You can turn the check at startup off in Settings. A new version is downloaded only when you click to install it.
+- **Update check.** On Windows, on a Mac and on Linux the app checks for a new version when it starts, at most once a day, and when you press "Check for updates". It requests `latest.json` from this project's latest release on GitHub. GitHub sees your IP address, the time, and the name and version of the updater library. No video, file name or setting is sent. You can turn the check at startup off in Settings. A new version is downloaded only when you click to install it. On Linux, an AppImage replaces its own file, and an installed `.deb` is installed with `pkexec dpkg -i`, which asks for your password.
 - **Models and runtimes.** When you agree to a download in the setup wizard or in Settings, the app downloads files from GitHub and Hugging Face. If `mirrors` is set in `storage.json` (the local API can set it too), those downloads go to the host named there instead, and a mirror may be an `http://` address, which carries the request unencrypted.
 - **A language model you configure.** If you choose a cloud model, point the Ollama setting at another machine, or give the command line or the local API a server address, the text of your video is sent to that address. None of these is the default. The app asks for your agreement before it saves a cloud setting. It does not ask for that agreement for an Ollama address on another machine or for an address given to the command line or the API. A cloud model also receives your API key. The command line sends the key in the environment variable `VST_LLM_API_KEY` (`--llm-key-env` names a different variable), if there is one, to the address you give it, without asking; rather than send a key to another machine over plain `http://`, it stops with an error. A job that names an address through the local API sends no key.
 - **Testing a language model connection.** The app asks the address for its list of models. No video text is sent. A cloud test sends your API key.
 - **Links you open.** Links, such as license pages, open in your browser.
-- **Installation.** If Microsoft Edge WebView2 is missing, the installer installs it with Microsoft's WebView2 setup program, which contacts Microsoft.
+- **Installation.** If Microsoft Edge WebView2 is missing, the installer installs it with Microsoft's WebView2 setup program, which contacts Microsoft. On Linux, installing the `.deb` with `apt` fetches the libraries it needs, such as WebKitGTK, from your distribution's package servers. The app itself does not do that, and an AppImage carries them.
 
 ## Components made by others
 
 - **Microsoft Edge WebView2** draws the app window, and connects to Microsoft on its own while the app is open. In a test run with an idle window it contacted `config.edge.skype.com`, `edge.microsoft.com` and `msedge.b.tlu.dl.delivery.mp.microsoft.com`. It collects diagnostic data as described in [Data and privacy in WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy). Windows' diagnostic data setting controls the optional part.
-- **WebKit** draws the app window on a Mac. We have not examined what it connects to.
+- **WebKit** draws the app window on a Mac. **WebKitGTK**, the Linux version of the same engine, draws it on Linux. We have not examined what either connects to.
 - **ONNX Runtime** by Microsoft runs voice detection. The privacy notice in its Python package says telemetry is on by default in official builds. When the app loads ONNX Runtime, it turns off what ONNX Runtime lets an application turn off. On Windows, a few start-up events are still written to Windows event tracing before that is possible. In our test of version 1.31.1 they held the processor name and number of logical processors, the amount of memory, the graphics card names and driver versions, the runtime's version and processor backend, and a few technical flags, and nothing from the video. Windows may collect these events and, depending on your Windows diagnostic data settings, send them to Microsoft. If a Windows trace session enables ONNX Runtime's event provider again, or asks it for its state, while voice detection is running, more than the start-up events can be written: in our test, entries for the runs of the voice detector with their number and total time, and, on the state request, also the model's file name (`silero_vad.onnx`) and technical details of the model. See [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement).
 - GitHub, Hugging Face and any language model service you choose handle requests under their own privacy policies: [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement), [Hugging Face](https://huggingface.co/privacy).
 
@@ -261,14 +261,16 @@ On Windows, uninstalling offers a box that also deletes the downloaded models, r
 
 On a Mac, dragging Yimu from **Applications** to the Trash removes the app but not your data. To remove the data, delete the folder `~/Library/Application Support/video-subtitle-translator` (in Finder, choose **Go**, then **Go to Folder**, and paste the path). It holds the downloaded models and runtimes, your projects and the app's settings files.
 
-On either system, if you moved the models folder or created projects elsewhere, delete those folders yourself.
+On Linux, remove the app first, then the data. For the `.deb`, run `sudo apt remove yimu`, or `sudo apt purge yimu`, which does the same, because the package keeps no settings of its own. For the AppImage, delete the file you downloaded. Neither step removes your data. To remove it, delete the folder `~/.local/share/video-subtitle-translator`. It holds the downloaded models and runtimes, your projects and the app's settings files. The window's own small settings, such as its language, are kept by WebKitGTK in `~/.local/share/app.videosubtitletranslator` and `~/.cache/app.videosubtitletranslator`, if they exist; delete those two folders as well.
+
+On any system, if you moved the models folder or created projects elsewhere, delete those folders yourself.
 
 ## Questions
 
 Open an issue at https://github.com/ANONEKO777/speech-subtitle-ai/issues.
 ```
 
-放上線之前要核對：GitHub 和 Hugging Face 的隱私頁連結在 2026-12-05 能開啟，內容沒有讀。解除安裝是否會刪到搬移後的模型資料夾，我只讀了 `installer/hooks.nsh`（它只刪 `%LOCALAPPDATA%\video-subtitle-translator`），沒有實測。Mac 的資料夾路徑讀自 `backend/manager/storage.py` 和 `docs/MACOS.md`。「把 App 拖進垃圾桶不會刪資料」是從 Mac 版沒有解除安裝程式推論的，沒有在 Mac 上實測。WebKit 把視窗的小設定（視窗語言、更新偏好）存在哪裡，沒有查，草稿裡沒有寫。
+放上線之前要核對：GitHub 和 Hugging Face 的隱私頁連結在 2026-12-05 能開啟，內容沒有讀。解除安裝是否會刪到搬移後的模型資料夾，我只讀了 `installer/hooks.nsh`（它只刪 `%LOCALAPPDATA%\video-subtitle-translator`），沒有實測。Mac 的資料夾路徑讀自 `backend/manager/storage.py` 和 `docs/MACOS.md`。Linux 的資料夾（`~/.local/share/video-subtitle-translator`，程式不看 `XDG_DATA_HOME`）讀自同一個檔案，更新方式讀自 `docs/LINUX.md`，`.deb` 的套件名稱 `yimu` 讀自 Tauri 打包程式的原始碼（產品名稱轉成小寫連字號），之後由 CI 的 `.deb` 步驟用 `dpkg-deb --field` 查證；專案裡沒有人有 Linux 電腦，這些步驟（包括解除安裝）都沒有在真正的 Linux 桌面上做過。「把 App 拖進垃圾桶不會刪資料」是從 Mac 版沒有解除安裝程式推論的，沒有在 Mac 上實測。WebKit 把視窗的小設定（視窗語言、更新偏好）存在哪裡，沒有查，草稿裡沒有寫。
 
 ## 拿到憑證之後，發布流程要改什麼
 

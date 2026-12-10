@@ -15,8 +15,10 @@ import subprocess
 import sys
 import time
 import wave
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 from backend.core import notices as sentences
 from backend.core import vc_runtime
@@ -36,6 +38,32 @@ _ASR, _LLM = "asr", "llm"
 
 class ProbeFailed(Exception):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class _GpuSign:
+    """How the programs name a GPU backend in what they print ("CUDA0", "Vulkan0"), and what to say
+    when a probe does not see it."""
+
+    name: str
+    whisper_on_cpu: sentences.Template
+    no_device: sentences.Template
+    seen: sentences.Template
+
+
+_GPU_SIGNS: Mapping[Device, _GpuSign] = MappingProxyType(
+    {
+        Device.CUDA: _GpuSign(
+            "CUDA", sentences.WHISPER_USED_THE_CPU, sentences.NO_CUDA_DEVICE, sentences.SEES_CUDA
+        ),
+        Device.VULKAN: _GpuSign(
+            "Vulkan",
+            sentences.WHISPER_USED_THE_CPU_VULKAN,
+            sentences.NO_VULKAN_DEVICE,
+            sentences.SEES_VULKAN,
+        ),
+    }
+)
 
 
 Probe = Callable[[str, Path, Path, Device, float], str | Notice]
@@ -94,14 +122,15 @@ def real_probe(stage: str, program: Path, model: Path, device: Device, timeout_s
             if device is Device.CPU:
                 command += ["-ng", "-ac", "128"]
             text = _run(ready.command(command, [wav]), timeout_s, ready.folder)
-        if device is Device.CUDA and "CUDA0" not in text:
-            raise noticed(ProbeFailed, sentences.WHISPER_USED_THE_CPU())
+        if device in _GPU_SIGNS and f"{_GPU_SIGNS[device].name}0" not in text:
+            raise noticed(ProbeFailed, _GPU_SIGNS[device].whisper_on_cpu())
         return sentences.HEARD_SILENCE()
-    if device is Device.CUDA:
+    if device in _GPU_SIGNS:
+        sign = _GPU_SIGNS[device]
         text = _run([str(program), "--list-devices"], timeout_s)
-        if "CUDA" not in text:
-            raise noticed(ProbeFailed, sentences.NO_CUDA_DEVICE())
-        return sentences.SEES_CUDA()
+        if sign.name not in text:
+            raise noticed(ProbeFailed, sign.no_device())
+        return sign.seen()
     _run([str(program), "--version"], timeout_s)
     return sentences.LLAMA_STARTS()
 

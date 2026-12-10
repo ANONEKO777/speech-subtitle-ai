@@ -1,0 +1,175 @@
+# Builds the Linux app on a GitHub ubuntu-22.04 runner: FFmpeg and whisper-cli from the pins in
+# installer/linux-tools.json, then the AppImage and the .deb that carry them, then proof that they
+# work as installed. release.yml calls it, for a tag and for a pull request that touches the release
+# files or the app. It uses no secret and publishes nothing. Nobody on the project has a Linux PC,
+# so this runner is the only Linux the app is tried on; docs/LINUX.md says what it cannot prove.
+name: linux bundle
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      fresh:
+        description: Build FFmpeg and whisper-cli again instead of reusing them from the same pins.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    # The oldest Ubuntu the app supports: what is built here runs there and on later systems.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.8.3"
+          # The digest GitHub shows for uv-x86_64-unknown-linux-gnu.tar.gz of that release.
+          checksum: 427c27ed5f87bf91aa045cf459ea34d348ed6377c62c3c054f1b4046b2f83fe2
+          enable-cache: false
+      - name: Packages for building the app and for trying it
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev build-essential pkg-config cmake \
+            git file patchelf xvfb x11-utils imagemagick mesa-vulkan-drivers libfuse2
+          ldd --version | head -n 1
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tools
+        if: ${{ !inputs.fresh }}
+        with:
+          path: |
+            installer/build/ffmpeg
+            installer/build/lib
+            installer/build/runtimes
+            installer/build/linux-tools/stamp.txt
+          key: linux-tools-${{ hashFiles('installer/linux-tools.json', 'scripts/linux/build_media_tools.py', 'installer/licenses/FFmpeg-external-libraries*.txt') }}
+      - name: FFmpeg and whisper-cli from the pinned sources
+        run: uv run --no-project --python 3.11 python scripts/linux/build_media_tools.py
+      # Saved here, not at the end of the job, so a later failure does not throw the compile away.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !inputs.fresh && steps.tools.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            installer/build/ffmpeg
+            installer/build/lib
+            installer/build/runtimes
+            installer/build/linux-tools/stamp.txt
+          key: linux-tools-${{ hashFiles('installer/linux-tools.json', 'scripts/linux/build_media_tools.py', 'installer/licenses/FFmpeg-external-libraries*.txt') }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - name: Build the app, the AppImage and the .deb
+        run: bash scripts/linux/build_app.sh
+      - name: Collect the two files
+        run: |
+          mkdir -p "$RUNNER_TEMP/linux-app"
+          cp app/src-tauri/target/release/bundle/appimage/*.AppImage app/src-tauri/target/release/bundle/deb/*.deb "$RUNNER_TEMP/linux-app/"
+          ls -la "$RUNNER_TEMP/linux-app"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-app
+          path: ${{ runner.temp }}/linux-app/
+          if-no-files-found: error
+          retention-days: 14
+      - name: What the AppImage carries
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP"/linux-app/*.AppImage --appimage-extract >/dev/null
+          root="$(dirname "$(dirname "$(find squashfs-root -path '*/backend/vst-backend' -type f | head -n 1)")")"
+          echo "resources: $root"
+          echo "APPIMAGE_ROOT=$RUNNER_TEMP/$root" >> "$GITHUB_ENV"
+          uv run --no-project --python 3.11 python "$GITHUB_WORKSPACE/scripts/linux/prove_bundle.py" files --root "$RUNNER_TEMP/$root"
+      - name: The packaged backend answers, installs the downloaded runtimes and runs on Vulkan
+        run: |
+          uv run --no-project --python 3.11 python scripts/linux/prove_bundle.py service \
+            --root "$APPIMAGE_ROOT" --work "$RUNNER_TEMP/vst-service"
+      - name: The AppImage opens its window and starts its backend
+        run: |
+          appimage="$(ls "$RUNNER_TEMP"/linux-app/*.AppImage)"
+          uv run --no-project --python 3.11 python scripts/linux/prove_bundle.py window \
+            --command "$appimage" --work "$RUNNER_TEMP/vst-appimage" --out "$RUNNER_TEMP/vst-report/appimage"
+      - name: The .deb installs on Ubuntu 22.04 and opens its window
+        run: |
+          deb="$(ls "$RUNNER_TEMP"/linux-app/*.deb)"
+          dpkg-deb --info "$deb"
+          sudo apt-get install -y -q "$deb"
+          package="$(dpkg-deb --field "$deb" Package)"
+          copyright="/usr/share/doc/$package/copyright"
+          test -s "$copyright"
+          grep -q "AGPL-3.0-or-later" "$copyright"
+          echo "copyright file: $copyright"
+          program="$(dpkg -L "$(dpkg-deb --field "$deb" Package)" | grep '^/usr/bin/' | head -n 1)"
+          echo "program: $program"
+          root="$(dirname "$(dirname "$(dpkg -L "$(dpkg-deb --field "$deb" Package)" | grep '/backend/vst-backend$')")")"
+          uv run --no-project --python 3.11 python scripts/linux/prove_bundle.py files --root "$root"
+          uv run --no-project --python 3.11 python scripts/linux/prove_bundle.py window \
+            --command "$program" --work "$RUNNER_TEMP/vst-deb" --out "$RUNNER_TEMP/vst-report/deb"
+      - name: Tests of the app shell on Linux
+        working-directory: app/src-tauri
+        run: cargo test --locked
+      # The updater library the app uses, driven by a test, on the AppImage just built, signed with a
+      # key that exists only here. What it replaces is a stand-in file, not a running app.
+      - name: The updater replaces a stand-in AppImage with the one just built
+        run: |
+          work="$RUNNER_TEMP/vst-update"
+          mkdir -p "$work/installed"
+          cp "$RUNNER_TEMP"/linux-app/*.AppImage "$work/update.AppImage"
+          cli="$PWD/app/node_modules/@tauri-apps/cli/tauri.js"
+          password="$(openssl rand -hex 16)"
+          version="$(python3 scripts/version.py)"
+          node "$cli" signer generate --write-keys "$work/key" --password "$password" --ci >/dev/null
+          node "$cli" signer sign --private-key-path "$work/key" --password "$password" \
+            --app-version "$version" "$work/update.AppImage" >/dev/null
+          export VST_UPDATE_ARCHIVE="$work/update.AppImage" VST_UPDATE_PUBKEY="$work/key.pub"
+          export VST_UPDATE_VERSION="$version" VST_UPDATE_INSTALL_DIR="$work/installed"
+          (cd app/src-tauri && cargo test --locked --lib the_updater_replaces_an_installed_appimage -- --ignored) | tee "$work/test.log"
+          grep -q "test result: ok. 1 passed" "$work/test.log"
+      # The AppImage carries system libraries (WebKitGTK, GTK, GLib ...) that this runner installed
+      # for the build, so their Ubuntu sources are found here, before anything else is installed.
+      - name: The Ubuntu source packages of the system libraries inside the AppImage
+        run: uv run --no-project --python 3.11 python scripts/release_sources.py ubuntu --appdir "$RUNNER_TEMP/squashfs-root" --out "$RUNNER_TEMP/linux-sources"
+      # numpy's wheel carries libgfortran (GPL with the runtime exception) and libquadmath (LGPL, no
+      # exception) inside the backend. This stops the job when their ELF build ids are not the
+      # ones installer/source-pins.json names, and otherwise adds the source packages they came from.
+      - name: The source of the GCC runtime libraries inside the backend
+        run: uv run --no-project --python 3.11 python scripts/release_sources.py gcc-runtime --appdir "$RUNNER_TEMP/squashfs-root" --out "$RUNNER_TEMP/linux-sources"
+      - name: Programs that BtbN's download steps call
+        run: |
+          sudo apt-get install -y -q --no-install-recommends subversion meson ninja-build autoconf automake libtool libtool-bin autopoint gettext wget curl xz-utils
+      - name: FFmpeg, its libraries and whisper.cpp, at the commits the build is pinned to
+        run: uv run --no-project --python 3.11 python scripts/release_sources.py btbn --platform linux --out "$RUNNER_TEMP/linux-sources"
+      - name: What was collected
+        run: |
+          du -sh "$RUNNER_TEMP/linux-sources"/*
+          ls -l "$RUNNER_TEMP"/linux-sources/libraries | head -n 200
+          cat "$RUNNER_TEMP/linux-sources/README.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-corresponding-source
+          path: ${{ runner.temp }}/linux-sources/
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'push' && 14 || 3 }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-proof
+          path: |
+            ${{ runner.temp }}/vst-report/
+            ${{ runner.temp }}/vst-appimage/app.log
+            ${{ runner.temp }}/vst-deb/app.log
+            ${{ runner.temp }}/vst-service/service.log
+          if-no-files-found: warn
+          retention-days: 14

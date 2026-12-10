@@ -22,7 +22,7 @@ import { explain } from "../i18n/explain";
 import type { DownloadJob, LicenseEntry, ProfileId } from "../manage/types";
 import { useDownloads } from "../manage/useDownloads";
 import { SelfTestPanel, cpuNotice } from "../settings/HardwareSection";
-import { chipOrGpu, isCpuProfile, isMac } from "../manage/hardwareText";
+import { chipOrGpu, isCpuProfile, isLinux, isMac } from "../manage/hardwareText";
 import { localBuildText, toBuild, toDownload } from "../manage/localBuild";
 import { profileBlurb, profileName } from "../manage/profileText";
 export const VC_REDIST_URL = "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist";
@@ -361,7 +361,7 @@ function Choose({
               <strong>{profileName(p.id, t)}</strong>
               {p.recommended && <span className="chip-tag rec">{t("wizard.recommendedTag")}</span>}
             </span>
-            <span className="sub">{profileBlurb(p.id, t)}</span>
+            <span className="sub">{profileBlurb(p.id, t, isLinux(hw))}</span>
             {!p.fitsHardware && <span className="sub warn-text">{t("wizard.mayNotFit")}</span>}
           </button>
         ))}

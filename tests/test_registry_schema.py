@@ -43,8 +43,8 @@ def test_the_shipped_registry_json_passes_the_schema_and_the_loader() -> None:
 BAD_REGISTRIES: list[tuple[str, dict[str, Any]]] = [
     ("id with a space", mutated("models", "id", "has space")),
     ("id with a leading dash", mutated("runtimes", "id", "-lead")),
-    ("platform linux", mutated("runtimes", "platform", "linux-x64")),
-    ("backend vulkan", mutated("runtimes", "backend", "vulkan")),
+    ("platform linux on arm", mutated("runtimes", "platform", "linux-arm64")),
+    ("backend rocm", mutated("runtimes", "backend", "rocm")),
     ("absolute executable", mutated("runtimes", "executable", "/abs/x.exe")),
     ("drive-letter executable", mutated("runtimes", "executable", "C:/Windows/x.exe")),
     ("dot-dot executable", mutated("runtimes", "executable", "../../evil.exe")),

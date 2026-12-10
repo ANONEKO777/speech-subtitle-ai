@@ -67,6 +67,7 @@ export const models = {
   "storage.default": "預設位置（使用者資料夾內）",
   "storage.placeholder.win": "新的模型資料夾，例如 E:\\vst-models",
   "storage.placeholder.posix": "新的模型資料夾，例如 /Volumes/Models/vst-models",
+  "storage.placeholder.linux": "新的模型資料夾，例如 /mnt/models/vst-models",
   "storage.pick": "選擇…",
   "storage.change": "變更…",
   "storage.confirm.lead": "現有的模型不會自動搬到新資料夾。",

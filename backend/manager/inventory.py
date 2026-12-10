@@ -25,9 +25,9 @@ from backend.manager.download import CHUNK, InstallState, Item, Plan
 from backend.manager.manifest import Manifest, Record
 from backend.manager.platforms import detect_platform
 from backend.manager.profiles import (
-    ALL_PROFILES,
     ProfileId,
     Selection,
+    profile_of,
     profiles_for,
     required_assets,
 )
@@ -114,7 +114,7 @@ def closure(ids: Iterable[str], registry: Registry) -> frozenset[str]:
 
 
 def profile_assets(profile_id: ProfileId, registry: Registry) -> frozenset[str]:
-    profile = ALL_PROFILES[profile_id]
+    profile = profile_of(profile_id, detect_platform())
     stages = [profile.asr, profile.llm]
     if profile.asr_fallback is not None:
         stages.append(profile.asr_fallback)

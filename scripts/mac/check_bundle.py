@@ -257,6 +257,18 @@ def unnamed_libraries(resources: Path) -> list[str]:
     return [name for name in packed if name not in said]
 
 
+GCC_RUNTIME_PREFIXES = ("libgfortran", "libquadmath")
+
+
+def gcc_runtime_libraries(app: Path) -> list[Path]:
+    """The GCC runtime libraries inside the app. NumPy's wheel for macOS 14 uses Accelerate and has
+    none; its macOS 11 wheel brings libgfortran and libquadmath (LGPL, no runtime exception), whose
+    source the Mac sources zip would then have to hold, as the Linux zip does."""
+    return sorted(
+        p for p in app.rglob("*") if p.name.startswith(GCC_RUNTIME_PREFIXES) and not p.is_dir()
+    )
+
+
 def check_app(app: Path, pins: Pins) -> list[str]:
     resources = app / "Contents" / "Resources"
     problems = [f"missing: {resources / name}" for name in APP_FILES
@@ -265,6 +277,10 @@ def check_app(app: Path, pins: Pins) -> list[str]:
         f"must not be in the app: {path}"
         for path in app.rglob("*")
         if any(bad in path.name.lower() for bad in APP_FORBIDDEN)
+    ]
+    problems += [
+        f"a GCC runtime library is in the app without its source in the sources zip: {path}"
+        for path in gcc_runtime_libraries(app)
     ]
     notices = resources / "THIRD_PARTY.md"
     if notices.is_file() and "Mac app" not in notices.read_text(encoding="utf-8").split("\n")[0]:

@@ -1,6 +1,7 @@
 """Checks the folder installer/build.ps1 fills with the files to upload, before they are uploaded.
 
     python scripts/check_release_files.py <folder> <version> [--unsigned | --pubkey <file>] [--mac]
+                                          [--linux] [--windows-sources]
 
 Every file is listed in SHA256SUMS.txt with its hash. There is one installer for the version, with
 no space in its name. A signed build also has the installer's .sig and a latest.json that names the
@@ -12,6 +13,13 @@ checks it, which includes naming the version it was signed for; an unsigned buil
 sources of the programs inside it, each archive as installer/mac-tools.json pins it, and the
 archive the Mac app updates itself from, which a signed build signs and names in latest.json as it
 does the installer (scripts/mac_release.py adds the files, installer/sign.ps1 signs them).
+--linux is for a release folder that also holds the Linux AppImage and .deb, which the Linux app
+updates itself from: a signed build signs both and names the AppImage in latest.json as
+linux-x86_64 and the .deb as linux-x86_64-deb (scripts/linux_release.py adds them).
+--windows-sources is for a release folder that also holds the zip with the corresponding source of
+the programs inside the Windows installer; --linux requires the same for the Linux app. Each zip
+is what scripts/release_sources.py collected, as installer/source-pins.json pins it, and every
+file in it is checked against the SHA-256 in its sources.json (scripts/source_release.py adds it).
 Prints the installer's name. Standard library only.
 """
 
@@ -32,6 +40,7 @@ SUMS = "SHA256SUMS.txt"
 ROOT = Path(__file__).resolve().parents[1]
 TAURI_CONF = ROOT / "app" / "src-tauri" / "tauri.conf.json"
 MAC_PINS = ROOT / "installer" / "mac-tools.json"
+SOURCE_PINS = ROOT / "installer" / "source-pins.json"
 # What scripts/mac/build_media_tools.py puts beside the archives.
 RECIPE = ("README.txt", "build_media_tools.py", "mac-tools.json")
 
@@ -195,6 +204,10 @@ def signature_problems(
 _LATEST_KEYS = ["notes", "platforms", "pub_date", "version"]
 _PLATFORM = "windows-x86_64"
 MAC_PLATFORM = "darwin-aarch64"
+# The updater of an installed .deb looks up "linux-x86_64-deb" first, and an AppImage
+# "linux-x86_64-appimage" and then "linux-x86_64" (tauri-plugin-updater 2.14.1, get_urls).
+LINUX_PLATFORM = "linux-x86_64"
+LINUX_DEB_PLATFORM = "linux-x86_64-deb"
 _ENTRY_KEYS = ["signature", "url"]
 _RFC3339 = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII
@@ -288,6 +301,126 @@ def mac_names(version: str) -> MacNames:
     )
 
 
+class LinuxNames(NamedTuple):
+    """The Linux files of a release, as tauri build names them."""
+
+    appimage: str
+    deb: str
+
+
+def linux_names(version: str) -> LinuxNames:
+    stem = f"Yimu_{version}_amd64"
+    return LinuxNames(f"{stem}.AppImage", f"{stem}.deb")
+
+
+def windows_sources_name(version: str) -> str:
+    return f"Yimu_{version}_windows-sources.zip"
+
+
+def linux_sources_name(version: str) -> str:
+    return f"Yimu_{version}_linux-sources.zip"
+
+
+_SOURCE_TEXTS = ("README.txt", "sources.json")
+# The libraries a reader asks about first: OpenH264 is the one FFmpeg burns subtitles with.
+_SOURCE_LIBRARIES = ("50-openh264", "50-libass")
+
+
+def _member_digest(held: zipfile.ZipFile, name: str) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    size = 0
+    with held.open(name) as member:
+        while chunk := member.read(1 << 20):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def _corresponding_source_problems(archive: Path, platform: str) -> list[str]:
+    """What a zip of corresponding source must hold: FFmpeg, the BtbN scripts that built it and
+    whisper.cpp at the commits installer/source-pins.json names, one archive for each library
+    stage, and for Linux the Ubuntu packages of the system libraries and the source of the GCC
+    runtime libraries numpy carries; each file as sources.json lists it."""
+    pins = json.loads(SOURCE_PINS.read_text(encoding="utf-8"))
+    ffmpeg, btbn, whisper = (pins[k]["commit"] for k in ("ffmpeg", "btbn", "whisper"))
+    wanted = [
+        *_SOURCE_TEXTS,
+        f"FFmpeg/FFmpeg-{ffmpeg}.tar.gz",
+        f"FFmpeg-Builds/FFmpeg-Builds-{btbn}.tar.gz",
+        f"whisper.cpp/whisper.cpp-{whisper}.tar.gz",
+        *(f"libraries/{stage}.tar.xz" for stage in _SOURCE_LIBRARIES),
+    ]
+    try:
+        with zipfile.ZipFile(archive) as held:
+            names = set(held.namelist())
+            out = [f"{archive.name} lacks {name}" for name in wanted if name not in names]
+            if "sources.json" not in names:
+                return out
+            manifest = json.loads(held.read("sources.json"))
+            listed: dict[str, dict[str, Any]] = manifest.get("files", {})
+            if manifest.get("platform") != platform:
+                out.append(f"{archive.name}: sources.json is for {manifest.get('platform')!r}")
+            if manifest.get("pins") != pins:
+                out.append(f"{archive.name} was not collected from installer/source-pins.json")
+            for name in sorted(names - set(_SOURCE_TEXTS)):
+                if name not in listed:
+                    out.append(f"{archive.name}: {name} is not in its sources.json")
+                elif _member_digest(held, name) != (listed[name]["sha256"], listed[name]["size"]):
+                    out.append(f"{archive.name}: {name} is not the file its sources.json lists")
+            out += [
+                f"{archive.name}: sources.json lists {name}, which is not in it"
+                for name in sorted(set(listed) - names)
+            ]
+            stages = {
+                n.removeprefix("libraries/").removesuffix(".tar.xz")
+                for n in names
+                if n.startswith("libraries/")
+            }
+            if stages != set(manifest.get("stages", {})) or len(stages) < len(_SOURCE_LIBRARIES):
+                out.append(f"{archive.name}: its libraries are not the stages sources.json names")
+            if platform == "linux":
+                packages = manifest.get("ubuntu", {}).get("sources", [])
+                if not packages:
+                    out.append(f"{archive.name} holds no Ubuntu source package")
+                for package in packages:
+                    dsc = f"ubuntu/{package['source']}_{package['version'].split(':')[-1]}/"
+                    if not any(n.startswith(dsc) and n.endswith(".dsc") for n in names):
+                        out.append(f"{archive.name} lacks the .dsc of {package['source']}")
+                for name, pin in pins["gcc_runtime"]["libraries"].items():
+                    source = pin["source"]["name"]
+                    if f"gcc-runtime/{source}" not in names:
+                        out.append(
+                            f"{archive.name} lacks gcc-runtime/{source}, the source of {name}"
+                        )
+                    listed_source = manifest.get("gcc_runtime", {}).get("libraries", {}).get(name)
+                    if not listed_source or not listed_source.get("files"):
+                        out.append(f"{archive.name}: sources.json names no {name} file in the app")
+    except (OSError, zipfile.BadZipFile, ValueError, KeyError, TypeError) as error:
+        return [f"{archive.name} cannot be read: {error}"]
+    return out
+
+
+def _linux_problems(folder: Path, version: str, files: list[str]) -> list[str]:
+    appimage, deb = linux_names(version)
+    images = [n for n in files if n.endswith(".AppImage")]
+    packages = [n for n in files if n.endswith(".deb")]
+    out = [] if images == [appimage] else [f"expected the one AppImage {appimage}, found {images}"]
+    if packages != [deb]:
+        out.append(f"expected the one .deb {deb}, found {packages}")
+    sources = linux_sources_name(version)
+    if sources not in files:
+        # The LGPL libraries the AppImage carries may not be published without them.
+        return [*out, f"{sources} is missing: the Linux app is not released without its sources"]
+    return out + _corresponding_source_problems(folder / sources, "linux")
+
+
+def _windows_sources_problems(folder: Path, version: str, files: list[str]) -> list[str]:
+    sources = windows_sources_name(version)
+    if sources not in files:
+        return [f"{sources} is missing: the installer is not released without its sources"]
+    return _corresponding_source_problems(folder / sources, "windows")
+
+
 def pinned_sources() -> dict[str, str | None]:
     """Each source archive of the Mac programs by file name, with its SHA-256 where one is pinned
     (a source pinned by its commit has none), named as scripts/mac/build_media_tools.py names it."""
@@ -332,10 +465,17 @@ def _mac_problems(folder: Path, version: str, files: list[str]) -> list[str]:
 
 
 def problems(
-    folder: Path, version: str, *, trusted_key: str | None, mac: bool = False
+    folder: Path,
+    version: str,
+    *,
+    trusted_key: str | None,
+    mac: bool = False,
+    linux: bool = False,
+    windows_sources: bool = False,
 ) -> list[str]:
     """`trusted_key` is the updater pubkey a signed build must verify against; None for unsigned.
-    `mac` is for a release folder that also holds the Mac files."""
+    `mac` and `linux` are for a release folder that also holds the Mac or the Linux files, and
+    `windows_sources` for one that also holds the source of the Windows installer's programs."""
     out: list[str] = []
     files = sorted(p.name for p in folder.iterdir() if p.is_file())
     listed: dict[str, str] = {}
@@ -348,12 +488,17 @@ def problems(
     for name in files:
         if name == SUMS:
             continue
-        digest = hashlib.sha256((folder / name).read_bytes()).hexdigest()
+        with (folder / name).open("rb") as data:
+            digest = hashlib.file_digest(data, "sha256").hexdigest()
         if listed.get(name) != digest:
             out.append(f"{name}: its SHA-256 is not the one in {SUMS}")
     out += [f"{SUMS} lists {name}, which is not here" for name in listed.keys() - set(files)]
     if mac:
         out += _mac_problems(folder, version, files)
+    if linux:
+        out += _linux_problems(folder, version, files)
+    if windows_sources:
+        out += _windows_sources_problems(folder, version, files)
 
     installers = [n for n in files if n.endswith(f"_{version}_x64-setup.exe")]
     if len(installers) != 1:
@@ -366,6 +511,8 @@ def problems(
     updates = {_PLATFORM: installer}
     if mac:
         updates[MAC_PLATFORM] = mac_names(version).update
+    if linux:
+        updates[LINUX_PLATFORM], updates[LINUX_DEB_PLATFORM] = linux_names(version)
     signatures = [folder / f"{name}.sig" for name in updates.values()]
     latest = folder / "latest.json"
     if trusted_key is None:
@@ -395,6 +542,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("folder")
     parser.add_argument("version")
     parser.add_argument("--mac", action="store_true")
+    parser.add_argument("--linux", action="store_true")
+    parser.add_argument("--windows-sources", action="store_true")
     key = parser.add_mutually_exclusive_group()
     key.add_argument("--unsigned", action="store_true")
     key.add_argument("--pubkey", type=Path)
@@ -407,7 +556,14 @@ def main(argv: list[str]) -> int:
         trusted_key = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["plugins"]["updater"][
             "pubkey"
         ]
-    errors = problems(Path(folder), version, trusted_key=trusted_key, mac=args.mac)
+    errors = problems(
+        Path(folder),
+        version,
+        trusted_key=trusted_key,
+        mac=args.mac,
+        linux=args.linux,
+        windows_sources=args.windows_sources,
+    )
     for line in errors:
         print(line, file=sys.stderr)
     if errors:

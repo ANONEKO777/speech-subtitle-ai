@@ -16,8 +16,8 @@ installs nothing else. Homebrew, CMake and the rest are needed only to run from 
 
 ## What is supported
 
-- A Mac with Apple silicon (M1 or later). An Intel Mac and Linux are not supported: the program
-  stops at start with one sentence that says so.
+- A Mac with Apple silicon (M1 or later). An Intel Mac is not supported: the program stops at
+  start with one sentence that says so. Linux has its own app, described in `docs/LINUX.md`.
 - macOS 14.0 or later: the NumPy modules and ONNX Runtime packed with the backend say that they
   need it. The programs the app downloads, llama.cpp and CrispASR, are checked on the runner not to
   ask for more. Nothing has been run on macOS 14 itself, and the macOS version of the owner's Mac is not recorded here.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { tZhTW } from "../i18n";
-import { chipOrGpu, deviceLabel, isCpuProfile, isMac } from "./hardwareText";
+import { t as translate, tZhTW, type Translate } from "../i18n";
+import { chipOrGpu, deviceLabel, isCpuProfile, isLinux, isMac } from "./hardwareText";
 import { parseProfileView } from "./parse";
 import { profileBlurb, profileName } from "./profileText";
 import { PROFILE_IDS } from "./types";
@@ -70,5 +70,22 @@ describe("hardware text", () => {
       expect(profileBlurb(id, tZhTW).length).toBeGreaterThan(0);
     }
     expect(PROFILE_IDS.filter(isCpuProfile)).toEqual(["cpu", "apple-cpu"]);
+  });
+
+  it("says AMD as well as NVIDIA on Linux, where the GPU path is Vulkan, and nowhere else", () => {
+    const pcView = (hardware: object) =>
+      parseProfileView({ ...macView(hardware), recommended: { id: "gpu-24gb", label: "x", why: "y" }, active: { id: "gpu-24gb", label: "x", source: "user", device: "vulkan" }, profiles: [] }).hardware;
+    const none = { ...pc, gpu_name: null, vram_mib: null, driver_version: null };
+    const linux = pcView({ ...none, platform: "linux-x64" });
+    const windows = pcView(none);
+    expect(isLinux(linux)).toBe(true);
+    expect(isLinux(windows)).toBe(false);
+    for (const locale of ["en", "zh-TW", "zh-CN", "ja"] as const) {
+      const t: Translate = (key, ...args) => translate(locale, key, ...args);
+      const onLinux = [profileBlurb("gpu-24gb", t, true), profileBlurb("cpu", t, true), chipOrGpu(linux, t).value];
+      for (const text of onLinux) expect(text, `${locale}: ${text}`).toMatch(/AMD|Radeon/);
+      const elsewhere = [profileBlurb("gpu-24gb", t), profileBlurb("cpu", t), chipOrGpu(windows, t).value];
+      for (const text of elsewhere) expect(text, `${locale}: ${text}`).not.toMatch(/AMD|Radeon/);
+    }
   });
 });

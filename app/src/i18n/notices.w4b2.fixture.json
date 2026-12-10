@@ -1301,6 +1301,21 @@
     ],
     "zh": "這台電腦沒有 NVIDIA 顯示卡，「8 GB 顯示卡」需要 7168 MiB 的顯示記憶體。自檢會改用 CPU。"
   },
+  "switch.noGpuLinux": {
+    "before": "This machine has no NVIDIA or AMD GPU that the app can read; “gpu-8gb” needs 7168 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "text": "This machine has no NVIDIA or AMD GPU that the app can read; “gpu-8gb” needs 7168 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it.",
+    "notices": [
+      {
+        "code": "switch.noGpuLinux",
+        "params": {
+          "profile": "gpu-8gb",
+          "need": "7168"
+        },
+        "message": "This machine has no NVIDIA or AMD GPU that the app can read; “gpu-8gb” needs 7168 MiB of VRAM. The self-test will fall back to the CPU if the GPU cannot run it."
+      }
+    ],
+    "zh": "這台電腦沒有程式讀得到的 NVIDIA 或 AMD 顯示卡，「8 GB 顯示卡」需要 7168 MiB 的顯示記憶體。自檢會改用 CPU。"
+  },
   "switch.lowMemory": {
     "before": "This machine has 16384 MiB of memory; metal-32gb needs 32000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",
     "text": "This machine has 16384 MiB of memory; “metal-32gb” needs 32000 MiB. The self-test will fall back to the CPU if the GPU cannot run it.",

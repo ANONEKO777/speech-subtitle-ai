@@ -1,11 +1,12 @@
-"""The programs the packaged Mac app carries inside itself.
+"""The programs the packaged Mac and Linux apps carry inside themselves.
 
 The shell names the app's resource folder in `$VST_BUNDLE_DIR` when that folder carries programs,
-which only the Mac app does (`scripts/mac/build_media_tools.py` makes them):
+which the Mac and Linux apps do (`scripts/mac/build_media_tools.py` and
+`scripts/linux/build_media_tools.py` make them):
 
     <bundle>/ffmpeg/                   ffmpeg and ffprobe (the shell also names this folder in
                                        `$VST_FFMPEG_DIR`, where `find_tool` looks first)
-    <bundle>/runtimes/<runtime id>/    a program that has no published download for a Mac
+    <bundle>/runtimes/<runtime id>/    a program that has no published download for the system
 
 Without the variable (Windows, `tauri dev`, a terminal) nothing is bundled.
 """

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 pub enum Os {
     Windows,
     MacOs,
+    Linux,
     Other,
 }
 
@@ -16,6 +17,8 @@ impl Os {
         Os::Windows
     } else if cfg!(target_os = "macos") {
         Os::MacOs
+    } else if cfg!(target_os = "linux") {
+        Os::Linux
     } else {
         Os::Other
     };
@@ -54,7 +57,7 @@ pub fn data_base(os: Os, local_app_data: Option<OsString>, home: PathBuf) -> Pat
     match os {
         Os::Windows => non_empty(local_app_data).unwrap_or_default(),
         Os::MacOs => home.join("Library").join("Application Support"),
-        Os::Other => non_empty(local_app_data).unwrap_or_else(|| home.join(".local").join("share")),
+        Os::Linux | Os::Other => non_empty(local_app_data).unwrap_or_else(|| home.join(".local").join("share")),
     }
 }
 
@@ -72,8 +75,8 @@ pub fn reveal(os: Os, path: &Path, is_file: bool) -> Launch {
         (Os::Windows, false) => Launch { program: "explorer", args: vec![path.into()] },
         (Os::MacOs, true) => Launch { program: "open", args: vec!["-R".into(), path.into()] },
         (Os::MacOs, false) => Launch { program: "open", args: vec![path.into()] },
-        (Os::Other, true) => Launch { program: "xdg-open", args: vec![path.parent().unwrap_or(path).into()] },
-        (Os::Other, false) => Launch { program: "xdg-open", args: vec![path.into()] },
+        (Os::Linux | Os::Other, true) => Launch { program: "xdg-open", args: vec![path.parent().unwrap_or(path).into()] },
+        (Os::Linux | Os::Other, false) => Launch { program: "xdg-open", args: vec![path.into()] },
     }
 }
 
@@ -82,7 +85,7 @@ pub fn browse(os: Os, url: &str) -> Launch {
     let program = match os {
         Os::Windows => "explorer",
         Os::MacOs => "open",
-        Os::Other => "xdg-open",
+        Os::Linux | Os::Other => "xdg-open",
     };
     Launch { program, args: vec![url.into()] }
 }
@@ -108,16 +111,17 @@ pub fn is_network(os: Os, path: &Path) -> bool {
     }
 }
 
-/// A release has update artifacts and a `latest.json` entry for Windows and for the Mac app. Anywhere
-/// else the check says so instead of reporting a broken source.
+/// A release has update artifacts and `latest.json` entries for Windows, the Mac app and the Linux
+/// AppImage and `.deb`. Anywhere else the check says so instead of reporting a broken source.
 pub fn updates_supported(os: Os) -> bool {
     os != Os::Other
 }
 
 /// Whether an update swaps the app's files under the running app, so the shell stops the backend
-/// first and starts the app again itself. The Windows installer ends and starts the app on its own.
+/// first and starts the app again itself: the Mac app, the Linux AppImage (replaced in place) and the
+/// Linux `.deb` (installed with `dpkg`). The Windows installer ends and starts the app on its own.
 pub fn replaces_itself(os: Os) -> bool {
-    os == Os::MacOs
+    matches!(os, Os::MacOs | Os::Linux)
 }
 
 /// A copy of the Mac app that cannot be replaced where it runs: macOS runs a downloaded app that was
@@ -201,6 +205,7 @@ mod tests {
         assert_eq!(packaged_backend(Os::Windows), "vst-backend.exe");
         assert_eq!(packaged_backend(Os::MacOs), "vst-backend");
         assert_eq!(packaged_backend(Os::Other), "vst-backend");
+        assert_eq!(packaged_backend(Os::Linux), "vst-backend");
     }
 
     #[test]
@@ -227,9 +232,11 @@ mod tests {
     }
 
     #[test]
-    fn other_systems_follow_the_backend_default() {
-        assert_eq!(data_base(Os::Other, os_str("/data"), PathBuf::from("/home/me")), Path::new("/data"));
-        assert_eq!(data_base(Os::Other, None, PathBuf::from("/home/me")), Path::new("/home/me").join(".local").join("share"));
+    fn linux_and_other_systems_follow_the_backend_default() {
+        for os in [Os::Linux, Os::Other] {
+            assert_eq!(data_base(os, os_str("/data"), PathBuf::from("/home/me")), Path::new("/data"));
+            assert_eq!(data_base(os, None, PathBuf::from("/home/me")), Path::new("/home/me").join(".local").join("share"));
+        }
     }
 
     #[test]
@@ -261,21 +268,23 @@ mod tests {
 
     #[test]
     fn an_address_opens_with_the_launcher_of_each_system() {
-        for (os, program) in [(Os::Windows, "explorer"), (Os::MacOs, "open"), (Os::Other, "xdg-open")] {
+        for (os, program) in [(Os::Windows, "explorer"), (Os::MacOs, "open"), (Os::Linux, "xdg-open"), (Os::Other, "xdg-open")] {
             assert_eq!(browse(os, "https://spdx.org/licenses/MIT.html"), Launch { program, args: vec!["https://spdx.org/licenses/MIT.html".into()] });
         }
     }
 
     #[test]
-    fn windows_and_a_mac_check_for_updates() {
+    fn windows_a_mac_and_linux_check_for_updates() {
         assert!(updates_supported(Os::Windows));
         assert!(updates_supported(Os::MacOs));
+        assert!(updates_supported(Os::Linux));
         assert!(!updates_supported(Os::Other));
     }
 
     #[test]
-    fn only_a_mac_app_swaps_itself() {
+    fn a_mac_app_and_a_linux_app_swap_themselves() {
         assert!(replaces_itself(Os::MacOs));
+        assert!(replaces_itself(Os::Linux));
         assert!(!replaces_itself(Os::Windows));
         assert!(!replaces_itself(Os::Other));
     }
@@ -330,6 +339,8 @@ mod tests {
             (Os::Windows, "explorer", "vst-backend.exe", Path::new(".venv").join("Scripts").join("python.exe"), true)
         } else if cfg!(target_os = "macos") {
             (Os::MacOs, "open", "vst-backend", Path::new(".venv").join("bin").join("python"), true)
+        } else if cfg!(target_os = "linux") {
+            (Os::Linux, "xdg-open", "vst-backend", Path::new(".venv").join("bin").join("python"), true)
         } else {
             (Os::Other, "xdg-open", "vst-backend", Path::new(".venv").join("bin").join("python"), false)
         };
@@ -339,7 +350,7 @@ mod tests {
         assert_eq!(here::packaged_backend(), exe);
         assert_eq!(here::venv_python(), python);
         assert_eq!(here::updates_supported(), updates);
-        assert_eq!(here::replaces_itself(), cfg!(target_os = "macos"));
+        assert_eq!(here::replaces_itself(), cfg!(any(target_os = "macos", target_os = "linux")));
         assert!(!here::must_move_to_applications(), "a test program is not translocated");
         let base = here::data_base();
         if cfg!(windows) {

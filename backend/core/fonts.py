@@ -2,7 +2,8 @@
 
 libass picks a replacement font for a glyph the named font lacks, and on a PC with no font that
 has kana it draws empty boxes without a word of warning. So before a burn the source text is
-checked against the fonts Windows has installed, and a missing glyph is reported by name.
+checked against the fonts the system has installed (the Windows registry, or the font folders of
+macOS and Linux), and a missing glyph is reported by name.
 """
 
 from __future__ import annotations
@@ -21,8 +22,10 @@ from backend.core.notices import (
     MISSING_GLYPHS,
     MISSING_TARGET_GLYPHS,
     NO_CHINESE_FONT,
+    NO_CHINESE_FONT_LINUX,
     NO_CHINESE_FONT_MACOS,
     NO_JAPANESE_FONT,
+    NO_JAPANESE_FONT_LINUX,
     NO_JAPANESE_FONT_MACOS,
     NO_TARGET_FONT,
     Notice,
@@ -153,6 +156,40 @@ MACOS_FONT_DIRS = (
 )
 """Where macOS keeps fonts. The system folder has a `Supplemental` folder with Arial in it, and
 fonts that macOS downloads on demand live in font assets under `AssetsV2`."""
+LINUX_SUBSTITUTES: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "Microsoft JhengHei": (
+            "Noto Sans CJK TC",
+            "Noto Sans TC",
+            "Source Han Sans TC",
+            "WenQuanYi Zen Hei",
+        ),
+        "Microsoft YaHei": (
+            "Noto Sans CJK SC",
+            "Noto Sans SC",
+            "Source Han Sans SC",
+            "WenQuanYi Zen Hei",
+        ),
+        "Yu Gothic": ("Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP", "IPAexGothic"),
+        "Meiryo": ("IPAGothic", "TakaoGothic"),
+        "MS Gothic": (),
+        "Malgun Gothic": ("Noto Sans CJK KR", "Noto Sans KR", "NanumGothic"),
+        "Leelawadee UI": ("Noto Sans Thai", "Loma", "Garuda"),
+        "Arial": ("Liberation Sans", "Arimo", "DejaVu Sans"),
+        "Segoe UI": ("Noto Sans",),
+        "Tahoma": ("DejaVu Sans",),
+    }
+)
+"""For each family a Windows PC has, the families to try on Linux, best first: the Noto CJK fonts
+most distributions install, then other common ones. fontconfig, which libass asks, does not map the
+Windows names to these by itself."""
+LINUX_FONT_DIRS = (
+    "/usr/share/fonts",
+    "/usr/local/share/fonts",
+    "~/.local/share/fonts",
+    "~/.fonts",
+)
+"""Where Linux distributions and fontconfig's default configuration keep fonts."""
 _FONT_SUFFIXES = frozenset({".ttf", ".otf", ".ttc", ".otc"})
 _NAME_FAMILY_IDS = (1, 16)
 _MAX_COLLECTION = 64
@@ -161,21 +198,29 @@ _MAX_NAME_TABLE = 1 << 20
 
 def fonts_for(families: Sequence[str], system: str | None = None) -> tuple[str, ...]:
     """`families` as this machine knows them: unchanged on Windows, the Mac counterparts (see
-    `MACOS_SUBSTITUTES`) on macOS."""
-    if (sys.platform if system is None else system) != "darwin":
+    `MACOS_SUBSTITUTES`) on macOS and the Linux ones (`LINUX_SUBSTITUTES`) on Linux."""
+    system = sys.platform if system is None else system
+    if system == "darwin":
+        table = MACOS_SUBSTITUTES
+    elif system.startswith("linux"):
+        table = LINUX_SUBSTITUTES
+    else:
         return tuple(families)
-    mapped = [name for family in families for name in MACOS_SUBSTITUTES.get(family, (family,))]
+    mapped = [name for family in families for name in table.get(family, (family,))]
     return tuple(dict.fromkeys(mapped))
 
 
 def no_source_font(langs: Sequence[str], system: str | None = None) -> Template:
     """What to say when no font draws a talk spoken in `langs`: in Chinese, or else Japanese."""
-    windows, mac = (
-        (NO_CHINESE_FONT, NO_CHINESE_FONT_MACOS)
+    windows, mac, linux = (
+        (NO_CHINESE_FONT, NO_CHINESE_FONT_MACOS, NO_CHINESE_FONT_LINUX)
         if CHINESE in langs
-        else (NO_JAPANESE_FONT, NO_JAPANESE_FONT_MACOS)
+        else (NO_JAPANESE_FONT, NO_JAPANESE_FONT_MACOS, NO_JAPANESE_FONT_LINUX)
     )
-    return mac if (sys.platform if system is None else system) == "darwin" else windows
+    system = sys.platform if system is None else system
+    if system == "darwin":
+        return mac
+    return linux if system.startswith("linux") else windows
 
 
 def _names_of_table(table: bytes) -> set[str]:
@@ -283,7 +328,8 @@ def macos_coverage(
     chars: Iterable[str], dirs: Sequence[str] = MACOS_FONT_DIRS
 ) -> Callable[[str], tuple[Path, set[str]] | None]:
     """A lookup from a font family to the file that holds it and the characters it lacks, for the
-    fonts in the macOS font folders. The family is matched by its whole name, in any letter case.
+    fonts in the folders `dirs` (the macOS ones unless told otherwise). The family is matched by
+    its whole name, in any letter case.
     A family that is not found makes the folders be listed again, once for this lookup, because the
     person may have installed it since the service started."""
     key = tuple(dirs)
@@ -347,7 +393,11 @@ Lookup = Callable[[Iterable[str]], Callable[[str], tuple[Path, set[str]] | None]
 
 def system_coverage(chars: Iterable[str]) -> Callable[[str], tuple[Path, set[str]] | None]:
     """The coverage lookup of the machine this runs on."""
-    return macos_coverage(chars) if sys.platform == "darwin" else windows_coverage(chars)
+    if sys.platform == "darwin":
+        return macos_coverage(chars)
+    if sys.platform.startswith("linux"):
+        return macos_coverage(chars, LINUX_FONT_DIRS)
+    return windows_coverage(chars)
 
 
 def _first_covering(

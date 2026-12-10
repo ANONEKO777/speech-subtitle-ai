@@ -2,7 +2,7 @@ import { Download, RefreshCw, RotateCw } from "lucide-react";
 import { useT } from "../i18n/I18nProvider";
 import type { Locale } from "../i18n/locale";
 import { word } from "../i18n/notice";
-import { isMacShell } from "../platform";
+import { shellOs } from "../platform";
 import { stalledDownload } from "./update";
 import type { Updates } from "./useUpdates";
 import { heldReason } from "./work";
@@ -106,7 +106,7 @@ export function UpdateSection({ updates }: { updates: Updates }) {
             )}
           </div>
         )}
-        {phase.kind === "installing" && <p className="note">{t(isMacShell() ? "update.installingMac" : "update.installing")}</p>}
+        {phase.kind === "installing" && <p className="note">{t(shellOs() === "windows" ? "update.installing" : "update.installingMac")}</p>}
         {phase.kind === "failed" && (
           <p className="note bad" role="alert" data-testid="update-failed">
             {phase.reason ? word(phase.reason, locale) : t("errors.updateIncomplete")}

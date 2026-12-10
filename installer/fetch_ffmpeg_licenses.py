@@ -9,8 +9,15 @@ Run it again when the pinned FFmpeg build changes, and review the diff. With --c
 configure line instead and fails when the build enables a library this list has no entry for;
 build.ps1 runs that check on every build.
 
+The Linux build of the same FFmpeg commit also links the X11, PulseAudio, DRM and OpenSSL client
+libraries. Their texts go to a second file, FFmpeg-external-libraries-linux.txt (--linux), which
+the Linux app carries beside the first, so the Windows file stays as it is. --check-linux checks a
+Linux configure line against both lists (scripts/linux/build_media_tools.py runs it).
+
     uv run python installer/fetch_ffmpeg_licenses.py
+    uv run python installer/fetch_ffmpeg_licenses.py --linux
     uv run python installer/fetch_ffmpeg_licenses.py --check <configure line file>
+    uv run python installer/fetch_ffmpeg_licenses.py --check-linux <configure line file>
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 OUT = Path(__file__).parent / "licenses" / "FFmpeg-external-libraries.txt"
+OUT_LINUX = Path(__file__).parent / "licenses" / "FFmpeg-external-libraries-linux.txt"
 FFMPEG_TAG = "n8.1.3"
 
 # Configure switches that enable no third-party library: build options, CUDA kernels compiled by
@@ -217,6 +225,46 @@ LIBRARIES: list[tuple[str, str, str, str, str]] = [
     ),
 ]
 
+# Only the Linux build enables these.
+LINUX_LIBRARIES: list[tuple[str, str, str, str, str]] = [
+    (
+        "libdrm (copyright lines)",
+        "--enable-libdrm",
+        "MIT",
+        RAW,
+        "https://gitlab.freedesktop.org/mesa/drm/-/raw/main/xf86drm.h#head=12",
+    ),
+    (
+        "MIT license text (for libdrm, which states its license by SPDX identifier)",
+        "(libdrm)",
+        "MIT",
+        RAW,
+        "https://raw.githubusercontent.com/spdx/license-list-data/main/text/MIT.txt",
+    ),
+    (
+        "PulseAudio client library (libpulse)",
+        "--enable-libpulse",
+        "LGPL-2.1-or-later",
+        RAW,
+        "https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/raw/master/LICENSE",
+    ),
+    (
+        "libxcb",
+        "--enable-libxcb",
+        "X11",
+        RAW,
+        "https://gitlab.freedesktop.org/xorg/lib/libxcb/-/raw/master/COPYING",
+    ),
+    (
+        "libX11",
+        "--enable-xlib",
+        "X11 and MIT-style",
+        RAW,
+        "https://gitlab.freedesktop.org/xorg/lib/libx11/-/raw/master/COPYING",
+    ),
+    ("OpenSSL", "--enable-openssl", "Apache-2.0", GH, "openssl/openssl"),
+]
+
 
 def fetch(entry: tuple[str, str, str, str, str]) -> tuple[str, str]:
     name, _flag, _license, kind, where = entry
@@ -245,15 +293,17 @@ def fetch(entry: tuple[str, str, str, str, str]) -> tuple[str, str]:
     return name, "\n".join(lines[: int(head)] if head else lines)
 
 
-def unlicensed(configuration: str) -> list[str]:
-    """The --enable switches of a configure line that no LIBRARIES entry covers."""
-    covered = {flag for entry in LIBRARIES for flag in re.findall(r"--enable-[\w-]+", entry[1])}
+def unlicensed(configuration: str, linux: bool = False) -> list[str]:
+    """The --enable switches of a configure line that no LIBRARIES entry (and, for the Linux build,
+    no LINUX_LIBRARIES entry) covers."""
+    entries = [*LIBRARIES, *LINUX_LIBRARIES] if linux else LIBRARIES
+    covered = {flag for entry in entries for flag in re.findall(r"--enable-[\w-]+", entry[1])}
     enabled = set(re.findall(r"--enable-[\w-]+", configuration))
     return sorted(enabled - covered - NOT_LIBRARIES)
 
 
-def check(configuration_file: Path) -> int:
-    missing = unlicensed(configuration_file.read_text(encoding="utf-8"))
+def check(configuration_file: Path, linux: bool = False) -> int:
+    missing = unlicensed(configuration_file.read_text(encoding="utf-8"), linux)
     for flag in missing:
         print(f"{flag} enables a library with no license entry in {Path(__file__).name}")
     return 1 if missing else 0
@@ -266,26 +316,37 @@ def looks_like_license(text: str) -> bool:
     return not text.startswith("!!") and len(text.strip()) >= 100 and not is_page
 
 
-def main() -> None:
+_HEADER = (
+    "License texts of the external libraries linked into the bundled FFmpeg build\n"
+    f"(BtbN/FFmpeg-Builds, FFmpeg {FFMPEG_TAG}+, LGPL variant, shared). Each text is the\n"
+    "license file of the project's upstream repository, fetched by\n"
+    "installer/fetch_ffmpeg_licenses.py. The first two are the LGPL texts FFmpeg itself and\n"
+    "several libraries are licensed under.\n"
+)
+_HEADER_LINUX = (
+    "License texts of the external libraries that only the Linux build of the bundled FFmpeg\n"
+    f"(BtbN/FFmpeg-Builds, FFmpeg {FFMPEG_TAG}+, LGPL variant, shared, linux64) links, fetched\n"
+    "by installer/fetch_ffmpeg_licenses.py --linux. The libraries both builds link, and the LGPL\n"
+    "texts, are in FFmpeg-external-libraries.txt beside this file.\n"
+)
+
+
+def main(linux: bool = False) -> None:
+    entries = LINUX_LIBRARIES if linux else LIBRARIES
     with ThreadPoolExecutor(8) as pool:
-        texts = dict(pool.map(fetch, LIBRARIES))
+        texts = dict(pool.map(fetch, entries))
     failed = [n for n, t in texts.items() if not looks_like_license(t)]
-    parts = [
-        "License texts of the external libraries linked into the bundled FFmpeg build\n"
-        f"(BtbN/FFmpeg-Builds, FFmpeg {FFMPEG_TAG}+, LGPL variant, shared). Each text is the\n"
-        "license file of the project's upstream repository, fetched by\n"
-        "installer/fetch_ffmpeg_licenses.py. The first two are the LGPL texts FFmpeg itself and\n"
-        "several libraries are licensed under.\n"
-    ]
-    for name, flag, license_id, _kind, where in LIBRARIES:
+    parts = [_HEADER_LINUX if linux else _HEADER]
+    for name, flag, license_id, _kind, where in entries:
         rule = "=" * 78
         parts.append(
             f"\n{rule}\n{name}   [{flag}]   License: {license_id}\nSource: {where}\n{rule}\n"
         )
         parts.append(texts[name].strip() + "\n")
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("".join(parts), encoding="utf-8", newline="\n")
-    print(f"{len(LIBRARIES) - len(failed)} of {len(LIBRARIES)} texts written to {OUT}")
+    out = OUT_LINUX if linux else OUT
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(parts), encoding="utf-8", newline="\n")
+    print(f"{len(entries) - len(failed)} of {len(entries)} texts written to {out}")
     for name in failed:
         print(f"MISSING {name}: {texts[name][:120]!r}")
     if failed:
@@ -293,6 +354,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--check"]:
-        sys.exit(check(Path(sys.argv[2])))
-    main()
+    if sys.argv[1:2] in (["--check"], ["--check-linux"]):
+        sys.exit(check(Path(sys.argv[2]), linux=sys.argv[1] == "--check-linux"))
+    main(linux=sys.argv[1:2] == ["--linux"])

@@ -20,6 +20,7 @@ afterEach(() => {
   delete shell.__TAURI_INTERNALS__;
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("LicensesSection", () => {
@@ -80,5 +81,20 @@ describe("LicensesSection", () => {
     vi.mocked(api.fetchFfmpegInApp).mockRejectedValueOnce(new Error("no answer"));
     render(<LicensesSection backend={backend} />);
     expect(screen.queryByTestId("ffmpeg-notice")).toBeNull();
+  });
+
+  it("says the Linux app carries the LGPL-3.0 FFmpeg in its ffmpeg folder, with source and build scripts", () => {
+    shell.__TAURI_INTERNALS__ = { plugins: { path: { sep: "/" } } };
+    vi.stubGlobal("navigator", { ...navigator, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15" });
+    render(<LicensesSection backend={backend} />);
+    const notice = screen.getByTestId("ffmpeg-notice");
+    expect(notice.textContent).toContain("/usr/lib/Yimu");
+    expect(notice.textContent).not.toMatch(/Homebrew|ffmpeg\.exe|DLL|Contents\/Resources/);
+    expect([...notice.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "https://spdx.org/licenses/LGPL-3.0-or-later.html",
+      "https://github.com/FFmpeg/FFmpeg/tree/8dca1586f468bfcbb78ae3ed618af1361d9f140a",
+      "https://github.com/BtbN/FFmpeg-Builds",
+    ]);
+    expect(api.fetchFfmpegInApp).not.toHaveBeenCalled();
   });
 });

@@ -452,7 +452,7 @@ summary.md                       # 其他語言 summary.<代碼>.md；英文版 
 
 - Windows：Tauri 產生 NSIS/MSI；建議程式碼簽章（否則 SmartScreen 警告）。
 - macOS：.dmg；需 Apple Developer 帳號做簽章與公證。
-- Linux：AppImage。
+- Linux：AppImage 與 .deb（x86_64，見 `docs/LINUX.md`）。
 - 後端 sidecar 用 PyInstaller/Nuitka 打包成單一執行檔，隨 Tauri 一起封裝。
 - 自動更新：Tauri updater。**模型與執行環境版本與應用程式版本分離**，由 `registry.json` 控制，可獨立更新。
 - 測試必須在**乾淨的虛擬機/新使用者帳號**上跑完整安裝 → 首次啟動 → 下載 → 處理一支影片。

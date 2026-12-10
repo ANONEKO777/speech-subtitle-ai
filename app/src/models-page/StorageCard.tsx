@@ -6,12 +6,18 @@ import { useT } from "../i18n/I18nProvider";
 import { fetchInventory, fetchMove, fetchSettings, setModelsDir, startMove } from "../manage/api";
 import { bytes } from "../manage/format";
 import type { MoveStatus, StorageView } from "../manage/types";
-import { isMacShell } from "../platform";
+import { type ShellOs, shellOs } from "../platform";
 import { type Said, said, word } from "../i18n/notice";
 
 type Step =
   | { readonly step: "view" }
   | { readonly step: "confirm"; readonly target: string; readonly models: number; readonly size: number };
+
+const FOLDER_PLACEHOLDER = {
+  windows: "storage.placeholder.win",
+  macos: "storage.placeholder.posix",
+  linux: "storage.placeholder.linux",
+} as const satisfies Record<ShellOs, string>;
 
 /** The models folder: where it is, what changing it does to files already there, and the explicit move. */
 export function StorageCard({ backend, onChanged }: { backend: Backend; onChanged: () => void }) {
@@ -108,7 +114,7 @@ export function StorageCard({ backend, onChanged }: { backend: Backend; onChange
         <input
           className="text-input"
           data-testid="models-dir-input"
-          placeholder={t(isMacShell() ? "storage.placeholder.posix" : "storage.placeholder.win")}
+          placeholder={t(FOLDER_PLACEHOLDER[shellOs()])}
           value={draft}
           disabled={running}
           onChange={(e) => setDraft(e.target.value)}

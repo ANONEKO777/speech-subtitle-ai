@@ -10,7 +10,13 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, TypeVar
 
-from backend.manager.platforms import MACOS_ARM64, WIN_X64, UnsupportedPlatform, detect_platform
+from backend.manager.platforms import (
+    LINUX_X64,
+    MACOS_ARM64,
+    WIN_X64,
+    UnsupportedPlatform,
+    detect_platform,
+)
 
 REGISTRY_PATH = Path(__file__).with_name("registry.json")
 SCHEMA_VERSION = 1
@@ -18,8 +24,8 @@ SCHEMA_VERSION = 1
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _DRIVER = re.compile(r"\d+\.\d+")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-PLATFORMS = frozenset({WIN_X64, MACOS_ARM64})
-BACKENDS = frozenset({"cuda", "cpu", "metal"})
+PLATFORMS = frozenset({WIN_X64, MACOS_ARM64, LINUX_X64})
+BACKENDS = frozenset({"cuda", "cpu", "metal", "vulkan"})
 
 
 class RegistryError(ValueError):
