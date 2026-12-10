@@ -60,4 +60,4 @@ Mac 版只做了 ad hoc 簽章，沒有經過 Apple 公證，是在 GitHub 的 m
 
 **更新。** 有新版時 App 會提示你，也可以到「**設定**」頁檢查更新。如果它說 macOS 正在從唯讀的位置執行，請把 App 拖到「**應用程式**」，從那裡打開。Mac 版能不能自己更新，要等下一個版本才能確定。如果更新失敗，請手動安裝較新的磁碟映像檔：專案和模型都會保留。
 
-原始碼：https://github.com/ANONEKO777/speech-subtitle-ai（AGPL-3.0-or-later）。第三方授權在 `THIRD_PARTY.md`：Windows 在安裝資料夾裡，Mac 在 App 裡的 `Contents/Resources`。
+原始碼：https://github.com/ANONEKO777/speech-subtitle-ai （AGPL-3.0-or-later）。第三方授權在 `THIRD_PARTY.md`：Windows 在安裝資料夾裡，Mac 在 App 裡的 `Contents/Resources`。

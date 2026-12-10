@@ -19,12 +19,12 @@
 
 照順序。標「可交給 AI」的項目是程式或文件修改，你說一聲就可以另開工作。前四項要在第一次公開發布之前決定或完成。
 
-- [ ] 決定專案名稱要不要加限定詞（見「名稱」）。要改的話，在第一次公開發布之前改。
+- [ ] 決定專案名稱要不要加限定詞（見「名稱」）。0.2.0 已經用目前的名稱公開發布。
 - [ ] 決定 WebView2 的安裝方式。我建議改成安裝時才下載（`downloadBootstrapper`）。可交給 AI。
 - [x] 讓 `vst-backend.exe` 帶有產品名稱和版本（P72）。
 - [x] 讓後端停用 ONNX Runtime 的非必要遙測事件，並更新四個語言版本 README 的隱私段落（P72）。API 呼叫做不到全部關閉（見「ONNX Runtime 遙測」）。
 - [ ] 確認你的 GitHub 帳號已開啟雙重驗證（GitHub → Settings → Password and authentication）。我查不到這個設定。
-- [ ] 發布第一個公開版本（`docs/RELEASE-KEY.zh-TW.md` 和 `installer/README.md` 的發布步驟）。
+- [x] 發布第一個公開版本（`docs/RELEASE-KEY.zh-TW.md` 和 `installer/README.md` 的發布步驟）。
 - [ ] 讀完下面的隱私權政策草稿和簽章政策草稿，調整後放上專案頁面。放上去之前，它們都不是正式內容。
 - [ ] 等有可查證的使用紀錄，填好申請草稿裡的 Reputation 欄位。
 - [ ] 自己讀 [SignPath 條件](https://signpath.org/terms)全文。頁面開頭標示行為準則仍是草稿。
