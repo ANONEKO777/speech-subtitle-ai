@@ -37,6 +37,17 @@ Not available:
 - The app icon color page. It is hidden on Linux.
 - An `.rpm`. Fedora and openSUSE users run the AppImage.
 
+## Corresponding source
+
+The release holds `Yimu_<version>_linux-sources.zip`: FFmpeg at the commit the build is pinned to,
+BtbN's build scripts at their commit, the source of every library FFmpeg links, whisper.cpp at its
+tag, and in `ubuntu/` the Ubuntu 22.04 source packages (`.dsc` and the files it lists, each checked
+against its SHA-256) of the system libraries copied into the AppImage. `scripts/release_sources.py`
+collects it on the runner that builds the AppImage, so the versions are the ones inside it, and
+`scripts/check_release_files.py` refuses a release whose zip does not match its `sources.json`. The
+`.deb` carries none of those libraries; its source is your distribution's. Not in the zip: the
+compiler and C library of the build, and the Python and Rust packages named by the app's lock files.
+
 ## Removing the app
 
 - A `.deb`: `sudo apt remove yimu`. The package keeps no settings of its own, so `purge` does the same.

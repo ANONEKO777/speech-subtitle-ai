@@ -13,7 +13,7 @@ The installer is not code-signed yet, so Windows may warn you:
 - **Microsoft Edge** may say the file "isn't commonly downloaded". Open the downloads list, select **...** on the file, select **Keep**, then **Show more** and **Keep anyway**.
 - **SmartScreen** may show "Windows protected your PC". Select **More info**, then **Run anyway**.
 
-To check the download, run `Get-FileHash <file name>` in PowerShell and compare the result with the line for that file in `SHA256SUMS.txt`.
+To check the download, run `Get-FileHash <file name>` in PowerShell and compare the result with the line for that file in `SHA256SUMS.txt`. `${WINDOWS_SOURCES}` holds the exact sources of FFmpeg, its libraries and whisper.cpp as built into the installer.
 
 **Updating.** The app tells you when a newer version is out, and you can also check in **Settings**. The update is checked against its signature before it installs. A 0.1.0 build that you installed by hand cannot update itself, because the update signing key changed: download and run the installer above once. If it asks you to uninstall the old version, leave the box that deletes downloaded data unticked, and your models and projects stay.
 
@@ -35,7 +35,7 @@ The Mac app is signed ad hoc and not notarized by Apple. It is built and tried o
 2. Install the Vulkan driver of your graphics card (`mesa-vulkan-drivers` for AMD and Intel, the NVIDIA driver for NVIDIA). Without one the app runs on the CPU.
 3. The setup wizard works as on Windows.
 
-**Nobody on the project has a Linux PC.** The Linux app is built and tried only on GitHub's Ubuntu 22.04 runners, without a GPU and without a screen. It has not been run on a real Linux desktop or graphics card, and there are no speed figures. To check the download, run `sha256sum <file name>` and compare the result with `SHA256SUMS.txt`. What the runner proves is in `docs/LINUX.md` in the source.
+**Nobody on the project has a Linux PC.** The Linux app is built and tried only on GitHub's Ubuntu 22.04 runners, without a GPU and without a screen. It has not been run on a real Linux desktop or graphics card, and there are no speed figures. To check the download, run `sha256sum <file name>` and compare the result with `SHA256SUMS.txt`. What the runner proves is in `docs/LINUX.md` in the source. `${LINUX_SOURCES}` holds the exact sources of FFmpeg, its libraries and whisper.cpp as built into the app, and the Ubuntu source packages of the system libraries inside the AppImage.
 
 **Updating.** The AppImage replaces its own file, which must be writable by you. The `.deb` installs the newer `.deb` with `pkexec`, which asks for your password; this has not been tried yet. If an update fails, install the newer file by hand: your projects and models stay.
 
@@ -54,7 +54,7 @@ Source code: https://github.com/ANONEKO777/speech-subtitle-ai (AGPL-3.0-or-later
 - **Microsoft Edge** 可能顯示「不常下載」。打開下載清單，在檔案上按「**...**」，按「**保留**」，再按「**顯示更多**」和「**仍要保留**」。
 - **SmartScreen** 可能顯示「Windows 已保護您的電腦」。按「**其他資訊**」，再按「**仍要執行**」。
 
-要核對下載的檔案，可以在 PowerShell 執行 `Get-FileHash <檔名>`，把結果和 `SHA256SUMS.txt` 裡同一個檔案的那一行比對。
+要核對下載的檔案，可以在 PowerShell 執行 `Get-FileHash <檔名>`，把結果和 `SHA256SUMS.txt` 裡同一個檔案的那一行比對。 `${WINDOWS_SOURCES}` 裡有安裝檔所含的 FFmpeg、它用到的函式庫和 whisper.cpp 的完整原始碼。
 
 **更新。** 有新版時 App 會提示你，也可以到「**設定**」頁檢查更新。更新檔會先核對簽章才安裝。手動安裝過 0.1.0 的人無法在 App 內更新，因為更新簽章金鑰換了：請下載上面的安裝檔手動執行一次。安裝時如果要你先解除安裝舊版，刪除已下載資料的選項請保持不勾選，模型和專案就會保留。
 
@@ -76,7 +76,7 @@ Mac 版只做了 ad hoc 簽章，沒有經過 Apple 公證，是在 GitHub 的 m
 2. 安裝顯示卡的 Vulkan 驅動程式（AMD 與 Intel 用 `mesa-vulkan-drivers`，NVIDIA 用 NVIDIA 驅動程式）。沒有的話，App 會用 CPU 執行。
 3. 設定精靈的做法和 Windows 一樣。
 
-**專案裡沒有人有 Linux 電腦。** Linux 版只在 GitHub 的 Ubuntu 22.04 機器上建置與試跑，沒有顯示卡，也沒有螢幕。它沒有在真正的 Linux 桌面或顯示卡上執行過，也沒有速度數據。要核對下載的檔案，執行 `sha256sum <檔名>`，和 `SHA256SUMS.txt` 比對。機器證明了什麼，見原始碼裡的 `docs/LINUX.md`。
+**專案裡沒有人有 Linux 電腦。** Linux 版只在 GitHub 的 Ubuntu 22.04 機器上建置與試跑，沒有顯示卡，也沒有螢幕。它沒有在真正的 Linux 桌面或顯示卡上執行過，也沒有速度數據。要核對下載的檔案，執行 `sha256sum <檔名>`，和 `SHA256SUMS.txt` 比對。機器證明了什麼，見原始碼裡的 `docs/LINUX.md`。 `${LINUX_SOURCES}` 裡有 App 所含的 FFmpeg、它用到的函式庫和 whisper.cpp 的完整原始碼，以及 AppImage 裡系統函式庫的 Ubuntu 原始碼套件。
 
 **更新。** AppImage 會換掉它自己的檔案，所以那個檔案必須是你可以寫入的。`.deb` 會用 `pkexec` 安裝較新的 `.deb`，會要你輸入密碼；這還沒有試過。如果更新失敗，請手動安裝較新的檔案：專案和模型都會保留。
 

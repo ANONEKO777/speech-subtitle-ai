@@ -52,6 +52,8 @@ Mac 版 App 自帶 FFmpeg 與 `whisper-cli`，所以不需要另外安裝其他�
 
 在 Windows 上，於 PowerShell 執行 `Get-FileHash <檔名>`。在 Mac 上，於「終端機」執行 `shasum -a 256 <檔名>`。在 Linux 上，於終端機執行 `sha256sum <檔名>`。把結果和發行版本裡 `SHA256SUMS.txt` 中該檔案那一行比對。
 
+發行版本裡也附上程式所帶的、授權要求提供原始碼的程式的完整原始碼，每個系統一個 zip：`Yimu_<version>_windows-sources.zip`、`Yimu_<version>_macos-sources.zip` 和 `Yimu_<version>_linux-sources.zip`。每一個都有 FFmpeg、編進 FFmpeg 的函式庫和 whisper.cpp；Linux 那一個還有 AppImage 裡系統函式庫的 Ubuntu 原始碼套件。裡面的 `README.txt` 說明每個資料夾放什麼，`sources.json` 列出每個檔案和它的 SHA-256。
+
 ### 更新
 
 在 Windows、Mac 與 Linux 上，程式啟動時會向 GitHub 查看最新發行的版本，每天最多一次，你在設定頁按「檢查更新」時也會查。有新版時會在上方顯示提示，你按下按鈕之前不會安裝任何東西。更新在安裝前會先驗證簽章。在 Mac 上，如果 macOS 是從唯讀的位置執行 App（磁碟映像，或下載後沒有移動過的檔案），就無法更新：App 會告訴你，請你把它拖到 **Applications**，再從那裡打開。macOS 也可能要你輸入管理員的名稱與密碼。在 Linux 上，AppImage 會換掉它自己的檔案，所以那個檔案必須是你可以寫入的；`.deb` 用 `pkexec` 安裝，會要你輸入密碼。如果你是手動安裝 0.1.0 版，請手動下載並執行一次新的安裝程式：更新用的簽署金鑰換過了，那一版無法自己更新。如果安裝程式要你先解除安裝舊版，請不要勾選刪除已下載資料的選項，這樣你的模型與專案會保留。

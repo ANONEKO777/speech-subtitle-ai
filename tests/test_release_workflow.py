@@ -17,7 +17,13 @@ from pathlib import Path
 import pytest
 from minisign_support import Signer, pubkey, sign
 
-from scripts.check_release_files import linux_names, mac_names, problems
+from scripts.check_release_files import (
+    linux_names,
+    linux_sources_name,
+    mac_names,
+    problems,
+    windows_sources_name,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
@@ -378,6 +384,11 @@ def test_the_release_notes_name_the_mac_files_the_release_holds() -> None:
     linux = linux_names("${VERSION}")
     assert f'APPIMAGE="{linux.appimage}"' in run
     assert f'DEB="{linux.deb}"' in run
+    assert f'WINDOWS_SOURCES="{windows_sources_name("${VERSION}")}"' in run
+    assert f'LINUX_SOURCES="{linux_sources_name("${VERSION}")}"' in run
+    # Every language of the template names both zips next to the file they belong to.
+    text = (ROOT / "installer/release-notes.md").read_text(encoding="utf-8")
+    assert text.count("${WINDOWS_SOURCES}") == text.count("${LINUX_SOURCES}") == 2
 
 
 @pytest.mark.parametrize(
