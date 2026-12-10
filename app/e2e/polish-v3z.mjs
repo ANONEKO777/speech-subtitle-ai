@@ -5,8 +5,8 @@
 //   uv run python -c "import sys, json; sys.path.insert(0, 'scripts'); import make_p26b_seed as m; m.FAILS['zh-TW'] = {1, 2, 3, 4, 5, 6}; //   o = m.Demo.translate; m.Demo.translate = lambda s, a, b: json.dumps({'translations': [{k: ('' if v == 'ブランチ' else v) for k, v in t.items()} //   for t in json.loads(o(s, a, b))['translations']]}, ensure_ascii=False); sys.argv = ['x', OUT, 'talk-demo-ja', 'zh-TW']; m.main()"
 // (the reply of a failed cue is made empty, because a reply with kana is mended and passes). <video-dir>/talk-demo-ja.mp4 is its video.
 // Env: VST_USER_DATA with the Qwen3 model and llama.cpp, WEBVIEW2_USER_DATA_FOLDER (disposable), VST_APP_EXE.
-// Lanes: kept-source lines are failed; a draft is saved before the model is asked; a model that dies part-way keeps
-// the lines it finished; a lost event stream still ends with the lines read back and edits blocked meanwhile.
+// Lanes: kept-source lines are failed; a draft is saved before the model is asked; a model that is stopped once some lines are done (3 of the 6 in practice, because the
+// stop takes longer than a line) keeps the lines it finished; a lost event stream still ends with the lines read back and edits blocked meanwhile.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -143,7 +143,7 @@ try {
   await until("progress", async () => (await p.locator(tid("retranslate-status")).count()) > 0, 10000, 50);
   const server = await until("the model server", async () => llamaPids()[0], 300000, 100);
   const doneCount = async () => Number(await p.locator(tid("retranslate-status")).getAttribute("data-done", { timeout: 1000 }).catch(() => "0"));
-  await until("first line done", async () => (await doneCount()) >= 1, 300000, 20);
+  await until("a line done", async () => (await doneCount()) >= 1, 300000, 20);
   execFileSync("taskkill", ["/PID", String(server), "/F"], { encoding: "utf8" });
   console.log(`stopped llama-server pid ${server} (ours: a child of the backend of pid ${app.pid}) with ${await doneCount()} line(s) done`);
   await idle("ended after the model died");
@@ -154,7 +154,7 @@ try {
   note("the lines done before the model died are kept and edited", done.length >= 1 && done.every((r) => r.zh && !/[ぁ-ヿ]/.test(r.zh)), done.map((r) => `${r.n}:${r.zh}`).join(" | "));
   note("the window says how many were not done", /還沒翻譯/.test(partial) && left.length >= 1, `foot "${partial}"; still failed ${left.map((r) => r.n).join(",")}`);
   note("the saved file and edits hold the finished lines", editedOnDisk().length === done.length, `edits ${editedOnDisk().map((c) => c.id).join(",")}`);
-  await shot("model-died", "the model was stopped after the first line: its line is kept, the others say they were not done");
+  await shot("model-died", "the model was stopped after some lines were done: those lines are kept, the others say they were not done");
 
   // 2. the event stream is lost while the job runs
   await p.evaluate(() => {
