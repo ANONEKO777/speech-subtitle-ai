@@ -314,3 +314,5 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | note for the model | 給模型的說明 | 给模型的说明 | モデルへのメモ | note for the model | |
 | turn a list on | 啟用 | 启用 | 有効にする | turn on | |
 | correct with term lists | 用專有名詞表修正 | 用专有名词表修正 | 用語リストで修正 | Correct with term lists | The player action. |
+| suggestion (a fix not written in) | 建議 | 建议 | 提案 | Suggestion | A look-alike with weak evidence; the line changes only when the person applies it. |
+| apply a suggestion | 套用 | 应用 | 適用 | Apply | |
