@@ -5,9 +5,9 @@ export const isMac = (hw: Hardware): boolean => hw.platform === "macos-arm64";
 
 export const isCpuProfile = (id: ProfileId): boolean => id === "cpu" || id === "apple-cpu";
 
-/** What a self-test device name reads as: `cuda` and `metal` are the GPU, anything else the processor. */
+/** What a self-test device name reads as: `cuda`, `vulkan` and `metal` are the GPU, anything else the processor. */
 export function deviceLabel(device: string, t: Translate): string {
-  if (device === "cuda") return "GPU";
+  if (device === "cuda" || device === "vulkan") return "GPU";
   if (device === "metal") return t("hw.device.metal");
   return "CPU";
 }

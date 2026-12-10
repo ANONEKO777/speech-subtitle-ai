@@ -14,7 +14,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from backend.manager.platforms import MACOS_ARM64, WIN_X64, UnsupportedPlatform, detect_platform
+from backend.manager.platforms import (
+    LINUX_X64,
+    MACOS_ARM64,
+    WIN_X64,
+    UnsupportedPlatform,
+    detect_platform,
+)
 
 VRAM_OVERRIDE_ENV = "VST_VRAM_MIB"
 NVIDIA_SMI_ENV = "VST_NVIDIA_SMI"
@@ -30,6 +36,9 @@ _DRIVER = re.compile(r"\d+(?:\.\d+)+")
 _DIGITS = re.compile(r"\d+")
 _CUDA_INDEX = re.compile(r"-?\d+")
 SYSCTL = "/usr/sbin/sysctl"
+DRM = Path("/sys/class/drm")
+"""Where Linux lists the graphics cards. An amdgpu card says how much VRAM it has here."""
+_AMD_VENDOR = "0x1002"
 _SYSCTL_TIMEOUT_S = 3
 
 log = logging.getLogger(__name__)
@@ -113,19 +122,25 @@ def parse_nvidia_smi(text: str) -> list[Gpu]:
 
 
 def find_nvidia_smi(
-    env: Mapping[str, str] | None = None, legacy: Path = LEGACY_NVIDIA_SMI
+    env: Mapping[str, str] | None = None,
+    legacy: Path = LEGACY_NVIDIA_SMI,
+    system: str | None = None,
 ) -> Path | None:
+    """`system` is a `sys.platform` value: on Linux the driver puts `nvidia-smi` on PATH."""
     env = os.environ if env is None else env
+    windows = (sys.platform if system is None else system) == "win32"
+    name = "nvidia-smi.exe" if windows else "nvidia-smi"
     override = env.get(NVIDIA_SMI_ENV)
     candidates: list[Path] = []
     if override is not None:
         candidates.append(Path(override))
     else:
-        if system_root := env.get("SystemRoot"):
-            candidates.append(Path(system_root) / "System32" / "nvidia-smi.exe")
-        candidates.append(legacy)
+        if windows and (system_root := env.get("SystemRoot")):
+            candidates.append(Path(system_root) / "System32" / name)
+        if windows:
+            candidates.append(legacy)
         candidates.extend(
-            Path(entry) / "nvidia-smi.exe"
+            Path(entry) / name
             for entry in env.get("PATH", "").split(os.pathsep)
             if entry and Path(entry).is_absolute()
         )
@@ -246,6 +261,29 @@ def read_apple_silicon(sysctl: Sysctl = run_sysctl) -> tuple[str, int | None] | 
     return brand, memory
 
 
+def read_amd_gpus(drm: Path = DRM) -> list[Gpu]:
+    """The AMD cards the Linux amdgpu driver lists, with the VRAM it reports. NVIDIA cards are
+    read with nvidia-smi instead, and other cards report no VRAM here."""
+    gpus: list[Gpu] = []
+    try:
+        cards = sorted(p for p in drm.iterdir() if re.fullmatch(r"card\d+", p.name))
+    except OSError:
+        return gpus
+    for card in cards:
+        device = card / "device"
+        try:
+            vendor = (device / "vendor").read_text(encoding="ascii").strip()
+            if vendor != _AMD_VENDOR:
+                continue
+            total = (device / "mem_info_vram_total").read_text(encoding="ascii").strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if not _DIGITS.fullmatch(total):
+            continue
+        gpus.append(Gpu(int(card.name[4:]), "AMD GPU", int(total) // _MIB, None))
+    return gpus
+
+
 def _total_ram_mib() -> int | None:
     try:
         if sys.platform == "win32":
@@ -276,6 +314,7 @@ def detect(
     disk_path: Path | None = None,
     platform: str | None = None,
     sysctl: Sysctl = run_sysctl,
+    drm: Path = DRM,
 ) -> Hardware:
     env = os.environ if env is None else env
     if platform is None:
@@ -302,6 +341,9 @@ def detect(
         output, unchecked = None, True
     detected = parse_nvidia_smi(output) if output else []
     gpu = _largest_vram_gpu(_cuda_visible_gpus(detected, env.get("CUDA_VISIBLE_DEVICES")))
+    if gpu is None and platform == LINUX_X64:
+        # Linux runs the GPU stages on Vulkan, which an AMD card runs too.
+        gpu = _largest_vram_gpu(read_amd_gpus(drm))
     if gpu is None:
         return Hardware(
             None,
@@ -309,6 +351,7 @@ def detect(
             None,
             _total_ram_mib(),
             _disk_free_mib(_disk_root(disk_path)),
+            platform,
             gpu_probe_failed=unchecked,
         )
     override = _vram_override(env)
@@ -318,6 +361,7 @@ def detect(
         driver_version=gpu.driver_version,
         ram_mib=_total_ram_mib(),
         disk_free_mib=_disk_free_mib(_disk_root(disk_path)),
+        platform=platform,
     )
 
 

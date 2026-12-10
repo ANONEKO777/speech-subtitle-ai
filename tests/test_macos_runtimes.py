@@ -531,7 +531,7 @@ def test_a_platform_with_no_power_command_does_nothing_and_says_so(
 
     ran: list[tuple[str, ...]] = []
     with caplog.at_level("WARNING"):
-        system_power(PowerAction.SLEEP, "linux", lambda c: ran.append(c) or 0)
+        system_power(PowerAction.SLEEP, "freebsd14", lambda c: ran.append(c) or 0)
 
     assert ran == [] and "no sleep command" in caplog.text
 

@@ -209,8 +209,24 @@ const ADDED_BY_PL4: Readonly<Record<string, string>> = {
   "asset.kind.llm": "PL4: the same",
 };
 
+/** V3L added 64-bit Linux: the sentence for a machine the app does not run on names it, and Linux has its own. */
+const CHANGED_BY_V3L: Readonly<Record<string, string>> = {
+  "notice.platform.unsupported": "V3L: Linux on x86_64 is supported now; Linux on ARM is not",
+  "import.pathPlaceholderLinux": "V3L: the path example of a Linux window",
+  "storage.placeholder.linux": "V3L: the models folder example of a Linux window",
+  "lic.ffmpegLinux.b": "V3L: where the Linux app keeps its FFmpeg",
+  "lic.ffmpegLinux.d": "V3L: where the Linux app keeps THIRD_PARTY.md",
+  "notice.fonts.noChineseLinux": "V3L: no Chinese font on Linux says how to install Noto CJK",
+  "notice.fonts.noJapaneseLinux": "V3L: the same for Japanese",
+  "notice.render.noH264Linux": "V3L: an ffmpeg with no OpenH264 on Linux",
+  "notice.selftest.noVulkanDevice": "V3L: the self-test of a Vulkan GPU profile",
+  "notice.selftest.vulkanSeen": "V3L: the same",
+  "notice.selftest.whisperUsedCpuVulkan": "V3L: the same",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
+    ...CHANGED_BY_V3L,
     "lic.ffmpeg.b": "PL4: a space between the licence name and the Chinese after it",
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
@@ -249,6 +265,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "summary.aiNote": "SN: new, the operator's note that a summary is made by AI and may be wrong",
   },
   en: {
+    ...CHANGED_BY_V3L,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,

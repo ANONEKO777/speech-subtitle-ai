@@ -32,6 +32,7 @@ from backend.core.languages import Wrap
 from backend.core.line_breaks import to_screens
 from backend.core.model import Cue
 from backend.core.notices import (
+    NO_H264_LINUX,
     NO_H264_MAC_BUNDLED,
     NO_H264_MACOS,
     NO_H264_WINDOWS,
@@ -61,6 +62,9 @@ _FLAGS = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 _MF_QUALITY = "75"
 _VT_QUALITY = "65"
 """VideoToolbox `-q:v` (0 to 100). A first guess, not a measured value (P37d)."""
+_OPENH264 = ("-c:v", "libopenh264", "-rc_mode", "quality", "-b:v", "8M")
+"""OpenH264, the H.264 encoder of the LGPL ffmpeg in the Linux app. 8 Mbit/s is a first guess for
+the talks this app handles, not a measured value."""
 
 
 _PROBE_TIMEOUT_S = 20
@@ -116,7 +120,8 @@ def _one_frame_encodes(ffmpeg: str, codec_args: tuple[str, ...]) -> bool:
 def _video_encoder(ffmpeg: str, system: str | None = None) -> tuple[str, ...]:
     """libx264 where this ffmpeg has it. The LGPL ffmpeg the installer ships has no x264 (it is
     GPL), so it uses the H.264 encoder that comes with Windows, tried once before the first burn.
-    On a Mac it is VideoToolbox, tried the same way. `system` is a `sys.platform` value.
+    On a Mac it is VideoToolbox, and on Linux OpenH264, tried the same way. `system` is a
+    `sys.platform` value.
     Raises EncoderMissing, which is not cached, so a fix on the PC works without a restart."""
     try:
         listed = subprocess.run(  # noqa: S603
@@ -138,6 +143,10 @@ def _video_encoder(ffmpeg: str, system: str | None = None) -> tuple[str, ...]:
         # Installing another ffmpeg cannot help the one inside the app, which is looked for first.
         said = NO_H264_MAC_BUNDLED() if is_bundled_ffmpeg(ffmpeg) else NO_H264_MACOS()
         raise noticed(EncoderMissing, said)
+    if (sys.platform if system is None else system).startswith("linux"):
+        if " libopenh264 " in listed and _one_frame_encodes(ffmpeg, _OPENH264):
+            return _OPENH264
+        raise noticed(EncoderMissing, NO_H264_LINUX())
     if not _h264_mf_works(ffmpeg):
         raise noticed(EncoderMissing, NO_H264_WINDOWS())
     return ("-c:v", "h264_mf", "-rate_control", "quality", "-quality", _MF_QUALITY)

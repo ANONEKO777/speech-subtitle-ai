@@ -138,11 +138,25 @@ NO_CHINESE_FONT = _template(
     'fonts in "Settings > System > Optional features", then try again. ' + _SUBTITLE_FILES_FINE,
     fonts="list",
 )
+NO_JAPANESE_FONT_LINUX = _template(
+    "fonts.noJapaneseLinux",
+    "This computer has no font that can show Japanese subtitles (tried {fonts}), so burned-in "
+    "Japanese would turn into empty boxes. Install the Noto CJK fonts (on Ubuntu or Debian, run "
+    "sudo apt install fonts-noto-cjk in a terminal), then try again. " + _SUBTITLE_FILES_FINE,
+    fonts="list",
+)
 NO_CHINESE_FONT_MACOS = _template(
     "fonts.noChineseMac",
     "This Mac has no font that can show Chinese subtitles (tried {fonts}), so burned-in "
     "Chinese would turn into empty boxes. Install a Chinese font (such as Heiti TC or "
     "Heiti SC) with Font Book, then try again. " + _SUBTITLE_FILES_FINE,
+    fonts="list",
+)
+NO_CHINESE_FONT_LINUX = _template(
+    "fonts.noChineseLinux",
+    "This computer has no font that can show Chinese subtitles (tried {fonts}), so burned-in "
+    "Chinese would turn into empty boxes. Install the Noto CJK fonts (on Ubuntu or Debian, run "
+    "sudo apt install fonts-noto-cjk in a terminal), then try again. " + _SUBTITLE_FILES_FINE,
     fonts="list",
 )
 MISSING_GLYPHS = _template(
@@ -189,10 +203,17 @@ NO_H264_MAC_BUNDLED = _template(
     "the video. Restart the Mac and try again. If it still fails, update macOS. "
     + _SUBTITLE_FILES_FINE,
 )
+NO_H264_LINUX = _template(
+    "render.noH264Linux",
+    "The ffmpeg on this computer has no usable H.264 encoder (libx264 or OpenH264), so the "
+    "subtitles can't be burned into the video. Install an ffmpeg that has one, or use the ffmpeg "
+    "that comes with the app, then try again. " + _SUBTITLE_FILES_FINE,
+)
 UNSUPPORTED_PLATFORM = _template(
     "platform.unsupported",
-    "This app runs only on Windows (64-bit) and on Macs with Apple silicon (M1 or later). This "
-    "computer is {system} {machine}. Intel Macs and Linux aren't supported yet.",
+    "This app runs only on Windows (64-bit), on Macs with Apple silicon (M1 or later) and on "
+    "64-bit Linux for Intel or AMD processors (x86_64). This computer is {system} {machine}. "
+    "Intel Macs and Linux on ARM aren't supported yet.",
     system="text",
     machine="text",
 )
@@ -332,6 +353,12 @@ WHISPER_USED_THE_CPU = _template(
     "selftest.whisperUsedCpu", "whisper.cpp ran without the CUDA backend and used the CPU instead"
 )
 NO_CUDA_DEVICE = _template("selftest.noCudaDevice", "llama-server lists no CUDA device")
+WHISPER_USED_THE_CPU_VULKAN = _template(
+    "selftest.whisperUsedCpuVulkan",
+    "whisper.cpp ran without the Vulkan backend and used the CPU instead",
+)
+NO_VULKAN_DEVICE = _template("selftest.noVulkanDevice", "llama-server lists no Vulkan device")
+SEES_VULKAN = _template("selftest.vulkanSeen", "llama-server sees a Vulkan device")
 HEARD_SILENCE = _template("selftest.asrNote", "transcribed one second of silence")
 SEES_CUDA = _template("selftest.cudaSeen", "llama-server sees a CUDA device")
 LLAMA_STARTS = _template("selftest.llamaStarts", "llama-server starts")

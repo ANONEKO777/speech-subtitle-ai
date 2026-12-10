@@ -7,7 +7,7 @@ from types import MappingProxyType
 
 from backend.core import notices
 from backend.manager.hardware import Hardware, parse_driver
-from backend.manager.platforms import MACOS_ARM64, WIN_X64, detect_platform
+from backend.manager.platforms import LINUX_X64, MACOS_ARM64, WIN_X64, detect_platform
 from backend.manager.registry import Registry
 
 
@@ -25,6 +25,7 @@ class Device(StrEnum):
     CUDA = "cuda"
     CPU = "cpu"
     METAL = "metal"
+    VULKAN = "vulkan"
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,11 +81,20 @@ MAC_LLAMA_RUNTIME = "llama.cpp-b12068-macos-metal"
 METAL_LARGE_MIN_MIB = 32_000
 METAL_SMALL_MIN_MIB = 15_000
 
+# Linux runs the GPU stages on Vulkan: llama.cpp and CrispASR publish Vulkan builds for Linux, and
+# whisper-cli is built with Vulkan for the app (scripts/linux/build_media_tools.py). Its CPU twin is
+# the same build without the Vulkan library, so a machine without a Vulkan loader still runs it.
+LINUX_WHISPER_RUNTIME = "whispercpp-b5454-linux-vulkan"
+LINUX_WHISPER_CPU_RUNTIME = "whispercpp-b5454-linux-cpu"
+LINUX_CRISPASR_RUNTIME = "crispasr-v0.8.49-linux-vulkan"
+LINUX_LLAMA_RUNTIME = "llama.cpp-b12068-linux-vulkan"
+LINUX_LLAMA_CPU_RUNTIME = "llama.cpp-b12068-linux-cpu"
+
 
 @dataclass(frozen=True, slots=True)
 class RuntimeSet:
-    """The runtime ids one platform uses for each job. The CPU twin of a Windows runtime is
-    another build; on a Mac it is the same program run with the GPU off."""
+    """The runtime ids one platform uses for each job. The CPU twin of a Windows or Linux runtime
+    is another build; on a Mac it is the same program run with the GPU off."""
 
     whisper: str
     crispasr: str
@@ -109,6 +119,13 @@ RUNTIME_SETS: Mapping[str, RuntimeSet] = MappingProxyType(
             MAC_WHISPER_RUNTIME,
             MAC_LLAMA_RUNTIME,
         ),
+        LINUX_X64: RuntimeSet(
+            LINUX_WHISPER_RUNTIME,
+            LINUX_CRISPASR_RUNTIME,
+            LINUX_LLAMA_RUNTIME,
+            LINUX_WHISPER_CPU_RUNTIME,
+            LINUX_LLAMA_CPU_RUNTIME,
+        ),
     }
 )
 
@@ -118,50 +135,62 @@ def runtime_set(platform: str | None = None) -> RuntimeSet:
     return RUNTIME_SETS[detect_platform() if platform is None else platform]
 
 
+def _discrete_gpu_profiles(platform: str, gpu: Device) -> tuple[Profile, ...]:
+    """The profiles of a PC with a graphics card of its own, which Windows (CUDA) and Linux
+    (Vulkan) share: the same models and limits, each with the runtimes of its platform."""
+    runtimes = RUNTIME_SETS[platform]
+    return (
+        Profile(
+            id=ProfileId.GPU_24GB,
+            label=notices.PROFILE_LABELS["gpu-24gb"].english,
+            min_vram_mib=16_000,
+            asr=Stage(WHISPER_TURBO, runtimes.whisper, gpu),
+            asr_fallback=Stage(QWEN3_ASR, runtimes.crispasr, gpu),
+            fallback_first=frozenset({"zh"}),
+            llm=Stage(QWEN3_8B, runtimes.llama, gpu),
+            recommend_cloud=False,
+            concurrent_stages=True,
+            llm_ctx=None,
+            min_ram_mib=None,
+            platform=platform,
+        ),
+        Profile(
+            id=ProfileId.GPU_8GB,
+            label=notices.PROFILE_LABELS["gpu-8gb"].english,
+            min_vram_mib=7_168,
+            asr=Stage(WHISPER_TURBO, runtimes.whisper, gpu),
+            asr_fallback=None,
+            llm=Stage(QWEN3_8B, runtimes.llama, gpu),
+            recommend_cloud=False,
+            concurrent_stages=False,
+            llm_ctx=LLM_CTX_8GB,
+            min_ram_mib=None,
+            platform=platform,
+        ),
+        Profile(
+            id=ProfileId.CPU,
+            label=notices.PROFILE_LABELS["cpu"].english,
+            min_vram_mib=None,
+            asr=Stage(WHISPER_TURBO, runtimes.whisper_cpu, Device.CPU),
+            asr_fallback=None,
+            llm=Stage(QWEN3_8B, runtimes.llama_cpu, Device.CPU),
+            recommend_cloud=True,
+            concurrent_stages=True,
+            llm_ctx=None,
+            min_ram_mib=CPU_MIN_RAM_MIB,
+            platform=platform,
+        ),
+    )
+
+
 PROFILES: Mapping[ProfileId, Profile] = MappingProxyType(
-    {
-        profile.id: profile
-        for profile in (
-            Profile(
-                id=ProfileId.GPU_24GB,
-                label=notices.PROFILE_LABELS["gpu-24gb"].english,
-                min_vram_mib=16_000,
-                asr=Stage(WHISPER_TURBO, WHISPER_RUNTIME, Device.CUDA),
-                asr_fallback=Stage(QWEN3_ASR, CRISPASR_RUNTIME, Device.CUDA),
-                fallback_first=frozenset({"zh"}),
-                llm=Stage(QWEN3_8B, LLAMA_RUNTIME, Device.CUDA),
-                recommend_cloud=False,
-                concurrent_stages=True,
-                llm_ctx=None,
-                min_ram_mib=None,
-            ),
-            Profile(
-                id=ProfileId.GPU_8GB,
-                label=notices.PROFILE_LABELS["gpu-8gb"].english,
-                min_vram_mib=7_168,
-                asr=Stage(WHISPER_TURBO, WHISPER_RUNTIME, Device.CUDA),
-                asr_fallback=None,
-                llm=Stage(QWEN3_8B, LLAMA_RUNTIME, Device.CUDA),
-                recommend_cloud=False,
-                concurrent_stages=False,
-                llm_ctx=LLM_CTX_8GB,
-                min_ram_mib=None,
-            ),
-            Profile(
-                id=ProfileId.CPU,
-                label=notices.PROFILE_LABELS["cpu"].english,
-                min_vram_mib=None,
-                asr=Stage(WHISPER_TURBO, WHISPER_CPU_RUNTIME, Device.CPU),
-                asr_fallback=None,
-                llm=Stage(QWEN3_8B, LLAMA_CPU_RUNTIME, Device.CPU),
-                recommend_cloud=True,
-                concurrent_stages=True,
-                llm_ctx=None,
-                min_ram_mib=CPU_MIN_RAM_MIB,
-            ),
-        )
-    }
+    {p.id: p for p in _discrete_gpu_profiles(WIN_X64, Device.CUDA)}
 )
+"""The Windows profiles."""
+LINUX_PROFILES: Mapping[ProfileId, Profile] = MappingProxyType(
+    {p.id: p for p in _discrete_gpu_profiles(LINUX_X64, Device.VULKAN)}
+)
+"""The Linux profiles: the Windows ones, by the same ids, on Vulkan."""
 
 _APPLE_PROFILES = (
     Profile(
@@ -223,11 +252,22 @@ _APPLE_PROFILES = (
 )
 MAC_PROFILES: Mapping[ProfileId, Profile] = MappingProxyType({p.id: p for p in _APPLE_PROFILES})
 ALL_PROFILES: Mapping[ProfileId, Profile] = MappingProxyType({**PROFILES, **MAC_PROFILES})
+"""Every profile id with its Windows or Mac profile. Linux has the Windows ids; `profile_of` gives
+the profile of a platform."""
+PLATFORM_PROFILES: Mapping[str, Mapping[ProfileId, Profile]] = MappingProxyType(
+    {WIN_X64: PROFILES, MACOS_ARM64: MAC_PROFILES, LINUX_X64: LINUX_PROFILES}
+)
 
 
 def profiles_for(platform: str) -> tuple[Profile, ...]:
     """The profiles a machine of `platform` can choose from, in table order."""
-    return tuple(p for p in ALL_PROFILES.values() if p.platform == platform)
+    return tuple(PLATFORM_PROFILES[platform].values())
+
+
+def profile_of(profile_id: ProfileId, platform: str) -> Profile:
+    """The profile `profile_id` names on `platform`. An id the platform has no profile of (a Mac
+    profile on Windows) is the profile of the platform that has it."""
+    return PLATFORM_PROFILES[platform].get(profile_id) or ALL_PROFILES[profile_id]
 
 
 _APPLE_AUTO_LARGEST_FIRST = tuple(
@@ -238,13 +278,15 @@ _APPLE_AUTO_LARGEST_FIRST = tuple(
     )
 )
 
-_GPU_PROFILES_LARGEST_FIRST = tuple(
-    sorted(
-        (p for p in PROFILES.values() if p.min_vram_mib is not None),
-        key=lambda p: p.min_vram_mib or 0,
-        reverse=True,
+
+def _gpu_profiles_largest_first(platform: str) -> tuple[Profile, ...]:
+    return tuple(
+        sorted(
+            (p for p in profiles_for(platform) if p.min_vram_mib is not None),
+            key=lambda p: p.min_vram_mib or 0,
+            reverse=True,
+        )
     )
-)
 
 
 class Cause(StrEnum):
@@ -330,7 +372,8 @@ def select(hardware: Hardware, registry: Registry) -> Selection:
     if hardware.vram_mib is None:
         return _cpu(hardware, Cause.VRAM_UNKNOWN)
     vram_mib = hardware.vram_mib
-    fit = next((p for p in _GPU_PROFILES_LARGEST_FIRST if vram_mib >= (p.min_vram_mib or 0)), None)
+    largest_first = _gpu_profiles_largest_first(hardware.platform)
+    fit = next((p for p in largest_first if vram_mib >= (p.min_vram_mib or 0)), None)
     if fit is None:
         return _cpu(hardware, Cause.VRAM_TOO_SMALL)
     required = required_driver(fit.main_stages, registry)
@@ -348,7 +391,7 @@ def selection_for(profile_id: ProfileId, hardware: Hardware, registry: Registry)
     detected = select(hardware, registry)
     if detected.profile.id is profile_id:
         return detected
-    profile = ALL_PROFILES[profile_id]
+    profile = profile_of(profile_id, hardware.platform)
     fallback, blocked = _resolve_fallback(profile, hardware.driver_version, registry)
     return Selection(profile, Cause.USER_CHOICE, asr_fallback=fallback, fallback_blocked=blocked)
 
@@ -367,7 +410,8 @@ def fits(profile: Profile, hardware: Hardware) -> bool:
 
 
 def _cpu(hardware: Hardware, reason: Cause | DriverTooOld) -> Selection:
-    cpu = ALL_PROFILES[ProfileId.APPLE_CPU if hardware.platform == MACOS_ARM64 else ProfileId.CPU]
+    cpu_id = ProfileId.APPLE_CPU if hardware.platform == MACOS_ARM64 else ProfileId.CPU
+    cpu = profile_of(cpu_id, hardware.platform)
     low_ram = None
     if (
         cpu.min_ram_mib is not None

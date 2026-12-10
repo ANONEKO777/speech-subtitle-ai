@@ -1,0 +1,87 @@
+{
+  "font.japaneseLinux": {
+    "text": "This computer has no font that can show Japanese subtitles (tried Noto Sans CJK JP, Noto Sans JP, Source Han Sans JP, IPAexGothic, IPAGothic, TakaoGothic), so burned-in Japanese would turn into empty boxes. Install the Noto CJK fonts (on Ubuntu or Debian, run sudo apt install fonts-noto-cjk in a terminal), then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "notices": [
+      {
+        "code": "fonts.noJapaneseLinux",
+        "params": {
+          "fonts": [
+            "Noto Sans CJK JP",
+            "Noto Sans JP",
+            "Source Han Sans JP",
+            "IPAexGothic",
+            "IPAGothic",
+            "TakaoGothic"
+          ]
+        },
+        "message": "This computer has no font that can show Japanese subtitles (tried Noto Sans CJK JP, Noto Sans JP, Source Han Sans JP, IPAexGothic, IPAGothic, TakaoGothic), so burned-in Japanese would turn into empty boxes. Install the Noto CJK fonts (on Ubuntu or Debian, run sudo apt install fonts-noto-cjk in a terminal), then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
+      }
+    ],
+    "zh": "這台電腦沒有可以顯示日文字幕的字型（試過 Noto Sans CJK JP、Noto Sans JP、Source Han Sans JP、IPAexGothic、IPAGothic、TakaoGothic），燒錄出來的日文會變成空白方塊。請安裝 Noto CJK 字型（Ubuntu 或 Debian 可在終端機執行 sudo apt install fonts-noto-cjk）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。"
+  },
+  "font.chineseLinux": {
+    "text": "This computer has no font that can show Chinese subtitles (tried Noto Sans CJK TC, Noto Sans TC, Source Han Sans TC, WenQuanYi Zen Hei, Noto Sans CJK SC, Noto Sans SC, Source Han Sans SC), so burned-in Chinese would turn into empty boxes. Install the Noto CJK fonts (on Ubuntu or Debian, run sudo apt install fonts-noto-cjk in a terminal), then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "notices": [
+      {
+        "code": "fonts.noChineseLinux",
+        "params": {
+          "fonts": [
+            "Noto Sans CJK TC",
+            "Noto Sans TC",
+            "Source Han Sans TC",
+            "WenQuanYi Zen Hei",
+            "Noto Sans CJK SC",
+            "Noto Sans SC",
+            "Source Han Sans SC"
+          ]
+        },
+        "message": "This computer has no font that can show Chinese subtitles (tried Noto Sans CJK TC, Noto Sans TC, Source Han Sans TC, WenQuanYi Zen Hei, Noto Sans CJK SC, Noto Sans SC, Source Han Sans SC), so burned-in Chinese would turn into empty boxes. Install the Noto CJK fonts (on Ubuntu or Debian, run sudo apt install fonts-noto-cjk in a terminal), then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
+      }
+    ],
+    "zh": "這台電腦沒有可以顯示中文字幕的字型（試過 Noto Sans CJK TC、Noto Sans TC、Source Han Sans TC、WenQuanYi Zen Hei、Noto Sans CJK SC、Noto Sans SC、Source Han Sans SC），燒錄出來的中文會變成空白方塊。請安裝 Noto CJK 字型（Ubuntu 或 Debian 可在終端機執行 sudo apt install fonts-noto-cjk）後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。"
+  },
+  "encoder.linux": {
+    "text": "The ffmpeg on this computer has no usable H.264 encoder (libx264 or OpenH264), so the subtitles can't be burned into the video. Install an ffmpeg that has one, or use the ffmpeg that comes with the app, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them.",
+    "notices": [
+      {
+        "code": "render.noH264Linux",
+        "params": {},
+        "message": "The ffmpeg on this computer has no usable H.264 encoder (libx264 or OpenH264), so the subtitles can't be burned into the video. Install an ffmpeg that has one, or use the ffmpeg that comes with the app, then try again. Subtitle files (SRT, ASS) aren't affected, and you can still export them."
+      }
+    ],
+    "zh": "這台電腦的 ffmpeg 沒有可用的 H.264 編碼器（libx264 或 OpenH264），無法把字幕燒進影片。請安裝帶有這類編碼器的 ffmpeg，或改用 App 內附的 ffmpeg 後再試。字幕檔（SRT、ASS）不受影響，仍可匯出。"
+  },
+  "selftest.vulkan.whisperOnCpu": {
+    "text": "whisper.cpp ran without the Vulkan backend and used the CPU instead",
+    "notices": [
+      {
+        "code": "selftest.whisperUsedCpuVulkan",
+        "params": {},
+        "message": "whisper.cpp ran without the Vulkan backend and used the CPU instead"
+      }
+    ],
+    "zh": "whisper.cpp 沒有啟用 Vulkan 後端，改用了 CPU"
+  },
+  "selftest.vulkan.noDevice": {
+    "text": "llama-server lists no Vulkan device",
+    "notices": [
+      {
+        "code": "selftest.noVulkanDevice",
+        "params": {},
+        "message": "llama-server lists no Vulkan device"
+      }
+    ],
+    "zh": "llama-server 沒有列出任何 Vulkan 裝置"
+  },
+  "selftest.vulkan.seen": {
+    "text": "llama-server sees a Vulkan device",
+    "notices": [
+      {
+        "code": "selftest.vulkanSeen",
+        "params": {},
+        "message": "llama-server sees a Vulkan device"
+      }
+    ],
+    "zh": "llama-server 偵測到 Vulkan 裝置"
+  }
+}

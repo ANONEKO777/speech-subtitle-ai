@@ -18,7 +18,13 @@ import pytest
 
 from backend.core.notices import notices_of
 from backend.manager import platforms, registry
-from backend.manager.platforms import MACOS_ARM64, WIN_X64, UnsupportedPlatform, detect_platform
+from backend.manager.platforms import (
+    LINUX_X64,
+    MACOS_ARM64,
+    WIN_X64,
+    UnsupportedPlatform,
+    detect_platform,
+)
 from backend.manager.registry import RegistryError
 
 RAW: dict[str, Any] = json.loads(registry.REGISTRY_PATH.read_text(encoding="utf-8"))
@@ -70,10 +76,11 @@ def test_a_windows_machine_loads_only_windows_runtimes_and_a_mac_only_mac_ones()
 
 def test_an_unsupported_machine_sees_every_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setattr("platform.machine", lambda: "aarch64")
 
     table = registry.load()
 
-    assert {r.platform for r in table.runtimes.values()} == {WIN_X64, MACOS_ARM64}
+    assert {r.platform for r in table.runtimes.values()} == {WIN_X64, MACOS_ARM64, LINUX_X64}
 
 
 def test_the_mac_downloads_are_pinned_to_what_was_read_from_the_published_archives() -> None:
@@ -192,6 +199,8 @@ def test_every_runtime_a_mac_runtime_needs_is_a_mac_runtime() -> None:
         ("win32", "ARM64", WIN_X64),
         ("darwin", "arm64", MACOS_ARM64),
         ("darwin", "ARM64", MACOS_ARM64),
+        ("linux", "x86_64", LINUX_X64),
+        ("linux", "AMD64", LINUX_X64),
     ],
 )
 def test_the_supported_machines(system: str, machine: str, expected: str) -> None:
@@ -200,9 +209,9 @@ def test_the_supported_machines(system: str, machine: str, expected: str) -> Non
 
 @pytest.mark.parametrize(
     ("system", "machine", "named"),
-    [("darwin", "x86_64", "macOS x86_64"), ("linux", "x86_64", "Linux x86_64")],
+    [("darwin", "x86_64", "macOS x86_64"), ("linux", "aarch64", "Linux aarch64")],
 )
-def test_an_intel_mac_and_linux_get_one_plain_sentence(
+def test_an_intel_mac_and_arm_linux_get_one_plain_sentence(
     system: str, machine: str, named: str
 ) -> None:
     with pytest.raises(UnsupportedPlatform) as caught:
@@ -220,12 +229,12 @@ def test_the_check_returns_none_on_a_supported_machine_and_the_sentence_otherwis
 ) -> None:
     assert platforms.check_platform() is None
     monkeypatch.setattr("sys.platform", "linux")
-    monkeypatch.setattr("platform.machine", lambda: "x86_64")
+    monkeypatch.setattr("platform.machine", lambda: "aarch64")
 
     found = platforms.check_platform()
     assert found is not None
     [notice] = notices_of(found)
-    assert notice.params == {"system": "Linux", "machine": "x86_64"}
+    assert notice.params == {"system": "Linux", "machine": "aarch64"}
     assert str(found) == notice.message
 
 

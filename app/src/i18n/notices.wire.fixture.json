@@ -341,22 +341,22 @@
     ]
   },
   "platform.linux": {
-    "before": "這個程式只支援 Windows（64 位元）和搭載 Apple 晶片的 Mac（M1 以後），偵測到的是 Linux x86_64，Intel 版 Mac 和 Linux 目前不支援。",
-    "text": "This app runs only on Windows (64-bit) and on Macs with Apple silicon (M1 or later). This computer is Linux x86_64. Intel Macs and Linux aren't supported yet.",
+    "before": "這個程式只支援 Windows（64 位元）、搭載 Apple 晶片的 Mac（M1 以後）和 Intel 或 AMD 處理器（x86_64）的 64 位元 Linux，偵測到的是 Linux aarch64，Intel 版 Mac 和 ARM 版 Linux 目前不支援。",
+    "text": "This app runs only on Windows (64-bit), on Macs with Apple silicon (M1 or later) and on 64-bit Linux for Intel or AMD processors (x86_64). This computer is Linux aarch64. Intel Macs and Linux on ARM aren't supported yet.",
     "notices": [
       {
         "code": "platform.unsupported",
         "params": {
           "system": "Linux",
-          "machine": "x86_64"
+          "machine": "aarch64"
         },
-        "message": "This app runs only on Windows (64-bit) and on Macs with Apple silicon (M1 or later). This computer is Linux x86_64. Intel Macs and Linux aren't supported yet."
+        "message": "This app runs only on Windows (64-bit), on Macs with Apple silicon (M1 or later) and on 64-bit Linux for Intel or AMD processors (x86_64). This computer is Linux aarch64. Intel Macs and Linux on ARM aren't supported yet."
       }
     ]
   },
   "platform.intelMac": {
-    "before": "這個程式只支援 Windows（64 位元）和搭載 Apple 晶片的 Mac（M1 以後），偵測到的是 macOS x86_64，Intel 版 Mac 和 Linux 目前不支援。",
-    "text": "This app runs only on Windows (64-bit) and on Macs with Apple silicon (M1 or later). This computer is macOS x86_64. Intel Macs and Linux aren't supported yet.",
+    "before": "這個程式只支援 Windows（64 位元）、搭載 Apple 晶片的 Mac（M1 以後）和 Intel 或 AMD 處理器（x86_64）的 64 位元 Linux，偵測到的是 macOS x86_64，Intel 版 Mac 和 ARM 版 Linux 目前不支援。",
+    "text": "This app runs only on Windows (64-bit), on Macs with Apple silicon (M1 or later) and on 64-bit Linux for Intel or AMD processors (x86_64). This computer is macOS x86_64. Intel Macs and Linux on ARM aren't supported yet.",
     "notices": [
       {
         "code": "platform.unsupported",
@@ -364,7 +364,7 @@
           "system": "macOS",
           "machine": "x86_64"
         },
-        "message": "This app runs only on Windows (64-bit) and on Macs with Apple silicon (M1 or later). This computer is macOS x86_64. Intel Macs and Linux aren't supported yet."
+        "message": "This app runs only on Windows (64-bit), on Macs with Apple silicon (M1 or later) and on 64-bit Linux for Intel or AMD processors (x86_64). This computer is macOS x86_64. Intel Macs and Linux on ARM aren't supported yet."
       }
     ]
   },

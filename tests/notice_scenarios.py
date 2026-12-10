@@ -154,7 +154,7 @@ def collect(tmp: Path) -> dict[str, dict[str, Any]]:
         found["encoder.windows"] = _encoder("win32")
         found["encoder.mac"] = _encoder("darwin")
         render._video_encoder.cache_clear()  # pyright: ignore[reportPrivateUsage]
-    found["platform.linux"] = _raised(lambda: platforms.detect_platform("linux", "x86_64"))
+    found["platform.linux"] = _raised(lambda: platforms.detect_platform("linux", "aarch64"))
     found["platform.intelMac"] = _raised(lambda: platforms.detect_platform("darwin", "x86_64"))
     found["localBuild"] = _raised(lambda: runtime_plan(WHISPER, MAC, Storage(DATA)))
     with pytest.MonkeyPatch.context() as mp:
