@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from backend.api.projects import store_of
-from backend.api.queue import playlists_of
+from backend.api.queue import playlists_of, queue_of
 from backend.core import project_folders
 from backend.core.notices import UNKNOWN_PROJECT, noticed
 from backend.core.playlists import NAME_LIMIT, NameTaken, Playlist, UnknownPlaylist, to_json
@@ -95,12 +95,16 @@ def add_entry(list_id: str, body: EntryBody, request: Request) -> dict[str, Any]
         except UnknownProject:
             said = UNKNOWN_PROJECT(id=repr(body.project_id))
             raise HTTPException(404, said.message) from noticed(ValueError, said)
-        return _answer(lambda: playlists_of(request).add(list_id, body.project_id, video))
+        answer = _answer(lambda: playlists_of(request).add(list_id, body.project_id, video))
+    queue_of(request).settle_playlist(list_id, body.project_id)
+    return answer
 
 
 @router.delete("/{list_id}/entries/{project_id}")
 def remove_entry(list_id: str, project_id: str, request: Request) -> dict[str, Any]:
-    return _answer(lambda: playlists_of(request).remove(list_id, project_id))
+    answer = _answer(lambda: playlists_of(request).remove(list_id, project_id))
+    queue_of(request).settle_playlist(list_id, project_id)
+    return answer
 
 
 @router.put("/{list_id}/order")

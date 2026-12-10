@@ -22,7 +22,8 @@ class OnFailure(StrEnum):
     """What a cue gets when every attempt at it failed."""
 
     KEEP_SOURCE = "keep_source"
-    """The speaker's own words stay in the cue. This is what the home target has always done."""
+    """The speaker's own words stay in the cue, and the cue is counted as failed. This is what the
+    home target has always done."""
     LEAVE_EMPTY = "leave_empty"
     """The cue has no translation and is counted as failed. Nothing in the source language is shown
     as if it were the translation."""

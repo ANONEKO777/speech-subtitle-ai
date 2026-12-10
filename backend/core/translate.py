@@ -190,7 +190,8 @@ class BatchRequest:
 class Failure:
     """A cue that failed every attempt. `english` says the cue shows its translation into English
     in place of the target language, which the route of its source allows. Otherwise the cue has
-    no translation, or keeps the speaker's own words when the route says so."""
+    no translation, or keeps the speaker's own words (which the window marks as failed only while
+    the text is still the source's) when the route says so."""
 
     cue_id: int
     english: bool = False
@@ -694,12 +695,13 @@ class _Run:
             exc.attempts,
             exc.reason,
         )
+        english = False
         if source.on_failure is OnFailure.KEEP_SOURCE:
             self.store(batch, {cue.id: cue.src}, started, 0)
-            return
-        english = source.on_failure is OnFailure.ENGLISH_PIVOT and self.pivot(batch, started)
-        if not english:
-            self.store(batch, {cue.id: ""}, started, 0)
+        else:
+            english = source.on_failure is OnFailure.ENGLISH_PIVOT and self.pivot(batch, started)
+            if not english:
+                self.store(batch, {cue.id: ""}, started, 0)
         if self.on_failure:
             self.on_failure(Failure(cue.id, english))
 

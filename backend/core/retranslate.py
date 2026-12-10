@@ -10,6 +10,7 @@ them as one.
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
@@ -24,6 +25,8 @@ from backend.core.translate import TranslationError
 from backend.llm.ask import RETRY_TEMPERATURE, ChatFn
 from backend.llm.client import Message
 
+log = logging.getLogger(__name__)
+
 
 class LineResult(StrEnum):
     CHANGED = "changed"
@@ -31,6 +34,8 @@ class LineResult(StrEnum):
     """The reply that passed the checks is the text the line already has."""
     KEPT = "kept"
     """Every reply failed the checks, so the line is as it was."""
+    NOT_DONE = "not_done"
+    """The model stopped answering before this line, so it was not asked for and is as it was."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +82,9 @@ def translate_lines(
 ) -> tuple[list[Cue], Outcome]:
     """`cues` with the lines `ids` translated again into `settings.lang` with `settings.glossary`,
     and what became of each. `progress(done, cue)` hears of each line once it is settled. Raises
-    `UnknownLines` before any request when an id is not a line of `cues`."""
+    `UnknownLines` before any request when an id is not a line of `cues`. When the model fails
+    after some line was settled, the lines already done are returned and the rest are `NOT_DONE`;
+    when it fails at the first line, the failure is raised."""
     at = {cue.id: index for index, cue in enumerate(cues)}
     if unknown := [i for i in ids if i not in at]:
         raise UnknownLines(f"no lines with the ids {unknown}")
@@ -93,7 +100,8 @@ def translate_lines(
     held = [cue if cue.zh else replace(cue, zh=cue.src) for cue in cues]
     fixed = list(cues)
     lines: list[Line] = []
-    for done, cue_id in enumerate(dict.fromkeys(ids), start=1):
+    wanted = list(dict.fromkeys(ids))
+    for done, cue_id in enumerate(wanted, start=1):
         index = at[cue_id]
         blank = [*held[:index], replace(cues[index], zh=""), *held[index + 1 :]]
         try:
@@ -107,6 +115,12 @@ def translate_lines(
             )
         except TranslationError as exc:
             lines.append(Line(cue_id, LineResult.KEPT, str(exc), notices_of(exc)))
+        except Exception as exc:
+            if not lines or cancel.is_set() or isinstance(exc, Cancelled):
+                raise
+            log.warning("the model failed at line %d: %s", cue_id, exc)
+            lines.extend(Line(rest, LineResult.NOT_DONE, str(exc)) for rest in wanted[done - 1 :])
+            break
         else:
             zh = made[index].zh
             same = zh == cues[index].zh
