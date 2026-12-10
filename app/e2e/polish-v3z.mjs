@@ -246,8 +246,10 @@ try {
 
   // 4. the lines cannot be read back: the window says they may be saved, and the spinner stops
   await open();
+  const unread = (await rows()).filter((r) => r.kind === "source")[1];
+  const unreadId = unread.n.replace("cue-", "");
   await p.evaluate(() => (window.__breakReads = true));
-  await askFor(1, false);
+  await p.locator(`${tid(unread.n)} ${tid("retranslate-row")}`).click();
   await until("settling", async () => (await state()) === "settling", 600000, 200);
   await until("given up", async () => /可能已經重新翻譯並存檔/.test(await foot()), 30000, 250);
   const spin = await p.locator(`${tid("retranslate-status")} svg`).evaluate((el) => el.classList.contains("spin"));
@@ -258,8 +260,8 @@ try {
   await p.reload();
   await p.waitForSelector(tid("ready"));
   await open();
-  const reread = await row(1);
-  note("opening the video again shows the saved line", reread.edited && reread.zh === onDisk().find((c) => c.id === 1)?.zh, `"${reread.zh}" edited ${reread.edited}`);
+  const reread = await row(unreadId);
+  note("opening the video again shows the saved line", reread.edited && reread.zh !== unread.zh && reread.zh === onDisk().find((c) => String(c.id) === unreadId)?.zh, `"${reread.zh}" edited ${reread.edited}`);
   await shot("reopened", "the video opened again shows the saved line");
 } catch (e) {
   note("lane crashed", false, String(e?.stack ?? e));
