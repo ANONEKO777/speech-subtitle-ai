@@ -53,7 +53,7 @@ const bail = async (error) => {
 };
 process.on("unhandledRejection", bail);
 process.on("uncaughtException", bail);
-app = await launch({ projects, shots, port: Number(process.env.VST_CDP_PORT ?? 9335) });
+app = await launch({ projects, shots, port: Number(process.env.VST_CDP_PORT ?? 9335), readyMs: 120000 });
 let p = app.page;
 await p.click(T("settings-open"));
 await p.click(T("section-terms"));
@@ -124,17 +124,23 @@ await p.waitForSelector(T("term-fix-auto"), { timeout: 30000 });
 const autoRows = await p.$$eval('[data-testid^="term-fix-row-"]', (items) => items.map((i) => i.innerText.replace(/\s+/g, " ")));
 for (const r of autoRows) console.log(`  auto fix ${r}`);
 check("the translation replaced the look-alike of a listed term by itself", autoRows.length > 0 && !allText.includes("Kirby") && allText.includes("Kirbi"), `${autoRows.length} fixes`);
+check("a name the translation kept as recognition misheard it is replaced", allText.includes("瓦豆魯迪") && !/\bWa\w* D\b/.test(allText), `瓦豆魯迪 ${allText.split("瓦豆魯迪").length - 1}x`);
 await app.shot("03b-auto-review.png");
 await p.click(T("term-fix-done"));
 await p.waitForSelector(T("term-fix-panel"), { state: "detached" });
+await sleep(1000);
 
 // ---------- 4. plant wrong terms ----------
 async function plant(id, text) {
-  await p.dblclick(`${T(`cue-${id}`)} button`);
-  await p.waitForSelector(`${T(`cue-${id}`)} ${T("cue-editor")}`);
-  await p.fill(`${T(`cue-${id}`)} ${T("edit-text")}`, text);
-  await p.press(`${T(`cue-${id}`)} ${T("edit-text")}`, "Enter");
-  await sleep(800);
+  const box = `${T(`cue-${id}`)} ${T("edit-text")}`;
+  /* a row that the list moves under the pointer between the two clicks opens no editor: try again */
+  for (let tries = 0; tries < 3 && (await zhOf(p, id)) !== text; tries++) {
+    if (!(await p.$(box))) await p.dblclick(`${T(`cue-${id}`)} button`);
+    if (!(await p.waitForSelector(box, { timeout: 5000 }).catch(() => null))) continue;
+    await p.fill(box, text);
+    await p.press(box, "Enter", { timeout: 5000 }).catch((e) => console.log(`  plant ${id}: ${e.message.split("\n")[0]}`));
+    await sleep(800);
+  }
   check(`planted in line ${id}`, (await zhOf(p, id)) === text, text);
 }
 const named = (await cues(p)).filter((c) => !/帝帝帝大王|瓦豆魯迪|魅塔騎士|Kirbi/.test(c.zh));
@@ -175,7 +181,7 @@ await app.shot("06-undone.png");
 // ---------- 7. restart ----------
 const closed = await app.closeWindow();
 check("nothing left after closing", closed.leftovers.length === 0, closed.leftovers.join(", ") || "none");
-app = await launch({ projects, shots, port: Number(process.env.VST_CDP_PORT ?? 9335) });
+app = await launch({ projects, shots, port: Number(process.env.VST_CDP_PORT ?? 9335), readyMs: 120000 });
 p = app.page;
 await openVideo(p);
 await p.waitForSelector('[data-testid="cue-list"] li', { timeout: 60000 });

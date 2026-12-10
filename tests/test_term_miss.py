@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.core.term_miss import corrected, misheard, misses, pattern
+from backend.core.term_miss import copied, corrected, misheard, misses, pattern
 
 ZH = ("帝帝帝大王", "瓦豆魯迪", "魅塔騎士")
 JA = ("デデデ大王", "ワドルディ", "メタナイト")
@@ -96,4 +96,25 @@ def test_each_miss_is_replaced_by_its_listed_translation_and_nothing_else() -> N
 def test_the_talk_is_searched_for_what_speech_recognition_made_of_a_term(
     term: str, source: str, count: int
 ) -> None:
-    assert misheard(term, pattern(term), source) == count
+    assert len(misheard(term, pattern(term), source)) == count
+
+
+def test_a_spelling_the_translation_kept_from_the_talk_is_a_miss() -> None:
+    def kept(line: str, term: str, source: str, wanted: str) -> list[tuple[str, str]]:
+        return [(m.wrong, m.wanted) for m in copied(line, term, pattern(term), source, wanted)]
+
+    dee = ("Waddle Dee", "and Waldo D follows")
+    assert kept("而 Waldo D 跟著", *dee, "瓦豆魯迪") == [("Waldo D", "瓦豆魯迪")]
+    assert kept("而瓦豆魯迪跟著", *dee, "瓦豆魯迪") == []
+    assert kept("Waddle Dee 來了", "Waddle Dee", "Waddle Dee is here", "瓦豆魯迪") == [
+        ("Waddle Dee", "瓦豆魯迪")
+    ]
+    assert kept("Kirby 來了", "Kirby", "Kirby is here", "Kirby") == []
+    line = "他請 Kirby 輔助，而 Waldo D 則跟著"
+    found = copied(line, "Waddle Dee", pattern("Waddle Dee"), dee[1], "瓦豆魯迪")
+    assert corrected(line, found) == "他請 Kirby 輔助，而瓦豆魯迪則跟著"
+    baked = copied("Wado D 烘焙了", "Waddle Dee", pattern("Waddle Dee"), "Wado D baked", "瓦豆魯迪")
+    assert corrected("Wado D 烘焙了", baked) == "瓦豆魯迪烘焙了"
+    assert kept("デデデ大王が来た", "デデデ大王", "デデデ大王が来た", "帝帝帝大王") == [
+        ("デデデ大王", "帝帝帝大王")
+    ]

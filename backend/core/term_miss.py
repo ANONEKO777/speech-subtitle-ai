@@ -206,17 +206,45 @@ def misses(line: str, listed: Sequence[str]) -> tuple[Miss, ...]:
 
 
 def corrected(line: str, found: Sequence[Miss]) -> str:
-    """`line` with every miss in `found` replaced by the translation it stands for."""
+    """`line` with every miss in `found` replaced by the translation it stands for. A Latin miss
+    that becomes Chinese, Japanese or Korean takes the spaces it stood between with it."""
     for miss in sorted(found, key=lambda m: m.start, reverse=True):
-        line = line[: miss.start] + miss.wanted + line[miss.stop :]
+        start, stop = miss.start, miss.stop
+        if is_cjk(miss.wanted) and not is_cjk(miss.wrong):
+            if line[start - 1 : start] == " " and not _latin_at(line, start - 2):
+                start -= 1
+            if line[stop : stop + 1] == " " and not _latin_at(line, stop + 1):
+                stop += 1
+        line = line[:start] + miss.wanted + line[stop:]
     return line
 
 
-def misheard(term: str, said: re.Pattern[str], source: str) -> int:
-    """How many stretches of `source` look like `term` without being one of its spellings
+def _latin_at(line: str, at: int) -> bool:
+    """Whether `line` has a letter or digit of a spaced script at `at`."""
+    return 0 <= at < len(line) and line[at].isalnum() and not is_cjk(line[at])
+
+
+def misheard(term: str, said: re.Pattern[str], source: str) -> list[str]:
+    """The stretches of `source` that look like `term` without being one of its spellings
     (`said`), the way speech recognition misspells a name. A short term is not looked for."""
     latin = not is_cjk(term)
     if len(term) < (MIN_HEARD_LATIN if latin else MIN_CJK):
-        return 0
-    text = said.sub(lambda m: _HIDDEN * len(m.group()), source.replace("\n", " " if latin else ""))
-    return len(_apart(_found(text, term, names=False)))
+        return []
+    plain = source.replace("\n", " " if latin else "")
+    text = said.sub(lambda m: _HIDDEN * len(m.group()), plain)
+    return [plain[f.start : f.stop] for f in _apart(_found(text, term, names=False))]
+
+
+def copied(line: str, term: str, said: re.Pattern[str], source: str, wanted: str) -> list[Miss]:
+    """The places where the translated `line` kept, as the talk wrote it, a spelling of `term` or
+    what speech recognition made of it (Waldo D for Waddle Dee), where the list wants `wanted`."""
+    if not wanted or wanted.casefold() == term.casefold():
+        return []
+    heard = {m.group() for m in said.finditer(source.replace("\n", " "))}
+    heard.update(misheard(term, said, source))
+    found: list[Miss] = []
+    for text in sorted(heard - {wanted}, key=len, reverse=True):
+        for m in pattern(text).finditer(line):
+            if all(m.end() <= f.start or m.start() >= f.stop for f in found):
+                found.append(Miss(m.start(), m.group(), wanted))
+    return found

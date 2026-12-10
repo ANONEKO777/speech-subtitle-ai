@@ -382,8 +382,8 @@ def _translate(ctx: _Ctx) -> None:
 
 
 def _fix_terms(ctx: _Ctx) -> None:
-    """With term lists on, replace what looks like a listed translation and is none, as the
-    person's corrections, and keep the report for the review. A line the person corrected is
+    """With term lists on, correct the listed terms the translation got wrong (	erm_fix), as
+    the person's corrections, and keep the report for the review. A line the person corrected is
     theirs and stays as it is."""
     entries = [e for e in ctx.settings.glossary if e.listed]
     lang = ctx.settings.lang
@@ -399,7 +399,7 @@ def _fix_terms(ctx: _Ctx) -> None:
         llm.translate_for(term_fix.BATCH_LINES) if llm.translate_for else llm.translate,
         lang,
         ctx.settings.source.toward(lang),
-        review=False,
+        auto=True,
         skip={c.id for c in cue_edits.applied(ctx.dir, lang)},
         on_progress=lambda done, total: ctx.progress(0.99),
     )

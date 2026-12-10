@@ -152,7 +152,7 @@ def test_the_run_after_a_translation_only_replaces_misses_and_skips_the_persons_
     )
     asked, chat = _model({0: "帝帝帝大王來了。"})
 
-    report = _correct(cues, chat, review=False, skip={1})
+    report = _correct(cues, chat, review=False, auto=True, skip={1})
 
     assert _fixes(report) == [(0, "德德大王來了。", "帝帝帝大王來了。")]
     assert report.auto and len(asked) == 1 and [ln["id"] for ln in asked[0]["lines"]] == [0]
@@ -199,6 +199,19 @@ def test_a_misheard_name_in_the_talk_brings_its_line_to_review() -> None:
 
     assert len(asked) == 1
     assert _fixes(report) == [(0, "瓦爾多D跑回家", "瓦豆魯迪跑回家")]
+
+
+def test_a_latin_rendering_of_a_misheard_name_is_replaced_with_the_spaces_around_it() -> None:
+    dee = (GlossaryEntry("Waddle Dee", "瓦豆魯迪", listed=True),)
+    cues = _cues(
+        ("He asks Kirby for help, and Waldo D follows", "他請 Kirbi 輔助，而 Waldo D 則跟著他們。"),
+        lang="en",
+    )
+    _, chat = _model({0: "他請 Kirbi 輔助，而瓦豆魯迪則跟著他們。"})
+
+    report = term_fix.correct(cues, dee, chat, ZH, EN, sleep=lambda s: None)
+
+    assert [f.after for f in report.fixes] == ["他請 Kirbi 輔助，而瓦豆魯迪則跟著他們。"]
 
 
 def test_review_replies_that_stay_broken_leave_the_lines_as_they_were_and_are_counted() -> None:

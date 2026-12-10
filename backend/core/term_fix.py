@@ -4,16 +4,16 @@ The lists are the authority. A stretch of a translated line that looks like a li
 translation and is none (德德大王 where the list wants 帝帝帝大王) is a miss (`term_miss`). The
 model is told which stretch to replace with which term, and its line is kept only when that is
 all it changed, give or take a word of grammar next to the term; otherwise the stretch is
-replaced as it stands. This runs after every translation with term lists on, and when the
-person asks for it.
+replaced as it stands.
 
-When the person asks, the model also reads, by its own judgement, the lines whose talk says a
-listed term (or what speech recognition made of it) more often than the translation has the
+The model also reads, by its own judgement, the lines whose talk says a listed term (or what
+speech recognition made of it, Waldo D for Waddle Dee) more often than the translation has the
 term. Such a change is kept only when it writes the listed term where the talk says it and
 changes nothing away from it.
 
-Every change is saved as a person's correction, and the report of them stays in
-`term-fixes.<code>.json` until the person dismisses it, so the review survives a restart.
+Both run after every translation with term lists on, and when the person asks. Every change is
+saved as a person's correction, and the report of them stays in `term-fixes.<code>.json` until
+the person dismisses it, so the review survives a restart.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from backend.core.languages import Language
 from backend.core.model import Cue
 from backend.core.source_langs import SourceLanguage
 from backend.core.subtitle_io import read_text_file, write_text_file
-from backend.core.term_miss import Miss, corrected, misheard, misses
+from backend.core.term_miss import Miss, copied, corrected, misheard, misses
 from backend.core.translate import (
     GlossaryEntry,
     check_line,
@@ -99,7 +99,7 @@ def _heard(zh: str, entries: Sequence[GlossaryEntry], source: str) -> int:
     """How often the talk says the term that `zh` translates, in any of its spellings or as
     speech recognition misspelled it."""
     return max(
-        (e.said_times(source) + misheard(e.term, e.said_pattern(), source))
+        (e.said_times(source) + len(misheard(e.term, e.said_pattern(), source)))
         for e in entries
         if e.zh == zh
     )
@@ -178,6 +178,8 @@ def _kept(
     rest_after, rest_before = after, before
     for word in sorted(added, key=len, reverse=True):
         rest_after, rest_before = rest_after.replace(word, ""), rest_before.replace(word, "")
+    # the spaces around a Latin name in a Chinese line go with it
+    rest_after, rest_before = "".join(rest_after.split()), "".join(rest_before.split())
     blocks = SequenceMatcher(None, rest_after, rest_before, autojunk=False).get_matching_blocks()
     matched = sum(block.size for block in blocks)
     if len(rest_after) - matched > EXTRA_CHARS:
@@ -329,6 +331,19 @@ def _parse(
     return fixes
 
 
+def _wrong(cue: Cue, entries: Sequence[GlossaryEntry], terms: Sequence[str]) -> tuple[Miss, ...]:
+    """What cue writes wrong for certain: a look-alike of a listed translation, and a spelling of
+    a listed term the translation kept as the talk wrote it."""
+    found = list(misses(cue.zh, terms))
+    taken = [(m.start, m.stop) for m in found] + _places(cue.zh, terms)
+    for entry in entries:
+        for miss in copied(cue.zh, entry.term, entry.said_pattern(), cue.src, entry.zh):
+            if all(miss.stop <= start or miss.start >= stop for start, stop in taken):
+                found.append(miss)
+                taken.append((miss.start, miss.stop))
+    return tuple(sorted(found, key=lambda m: m.start))
+
+
 def _lines(
     cues: Sequence[Cue],
     entries: Sequence[GlossaryEntry],
@@ -343,7 +358,7 @@ def _lines(
     for index, cue in enumerate(cues):
         if not cue.zh or cue.id in skip or (only is not None and cue.id not in only):
             continue
-        if found := misses(cue.zh, terms):
+        if found := _wrong(cue, entries, terms):
             told.append(_Replace(index, found))
         elif review and (heard := suspects(cue, entries)):
             reviews.append(_Review(index, heard))
@@ -358,6 +373,7 @@ def correct(
     source: SourceLanguage,
     *,
     review: bool = True,
+    auto: bool = False,
     only: Collection[int] | None = None,
     skip: Collection[int] = (),
     on_progress: Callable[[int, int], None] | None = None,
@@ -366,7 +382,8 @@ def correct(
 ) -> FixReport:
     """Fix every line of `cues` (or of the ids `only`, less `skip`) with a miss of a listed
     translation of `entries`, and with `review` let the model judge the lines whose talk says a
-    listed term more often than they have it. `BATCH_LINES` lines go in each request.
+    listed term more often than they have it. `auto` marks the report as made by a translation.
+    `BATCH_LINES` lines go in each request.
     `on_progress(done, total)` follows the lines, and may raise to stop the run."""
     told, reviews = _lines(cues, entries, only=only, skip=skip, review=review)
     batches: list[Sequence[_Line]] = [
@@ -407,7 +424,7 @@ def correct(
     if on_progress:
         on_progress(total, total)
     fixes.sort(key=lambda f: f.cue_id)
-    return FixReport(tuple(fixes), total, unchecked, time.time_ns() // 1_000_000, auto=not review)
+    return FixReport(tuple(fixes), total, unchecked, time.time_ns() // 1_000_000, auto=auto)
 
 
 def apply(cues: Sequence[Cue], report: FixReport) -> list[Cue]:
