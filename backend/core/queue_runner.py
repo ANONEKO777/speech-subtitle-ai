@@ -11,17 +11,18 @@ from __future__ import annotations
 
 import logging
 import os
+import sqlite3
 import stat
 import threading
 import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from backend.core import audio
+from backend.core import audio, project_folders
 from backend.core.jobs import (
     EventLog,
     Job,
@@ -44,6 +45,7 @@ from backend.core.notices import (
     BATCH_FOLDER_SLOW,
     BATCH_NOT_A_FILE,
     BATCH_NOT_MEDIA,
+    PLAYLIST_NOT_JOINED,
     VIDEO_GONE,
     Notice,
     Template,
@@ -53,6 +55,7 @@ from backend.core.notices import (
     to_json,
 )
 from backend.core.pipeline import PipelineError, Ports, Settings, source_refusal
+from backend.core.playlists import Entry
 from backend.core.power import COUNTDOWN_S, Countdown, PowerAction, PowerExecutor
 from backend.core.projects import ProjectStore, UnknownProject
 from backend.core.queue_eta import Live, etas, live_from_overall, step_rates
@@ -195,8 +198,14 @@ class QueueRunner:
         executor: PowerExecutor | None = None,
         countdown_s: float = COUNTDOWN_S,
         probe: Probe = audio.probe_duration_s,
+        on_done: Callable[[str, Entry], None] = lambda _list, _entry: None,
+        on_problem: Callable[[Notice], None] = lambda _notice: None,
     ) -> None:
+        """`on_done` puts the video of an item that made its subtitles into the item's playlist.
+        `on_problem` hears of a video that could not be put there."""
         self.events = EventLog()
+        self._on_done = on_done
+        self._on_problem = on_problem
         self._store = store
         self._projects = projects
         self._book = book
@@ -218,6 +227,7 @@ class QueueRunner:
     def start(self) -> None:
         for item_id in self._store.recover():
             log.warning("queue item %s was running when the backend stopped; queued again", item_id)
+        self._rejoin_playlists()
         self._thread = threading.Thread(target=self._loop, name="vst-queue", daemon=True)
         self._thread.start()
 
@@ -365,6 +375,10 @@ class QueueRunner:
             log.exception("queue item %s crashed", item.id)
             error = f"{type(exc).__name__}: {exc}"
             notices = notices_of(exc, error)
+        joined = False
+        if state in (ItemState.DONE, ItemState.FAILED):
+            # Before the item shows as finished, so whoever sees it finished finds it in the list.
+            joined = self._join_playlist(replace(item, state=state, last_error=error))
         with self._lock:
             intent = self._intent
             self._current = self._job = self._live = self._intent = None
@@ -379,8 +393,45 @@ class QueueRunner:
             if state in (ItemState.QUEUED, ItemState.PAUSED):
                 self._store.move(item.id, [ItemState.RUNNING], state, _now_ms())
             else:
-                self._store.finish(item.id, state, _now_ms(), error, notices)
+                self._store.finish(item.id, state, _now_ms(), error, notices, joined=joined)
         self._emit_item(item.id)
+
+    def _join_playlist(self, item: QueueItem) -> bool:
+        """An item that made its subtitles, a failed summary notwithstanding, puts its video in
+        its playlist. True when the playlist wants nothing more from the item: the video is there,
+        or it or the list is gone. A playlist that cannot be written is said to the person, stays
+        waiting for the next start, and the queue goes on."""
+        if item.playlist is None:
+            return False
+        if item.state is not ItemState.DONE and self._subtitles_summary(item) is None:
+            return False
+        try:
+            # Under the lock a deletion holds, so a video deleted meanwhile does not come back.
+            with project_folders.LOCK:
+                self._projects.info(item.project_id)
+                self._on_done(
+                    item.playlist, Entry(item.project_id, item.video_path, item.created_at_ms)
+                )
+        except UnknownProject:
+            return True
+        except OSError as exc:
+            log.warning("%s was not put in its playlist", item.video_path, exc_info=True)
+            self._on_problem(PLAYLIST_NOT_JOINED(video=item.video_path, error=str(exc)))
+            return False
+        return True
+
+    def _rejoin_playlists(self) -> None:
+        """Put the videos that a write error kept out of their playlists there now."""
+        for item in self._store.items():
+            if (
+                item.state in (ItemState.DONE, ItemState.FAILED)
+                and item.playlist is not None
+                and self._join_playlist(item)
+            ):
+                try:
+                    self._store.settle_playlist(item.id)
+                except sqlite3.Error:
+                    log.warning("queue item %s keeps naming its playlist", item.id, exc_info=True)
 
     def _execute(self, item: QueueItem) -> tuple[ItemState, str | None, tuple[Notice, ...]]:
         video = Path(item.video_path)
@@ -522,6 +573,7 @@ class QueueRunner:
             "started_at_ms": item.started_at_ms,
             "finished_at_ms": item.finished_at_ms,
             "audio_s": item.audio_s,
+            "playlist": item.playlist,
             "job_id": live.job_id if live else None,
             **(warned(job.warnings) if job else {}),
         }
@@ -545,13 +597,14 @@ class QueueRunner:
             "settings": _settings_json(self._store.settings()),
         }
 
-    def add(self, entries: Sequence[tuple[Path, JobOptions]]) -> Added:
+    def add(self, entries: Sequence[tuple[Path, JobOptions]], playlist: str | None = None) -> Added:
         """Queue each media file with its options. A path that is not a file with a media extension,
         is already queued for that language, or is a video whose finished translation was made
         from other speech (`source_refusal`), is skipped with the reason. A file that is not
         really a video is queued, and fails alone when it runs. The length of each video is
         probed for the ETA until `PROBE_BUDGET_S` is used up. The rest are probed in the
-        background, so a big folder does not hold the request."""
+        background, so a big folder does not hold the request. Each video joins `playlist`, if
+        given, once it has its subtitles."""
         added: list[QueueItem] = []
         skipped: list[tuple[str, str, tuple[Notice, ...]]] = []
         late: list[tuple[str, Path]] = []
@@ -585,7 +638,7 @@ class QueueRunner:
                     # The video may have been deleted from the library since the first look.
                     self._projects.create(path)
                     item = self._store.add(
-                        str(path.absolute()), info.id, options, audio_s, _now_ms()
+                        str(path.absolute()), info.id, options, audio_s, _now_ms(), playlist
                     )
             except (QueueError, UnknownProject, OSError) as exc:
                 skipped.append((str(path), str(exc), notices_of(exc)))

@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from backend.api.projects import jobs_of, store_of
-from backend.api.queue import queue_of
+from backend.api.queue import playlists_of, queue_of
 from backend.core.deletion import Library, Refused
 from backend.core.notices import UNKNOWN_PROJECT, noticed, notices_of, to_json
 from backend.core.projects import UnknownProject
@@ -25,6 +25,7 @@ def _library(request: Request) -> Library:
         queue_of(request),
         request.app.state.burns,
         request.app.state.problems,
+        playlists_of(request),
     )
 
 

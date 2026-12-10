@@ -26,7 +26,7 @@ import { AddDialog, type Draft, pathKey, rowsFor } from "./batch/AddDialog";
 import { cancelPower } from "./batch/api";
 import { BatchPanel } from "./batch/BatchPanel";
 import { CountdownModal } from "./batch/CountdownModal";
-import { type BatchItem, finishedText, formatEta, overall } from "./batch/model";
+import { type BatchItem, finishedText, formatEta, isFinished, overall } from "./batch/model";
 import { notifyWindows } from "./batch/notify";
 import { classifyPath } from "./batch/paths";
 import { useBatch } from "./batch/useBatch";
@@ -51,6 +51,9 @@ import type { Tab } from "./player/SidePanel";
 import { lastShown, rememberShown } from "./player/lastShown";
 import { useToast } from "./player/useToast";
 import { QUEUE_KEY, dequeue, enqueue, neighbour, parseQueue, playing, pruned } from "./player/queue";
+import { AddToList } from "./playlists/AddToList";
+import { stepInList } from "./playlists/model";
+import { usePlaylists } from "./playlists/usePlaylists";
 import { ProgressBar } from "./progress/ProgressBar";
 import type { RunKind } from "./progress/job";
 import type { EditsReport } from "./progress/job";
@@ -326,6 +329,12 @@ export function App() {
   const [asking, setAsking] = useState<Asking | null>(null);
   /** The video the person is asked about deleting from the library. */
   const [deleting, setDeleting] = useState<{ readonly id: string; readonly title: string } | null>(null);
+  /** The library video the person is putting in playlists. */
+  const [addingTo, setAddingTo] = useState<LibraryItem | null>(null);
+  /** The playlist whose videos the library shows in place of all of them. */
+  const [openList, setOpenList] = useState<string | null>(null);
+  /** The playlist a video was opened from. It gives the next and previous video while that video plays. */
+  const [listPlay, setListPlay] = useState<{ readonly listId: string; readonly projectId: string } | null>(null);
   /** Counts up when something the library shows has changed. */
   const [libraryTick, setLibraryTick] = useState(0);
   const screenRef = useRef(screen);
@@ -339,7 +348,7 @@ export function App() {
   );
   const banners = (
     <>
-      {backend && <ProblemBanner backend={backend} screen={screen} queued={batch.items.length} />}
+      {backend && <ProblemBanner backend={backend} screen={screen} queued={batch.items.length} finished={batch.items.filter((i) => isFinished(i.state)).length} />}
       <UpdateBanner updates={updates} />
     </>
   );
@@ -615,7 +624,25 @@ export function App() {
     setDropping,
   );
 
-  const playItem = useCallback((item: LibraryItem) => void startImport(item.videoPath), [startImport]);
+  const playItem = useCallback(
+    (item: LibraryItem) => {
+      setListPlay(null);
+      void startImport(item.videoPath);
+    },
+    [startImport],
+  );
+  const listFailed = useCallback((reason: Said) => showToast({ text: t("playlist.failed", { reason: word(reason, locale) }), error: true }), [showToast, t, locale]);
+  /* read again after each read of the library, which follows the queue filling a list and a deletion emptying one */
+  const playlists = usePlaylists(backend, projects, listFailed);
+  const { opened } = playlists;
+  const playFromList = useCallback(
+    (listId: string, item: LibraryItem) => {
+      setListPlay({ listId, projectId: item.id });
+      opened(listId, item.id);
+      void startImport(item.videoPath);
+    },
+    [opened, startImport],
+  );
 
   /** The end of a rerun: the player reads the project again, or a message says what happened. */
   const settle = useCallback(
@@ -722,14 +749,15 @@ export function App() {
     closeDelete();
   };
   const resumeItem = useCallback((item: UnfinishedItem) => void startImport(item.videoPath, null, null, item.target), [startImport]);
-  const stepVideo = useCallback(
-    (dir: 1 | -1) => {
-      const id = neighbour(queue, dir);
-      const item = library.find((i) => i.id === id);
-      if (item) playItem(item);
-    },
-    [queue, library, playItem],
-  );
+  const playingList = listPlay !== null && listPlay.projectId === playingId ? (playlists.lists.find((l) => l.id === listPlay.listId) ?? null) : null;
+  /** The video one step away: in the playlist it was opened from, else in the play queue. */
+  const besideVideo = (dir: 1 | -1): LibraryItem | null =>
+    playingList && playingId ? stepInList(playingList, library, playingId, dir) : (library.find((i) => i.id === neighbour(queue, dir)) ?? null);
+  const stepVideo = (dir: 1 | -1) => {
+    const item = besideVideo(dir);
+    if (item && playingList) playFromList(playingList.id, item);
+    else if (item) playItem(item);
+  };
   const patchSettings = useCallback((patch: Partial<typeof settings>) => setSettings((s) => ({ ...s, ...patch })), []);
   const libraryView = backend && (
     <Library
@@ -746,6 +774,7 @@ export function App() {
       onEnqueue={(id) => setQueue((q) => enqueue(q, id))}
       onDequeue={(id) => setQueue((q) => dequeue(q, id))}
       onQueueAll={() => setQueue((q) => library.reduce((acc, i) => enqueue(acc, i.id), q))}
+      playlists={{ playlists, open: openList, onOpen: setOpenList, onPlay: playFromList, onAddTo: setAddingTo }}
       rerun={{
         running,
         blocked: (item) => (item.exists ? rerunBlocked(item.id) : t("player.lib.missing")),
@@ -1046,8 +1075,8 @@ export function App() {
             loaded={screen.loaded}
             notice={screen.notice}
             playback={screen.playback}
-            hasPrevVideo={neighbour(queue, -1) !== null}
-            hasNextVideo={neighbour(queue, 1) !== null}
+            hasPrevVideo={besideVideo(-1) !== null}
+            hasNextVideo={besideVideo(1) !== null}
             onStep={stepVideo}
             onSettings={patchSettings}
             library={libraryView}
@@ -1064,6 +1093,7 @@ export function App() {
           initial={adding}
           initialKeepScript={keepScript}
           processed={new Map(library.map((i) => [pathKey(i.videoPath), i.sourceLang]))}
+          playlists={playlists}
           onClose={() => setAdding(null)}
           onAdded={(n) => {
             if (n === 0) return;
@@ -1072,6 +1102,7 @@ export function App() {
           }}
         />
       )}
+      {addingTo && <AddToList item={addingTo} playlists={playlists} onClose={() => setAddingTo(null)} />}
       {gate !== null && (gate.stage === "choosing" || (verdict !== null && verdict.kind !== "go")) && (
         <LanguageGate
           key={gate.videoPath}

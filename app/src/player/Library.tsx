@@ -1,12 +1,13 @@
-import { AudioLines, Clock, Film, ListPlus, ListX, Play, RotateCw, Trash2, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { AudioLines, Clock, Film, ListPlus, ListVideo, ListX, Play, RotateCw, Trash2, TriangleAlert } from "lucide-react";
 import { useT } from "../i18n/I18nProvider";
 import type { Backend } from "../api/client";
-import { type LibraryItem, type UnfinishedItem, type UnreadableItem, fetchThumbnail } from "../api/library";
+import type { LibraryItem, UnfinishedItem, UnreadableItem } from "../api/library";
 import { DEFAULT_SOURCE, sourceTag } from "../api/sourceLang";
+import { type LibraryPlaylists, Shelf } from "../playlists/Shelf";
 import { stepLabel } from "../progress/job";
 import type { Running } from "../rerun/useRerun";
 import { type Queue } from "./queue";
+import { Thumb } from "./Thumb";
 import { playClock } from "./transport";
 
 /** What the cards need to offer running recognition again. */
@@ -36,39 +37,8 @@ interface Props {
   readonly onEnqueue: (id: string) => void;
   readonly onDequeue: (id: string) => void;
   readonly onQueueAll: () => void;
-}
-
-/** A thumbnail made on first sight: the backend cuts it with ffmpeg, so only items on screen ask. */
-function Thumb({ backend, id }: { backend: Backend; id: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    const node = box.current;
-    if (!node) return;
-    let url: string | null = null;
-    let alive = true;
-    const watch = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      watch.disconnect();
-      void fetchThumbnail(backend, id)
-        .then((u) => {
-          if (alive) setSrc((url = u));
-          else if (u) URL.revokeObjectURL(u);
-        })
-        .catch(() => undefined);
-    });
-    watch.observe(node);
-    return () => {
-      alive = false;
-      watch.disconnect();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [backend, id]);
-  return (
-    <div className="thumb" ref={box}>
-      {src ? <img src={src} alt="" /> : <Film className="icon" aria-hidden />}
-    </div>
-  );
+  /** The playlists, shown above the videos. Without them the library has none. */
+  readonly playlists?: LibraryPlaylists;
 }
 
 function DeleteButton({ item, p, testid }: { item: { readonly id: string; readonly title: string }; p: Props; testid: string }) {
@@ -151,6 +121,18 @@ function Card({ item, p, queued, kind }: { item: LibraryItem; p: Props; queued: 
       >
         {queued ? <ListX className="icon" aria-hidden /> : <ListPlus className="icon" aria-hidden />}
       </button>
+      {p.playlists && (
+        <button
+          type="button"
+          className="ghost icon-button lib-playlist"
+          data-testid={`${kind}-playlist-${item.id}`}
+          title={t("playlist.addTo")}
+          aria-label={t("playlist.addTo")}
+          onClick={() => p.playlists?.onAddTo(item)}
+        >
+          <ListVideo className="icon" aria-hidden />
+        </button>
+      )}
       {p.rerun && (
         <button
           type="button"
@@ -243,8 +225,27 @@ export function Library(p: Props) {
       </p>
     );
   }
+  const lists = p.playlists;
+  const filtered = lists?.playlists.lists.some((l) => l.id === lists.open) === true;
   return (
     <div className="library" data-testid="library">
+      {lists && <Shelf backend={p.backend} view={lists} items={p.items} currentId={p.currentId} />}
+      {!filtered && <Everything p={p} recent={recent} byId={byId} queued={queued} unreadable={unreadable} />}
+    </div>
+  );
+}
+
+/** Every video of the library, which an open playlist replaces with its own. */
+function Everything({ p, recent, byId, queued, unreadable }: {
+  p: Props;
+  recent: readonly LibraryItem[];
+  byId: ReadonlyMap<string, LibraryItem>;
+  queued: ReadonlySet<string>;
+  unreadable: readonly UnreadableItem[];
+}) {
+  const { t } = useT();
+  return (
+    <>
       {p.unfinished.length > 0 && (
         <section aria-label={t("player.lib.unfinished")}>
           <h3>{t("player.lib.unfinished")}</h3>
@@ -315,6 +316,6 @@ export function Library(p: Props) {
           </ul>
         </section>
       )}
-    </div>
+    </>
   );
 }

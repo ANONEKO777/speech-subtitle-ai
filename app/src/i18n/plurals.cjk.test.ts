@@ -28,6 +28,7 @@ const AT_ONE: Record<PluralBase, Pin> = {
     ja: "原文が変わったため、修正 1 件は適用されませんでした。プロジェクトフォルダーの edits ファイルには残っています",
   },
   "queue.added": { "zh-CN": "已将 1 项加入队列", ja: "1 件をバッチに追加しました" },
+  "playlist.count": { "zh-CN": "1 个视频", ja: "動画 1 本" },
   "retranslate.changed": { "zh-CN": "1 条已重新翻译", ja: "1 件を再翻訳しました" },
   "retranslate.same": { "zh-CN": "1 条模型给出的译文和原来相同", ja: "1 件はモデルの翻訳が元と同じでした" },
   "retranslate.kept": { "zh-CN": "1 条模型的回答没有通过检查，保持原样", ja: "1 件はモデルの回答がチェックに通らなかったため、元のままです" },
