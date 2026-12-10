@@ -155,8 +155,47 @@ def test_an_appimage_must_start_with_the_pinned_runtime(tmp_path: Path) -> None:
     good.write_bytes(b"\x7fELF runtime" + b"squashfs payload")
     bad = tmp_path / "bad.AppImage"
     bad.write_bytes(b"\x7fELF another runtime" + b"squashfs payload")
-    assert pins_module.check_appimage(good, pins) == []
-    assert len(pins_module.check_appimage(bad, pins)) == 1
+    runtime = b"\x7fELF runtime"
+    assert pins_module.check_appimage(good, pins, runtime) == []
+    assert len(pins_module.check_appimage(bad, pins, runtime)) == 1
+
+
+def _elf_runtime() -> bytes:
+    """A 64-bit ELF with a `.digest_md5` section of 16 zero bytes, as the type2 runtime has."""
+    names = b"\0.shstrtab\0.digest_md5\0"
+    digest_at, strings_at = 0x40, 0x50
+    table = strings_at + len(names)
+    head = bytearray(0x40)
+    head[0:5] = b"\x7fELF\x02"
+    head[0x28:0x30] = table.to_bytes(8, "little")
+    head[0x3A:0x3C] = (64).to_bytes(2, "little")
+    head[0x3C:0x3E] = (3).to_bytes(2, "little")
+    head[0x3E:0x40] = (1).to_bytes(2, "little")
+
+    def entry(name: int, offset: int, size: int) -> bytes:
+        out = bytearray(64)
+        out[0:4] = name.to_bytes(4, "little")
+        out[0x18:0x20] = offset.to_bytes(8, "little")
+        out[0x20:0x28] = size.to_bytes(8, "little")
+        return bytes(out)
+
+    sections = bytes(64) + entry(1, strings_at, len(names)) + entry(11, digest_at, 16)
+    return bytes(head) + bytes([0] * 16) + bytes(0x50 - 0x50) + names + sections
+
+
+def test_what_appimagetool_writes_into_the_runtime_is_not_a_difference(tmp_path: Path) -> None:
+    runtime = _elf_runtime()
+    pins, _ = _toy(tmp_path)
+    pins["runtime"].update(sha256=_sha(runtime), size=len(runtime))
+    built = bytearray(runtime + b"squashfs payload")
+    built[8:11] = b"AI\x02"
+    built[0x40:0x50] = bytes(range(1, 17))
+    image = tmp_path / "built.AppImage"
+    image.write_bytes(bytes(built))
+    assert pins_module.check_appimage(image, pins, runtime) == []
+    built[0x30] ^= 1
+    image.write_bytes(bytes(built))
+    assert len(pins_module.check_appimage(image, pins, runtime)) == 1
 
 
 def test_verify_adds_up_the_three_checks(tmp_path: Path) -> None:
@@ -166,6 +205,7 @@ def test_verify_adds_up_the_three_checks(tmp_path: Path) -> None:
     (tools / "stray").write_bytes(b"x")
     bad = tmp_path / "bad.AppImage"
     bad.write_bytes(b"nothing like a runtime")
+    (tools / "runtime-x86_64").write_bytes(b"\x7fELF runtime")
     problems = pins_module.verify(tools.parent, log, [bad], pins)
     assert len(problems) == 3
 

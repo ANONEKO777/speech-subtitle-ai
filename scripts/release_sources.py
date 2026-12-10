@@ -239,6 +239,18 @@ def shims_for(btbn: Path, into: Path) -> Path:
         target = into / name
         shutil.copyfile(btbn / "images" / "base" / script, target)
         target.chmod(0o755)
+    # BtbN's image has newer autotools than a runner. What `autoreconf` makes is the build's, not
+    # the source's, so a failure of it keeps the downloaded files and says so.
+    soft = into / "autoreconf"
+    soft.write_text(
+        "#!/bin/sh\n"
+        'here=$(dirname "$0")\n'
+        'PATH=$(printf %s "$PATH" | sed "s|^$here:||")\n'
+        'autoreconf "$@" || echo "note: autoreconf failed, the sources stay as downloaded" >&2\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    soft.chmod(0o755)
     return into
 
 
@@ -270,9 +282,17 @@ def collect_btbn(platform: str, out: Path, pins: Mapping[str, Any]) -> None:
             raise SourceError("BtbN's scripts enable no library stage for this build")
         shims = shims_for(btbn, scratch / "shims")
         # One at a time: they share the network and the disk, and a failure then names its stage.
+        failed: list[str] = []
         for stage in stages:
-            manifest["stages"][stage] = fetch_stage(stage, commands / f"{stage}.dl", shims, out)
+            try:
+                manifest["stages"][stage] = fetch_stage(stage, commands / f"{stage}.dl", shims, out)
+            except (subprocess.CalledProcessError, OSError) as error:
+                print(f"stage {stage} FAILED: {error}", flush=True)
+                failed.append(stage)
+                continue
             print(f"stage {stage} done", flush=True)
+        if failed:
+            raise SourceError(f"the download steps of {len(failed)} stage(s) failed: {failed}")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     write_manifest(out, manifest)

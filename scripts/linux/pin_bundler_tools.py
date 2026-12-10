@@ -62,6 +62,7 @@ def original(name: str, data: bytes) -> bytes:
 
 
 def fetch(pin: dict[str, Any]) -> bytes:
+    data = b""
     for attempt in range(1, _ATTEMPTS + 1):
         try:
             request = urllib.request.Request(pin["url"], headers={"User-Agent": "vst-linux-build"})  # noqa: S310
@@ -118,23 +119,61 @@ def check_tools(tools: Path, pins: dict[str, Any]) -> list[str]:
     return problems
 
 
-def check_appimage(appimage: Path, pins: dict[str, Any]) -> list[str]:
-    runtime = pins["runtime"]
+_EMBEDDED = (b".digest_md5", b".sha256_sig", b".sig_key")
+"""The sections of the runtime that appimagetool fills in when it embeds it in an AppImage."""
+
+
+def _embedded_ranges(runtime: bytes) -> list[tuple[int, int]]:
+    """Where appimagetool writes into `runtime` (its MD5 digest, signature and key sections) and the
+    magic bytes it sets, found in the section headers of the 64-bit ELF `runtime`."""
+    ranges = [(_MAGIC.start, _MAGIC.stop)]
+    if runtime[:4] != b"\x7fELF" or runtime[4] != 2:
+        return ranges
+    table, size, count, names = (
+        int.from_bytes(runtime[0x28:0x30], "little"),
+        int.from_bytes(runtime[0x3A:0x3C], "little"),
+        int.from_bytes(runtime[0x3C:0x3E], "little"),
+        int.from_bytes(runtime[0x3E:0x40], "little"),
+    )
+    if not table or table + size * count > len(runtime) or names >= count:
+        return ranges
+    header = [runtime[table + i * size : table + (i + 1) * size] for i in range(count)]
+    strings = int.from_bytes(header[names][0x18:0x20], "little")
+    for entry in header:
+        name = runtime[strings + int.from_bytes(entry[0:4], "little") :].split(b"\0", 1)[0]
+        if name in _EMBEDDED:
+            offset = int.from_bytes(entry[0x18:0x20], "little")
+            ranges.append((offset, offset + int.from_bytes(entry[0x20:0x28], "little")))
+    return ranges
+
+
+def _blank(data: bytes, ranges: list[tuple[int, int]]) -> bytes:
+    out = bytearray(data)
+    for begin, stop in ranges:
+        out[begin:stop] = bytes(len(out[begin:stop]))
+    return bytes(out)
+
+
+def check_appimage(appimage: Path, pins: dict[str, Any], runtime: bytes) -> list[str]:
+    """The AppImage starts with the pinned `runtime`, apart from the places appimagetool writes."""
+    pin = pins["runtime"]
+    ranges = _embedded_ranges(runtime)
     with appimage.open("rb") as stream:
-        start = stream.read(runtime["size"])
-    if digest(start) == runtime["sha256"]:
+        start = stream.read(pin["size"])
+    if digest(runtime) == pin["sha256"] and _blank(start, ranges) == _blank(runtime, ranges):
         return []
     return [
         f"{appimage.name} does not start with the pinned AppImage runtime "
-        f"({runtime['url']}, SHA-256 {runtime['sha256']})"
+        f"({pin['url']}, SHA-256 {pin['sha256']})"
     ]
 
 
 def verify(cache: Path, log: Path, appimages: list[Path], pins: dict[str, Any]) -> list[str]:
     problems = check_log(log.read_text(encoding="utf-8", errors="replace"))
     problems += check_tools(cache / "tauri", pins)
+    runtime = (cache / "tauri" / pins["runtime"]["name"]).read_bytes()
     for appimage in appimages:
-        problems += check_appimage(appimage, pins)
+        problems += check_appimage(appimage, pins, runtime)
     return problems
 
 
