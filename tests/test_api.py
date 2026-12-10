@@ -29,6 +29,7 @@ from backend.core.jobs import (
 )
 from backend.core.model import Step, Word
 from backend.core.pipeline import Ports, Progress, Settings
+from backend.core.term_lists import TermChoice
 from backend.core.vad import Chunk
 from backend.main import AppConfig, create_app
 
@@ -244,8 +245,8 @@ def test_a_job_runs_the_pipeline_and_the_events_arrive_in_order_ending_with_done
     client: Client, video: Path, rig: Rig
 ) -> None:
     pid = make_project(client, video)
-    job = start_job(client, pid, engine="whispercpp", glossary=[{"term": "Foo", "zh": "富"}])
-    assert rig.seen[0].glossary[0].term == "Foo"
+    job = start_job(client, pid, engine="whispercpp", term_lists={"lists": ["kirby"]})
+    assert rig.seen[0].terms == TermChoice(("kirby",))
     stream = events(client, job["id"])
     kinds = [kind for kind, _ in stream]
     assert kinds[0] == "status" and kinds[-1] == "done"
@@ -479,7 +480,7 @@ def test_the_book_refuses_a_second_unfinished_job_for_one_project(
 ) -> None:
     rig, book = Rig(), JobBook()
     rig.hold = True
-    settings, ports = rig.resolve(JobOptions("e", "l", None, False, (), False, 8), tmp_path)
+    settings, ports = rig.resolve(JobOptions("e", "l", None, False, False, 8), tmp_path)
     first = book.submit("p", video, tmp_path / "a", settings, ports)
     with pytest.raises(ProjectBusy) as busy:
         book.submit("p", video, tmp_path / "a", settings, ports)

@@ -1604,6 +1604,40 @@
       "need": "text"
     }
   },
+  "terms.invalid": {
+    "english": "this term list can't be used: {reason}",
+    "params": {
+      "reason": "text"
+    }
+  },
+  "terms.noReport": {
+    "english": "there are no {lang} term corrections to review",
+    "params": {
+      "lang": "language"
+    }
+  },
+  "terms.noneForLanguage": {
+    "english": "the term lists that are on have no {lang} translations to correct with",
+    "params": {
+      "lang": "language"
+    }
+  },
+  "terms.noneOn": {
+    "english": "no term list is on for this video: turn one on in Term lists first",
+    "params": {}
+  },
+  "terms.unknownList": {
+    "english": "there is no term list {id}",
+    "params": {
+      "id": "text"
+    }
+  },
+  "terms.unreadable": {
+    "english": "the term lists file can't be read: {error}",
+    "params": {
+      "error": "text"
+    }
+  },
   "translate.cannotResume": {
     "english": "{file}: cannot resume from this file ({error})",
     "params": {

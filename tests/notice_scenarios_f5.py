@@ -57,7 +57,7 @@ def _unchecked_gpu(found: dict[str, Entry], tmp: Path) -> None:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(resolve, "resolve", resolved)
         patch.setattr(app_main, "compute_for", lambda _data: Compute(True, True))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
-        options = JobOptions("whispercpp", "qwen3-8b-q4_k_m", None, False, (), False, 20)
+        options = JobOptions("whispercpp", "qwen3-8b-q4_k_m", None, False, False, 20)
         [warning] = app_main.default_resolver(tmp)(options, tmp)[1].warnings
     found["run.gpuUnchecked"] = _said(warning)
 

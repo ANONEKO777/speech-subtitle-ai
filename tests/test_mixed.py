@@ -635,7 +635,7 @@ class TestMixedOverTheApi:
 
         path = tmp_path / "queue.db"
         store = QueueStore(path)
-        options = JobOptions("whispercpp", "q", None, False, (), False, 8, "zh-TW", "ja+en")
+        options = JobOptions("whispercpp", "q", None, False, False, 8, "zh-TW", "ja+en")
         store.add("a.mp4", "1" * 16, options, 3.0, 1)
         store.close()
         again = QueueStore(path)

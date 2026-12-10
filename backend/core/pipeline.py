@@ -24,7 +24,15 @@ from importlib.resources import files as package_files
 from pathlib import Path
 from typing import NoReturn
 
-from backend.core import cue_edits, cue_failures, notices, recognition, summarize, translate
+from backend.core import (
+    cue_edits,
+    cue_failures,
+    notices,
+    recognition,
+    summarize,
+    term_fix,
+    translate,
+)
 from backend.core.artifacts import parse_chunks, parse_words, render_chunks, render_words
 from backend.core.audio import partial_name
 from backend.core.damaged import was_set_aside
@@ -370,6 +378,37 @@ def _translate(ctx: _Ctx) -> None:
     kept = cue_edits.reapply(ctx.dir, ctx.settings.lang)
     ctx.notes["edits_kept"] = kept.kept
     ctx.notes["edits_unmatched"] = kept.unmatched
+    _fix_terms(ctx)
+
+
+def _fix_terms(ctx: _Ctx) -> None:
+    """With term lists on, correct the listed terms the translation got wrong (`term_fix`), as
+    the person's corrections, and keep the report of them and of the suggestions for the review.
+    A line the person corrected is theirs and stays as it is."""
+    entries = [e for e in ctx.settings.glossary if e.listed]
+    lang = ctx.settings.lang
+    term_fix.drop_report(ctx.dir, lang)
+    if not entries:
+        return
+    path = ctx.path(lang.files.subs)
+    cues = parse_subs(read_text_file(path))
+    llm = ctx.llm()
+    report = term_fix.correct(
+        cues,
+        entries,
+        llm.translate_for(term_fix.BATCH_LINES) if llm.translate_for else llm.translate,
+        lang,
+        ctx.settings.source.toward(lang),
+        auto=True,
+        skip={c.id for c in cue_edits.applied(ctx.dir, lang)},
+        on_progress=lambda done, total: ctx.progress(0.99),
+    )
+    if term_fix.changes(report):
+        fixed = term_fix.apply(cues, report)
+        cue_edits.record(ctx.dir, lang, cues, fixed)
+        write_text_file(path, render_subs(fixed))
+    if report.fixes:
+        term_fix.write_report(ctx.dir, lang, report)
 
 
 def write_exports(
@@ -493,8 +532,8 @@ def _script_key(settings: Settings) -> dict[str, str]:
     return {"script": settings.conversion.key} if settings.conversion else {}
 
 
-def _glossary(settings: Settings) -> list[dict[str, str]]:
-    return [asdict(entry) for entry in settings.glossary]
+def _glossary(settings: Settings) -> list[dict[str, object]]:
+    return [entry.key() for entry in settings.glossary]
 
 
 def _summary_files(settings: Settings) -> tuple[str, ...]:

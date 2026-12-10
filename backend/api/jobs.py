@@ -4,6 +4,7 @@ import json
 import secrets
 import shutil
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
@@ -14,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, m
 
 from backend.api.deps import refused
 from backend.api.projects import jobs_of, store_of
-from backend.core import rerecognize, retranslate
+from backend.core import rerecognize, retranslate, term_fix, term_lists
 from backend.core.jobs import (
     EventLog,
     Job,
@@ -42,16 +43,23 @@ from backend.core.project_folders import Folders
 from backend.core.projects import ProjectInfo, UnknownProject
 from backend.core.source_langs import default_engine, default_target, get_source
 from backend.core.summarize import ENGLISH_SUMMARY_FILE
-from backend.core.translate import BATCH_SIZE, GlossaryEntry
+from backend.core.term_lists import TermChoice
+from backend.core.translate import BATCH_SIZE
 from backend.manager.profiles import QWEN3_8B
 
 router = APIRouter(prefix="/api", tags=["jobs"])
 
 
-class GlossaryBody(BaseModel):
+class TermChoiceBody(BaseModel):
+    """The term lists a translation uses, in order, and for a term two of them translate
+    differently, the id of the list the person picked (`term_lists.TermChoice`)."""
+
     model_config = ConfigDict(extra="forbid")
-    term: str = Field(min_length=1)
-    zh: str = ""
+    lists: list[str] = Field(default=[], max_length=200)
+    prefer: dict[str, str] = {}
+
+    def choice(self) -> TermChoice:
+        return TermChoice.parse(self.model_dump())
 
 
 class JobBody(BaseModel):
@@ -65,7 +73,8 @@ class JobBody(BaseModel):
     llm: str = QWEN3_8B
     llm_model: str | None = None
     cpu: bool = False
-    glossary: list[GlossaryBody] = []
+    term_lists: TermChoiceBody | None = None
+    """None keeps the lists the project's last translation used."""
     summary_en: bool = False
     batch_size: int = Field(default=BATCH_SIZE, ge=1, le=4 * BATCH_SIZE)
     target_lang: str | None = None
@@ -106,12 +115,12 @@ class JobBody(BaseModel):
             self.llm,
             self.llm_model,
             self.cpu,
-            tuple(GlossaryEntry(g.term.strip(), g.zh.strip()) for g in self.glossary),
             self.summary_en,
             self.batch_size,
             self.target,
             self.source_lang,
             self.keep_script,
+            None if self.term_lists is None else self.term_lists.choice(),
         )
 
 
@@ -182,8 +191,10 @@ def create_job(pid: str, body: ProjectJobBody, request: Request) -> dict[str, An
         asked, only = body.model_copy(update=own), Step.SUMMARIZE
     if said := source_refusal(info.project, info.folder, asked.source_lang, asked.keep_script):
         raise refused(409, said)
+    options = asked.options()
+    options = replace(options, terms=term_lists.for_job(info.folder, options.terms))
     try:
-        settings, ports = resolver_of(request)(asked.options(), info.folder)
+        settings, ports = resolver_of(request)(options, info.folder)
     except OptionsError as exc:
         raise HTTPException(422, str(exc)) from exc
     try:
@@ -263,6 +274,7 @@ def rerecognize_project(
     video = Path(info.project.video_path)
     english = (info.folder / ENGLISH_SUMMARY_FILE).is_file()
     staging = Folders(info.folder).staging
+    terms = term_lists.read_choice(info.folder)
     parts: list[tuple[Settings, Ports]] = []
     for target in made.targets:
         options = JobBody(
@@ -271,6 +283,7 @@ def rerecognize_project(
             target_lang=target,
             summary_en=english and target == made.targets[-1],
         ).options()
+        options = replace(options, terms=terms)
         try:
             parts.append(resolver_of(request)(options, staging))
         except OptionsError as exc:
@@ -295,9 +308,9 @@ def rerecognize_project(
 @router.post("/projects/{pid}/retranslate", status_code=202)
 def retranslate_lines(pid: str, body: RetranslateBody, request: Request) -> dict[str, Any]:
     """Translate the lines `ids` of the `target_lang` subtitles again, with the model, prompt,
-    glossary and checks the project's translation was made with, and save the new texts as a
-    person's correction. The job waits behind any other, so one model runs at a time. The video
-    is not needed."""
+    glossary and checks the project's translation was made with, and the term lists the
+    project has on now, and save the new texts as a person's correction. The job waits behind
+    any other, so one model runs at a time. The video is not needed."""
     store, jobs = store_of(request), jobs_of(request)
     try:
         info = store.info(pid)
@@ -317,6 +330,7 @@ def retranslate_lines(pid: str, body: RetranslateBody, request: Request) -> dict
         keep_script=info.project.keep_script,
         target_lang=lang.code,
     ).options()
+    options = replace(options, terms=term_lists.read_choice(info.folder))
     try:
         settings, ports = resolver_of(request)(options, info.folder)
     except OptionsError as exc:
@@ -328,7 +342,7 @@ def retranslate_lines(pid: str, body: RetranslateBody, request: Request) -> dict
         job.on_progress(step, overall=step.fraction, about=about)
 
     def work(job: Job) -> retranslate.Outcome:
-        return retranslate.run(
+        outcome = retranslate.run(
             partial(store.cues, pid, lang.code),
             partial(store.save_cues, pid, target=lang.code),
             ports.open_llm,
@@ -338,6 +352,11 @@ def retranslate_lines(pid: str, body: RetranslateBody, request: Request) -> dict
             cancel=job.cancel,
             progress=progress,
         )
+        if outcome.terms:
+            old = term_fix.read_report(info.folder, lang)
+            ids = {line.id for line in outcome.lines}
+            term_fix.write_report(info.folder, lang, term_fix.merged(old, outcome.terms, ids))
+        return outcome
 
     try:
         jobs.start(job, work, partial(store.folder, pid))

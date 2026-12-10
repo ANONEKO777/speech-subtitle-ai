@@ -53,7 +53,7 @@ def test_a_chinese_video_is_translated_into_english_when_no_language_is_named() 
     assert default_target("zh") == "en"
     assert Request(source_lang="zh").target_lang == "en"
     assert JobBody(source_lang="zh").options().target_lang == "en"
-    assert JobOptions("auto", "m", None, False, (), False, 8, source_lang="zh").target_lang == "en"
+    assert JobOptions("auto", "m", None, False, False, 8, source_lang="zh").target_lang == "en"
     assert Settings("e", "a", "v", "l", source_lang="zh").target_lang == "en"
 
 

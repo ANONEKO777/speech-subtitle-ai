@@ -535,7 +535,7 @@
  "models: the page as the settings page frames it": [
   {
    "models page": {
-    "text": "設定模型與執行環境硬體與效能LLM 來源第三方授權檢查更新語言App 圖示模型資料夾C:/m預設位置（使用者資料夾內）選擇…變更…模型與執行環境已安裝 1 項，共 1.49 GB。模型和執行檔另外下載，可以在這裡刪除、驗證、修復或重新下載。檢查更新名稱狀態版本大小使用於相依操作whisper-large-v3-turbo模型 · 語音辨識 · MITC:/m/w.bin已安裝SHA256 相符未記錄登錄版本 11.49 GB——驗證修復重新下載刪除whispercpp-b5454-win-cuda執行檔 · whisper.cpp · MIT未安裝——登錄版本 1458 MB下載大小——下載",
+    "text": "設定模型與執行環境硬體與效能LLM 來源專有名詞表第三方授權檢查更新語言App 圖示模型資料夾C:/m預設位置（使用者資料夾內）選擇…變更…模型與執行環境已安裝 1 項，共 1.49 GB。模型和執行檔另外下載，可以在這裡刪除、驗證、修復或重新下載。檢查更新名稱狀態版本大小使用於相依操作whisper-large-v3-turbo模型 · 語音辨識 · MITC:/m/w.bin已安裝SHA256 相符未記錄登錄版本 11.49 GB——驗證修復重新下載刪除whispercpp-b5454-win-cuda執行檔 · whisper.cpp · MIT未安裝——登錄版本 1458 MB下載大小——下載",
     "attrs": [
      "aria-label=設定",
      "title=C:/m",

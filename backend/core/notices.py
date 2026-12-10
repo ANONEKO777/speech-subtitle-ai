@@ -1295,6 +1295,22 @@ CUES_NOTHING_TO_CORRECT = _template(
 )
 CUES_WRONG_IDS = _template("cues.wrongIds", "the cues must have exactly the ids the project has")
 CUES_JOB_USING = _template("cues.jobUsing", "job {job} is using this project", job="text")
+TERMS_NONE_ON = _template(
+    "terms.noneOn", "no term list is on for this video: turn one on in Term lists first"
+)
+TERMS_NONE_FOR_LANGUAGE = _template(
+    "terms.noneForLanguage",
+    "the term lists that are on have no {lang} translations to correct with",
+    lang="language",
+)
+TERMS_INVALID = _template("terms.invalid", "this term list can't be used: {reason}", reason="text")
+TERMS_UNREADABLE = _template(
+    "terms.unreadable", "the term lists file can't be read: {error}", error="text"
+)
+TERMS_UNKNOWN_LIST = _template("terms.unknownList", "there is no term list {id}", id="text")
+TERMS_NO_REPORT = _template(
+    "terms.noReport", "there are no {lang} term corrections to review", lang="language"
+)
 JOB_SOURCE_LOCKED = _template(
     "job.sourceLocked",
     "This project's subtitles were made with video language {held}. A job with video language "

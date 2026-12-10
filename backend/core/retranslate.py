@@ -17,7 +17,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from backend.core import translate
+from backend.core import term_fix, translate
 from backend.core.model import Cue, Step
 from backend.core.notices import Notice, notices_of
 from backend.core.pipeline import Cancelled, LlmSession, Progress, Settings
@@ -49,6 +49,8 @@ class Line:
 @dataclass(frozen=True, slots=True)
 class Outcome:
     lines: tuple[Line, ...]
+    terms: term_fix.FixReport | None = None
+    """What the term lists that are on fixed in the lines that changed."""
 
     @property
     def changed(self) -> bool:
@@ -130,6 +132,25 @@ def translate_lines(
     return fixed, Outcome(tuple(lines))
 
 
+def _fix_terms(cues: list[Cue], outcome: Outcome, llm: LlmSession, settings: Settings) -> Outcome:
+    """`outcome` with the fixes and suggestions the term lists that are on make in the lines that
+    changed, as after a whole translation (`term_fix`)."""
+    entries = [e for e in settings.glossary if e.listed]
+    changed = {line.id for line in outcome.lines if line.result is LineResult.CHANGED}
+    if not entries or not changed:
+        return outcome
+    report = term_fix.correct(
+        cues,
+        entries,
+        llm.translate_for(term_fix.BATCH_LINES) if llm.translate_for else llm.translate,
+        settings.lang,
+        settings.source.toward(settings.lang),
+        auto=True,
+        only=changed,
+    )
+    return replace(outcome, terms=report) if report.fixes else outcome
+
+
 def run(
     read: Callable[[], list[Cue]],
     save: Callable[[list[Cue]], None],
@@ -159,6 +180,8 @@ def run(
                     Progress(Step.TRANSLATE, done / total), done, total, cue
                 ),
             )
+            outcome = _fix_terms(fixed, outcome, llm, settings)
+            fixed = term_fix.apply(fixed, outcome.terms) if outcome.terms else fixed
     except Exception as exc:
         if cancel.is_set() and not isinstance(exc, Cancelled):
             raise Cancelled("retranslate was cancelled") from exc

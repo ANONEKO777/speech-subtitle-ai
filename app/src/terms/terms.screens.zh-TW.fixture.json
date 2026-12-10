@@ -1,0 +1,126 @@
+{
+ "the lists of the settings section": {
+  "lists": {
+   "text": "專有名詞表你可以建立多個有名稱的專有名詞表，收錄人名、產品名和行話等詞彙。翻譯時任意啟用其中幾個，模型就會採用你寫的譯名。在播放畫面按「用專有名詞表修正」，可以修正譯錯的專有名詞。新增表匯入Games2 個詞 · English, 日本語Anime1 個詞 · EnglishEmpty list0 個詞",
+   "attrs": [
+    "title=從 CSV 或 JSON 檔案建立專有名詞表"
+   ]
+  }
+ },
+ "the editor of a list": {
+  "editor": {
+   "text": "專有名詞表你可以建立多個有名稱的專有名詞表，收錄人名、產品名和行話等詞彙。翻譯時任意啟用其中幾個，模型就會採用你寫的譯名。在播放畫面按「用專有名詞表修正」，可以修正譯錯的專有名詞。所有表名稱儲存匯出 CSV匯出 JSON刪除這個表在「原文說法」寫下講者會怎麼說這個詞，不同說法用 | 隔開，再寫下每種語言要用的譯名。語言欄留空，就由模型自己翻譯這個詞。備註用來告訴模型這個詞的用法。新增一列新增語言한국어#原文說法English日本語給模型的備註12",
+   "attrs": [
+    "placeholder=專有名詞表的名稱",
+    "title=把這個表存成試算表可以開啟的 CSV 檔案",
+    "title=把這個表存成 JSON 檔案",
+    "aria-label=新增語言",
+    "title=移除English欄",
+    "aria-label=移除English欄",
+    "title=移除日本語欄",
+    "aria-label=移除日本語欄",
+    "aria-label=原文說法，第 1 列",
+    "placeholder=說法 1 | 說法 2",
+    "aria-label=English，第 1 列",
+    "aria-label=日本語，第 1 列",
+    "aria-label=給模型的備註，第 1 列",
+    "title=刪除第 1 列",
+    "aria-label=刪除第 1 列",
+    "aria-label=原文說法，第 2 列",
+    "placeholder=說法 1 | 說法 2",
+    "aria-label=English，第 2 列",
+    "aria-label=日本語，第 2 列",
+    "aria-label=給模型的備註，第 2 列",
+    "title=刪除第 2 列",
+    "aria-label=刪除第 2 列"
+   ]
+  },
+  "delete asked": {
+   "text": "專有名詞表你可以建立多個有名稱的專有名詞表，收錄人名、產品名和行話等詞彙。翻譯時任意啟用其中幾個，模型就會採用你寫的譯名。在播放畫面按「用專有名詞表修正」，可以修正譯錯的專有名詞。所有表名稱儲存匯出 CSV匯出 JSON刪除這個表要刪除「Games」嗎？有啟用它的影片之後會略過它。刪除取消在「原文說法」寫下講者會怎麼說這個詞，不同說法用 | 隔開，再寫下每種語言要用的譯名。語言欄留空，就由模型自己翻譯這個詞。備註用來告訴模型這個詞的用法。新增一列新增語言한국어#原文說法English日本語給模型的備註12",
+   "attrs": [
+    "placeholder=專有名詞表的名稱",
+    "title=把這個表存成試算表可以開啟的 CSV 檔案",
+    "title=把這個表存成 JSON 檔案",
+    "aria-label=要刪除這個表嗎？",
+    "aria-label=新增語言",
+    "title=移除English欄",
+    "aria-label=移除English欄",
+    "title=移除日本語欄",
+    "aria-label=移除日本語欄",
+    "aria-label=原文說法，第 1 列",
+    "placeholder=說法 1 | 說法 2",
+    "aria-label=English，第 1 列",
+    "aria-label=日本語，第 1 列",
+    "aria-label=給模型的備註，第 1 列",
+    "title=刪除第 1 列",
+    "aria-label=刪除第 1 列",
+    "aria-label=原文說法，第 2 列",
+    "placeholder=說法 1 | 說法 2",
+    "aria-label=English，第 2 列",
+    "aria-label=日本語，第 2 列",
+    "aria-label=給模型的備註，第 2 列",
+    "title=刪除第 2 列",
+    "aria-label=刪除第 2 列"
+   ]
+  }
+ },
+ "a new list with problems": {
+  "problems": {
+   "text": "專有名詞表你可以建立多個有名稱的專有名詞表，收錄人名、產品名和行話等詞彙。翻譯時任意啟用其中幾個，模型就會採用你寫的譯名。在播放畫面按「用專有名詞表修正」，可以修正譯錯的專有名詞。所有表名稱儲存請為這個表取個名稱。第 1 列：請至少寫一種詞的拼法。在「原文說法」寫下講者會怎麼說這個詞，不同說法用 | 隔開，再寫下每種語言要用的譯名。語言欄留空，就由模型自己翻譯這個詞。備註用來告訴模型這個詞的用法。新增一列新增語言日本語한국어#原文說法English給模型的備註1",
+   "attrs": [
+    "placeholder=專有名詞表的名稱",
+    "aria-label=新增語言",
+    "title=移除English欄",
+    "aria-label=移除English欄",
+    "aria-label=原文說法，第 1 列",
+    "placeholder=說法 1 | 說法 2",
+    "aria-label=English，第 1 列",
+    "aria-label=給模型的備註，第 1 列",
+    "title=刪除第 1 列",
+    "aria-label=刪除第 1 列"
+   ]
+  }
+ },
+ "the picker with nothing on, and with two lists that word a term differently": {
+  "off": {
+   "text": "專有名詞表：未啟用",
+   "attrs": [
+    "title=這次翻譯使用的專有名詞表：未啟用",
+    "aria-label=專有名詞表，未啟用"
+   ]
+  },
+  "two on": {
+   "text": "專有名詞表：啟用 2 個使用這些專有名詞表Games2 個詞Anime1 個詞Empty list0 個詞模型會遵守所有已啟用的表裡的詞。有 1 個詞在已啟用的表裡譯法不同。請選擇要用的譯名。Dee DeeGamesDD the KingAnimeDD the Lord管理專有名詞表",
+   "attrs": [
+    "title=這次翻譯使用的專有名詞表：啟用 2 個",
+    "aria-label=專有名詞表，啟用 2 個",
+    "aria-label=使用這些專有名詞表",
+    "aria-label=各表譯法不同的詞"
+   ]
+  }
+ },
+ "the review of a correction": {
+  "fixes": {
+   "text": "用專有名詞表修正的結果已檢查 12 句。 有 2 句無法檢查，維持原樣。已修正 3 句，並存成你自己的編輯。1:01.000Dede is here→ DD the King is here已修正還原2:05.000Mu→ Moo已還原重做old→ DD the Lord之後已編輯全部還原完成",
+   "attrs": [
+    "aria-label=用專有名詞表修正的結果",
+    "title=跳到這一句",
+    "title=跳到這一句"
+   ]
+  },
+  "no fixes": {
+   "text": "用專有名詞表修正的結果已檢查 12 句。沒有需要修正的句子。完成",
+   "attrs": [
+    "aria-label=用專有名詞表修正的結果"
+   ]
+  },
+  "after translating": {
+   "text": "用專有名詞表修正的結果已檢查 12 句。翻譯完成時自動檢查：很像專有名詞表裡的詞、卻不在已啟用的表中的詞，只有在原文說到這個名詞、模型也確認時才會修改，其餘列為建議。可以逐一還原或套用；若要保留某個詞，請把它加進專有名詞表。已修正 3 句，並存成你自己的編輯。1:01.000Dede is here→ DD the King is here已修正還原2:05.000Mu→ Moo已還原重做old→ DD the Lord之後已編輯全部還原完成",
+   "attrs": [
+    "aria-label=用專有名詞表修正的結果",
+    "title=跳到這一句",
+    "title=跳到這一句"
+   ]
+  }
+ }
+}

@@ -37,6 +37,7 @@ from backend.api import (
     queue,
     runtimes,
     settings,
+    term_lists,
 )
 from backend.api import problems as problems_api
 from backend.api.auth import Guard, GuardConfig, app_origins, local_hosts, new_token
@@ -62,6 +63,7 @@ from backend.core.projects import ProjectStore
 from backend.core.queue_runner import Probe, QueueRunner
 from backend.core.queue_store import open_queue
 from backend.core.render import BurnBook
+from backend.core.term_lists import LibraryUnreadable, TermLibrary, read_choice
 from backend.engines.paths import clear_abandoned_work
 from backend.manager.active import Compute, compute_for
 from backend.manager.context import ManagerContext, build_context
@@ -122,6 +124,11 @@ def default_resolver(user_data: Path) -> Resolver:
         if options.llm == QWEN3_8B and options.llm_model is None:
             llm, llm_model, llm_key = _configured_llm(user_data)
         compute = Compute(True) if options.cpu else compute_for(user_data)
+        try:
+            terms = options.terms if options.terms is not None else read_choice(folder)
+            glossary = TermLibrary(user_data).entries_for(terms, options.target_lang)
+        except LibraryUnreadable as exc:
+            raise OptionsError(str(exc)) from exc
         request = r.Request(
             engine=options.engine,
             cpu=compute.cpu,
@@ -129,7 +136,7 @@ def default_resolver(user_data: Path) -> Resolver:
             llm_model=llm_model,
             llm_key=llm_key,
             user_data=user_data,
-            glossary=options.glossary,
+            glossary=glossary,
             summary_en=options.summary_en,
             batch_size=options.batch_size,
             target_lang=options.target_lang,
@@ -237,6 +244,7 @@ def create_app(config: AppConfig) -> FastAPI:
         jobs,
         queue,
         languages,
+        term_lists,
         problems_api,
     ):
         app.include_router(module.router)

@@ -14,6 +14,7 @@ import { llm } from "./llm";
 import { models } from "./models";
 import { notices } from "./notices";
 import { notices2 } from "./notices2";
+import { noticesTerms } from "./noticesTerms";
 import { player } from "./player";
 import { playlists } from "./playlists";
 import { rerun } from "./rerun";
@@ -22,7 +23,8 @@ import { robustness } from "./robustness";
 import { settings } from "./settings";
 import { shell } from "./shell";
 import { summary } from "./summary";
+import { terms } from "./terms";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const zhCN = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...player, ...playlists, ...rerun, ...retranslate, ...robustness, ...settings, ...shell, ...summary, ...update, ...wizard } satisfies Record<Key, string>;
+export const zhCN = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...playlists, ...rerun, ...retranslate, ...robustness, ...settings, ...shell, ...summary, ...terms, ...update, ...wizard } satisfies Record<Key, string>;

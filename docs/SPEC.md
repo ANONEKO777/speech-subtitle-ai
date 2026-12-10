@@ -307,7 +307,7 @@ POST /api/projects                       # body: {video_path}
 GET  /api/projects/{id}                  # 狀態、檔案路徑、設定；steps 是 active_lang 的各步驟，languages 是每個語言的 translate/export/summarize 狀態
 POST /api/languages/detect                # 內文 `{video_path, offer_chinese}`（絕對路徑的媒體檔，否則 422；`offer_chinese` 預設 false）。回 `{detected, suggested, mixed_unavailable, confidence, sure, shares:{ja,en}, clear, samples:[{start_s, code, probability, speech_s}]}`，`detected` 與 `suggested` 是 `en`、`ja`、`ja+en` 或 null（聲音太少），送 `offer_chinese: true` 時另外可能是 `zh`，`shares` 也可能多一個 `zh`。Whisper 或 VAD 模型沒裝、CPU 設定檔、讀不了音訊或 Whisper 失敗回 503（只代表沒有猜測，不代表影片有問題）。見 §5.0
 GET  /api/languages                      # 可用的目標語言、品質標籤（stable|experimental）與各自的輸出檔名；另有 `sources`，影片語言清單 [{code, name, native_name, available, reason}]，`reason` 是 null、`missing_files`（沒有 Qwen3 檔案）或 `cpu`（工作在 CPU 上跑），視窗用它把這台電腦跑不了的選項停用（見 §10）
-POST /api/projects/{id}/jobs             # body: {engine, llm, llm_model, cpu, glossary, summary_en, batch_size, target_lang, source_lang}（source_lang 預設 en，見 §5.0）；target_lang 對照登錄表，未知代碼回 422，預設 zh-TW；步驟一律全跑，輸入沒變的自動跳過；同專案已有未完成 job 回 409
+POST /api/projects/{id}/jobs             # body: {engine, llm, llm_model, cpu, term_lists, summary_en, batch_size, target_lang, source_lang}（source_lang 預設 en，見 §5.0；term_lists 見 §9.3，省略就用專案記住的表）；target_lang 對照登錄表，未知代碼回 422，預設 zh-TW；步驟一律全跑，輸入沒變的自動跳過；同專案已有未完成 job 回 409
 GET  /api/jobs/{id}/events               # SSE 進度
 GET  /api/jobs/{id}                       # job 狀態與總進度
 POST /api/jobs/{id}/cancel
@@ -389,6 +389,35 @@ POST   /api/storage/move {target, source?} # 唯一會搬模型檔的呼叫；GE
 - 執行環境資料夾的替換：重新下載時舊資料夾先改名為 `<名稱>.old`，新資料夾就位後才刪除。若在兩次改名之間被中止，後端啟動時與每次使用該執行環境前，發現 `.old` 而沒有正式資料夾就改回並寫入日誌；正式資料夾完整（含執行檔）時則刪除殘留的 `.old`。刪除執行環境同時刪除 `.old`：先把資料夾改名為 `<名稱>.trash-<亂數>`（任何檔案被鎖住時改名會失敗，執行環境原封不動並回 409），再刪除改名後的資料夾；刪到一半失敗的殘留在下次啟動時清除。CLI、佇列與應用程式在解析任何執行環境之前都先做同樣的 `.old` 還原。任何路由遇到被鎖住的檔案（含 verify、repair）一律由 API 邊界統一轉成 409 並指出路徑。Windows 的權限或檔案被占用錯誤（WinError 5/32/33）在替換、搬移與刪除時回報被鎖住的路徑並建議關閉占用它的程式，原始錯誤寫入日誌。
 - LLM 來源：`cloud` 必須 `cloud_consent: true`（內容會離開本機，文字見 `cloud_consent_text`），缺少回 422。API 金鑰用 Windows DPAPI 加密存到使用者資料夾 `secrets/`，不進 `settings.json`、日誌或回應；`api_key` 省略表示保留，空字串表示刪除。金鑰屬於它當初輸入時的雲端網址：存成 `cloud` 且網址與已存的不同時，body 必須帶新的 `api_key`，否則 422，舊金鑰與舊網址維持原樣（不會悄悄刪除金鑰，也不會把舊金鑰綁到新網址）。job 沒指定 LLM 時才用設定頁的來源。
 - `registry.json` 每個資產有 `license` 與 `license_url`（授權全文或模型卡），授權頁由它產生。
+
+### 9.3 專有名詞表（V3G）
+
+使用者資料夾的 `term-lists.json` 存所有專有名詞表。一個表有 `id`、`name`、`langs`（顯示的字幕語言欄）與 `entries`；條目是 `said`（影片裡的說法，可多個）、`wanted`（每種字幕語言的譯名）與 `note`（給模型的說明）。某語言沒有譯名的條目，翻成那個語言時不用。一個 job 啟用的表是 `term_lists: {lists:[id…], prefer:{詞:表 id}}`，依順序排；兩個表對同一個詞的譯名不同時，用 `prefer` 選的表，沒選就用排在前面的表。專案把最近一次指定的選擇存在 `term-choice.json`；沒帶 `term_lists` 的 job（新增語言、重新辨識、重新翻譯字幕、修正）用專案記住的表，重新辨識換入新結果時這個檔案跟著保留。
+
+翻譯時，啟用的表變成詞彙表條目（`GlossaryEntry.listed`），每個請求只帶前後文與要翻的字幕裡說到的條目（英文字母開頭或結尾的詞以整字比對），條目有說明就接在那一行後面。表裡的譯名不受台灣用語等改寫影響（`translate.guarded`）。沒有啟用表的 job，快取鍵與以前相同；啟用或改了表，翻譯步驟的快取鍵就變。
+
+專有名詞表是權威（`term_miss.py`、`term_fix.py`）。譯文裡的一段字，若像是已啟用的表中某個譯名、本身卻不是任何已啟用條目的譯名，就是一個 miss（相近詞）。中日韓的條件：與譯名用同樣的文字（漢字、平假名、片假名、韓文的順序相同）；共有一段至少 2 個字；長度與譯名差不超過 1 個字，比譯名長時多出的只能是重複的字（德德德德大王）；每 4 個字最多少 1 個字（至少容許 1 個，`CJK_LOST_PER`）；是完整的詞：兩端各自要嘛在邊界上（行首行尾、標點、換文字種類、旁邊是「的、了、和、說、在、這、位」等虛詞，`_PARTICLES`），要嘛那一端的兩個字與譯名那一端相同（德德大王與帝帝帝大王都以「大王」結尾），而且頭尾不能是譯名裡沒有的虛詞。所以碰撞檢測裡的碰撞檢、材質編輯器裡的材質編、你的逐字稿裡的你的逐字都不是 miss。同一個字重複的片段換成另一個重複的字（德德換帝帝帝）算相符。拉丁字母名字逐詞比對：字母數比例 0.8 到 1.25（兩邊詞數相同且各詞首字母相同時放寬到 0.5 到 1.6），相似度至少 0.75（首字母相同的多詞名字 0.5），首字母要相同，譯名首字大寫處這一段也要大寫（`Waldo D` 對 `Waddle Dee`）；以譯名開頭的較長形式（Shaders、Level Designers、Meta Knights、Metal Knight）不是 miss。一般詞語（魔王、國王、單獨的大王、王子）不夠像。中日韓譯名短於 3 個字、拉丁字母譯名短於 4 個字母的不搜尋。譯文照原文保留下來的表中詞拼法，或語音辨識的相近拼法（原文的 `Waldo D` 原樣留在譯文裡）也是 miss（`term_miss.copied`）。使用者要保留一個其實不同的詞（德德大王是真的角色），就把它加進任一個已啟用的表；它本身是已啟用的譯名，就不是 miss。兩個已啟用的表衝突時，只有 `prefer`（或排序）選中的那個譯名算數，另一個被當成錯的。
+
+miss 只有在證據夠強時才自動改那一句，四個條件都要成立：(a) 那一句的原文說到這個詞（表裡的任一種說法，或語音辨識的相近拼法）；(b) 譯文裡這個譯名的次數比原文說到這個詞的次數少，一句最多改這個差額那麼多個；(c) 是完整的詞（上面的條件）；(d) 模型被單獨問「這一段是不是原文這幾個字的翻譯」，回答 yes。每個請求只問一題（同一批的其他題目會改變模型的回答），帶原文 `source`、譯文 `translation`（這一段用 ⟦ ⟧ 標出來）、這一段 `stretch`，以及原文說到這個詞的寫法 `in_source`（說幾次就列幾次，語音辨識的拼法照原文寫），回 `{"answers":[{"id","answer":"yes"|"no"}]}`。問題裡不放表中詞和譯名：放了之後，實際的模型對每一個拼錯的詞都回答 no，因為它和表上寫的不一樣。成立後模型被明確告知要把哪一段換成哪個譯名（`wrong` 換成 `with`）。它的那一句只有在除了這些詞以外沒有改動、緊貼著詞前後最多增減 3 個字（冠詞、助詞）、每個譯名出現的次數與預期相同、而且通過翻譯步驟的檢查時才採用；否則直接把那一段換成譯名。一批 8 句。其餘的 miss 不改字幕：中日韓的 miss（原文沒說到、譯文已經有足夠的譯名、模型回答 no 或回覆一直不合格）列為建議（報告裡 `suggested: true`，`after` 是套用後的句子）；原文沒說到這個詞的拉丁字母 miss 連建議都不列，因為 Unit、Kirkby 這類字多半是別的字。問題的回覆重問也不合格時，那幾句的 miss 改列為建議並計入 `unchecked`。
+
+這一步在每次有啟用表的翻譯之後自動執行（`pipeline._fix_terms`：匯入、批次佇列、新增語言、重新辨識的對話框），也在「重新翻譯這一句」之後執行，只看有變動的那幾句（`retranslate._fix_terms`），並在「用專有名詞表修正」裡執行。自動執行時使用者手動編輯過的字幕不動；下面的原文判斷也一起做。自動執行只套用證據夠強的修改，建議只列在面板裡。取代的字幕存成手動編輯，報告存在 `term-fixes.<代碼>.json`（`auto: true` 代表是翻譯後自動做的；重新翻譯某幾句後的報告併入舊報告，兩邊都是自動才是 `auto`），直到使用者關閉檢查面板；面板對自動報告多一行說明，提醒使用者把想保留的詞加進表（`terms.fix.auto`）。面板分開計算修改與建議（`terms.fix.fixed`、`terms.fix.offered`）；建議那一列寫「建議」，按「套用」（`term-fix-apply-<id>`）走 redo，套用後可以還原，還原後又變回建議。
+
+原文判斷：沒有 miss 的字幕裡，原文說到表中詞（或語音辨識寫成的相近拼法，6 個字母以上的拉丁字詞從詞首比對、同一個開頭字母，例如 `king dedeat` 對 `King Dedede`、`Waldo D` 對 `Waddle Dee`）的次數比譯文裡的譯名多的，讓模型自己判斷，一次 8 句，連同前後句原文。回覆的修改要寫出譯名的次數不超過原文說到該詞的次數、每個譯名取代了原句的一兩個詞（拿掉的字數至少等於新增的譯名數，最多是譯名長度加 1，中日韓一字算一個、其他文字一詞算一個，`EXTRA_UNITS`；所以「他說了些話」後面直接接「帝帝帝大王」、把「魔王和他的手下都」整段換成「帝帝帝大王」都不採用）、除了被換掉的寫法外最多再增減 3 個字、任何已啟用條目的譯名出現次數都沒有變少（使用者自己列的德德大王不會被改成帝帝帝大王），並通過翻譯步驟的檢查，才會採用；檢查不過就重問，重問也不過的那批照舊並計入 `unchecked`。採用的修改存成手動編輯。「用專有名詞表修正」（按鈕，job kind `term_fix`）對整份已完成的翻譯做這兩件事，手動編輯過的字幕也看。
+
+```
+GET    /api/term-lists                     # {lists:[{id,name,langs,entries:[{said,wanted,note}]}]}
+POST   /api/term-lists                     # body: {name,langs,entries}，回 201；名稱重複或條目不合法回 422（notice terms.invalid）
+PUT    /api/term-lists/{id}
+DELETE /api/term-lists/{id}
+POST   /api/term-lists/import              # body: {text,name}；CSV（said,<語言代碼…>,note，多個說法用 | 隔開，說法裡的 | 和反斜線前面加反斜線；以 = + - @、Tab、CR 或單引號開頭的格子匯出時前面多一個單引號，匯入時拿掉一個，所以匯出再匯入得到同一份表）或匯出的 JSON；名稱、說法、譯名、備註含控制字元（含 Tab）、零寬字元或文字方向控制字元（U+200B 到 U+200F、U+202A 到 U+202E、U+2060 到 U+2069、U+FEFF、U+180E）、CSV 欄位超過 131072 字元都回 422（terms.invalid）；名稱重複就加 (2)
+GET    /api/term-lists/{id}/export?format=csv|json
+POST   /api/term-lists/conflicts           # body: {term_lists,target_lang} → {conflicts:[{key,term,options:[{list,text}],chosen}]}
+GET|PUT /api/projects/{id}/term-lists      # 專案啟用的表 {lists,prefer}
+POST   /api/projects/{id}/term-fix         # body: {target_lang?} → 202 job（kind term_fix）；沒啟用表、表裡沒有這個語言的譯名或還沒翻完回 409
+GET    /api/projects/{id}/term-fix?target_lang=   # {report: null | {lang,made_at_ms,looked,unchecked,auto,fixes:[{id,before,after,terms,suggested,state:applied|undone|suggested|changed}]}}；`suggested` 為 true 是只列出的建議，字幕還是 `before` 時 state 是 `suggested`；`auto` 為 true 表示報告是翻譯後自動做的，不是使用者按鈕做的；舊報告檔沒有這個欄位時當作 false
+POST   /api/projects/{id}/term-fix/undo|redo      # body: {ids}；redo 也是套用建議的方式；使用者之後又改過的字幕不動
+DELETE /api/projects/{id}/term-fix?target_lang=   # 關閉檢查面板，修正留在字幕裡
+```
 
 ## 10. 前端 / 播放器
 

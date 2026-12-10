@@ -1,0 +1,86 @@
+Today we are going to talk about the basics of game development.
+Unity is a game engine used by many independent developers.
+Unreal Engine's Blueprint system lets designers build prototypes without writing code.
+Let's turn every object in the scene into a Prefab.
+The rigid body needs a collider, otherwise the character falls through the floor.
+Colliders should be as simple as possible.
+The shader is a small program that runs on the graphics card.
+Shaders are written in languages like HLSL and GLSL.
+Prefabs can be nested inside other prefabs.
+The particle system can make fire, smoke and explosions.
+Too many particles will make the game very slow.
+Level design starts with drawing the path the player will take.
+Level designers need to understand the psychology of players.
+Level Designers usually work closely with the artists.
+Level Designs from the early prototypes were thrown away.
+Game design and game development are two different jobs.
+Game engines come in many sizes.
+Game Engines are a big topic, so I will keep it short.
+Unit tests make sure that the code has not been broken.
+Unit testing is a habit worth building early.
+Unity of purpose matters more than any tool.
+Unit economics are a different matter entirely.
+Kirby is a pink round character who inhales his enemies.
+Kirk said that the build would be ready on Friday.
+Kirkby is a small town in England.
+King Dedede is one of the most famous villains in the Kirby series.
+Waddle Dee is the minion of King Dedede, and there are many of them.
+Meta Knight always wears a mask and carries a sword.
+Metal Knight is an enemy from another series.
+The king announced new laws that everyone must follow.
+The Dark Knight is a very good movie.
+A knight rode to the castle gate on a white horse.
+The Waddle of the penguins was fun to watch.
+Waldo was hiding behind the tree.
+We watched the latest Demon Slayer episode yesterday and it was moving.
+The final season of Attack on Titan caused a big debate.
+Fullmetal Alchemist is one of the most perfect anime in my opinion.
+One Piece has been running for more than twenty-five years.
+Spirited Away won the Academy Award in 2003.
+The visuals in Your Name are truly beautiful.
+Voice actors give the characters real life.
+We need to check the budget and the schedule of the project.
+This feature is planned to go live next month.
+During testing we found that the memory usage kept growing.
+This bug happened because an object was not released correctly.
+You can use a profiler to find the performance bottleneck.
+The physics engine calculates collisions between bodies.
+Physics simulation sometimes gives very strange results.
+The material settings change the look of the whole scene.
+Materials can be shared between many objects.
+The Render Pipeline decides how the picture is drawn.
+Render Pipelines differ from platform to platform.
+Hello everyone, and welcome to today's show.
+The weather is very nice today, so I want to go for a walk.
+I did not sleep well last night because of construction next door.
+The latte in this cafe is the best I have ever had.
+The train arrived at the platform at exactly eight fifteen.
+Turn right at the next crossing and go straight for two hundred meters.
+The third chapter of this book discusses the causes of economic growth.
+It took them three years to finish this bridge.
+The teacher said there will be a history test tomorrow, so I have to review tonight.
+The waiters in this restaurant are very polite.
+Our team has twelve people right now, split into three groups.
+The difficulty curve of this game is very well designed.
+Players can learn all the basic controls in the first stage.
+The music of the boss stage is the best part of the whole game.
+The story has three different endings.
+Our servers will be down for maintenance on the weekend.
+If you have any questions, please tell me in the comments.
+Thank you for watching, and see you next time.
+Designers and programmers have to work closely together.
+Blueprints and code each have their own strengths.
+Scripting languages make game logic faster to change.
+This engine supports multiplayer.
+The Engine Room was full of steam.
+Meta data is stored beside every file.
+Meta Knights and Metal Knights are different characters.
+Kirby's dream was to eat everything.
+Unity's license changed last year.
+Unreal engines of the past were very different.
+The Unreal Tournament series was very popular.
+Dedede castle is bigger than it looks.
+King Dede was a different ruler altogether.
+Slayers is a different anime.
+The Titan missile program ended in 1987.
+The Demon King appeared in the last chapter.

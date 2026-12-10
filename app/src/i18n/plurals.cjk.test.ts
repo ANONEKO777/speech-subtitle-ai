@@ -5,7 +5,7 @@ import { CATALOGS } from "./catalog";
 type Locale = "zh-CN" | "ja";
 type Pin = Readonly<Record<Locale, string>>;
 
-const ARGS = { size: "1 GB", notInstalled: "X", percent: 50, filesDone: 0, done: "1 MB", total: "2 MB", target: "F:/x", parts: "X" };
+const ARGS = { size: "1 GB", notInstalled: "X", percent: 50, filesDone: 0, done: "1 MB", total: "2 MB", target: "F:/x", parts: "X", name: "X" };
 
 /** Every plural at a count of 1, read by a person. The Record type makes tsc fail when a plural key has no pin. */
 const AT_ONE: Record<PluralBase, Pin> = {
@@ -48,6 +48,15 @@ const AT_ONE: Record<PluralBase, Pin> = {
     "zh-CN": "1 条字幕翻译失败：X。原因是模型多次给出的回答都没有通过检查，例如夹杂中文、字数不符。",
     ja: "1 件の字幕の翻訳に失敗しました：X。モデルの回答が何度もチェックに通らなかったためです（例：中国語が混ざる、文字数が合わない）。",
   },
+  "terms.conflict.intro": { "zh-CN": "有 1 个词在已启用的表里译法不同。请选择要用的译名。", ja: "オンにしたリストの間で、1 語の訳が異なります。使う訳語を選んでください。" },
+  "terms.count": { "zh-CN": "1 个词", ja: "1 語" },
+  "terms.fix.fixed": { "zh-CN": "已修正 1 句，并保存为你自己的编辑。", ja: "1 行を修正しました。自分の編集として保存されます。" },
+  "terms.fix.offered": { "zh-CN": "有 1 句只是建议，按“应用”才会修改。", ja: "1 行は提案だけです。「適用」を押すまで変わりません。" },
+  "terms.fix.looked": { "zh-CN": "已检查 1 句。", ja: "1 行を確認しました。" },
+  "terms.fix.unchecked": { "zh-CN": "有 1 句无法检查，保持原样。", ja: "1 行は確認できず、そのままです。" },
+  "terms.imported": { "zh-CN": "已导入“X”，共 1 个词。", ja: "「X」をインポートしました（1 語）。" },
+  "terms.more": { "zh-CN": "再显示 1 行", ja: "さらに 1 行を表示" },
+  "terms.pick.on": { "zh-CN": "启用 1 个", ja: "1 件オン" },
 };
 
 describe("zh-TW plurals", () => {

@@ -83,7 +83,7 @@ export function descendants(rootPid) {
  * Native pickers, the save dialog, notifications and the installer are stubbed in the page before
  * this returns and again after `page.reload()`. A window whose stub cannot be proved is closed.
  */
-export async function launch({ projects, port = Number(process.env.VST_CDP_PORT ?? 9222), shots = "shots", env = {}, ready = '[data-testid="ready"]', exe = EXE }) {
+export async function launch({ projects, port = Number(process.env.VST_CDP_PORT ?? 9222), shots = "shots", env = {}, ready = '[data-testid="ready"]', readyMs = 30000, exe = EXE }) {
   mkdirSync(shots, { recursive: true });
   const started = Date.now();
   const child = spawn(exe, [], {
@@ -108,7 +108,7 @@ export async function launch({ projects, port = Number(process.env.VST_CDP_PORT 
   if (!browser) throw new Error("cannot reach the window's DevTools port");
   const context = browser.contexts()[0];
   const page = context?.pages()[0] ?? (await context.waitForEvent("page"));
-  await page.waitForSelector(ready, { timeout: 30000 });
+  await page.waitForSelector(ready, { timeout: readyMs });
   const coldStartMs = Date.now() - started;
   const marks = await page.evaluate(() => ({
     origin: performance.timeOrigin,
