@@ -90,12 +90,16 @@ class FixReport:
 @dataclass(frozen=True, slots=True)
 class _Question:
     """A miss in a line whose talk says the term more often than the translation has it: the
-    model is asked whether the stretch means the term."""
+    model is asked whether the stretch translates the words of the talk that say the term. It is
+    shown neither the term nor its listed translation: shown them, the model said no to the
+    misspellings it was asked about, because they differ from the list."""
 
     index: int
     miss: Miss
-    said: str
-    """The term as the term list says the talk says it."""
+    heard: tuple[str, ...]
+    """How the talk of the line writes the term, once for each time it says it: a listed
+    spelling, or what speech recognition made of it. Listed once, a name said twice and
+    translated right once was judged already translated."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,12 +256,11 @@ def _kept(
 _ASK_SYSTEM = (
     "You check names and terms in subtitle lines translated from {source} into {target}.\n"
     "Each question gives a line's source text (source), its translation (translation), a "
-    "stretch of the translation (stretch), a term the source says (term) and how the person's "
-    "term list writes that term in {target} (listed). The source may write the term the way "
-    "speech recognition misheard it.\n"
-    'Answer "yes" only when, in this line, the stretch is the translation\'s rendering of that '
-    'term: the same name or thing, written wrongly. Answer "no" when the stretch is another '
-    "word, another name or thing, or part of a longer word, or when you are not sure.\n"
+    "stretch of the translation (stretch, marked in the translation with ⟦ ⟧) and the words "
+    "of the source that it may translate (in_source, once for each time the source says "
+    "them): the stretch counts if it translates any one of those mentions.\n"
+    'Answer "yes" if the stretch is the translation of in_source, and "no" if the stretch '
+    "translates other words of the source.\n"
     'Reply with JSON only: {{"answers": [{{"id": <id>, "answer": "yes" or "no"}}]}}, one '
     "entry for every question, in the same order."
 )
@@ -293,6 +296,10 @@ def _review_system(source: SourceLanguage, lang: Language, terms: Sequence[Gloss
     )
 
 
+def _marked(zh: str, miss: Miss) -> str:
+    return f"{zh[: miss.start]}⟦{miss.wrong}⟧{zh[miss.stop :]}"
+
+
 def _ask_messages(
     batch: Sequence[_Question], cues: Sequence[Cue], lang: Language, source: SourceLanguage
 ) -> list[Message]:
@@ -301,10 +308,9 @@ def _ask_messages(
         {
             "id": at,
             "source": cues[q.index].src,
-            "translation": cues[q.index].zh,
+            "translation": _marked(cues[q.index].zh, q.miss),
             "stretch": q.miss.wrong,
-            "term": q.said,
-            "listed": q.miss.wanted,
+            "in_source": list(q.heard),
         }
         for at, q in enumerate(batch)
     ]
@@ -450,9 +456,14 @@ def _wrong(cue: Cue, entries: Sequence[GlossaryEntry], terms: Sequence[str]) -> 
     return tuple(sorted(found, key=lambda m: m.start))
 
 
-def _said_as(zh: str, cue: Cue, entries: Sequence[GlossaryEntry]) -> str:
-    """The term `zh` translates, in the spelling of the entry the talk of `cue` says most."""
-    return max((e for e in entries if e.zh == zh), key=lambda e: _said(e, cue.src)).term
+def _question(index: int, miss: Miss, cue: Cue, entries: Sequence[GlossaryEntry]) -> _Question:
+    """The question about `miss`, with the entry of its listed translation the talk of `cue`
+    says most and how the talk writes it."""
+    entry = max((e for e in entries if e.zh == miss.wanted), key=lambda e: _said(e, cue.src))
+    talk = cue.src.replace("\n", " ")
+    heard = [m.group() for m in entry.said_pattern().finditer(talk)]
+    heard += misheard(entry.term, entry.said_pattern(), cue.src)
+    return _Question(index, miss, tuple(heard))
 
 
 @dataclass(frozen=True, slots=True)
@@ -480,7 +491,7 @@ def _plan(
         weak: list[Miss] = []
         for miss in _wrong(cue, entries, terms):
             if _wanting(miss.wanted, cue, entries) > 0:
-                plan.questions.append(_Question(index, miss, _said_as(miss.wanted, cue, entries)))
+                plan.questions.append(_question(index, miss, cue, entries))
             elif is_cjk(miss.wanted) or is_cjk(miss.wrong):
                 weak.append(miss)
         if weak:
@@ -542,9 +553,10 @@ def correct(
     """Fix every line of `cues` (or of the ids `only`, less `skip`) with a miss of a listed
     translation of `entries` that has strong evidence, offer the misses that have less, and with
     `review` let the model judge the lines with no miss whose talk says a listed term more often
-    than they have it. `auto` marks the report as made by a translation. `BATCH_LINES` questions
-    or lines go in each request. `on_progress(done, total)` follows the lines, and may raise to
-    stop the run."""
+    than they have it. `auto` marks the report as made by a translation. Each question goes in a
+    request of its own: in a batch, the model's answer to one changed with the others asked
+    beside it. `BATCH_LINES` lines go in each request after that. `on_progress(done, total)`
+    follows the lines, and may raise to stop the run."""
     plan = _plan(cues, entries, only=only, skip=skip, review=review)
     asked_lines = {q.index for q in plan.questions}
     total = len(asked_lines) + len(plan.reviews)
@@ -569,7 +581,7 @@ def correct(
         )
         return found
 
-    for batch in _chunks(plan.questions):
+    for batch in ([q] for q in plan.questions):
         first, last = cues[batch[0].index].id, cues[batch[-1].index].id
         try:
             yes.extend(

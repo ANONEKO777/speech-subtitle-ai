@@ -108,18 +108,16 @@ def test_a_miss_whose_talk_says_the_term_is_asked_about_then_told_what_to_replac
         {
             "id": 0,
             "source": "デデデ大王が来た。デデデ大王は笑った。",
-            "translation": "帝帝帝大王來了。德德大王笑了。",
+            "translation": "帝帝帝大王來了。⟦德德大王⟧笑了。",
             "stretch": "德德大王",
-            "term": "デデデ大王",
-            "listed": "帝帝帝大王",
+            "in_source": ["デデデ大王", "デデデ大王"],
         },
         {
-            "id": 1,
+            "id": 0,
             "source": "デデデ大王だ。",
-            "translation": "德德大王！",
+            "translation": "⟦德德大王⟧！",
             "stretch": "德德大王",
-            "term": "デデデ大王",
-            "listed": "帝帝帝大王",
+            "in_source": ["デデデ大王"],
         },
     ]
     assert asked[0]["lines"] == [
@@ -209,6 +207,17 @@ def test_a_miss_whose_talk_does_not_say_the_term_is_only_offered_without_asking(
         (0, "德德大王來了。", "帝帝帝大王來了。"),
         (1, "帝帝帝大王來了，德德大王也笑了。", "帝帝帝大王來了，帝帝帝大王也笑了。"),
     ]
+
+
+def test_the_model_is_told_how_the_talk_writes_a_misheard_term() -> None:
+    king = (GlossaryEntry("King Dedede", "帝帝帝大王", listed=True),)
+    cues = _cues(("King Didit arrives, and King Didit laughs.", "King Didit 來了。"), lang="en")
+
+    (question,) = _questions(cues, king)
+
+    assert question["stretch"] == "King Didit"
+    assert "King Dedede" not in str(question) and "帝帝帝大王" not in question["translation"]
+    assert question["in_source"] == ["King Didit", "King Didit"]
 
 
 def test_a_line_takes_no_more_replacements_than_its_talk_says_the_term() -> None:
