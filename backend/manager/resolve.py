@@ -285,9 +285,13 @@ def resolve(
         config = _remote_config(request)
         llm_identity = f"remote:{config.base_url}#{config.model}"
 
+        def remote(seed: int) -> LlmSession:
+            seeded = replace(config, extra_body={**config.extra_body, "seed": seed})
+            return LlmSession(json_chat(seeded, reply_tokens), summary_chat(seeded), reseed=remote)
+
         @contextmanager
         def open_remote(cancel: threading.Event) -> Generator[LlmSession]:
-            yield LlmSession(json_chat(config, reply_tokens), summary_chat(config))
+            yield remote(LLM_SEED)
 
         opener = open_remote
     else:
@@ -306,19 +310,23 @@ def resolve(
                 gpu_layers=gpu_layers,
                 cancel=cancel,
             ) as running:
-                config = LlmConfig(
-                    running.base_url,
-                    "local",
-                    running.api_key,
-                    extra_body={**NO_THINK, "seed": LLM_SEED},
-                )
 
-                def translate_for(cues: int) -> ChatFn:
-                    return json_chat(config, reply_tokens or reply_limit(cues), whole=True)
+                def local(seed: int) -> LlmSession:
+                    config = LlmConfig(
+                        running.base_url,
+                        "local",
+                        running.api_key,
+                        extra_body={**NO_THINK, "seed": seed},
+                    )
 
-                yield LlmSession(
-                    json_chat(config, reply_tokens), summary_chat(config), translate_for
-                )
+                    def translate_for(cues: int) -> ChatFn:
+                        return json_chat(config, reply_tokens or reply_limit(cues), whole=True)
+
+                    return LlmSession(
+                        json_chat(config, reply_tokens), summary_chat(config), translate_for, local
+                    )
+
+                yield local(LLM_SEED)
 
         opener = open_local
     try:

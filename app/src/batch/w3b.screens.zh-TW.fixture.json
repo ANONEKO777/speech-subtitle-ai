@@ -221,10 +221,11 @@
  },
  "the cue editor and each refusal": {
   "editing": {
-   "text": "開始結束Two.Second one.Enter 儲存 · Shift+Enter 換行 · Esc 取消",
+   "text": "開始結束Two.Second one.Enter 儲存 · Shift+Enter 換行 · Esc 取消請模型重新翻譯",
    "attrs": [
     "aria-label=字幕文字",
-    "title=原文是翻譯與摘要的來源，不能在這裡修改"
+    "title=原文是翻譯與摘要的來源，不能在這裡修改",
+    "title=請模型重新翻譯這一句，可以按 Ctrl+Z 復原"
    ]
   },
   "bad time": {

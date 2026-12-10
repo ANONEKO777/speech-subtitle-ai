@@ -9,7 +9,7 @@ it, so putting it back removes the mark. `reapply` puts them back over a fresh t
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -81,10 +81,15 @@ def timing_problems(cues: Sequence[Cue], changed: set[int]) -> list[CueProblem]:
     return problems
 
 
-def check(current: Sequence[Cue], proposed: Sequence[Cue]) -> list[CueProblem]:
+def check(
+    current: Sequence[Cue], proposed: Sequence[Cue], origin: Mapping[int, Cue] | None = None
+) -> list[CueProblem]:
     """Every problem of `proposed` as a correction of `current`. Only cues the person changed are
-    blamed for timing, so a project that already has a long cue can still be edited elsewhere."""
+    blamed for timing, so a project that already has a long cue can still be edited elsewhere.
+    A text may be emptied only to put back what the translator made (`origin`, by id): a line
+    the model translated again after the translator left it empty can be undone."""
     was = {c.id: c for c in current}
+    made = origin or {}
     problems: list[CueProblem] = []
     changed: set[int] = set()
     for cue in proposed:
@@ -99,7 +104,8 @@ def check(current: Sequence[Cue], proposed: Sequence[Cue]) -> list[CueProblem]:
             )
         if _changed(cue, before):
             changed.add(cue.id)
-            if before and before.zh and not cue.zh.strip():
+            restores = cue.id in made and not _changed(cue, made[cue.id])
+            if before and before.zh and not cue.zh.strip() and not restores:
                 problems.append(CueProblem(cue.id, "empty", "the text is empty"))
     return [*problems, *timing_problems(proposed, changed)]
 
@@ -112,6 +118,11 @@ def _load(folder: Path, lang: Language) -> tuple[dict[int, Cue], dict[int, Cue]]
     doc = json.loads(read_text_file(path))
     edited_cues, origins = (parse_subs(json.dumps(doc[key])) for key in ("edited", "origin"))
     return {c.id: c for c in edited_cues}, {c.id: c for c in origins}
+
+
+def origins(folder: Path, lang: Language) -> dict[int, Cue]:
+    """For each edited cue, the cue as the translator made it."""
+    return _load(folder, lang)[1]
 
 
 def edited(folder: Path, lang: Language) -> list[Cue]:

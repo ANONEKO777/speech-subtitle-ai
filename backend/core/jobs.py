@@ -20,7 +20,7 @@ from enum import StrEnum
 from functools import partial
 from pathlib import Path
 
-from backend.core import project_folders
+from backend.core import project_folders, retranslate
 from backend.core.model import DEFAULT_SOURCE, Step
 from backend.core.notices import Notice, from_json, notices_of, to_json
 from backend.core.pipeline import (
@@ -71,6 +71,8 @@ class JobKind(StrEnum):
     RUN = "run"
     SUMMARY = "summary"
     RERECOGNIZE = "rerecognize"
+    RETRANSLATE = "retranslate"
+    """Lines of a finished translation that a person asked the model for again."""
 
 
 class EventKind(StrEnum):
@@ -172,6 +174,7 @@ class ProjectBusy(Exception):
 
 Resolver = Callable[[JobOptions, Path], tuple[Settings, Ports]]
 Admit = Callable[[], object]
+Body = Callable[["Job"], RunReport | retranslate.Outcome]
 
 
 def _now_ms() -> int:
@@ -191,6 +194,23 @@ def _report_json(report: RunReport) -> dict[str, object]:
             for r in report.steps
         ],
     }
+
+
+def _lines_json(outcome: retranslate.Outcome) -> list[dict[str, object]]:
+    return [
+        {
+            "id": line.id,
+            "result": line.result.value,
+            **({"error": line.error, "error_notices": to_json(line.notices)} if line.error else {}),
+        }
+        for line in outcome.lines
+    ]
+
+
+def _done_json(result: RunReport | retranslate.Outcome) -> dict[str, object]:
+    if isinstance(result, retranslate.Outcome):
+        return {"lines": _lines_json(result)}
+    return {"report": _report_json(result)}
 
 
 def warned(warnings: tuple[Notice, ...]) -> dict[str, object]:
@@ -384,7 +404,7 @@ class JobBook:
         job.languages = (settings.source_lang, settings.target_lang)
         return self.start(job, partial(_pipeline, video, folder, settings, ports), admit)
 
-    def start(self, job: Job, body: Callable[[Job], RunReport], admit: Admit | None = None) -> Job:
+    def start(self, job: Job, body: Body, admit: Admit | None = None) -> Job:
         """Register `job` and queue `body` to do its work on the one worker. Raises `ProjectBusy`
         while its project has a job that is not finished.
 
@@ -432,11 +452,11 @@ def _pipeline(video: Path, folder: Path, settings: Settings, ports: Ports, job: 
     )
 
 
-def _work(job: Job, body: Callable[[Job], RunReport]) -> None:
+def _work(job: Job, body: Body) -> None:
     if not job.start():
         return
     try:
-        report = body(job)
+        result = body(job)
     except Cancelled:
         job.finish(JobStatus.CANCELLED, EventKind.CANCELLED, {})
     except PipelineError as exc:
@@ -449,4 +469,4 @@ def _work(job: Job, body: Callable[[Job], RunReport]) -> None:
         data = _failure(f"{type(exc).__name__}: {exc}", exc)
         job.finish(JobStatus.FAILED, EventKind.FAILED, data)
     else:
-        job.finish(JobStatus.DONE, EventKind.DONE, {"report": _report_json(report)})
+        job.finish(JobStatus.DONE, EventKind.DONE, _done_json(result))

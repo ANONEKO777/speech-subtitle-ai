@@ -215,10 +215,17 @@ const ADDED_BY_V3P: Readonly<Record<string, string>> = Object.fromEntries(
     .map((key) => [key, "V3P: new, playlists that remember where the person stopped"]),
 );
 
+const ADDED_BY_V3B: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("retranslate."))
+    .map((key) => [key, "V3B: new, asking the model to translate subtitle lines again"]),
+);
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     "lic.ffmpeg.b": "PL4: a space between the licence name and the Chinese after it",
     ...ADDED_BY_V3P,
+    ...ADDED_BY_V3B,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
@@ -257,6 +264,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   },
   en: {
     ...ADDED_BY_V3P,
+    ...ADDED_BY_V3B,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
