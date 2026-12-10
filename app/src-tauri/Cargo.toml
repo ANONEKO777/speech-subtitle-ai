@@ -1,6 +1,6 @@
 [package]
 name = "video-subtitle-translator"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local subtitle translation and summaries for English, Japanese and Chinese talk videos"
 edition = "2021"
 license = "AGPL-3.0-or-later"

@@ -192,7 +192,8 @@ def readme(manifest: Mapping[str, Any]) -> str:
             "  The Red Hat source packages (.src.rpm: the GCC source, Red Hat's patches and",
             "  the spec file) that numpy's Linux wheel took its two GCC runtime libraries",
             "  from. They sit in the Python backend of the app as libgfortran-*.so.5* and",
-            "  libquadmath-*.so.0*, in backend/_internal and backend/_internal/numpy.libs:",
+            "  libquadmath-*.so.0*, in backend/_internal and backend/_internal/numpy.libs,",
+            "  and the AppImage's bundler put a third copy of each in usr/lib:",
         ]
         for name, found in manifest["gcc_runtime"]["libraries"].items():
             lines += [
@@ -220,11 +221,12 @@ def readme(manifest: Mapping[str, Any]) -> str:
     else:
         lines += [
             "Not included: the compiler and the C library that the build used (the GCC",
-            "runtime libraries and the mingw-w64 runtime are linked under their runtime",
-            "exceptions), and the Python, Node and Rust packages the app itself is built",
-            "from, which its source names in its lock files. numpy's OpenBLAS library for",
-            "Windows has libgfortran and the mingw-w64 runtime linked in statically and",
-            "holds no libquadmath.",
+            "runtime libraries are linked under their runtime exception, and the mingw-w64",
+            "runtime and winpthreads under permissive licenses whose notices are in",
+            "licenses/LICENSES-backend-libraries.txt), and the Python, Node and Rust",
+            "packages the app itself is built from, which its source names in its lock",
+            "files. numpy's OpenBLAS library for Windows has libgfortran, the mingw-w64",
+            "runtime and winpthreads linked in statically and holds no libquadmath.",
             "",
         ]
     return "\n".join(lines)
@@ -572,13 +574,14 @@ def collect_gcc_runtime(appdir: Path, out: Path, pins: Mapping[str, Any]) -> Non
                 "installer/source-pins.json gcc_runtime pins: numpy changed, update the pins"
             )
         found[name].append(relative)
+    missing = [name for name, files in found.items() if not files]
+    if missing:
+        raise SourceError(
+            f"no {', '.join(missing)} in {appdir}: installer/source-pins.json gcc_runtime is stale"
+        )
     manifest = read_manifest(out)
     libraries: dict[str, Any] = {}
     for name, files in found.items():
-        if not files:
-            raise SourceError(
-                f"no {name} in {appdir}: installer/source-pins.json gcc_runtime is stale"
-            )
         pin = wanted["libraries"][name]
         archive = pin["source"]
         data, base = fetch_from(wanted["mirrors"], archive["name"])

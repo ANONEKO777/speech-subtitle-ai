@@ -42,20 +42,20 @@ Not available:
 The release holds `Yimu_<version>_linux-sources.zip`: FFmpeg at the commit the build is pinned to,
 BtbN's build scripts at their commit, the source of every library FFmpeg links, whisper.cpp at its
 tag, and in `ubuntu/` the Ubuntu 22.04 source packages (`.dsc` and the files it lists, each checked
-against its SHA-256) of the system libraries copied into the AppImage, and in `gcc-runtime/` the Red Hat source packages of
-the two GCC runtime libraries that numpy's wheel brings into the backend, in the AppImage and in the
-`.deb`: `libgfortran` (GPL-3.0-or-later with the GCC Runtime Library Exception, from
-`gcc-libraries-8.3.1-2.1.1.el7.src.rpm`) and `libquadmath` (LGPL-2.1-or-later, which has no
-exception, from `gcc-4.8.5-44.el7.src.rpm`). The libraries are matched to those packages by their ELF
-build id, which `installer/source-pins.json` pins, together with the SHA-256 of each source package.
-`scripts/release_sources.py` collects it on the runner that builds the AppImage, so the versions are
-the ones inside it, and stops the job if numpy ever carries another build of either library.
-`scripts/check_release_files.py` refuses a release whose zip does not match its `sources.json`. The
-`.deb` carries none of the Ubuntu libraries; their source is your distribution's. Not in the zip: the
-compiler and C library of the build, and the Python and Rust packages named by the app's lock files.
-The Windows app has numpy's OpenBLAS library with libgfortran linked in statically and no
-libquadmath, and the Mac app (Apple silicon) takes numpy's wheel that uses Accelerate and carries
-neither library.
+against its SHA-256) of the system libraries copied into the AppImage, and in `gcc-runtime/` the Red
+Hat source packages of the two GCC runtime libraries that numpy's wheel brings into the backend, in
+the AppImage and in the `.deb`: `libgfortran` (GPL-3.0-or-later with the GCC Runtime Library
+Exception, from `gcc-libraries-8.3.1-2.1.1.el7.src.rpm`) and `libquadmath` (LGPL-2.1-or-later, which
+has no exception, from `gcc-4.8.5-44.el7.src.rpm`). The libraries are matched to those packages by
+their ELF build id, which `installer/source-pins.json` pins, together with the SHA-256 of each
+source package. `scripts/release_sources.py` collects it on the runner that builds the AppImage, so
+the versions are the ones inside it, and stops the job if numpy ever carries another build of either
+library. `scripts/check_release_files.py` refuses a release whose zip does not match its
+`sources.json`. The `.deb` carries none of the Ubuntu libraries; their source is your
+distribution's. Not in the zip: the compiler and C library of the build, and the Python and Rust
+packages named by the app's lock files. The Windows app has numpy's OpenBLAS library with
+libgfortran linked in statically and no libquadmath, and the Mac app (Apple silicon) takes numpy's
+wheel that uses Accelerate and carries neither library.
 
 ## Removing the app
 

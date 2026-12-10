@@ -29,7 +29,7 @@ The build used the headers and the shader compiler (glslc) of the LunarG Vulkan 
 
 Python 3.11 (PSF License), FastAPI and Starlette (MIT, BSD-3-Clause), Uvicorn (BSD-3-Clause), Pydantic (MIT), NumPy (BSD-3-Clause, with its bundled libraries), ONNX Runtime CPU (MIT), click (BSD-3-Clause), opentelemetry-api (Apache-2.0), opencc-purepy (MIT; its OpenCC dictionaries are Apache-2.0, see THIRD-PARTY-NOTICES.md), PyInstaller bootloader (GPL-2.0-or-later with the PyInstaller bootloader exception, which permits this use). No PyTorch and no CUDA files are in it. The license texts of click and opentelemetry-api are in their `.dist-info` folders in `backend/_internal/`.
 
-NumPy's Linux wheel brings its own OpenBLAS (BSD-3-Clause) and two GCC runtime libraries, in `backend/_internal/` and in `backend/_internal/numpy.libs/`. They are shipped in both the AppImage and the `.deb`:
+NumPy's Linux wheel brings its own OpenBLAS (BSD-3-Clause) and two GCC runtime libraries, in `backend/_internal/` and in `backend/_internal/numpy.libs/`. They are shipped in both the AppImage and the `.deb`, and the AppImage has a third copy of each (and of OpenBLAS) in its `usr/lib/`, where its bundler puts the libraries it deploys:
 
 - `libgfortran-*.so.5*` is libgfortran of GCC 8.3.1 (Red Hat `libgfortran5-8.3.1-2.1.1.el7`, GNU build id `5bbe74eb6855e0a2c043c0bec2f484bf3e9f14c0`). License: GPL-3.0-or-later with the GCC Runtime Library Exception 3.1.
 - `libquadmath-*.so.0*` is libquadmath of GCC 4.8.5 (Red Hat `libquadmath-4.8.5-44.el7`, GNU build id `549b4c82347785459571c79239872ad31509dcf4`). License: LGPL-2.1-or-later. It has no runtime exception.

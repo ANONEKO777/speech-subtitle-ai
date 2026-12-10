@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from minisign_support import L, P, Signer, b64, pubkey, sign
 
+from scripts import check_release_files
 from scripts.check_release_files import TAURI_CONF, _point, main, problems  # pyright: ignore[reportPrivateUsage]
 
 INSTALLER = "Yimu_1.2.3_x64-setup.exe"
@@ -167,6 +168,22 @@ def test_an_installer_name_with_spaces_is_refused(signed: Path) -> None:
     (signed / INSTALLER).rename(signed / "Yimu Setup_1.2.3_x64-setup.exe")
     _write_sums(signed)
     assert any("spaces" in p for p in problems(signed, "1.2.3", trusted_key=None))
+
+
+def test_a_file_github_would_refuse_for_its_size_is_refused(
+    signed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert check_release_files.ASSET_LIMIT == 2 * 1024**3
+    monkeypatch.setattr(check_release_files, "ASSET_LIMIT", len(CONTENT))
+    refused = "GitHub refuses a release file of 2 GiB or more"
+    assert problems(signed, "1.2.3", trusted_key=THROWAWAY_KEY) == [
+        f"{p.name} is {p.stat().st_size} bytes: {refused}"
+        for p in sorted(signed.iterdir(), key=lambda p: p.name)
+    ]
+    monkeypatch.setattr(check_release_files, "ASSET_LIMIT", len(CONTENT) + 1)
+    assert f"{INSTALLER} is {len(CONTENT)} bytes: {refused}" not in problems(
+        signed, "1.2.3", trusted_key=THROWAWAY_KEY
+    )
 
 
 def test_latest_json_with_a_byte_order_mark_is_a_problem_line(signed: Path) -> None:
