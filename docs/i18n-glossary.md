@@ -303,3 +303,14 @@ A second pass by an agent over every `zh-CN` and `ja` entry. No native speaker h
 | shortcut | 捷徑 | 快捷方式 | ショートカット | shortcut |
 | pinned to the taskbar | 釘選在工作列 | 固定到任务栏 | タスクバーにピン留め | pinned taskbar icon |
 | Mac Dock | Dock | 程序坞 | Dock | Dock |
+
+## V3G (term lists)
+
+| Concept | zh-TW | zh-CN | ja | English | Note |
+| --- | --- | --- | --- | --- | --- |
+| term list | 專有名詞表 | 专有名词表 | 用語リスト | term list | The operator's word is 專有名詞定義表; the window uses the shorter 專有名詞表. |
+| term (an entry's source text) | 原文說法 | 原文说法 | 原文での言い方 | term as said | Several spellings are separated by `|`. |
+| wanted translation | 譯名 | 译名 | 訳語 | translation | |
+| note for the model | 給模型的說明 | 给模型的说明 | モデルへのメモ | note for the model | |
+| turn a list on | 啟用 | 启用 | 有効にする | turn on | |
+| correct with term lists | 用專有名詞表修正 | 用专有名词表修正 | 用語リストで修正 | Correct with term lists | The player action. |
