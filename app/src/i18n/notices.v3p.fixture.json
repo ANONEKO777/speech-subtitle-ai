@@ -1,0 +1,71 @@
+{
+  "playlists.setAside": {
+    "text": "the playlists file <tmp>/data/playlists.json was damaged, so it was moved to <tmp>/data/playlists.json.damaged-20261210-120000 and the app started with no playlists. Videos and subtitles are not touched. The reason: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "notices": [
+      {
+        "code": "playlists.setAside",
+        "params": {
+          "file": "<tmp>/data/playlists.json",
+          "moved": "<tmp>/data/playlists.json.damaged-20261210-120000",
+          "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        },
+        "message": "the playlists file <tmp>/data/playlists.json was damaged, so it was moved to <tmp>/data/playlists.json.damaged-20261210-120000 and the app started with no playlists. Videos and subtitles are not touched. The reason: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+      }
+    ],
+    "zh": "播放清單檔案 <tmp>/data/playlists.json 已損壞，已把它移到 <tmp>/data/playlists.json.damaged-20261210-120000，App 以沒有播放清單的狀態啟動。影片和字幕沒有受影響。原因：Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+  },
+  "playlists.cannotSetAside": {
+    "text": "the playlists file <tmp>/data/playlists.json is damaged and could not be moved aside: another program has it open. Close any program that holds the file, then open the app again.",
+    "notices": [
+      {
+        "code": "playlists.cannotSetAside",
+        "params": {
+          "file": "<tmp>/data/playlists.json",
+          "error": "another program has it open"
+        },
+        "message": "the playlists file <tmp>/data/playlists.json is damaged and could not be moved aside: another program has it open. Close any program that holds the file, then open the app again."
+      }
+    ],
+    "zh": "播放清單檔案 <tmp>/data/playlists.json 已損壞，而且無法移到別處：another program has it open。請關閉佔用該檔案的程式，再重新開啟 App"
+  },
+  "playlists.notJoined": {
+    "text": "<tmp>/talk.mp4 is processed, but it could not be added to its playlist: disk full. It is in the library. The app tries to add it again the next time it starts.",
+    "notices": [
+      {
+        "code": "playlists.notJoined",
+        "params": {
+          "video": "<tmp>/talk.mp4",
+          "error": "disk full"
+        },
+        "message": "<tmp>/talk.mp4 is processed, but it could not be added to its playlist: disk full. It is in the library. The app tries to add it again the next time it starts."
+      }
+    ],
+    "zh": "<tmp>/talk.mp4 已處理完成，但無法加入它的播放清單：disk full。它已在媒體庫中，App 下次啟動時會再試著加入。"
+  },
+  "playlists.nameTaken": {
+    "text": "A playlist named \"kirby\" already exists. Choose another name.",
+    "notices": [
+      {
+        "code": "playlists.nameTaken",
+        "params": {
+          "name": "kirby"
+        },
+        "message": "A playlist named \"kirby\" already exists. Choose another name."
+      }
+    ],
+    "zh": "已經有名為「kirby」的播放清單，請換一個名稱。"
+  },
+  "playlists.unknown": {
+    "text": "There is no playlist '0123abcd'. It may have been deleted.",
+    "notices": [
+      {
+        "code": "playlists.unknown",
+        "params": {
+          "id": "'0123abcd'"
+        },
+        "message": "There is no playlist '0123abcd'. It may have been deleted."
+      }
+    ],
+    "zh": "找不到這個播放清單（'0123abcd'），可能已經刪除了。"
+  }
+}

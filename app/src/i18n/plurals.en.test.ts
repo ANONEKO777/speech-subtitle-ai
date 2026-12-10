@@ -35,6 +35,7 @@ const PINS: Record<PluralBase, Pin> = {
     other: "2 edits were not applied because their source text changed, and they are still in the edits file in the project folder",
   },
   "queue.added": { args: {}, one: "1 item added to the batch", other: "2 items added to the batch" },
+  "playlist.count": { args: {}, one: "1 video", other: "2 videos" },
   "libraryDelete.lost.edits": { args: {}, one: "1 line that you edited by hand", other: "2 lines that you edited by hand" },
   "libraryDelete.lost.backupEdits": { args: {}, one: "1 line that you edited by hand in the previous version", other: "2 lines that you edited by hand in the previous version" },
   "libraryDelete.lost.setAside": { args: {}, one: "1 copy of a damaged file that this app set aside", other: "2 copies of damaged files that this app set aside" },

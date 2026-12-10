@@ -22,8 +22,14 @@ export interface Skipped {
   readonly reason: Said;
 }
 
-/** `keepScript` is for the Chinese videos of the request. `terms` are the term lists every video of the request uses; without them each keeps the lists its project had. */
-export async function addToQueue(b: Backend, entries: readonly AddEntry[], keepScript = false, terms: TermChoice | null = null): Promise<{ added: number; skipped: Skipped[] }> {
+/** `keepScript` is for the Chinese videos of the request. `terms` are the term lists every video of the request uses; without them each keeps the lists its project had. Each video joins `playlist`, if given, once it has its subtitles. */
+export async function addToQueue(
+  b: Backend,
+  entries: readonly AddEntry[],
+  keepScript = false,
+  terms: TermChoice | null = null,
+  playlist: string | null = null,
+): Promise<{ added: number; skipped: Skipped[] }> {
   const targets = (e: AddEntry) => (e.langs.length === 1 ? { target_lang: e.langs[0] } : { target_langs: e.langs });
   const items = entries.filter((e) => !e.folder).map((e) => ({ path: e.path, ...targets(e), source_lang: e.source }));
   const folders = entries.flatMap((e) =>
@@ -32,7 +38,7 @@ export async function addToQueue(b: Backend, entries: readonly AddEntry[], keepS
   const keep = keepScript && entries.some((e) => e.source === CHINESE) ? { keep_script: true } : {};
   const listed = terms === null ? {} : { term_lists: termBody(terms) };
   const options = Object.keys(keep).length + Object.keys(listed).length > 0 ? { options: { ...keep, ...listed } } : {};
-  const body = asRecord(await call(b, "/api/queue/items", { method: "POST", body: JSON.stringify({ items, folders, ...options }) }));
+  const body = asRecord(await call(b, "/api/queue/items", { method: "POST", body: JSON.stringify({ items, folders, ...options, ...(playlist === null ? {} : { playlist }) }) }));
   const skipped = (Array.isArray(body?.["skipped"]) ? (body["skipped"] as unknown[]) : []).flatMap((s): Skipped[] => {
     const o = asRecord(s);
     return typeof o?.["path"] === "string" ? [{ path: o["path"], reason: saidField(o, "reason") }] : [];

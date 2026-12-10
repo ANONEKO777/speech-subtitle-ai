@@ -101,6 +101,9 @@ class QueueItem:
     audio_s: float | None = None
     last_error_notices: tuple[Notice, ...] = ()
     """The notices inside `last_error`, so the window can word it."""
+    playlist: str | None = None
+    """The playlist the video joins once the item has made its subtitles. It is cleared once
+    the video is in the list, so an item that still names one has not put its video there."""
 
     @property
     def target_lang(self) -> str:
@@ -132,7 +135,8 @@ CREATE TABLE IF NOT EXISTS items (
     attempts INTEGER NOT NULL DEFAULT 0,
     last_error TEXT,
     audio_s REAL,
-    last_error_notices TEXT
+    last_error_notices TEXT,
+    playlist TEXT
 );
 CREATE TABLE IF NOT EXISTS timings (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -144,9 +148,9 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 _COLUMNS = (
     "id, position, video_path, project_id, options, state, created_at_ms, started_at_ms, "
-    "finished_at_ms, attempts, last_error, audio_s, last_error_notices"
+    "finished_at_ms, attempts, last_error, audio_s, last_error_notices, playlist"
 )
-_ADDED_COLUMNS = {"last_error_notices": "TEXT"}
+_ADDED_COLUMNS = {"last_error_notices": "TEXT", "playlist": "TEXT"}
 """Columns that a `queue.db` of an earlier version lacks. Each is added when the file opens."""
 _OWN_ENGINES = 1
 """The `user_version` of a queue file whose items hold the speech engine of their own source."""
@@ -235,6 +239,7 @@ def _item(row: Sequence[Any]) -> QueueItem:
         last_error=_known(row[10], str),
         audio_s=_known(row[11], float),
         last_error_notices=_stored_notices(row[12]),
+        playlist=_known(row[13], str),
     )
 
 
@@ -413,10 +418,19 @@ class QueueStore:
         options: JobOptions,
         audio_s: float | None,
         now_ms: int,
+        playlist: str | None = None,
     ) -> QueueItem:
         """Append an item. The same video into the same language twice while the first is not
-        finished is a `QueueError`, whatever language it is spoken in: a project holds one."""
+        finished is a `QueueError`, whatever language it is spoken in: a project holds one.
+        `created_at_ms` is later than every other item's, so it orders the items as they were
+        added, which the playlists they join keep."""
         with self._lock:
+            latest = self._rows(
+                "SELECT MAX(created_at_ms) FROM items "
+                "WHERE typeof(created_at_ms) = 'integer' AND created_at_ms < ?",
+                (_NO_QUEUE_REACHES**2,),
+            )[0][0]
+            now_ms = now_ms if latest is None else max(now_ms, latest + 1)
             for item in self.items():
                 if (
                     item.project_id == project_id
@@ -436,11 +450,12 @@ class QueueStore:
                 ItemState.QUEUED,
                 now_ms,
                 audio_s=audio_s,
+                playlist=playlist,
             )
             self._tx(
                 [
                     (
-                        f"INSERT INTO items ({_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        f"INSERT INTO items ({_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (
                             item.id,
                             item.position,
@@ -455,6 +470,7 @@ class QueueStore:
                             None,
                             audio_s,
                             None,
+                            playlist,
                         ),
                     )
                 ]
@@ -510,17 +526,26 @@ class QueueStore:
         now_ms: int,
         error: str | None,
         notices: Sequence[Notice] = (),
+        *,
+        joined: bool = False,
     ) -> None:
+        """`joined` says that the video is in the item's playlist now, which then waits for
+        nothing more from the item."""
         stored = json.dumps(to_json(notices), ensure_ascii=False) if notices else None
         self._tx(
             [
                 (
                     "UPDATE items SET state = ?, finished_at_ms = ?, last_error = ?, "
-                    "last_error_notices = ? WHERE id = ?",
-                    (state.value, now_ms, error, stored, item_id),
+                    "last_error_notices = ?, "
+                    "playlist = CASE WHEN ? THEN NULL ELSE playlist END WHERE id = ?",
+                    (state.value, now_ms, error, stored, joined, item_id),
                 )
             ]
         )
+
+    def settle_playlist(self, item_id: str) -> None:
+        """A finished item's video is in its playlist, or no playlist wants it: stop waiting."""
+        self._tx([("UPDATE items SET playlist = NULL WHERE id = ?", (item_id,))])
 
     def to_end(self, item_id: str) -> None:
         """Retry: queue a finished item again, behind every other item."""

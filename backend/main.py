@@ -31,6 +31,7 @@ from backend.api import (
     languages,
     models,
     player,
+    playlists,
     profile,
     projects,
     queue,
@@ -55,6 +56,7 @@ from backend.core.notices import (
     notices_of,
 )
 from backend.core.pipeline import Ports, Settings
+from backend.core.playlists import PlaylistStore
 from backend.core.power import COUNTDOWN_S, PowerExecutor, system_power
 from backend.core.process_guard import stop_children_on_signals
 from backend.core.projects import ProjectStore
@@ -162,10 +164,15 @@ def create_app(config: AppConfig) -> FastAPI:
     jobs_book = JobBook()
     projects_store = ProjectStore(config.projects_dir or config.user_data / "projects", problems)
     queue_store = open_queue(config.user_data / "queue.db", problems)
+    playlists_store = PlaylistStore(config.user_data, problems)
     # Before `recover`, which finishes these deletions and then no longer says which they were.
     rows_stay: set[str] = set()
     for pid in project_folders.being_deleted(projects_store.root):
         problems.forget(projects_store.root / pid)
+        try:
+            playlists_store.forget(pid)
+        except OSError:
+            log.warning("the playlists still list the deleted %s as missing", pid, exc_info=True)
         try:
             queue_store.drop_project(pid)
         except sqlite3.Error:
@@ -185,6 +192,8 @@ def create_app(config: AppConfig) -> FastAPI:
         executor=config.power,
         countdown_s=config.countdown_s,
         probe=config.probe,
+        on_done=playlists_store.finished,
+        on_problem=problems.add,
     )
 
     @asynccontextmanager
@@ -219,6 +228,7 @@ def create_app(config: AppConfig) -> FastAPI:
     app.state.problems = problems
     app.state.jobs = jobs_book
     app.state.queue = runner
+    app.state.playlists = playlists_store
     app.state.resolver = config.resolver
     for module in (
         deletion,
@@ -230,6 +240,7 @@ def create_app(config: AppConfig) -> FastAPI:
         settings,
         projects,
         player,
+        playlists,
         jobs,
         queue,
         languages,

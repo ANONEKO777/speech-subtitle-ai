@@ -1,0 +1,249 @@
+/* playlists: the shelf at the top of the library, the open list, and the dialog that fills lists */
+.pl-shelf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pl-tile {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 260px;
+  height: 30px;
+}
+
+.pl-tile[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+}
+
+.pl-tile-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-count {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.pl-panel {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+}
+
+.pl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pl-head h4 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+}
+
+.pl-head .spacer {
+  flex: 1;
+}
+
+.pl-last,
+.pl-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.pl-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.pl-rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 transparent;
+}
+
+.pl-rows li[data-current="true"] {
+  background: var(--accent-soft);
+}
+
+.pl-rows li[data-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.pl-rows li[data-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.pl-rows li[data-missing="true"] .pl-open {
+  opacity: 0.6;
+}
+
+.pl-grip {
+  flex: none;
+  cursor: grab;
+}
+
+.pl-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 72px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  height: auto;
+  padding: 4px var(--space-1);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+}
+
+.pl-open > .num {
+  min-width: 2ch;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.pl-open .thumb {
+  width: 72px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.pl-open .lib-meta {
+  padding: 0;
+  gap: 4px;
+}
+
+.pl-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pl-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pl-name input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.pl-name-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.pl-dialog {
+  width: min(460px, 94vw);
+}
+
+.pl-dialog h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pl-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.pl-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.lib-card > .icon-button.lib-playlist {
+  right: 74px;
+}
+
+/* in the one-column list the three buttons sit over the end of the title */
+@container (max-width: 520px) {
+  .lib-card:has(> .lib-playlist) .lib-title {
+    padding-right: 96px;
+  }
+}
+
+.add-after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-right: auto;
+}
+
+.add-after input {
+  width: 180px;
+  min-width: 0;
+}
+
+.pl-name input,
+.add-after input {
+  height: 32px;
+  padding: 0 var(--space-3);
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.pl-name input:focus,
+.add-after input:focus {
+  outline: 0;
+  border-color: var(--focus-ring);
+}
+
+.pl-name input::placeholder,
+.add-after input::placeholder {
+  color: var(--text-faint);
+}

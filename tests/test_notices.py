@@ -85,6 +85,7 @@ def test_every_code_has_a_scenario_so_the_window_proves_its_chinese() -> None:
                     "pl2",
                     "del",
                     "terms",
+                    "v3p",
                 )
             ),
         )

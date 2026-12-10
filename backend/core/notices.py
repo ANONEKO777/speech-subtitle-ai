@@ -790,6 +790,38 @@ QUEUE_SET_ASIDE = _template(
     moved="text",
     error="text",
 )
+PLAYLISTS_CANNOT_SET_ASIDE = _template(
+    "playlists.cannotSetAside",
+    "the playlists file {file} is damaged and could not be moved aside: {error}. Close any "
+    "program that holds the file, then open the app again.",
+    file="text",
+    error="text",
+)
+PLAYLISTS_SET_ASIDE = _template(
+    "playlists.setAside",
+    "the playlists file {file} was damaged, so it was moved to {moved} and the app started with "
+    "no playlists. Videos and subtitles are not touched. The reason: {error}",
+    file="text",
+    moved="text",
+    error="text",
+)
+UNKNOWN_PLAYLIST = _template(
+    "playlists.unknown",
+    "There is no playlist {id}. It may have been deleted.",
+    id="text",
+)
+PLAYLIST_NAME_TAKEN = _template(
+    "playlists.nameTaken",
+    'A playlist named "{name}" already exists. Choose another name.',
+    name="text",
+)
+PLAYLIST_NOT_JOINED = _template(
+    "playlists.notJoined",
+    "{video} is processed, but it could not be added to its playlist: {error}. It is in the "
+    "library. The app tries to add it again the next time it starts.",
+    video="text",
+    error="text",
+)
 QUEUE_ROWS_UNREADABLE = _template(
     "queue.rowsUnreadable",
     "Entries in the processing queue {file} that could not be read: {count}. They are not listed "

@@ -28,6 +28,7 @@ from backend.core.notices import (
     notices_of,
     to_json,
 )
+from backend.core.playlists import PlaylistStore, UnknownPlaylist
 from backend.core.queue_runner import QueueRunner, scan_folder
 from backend.core.queue_store import OnDone, QueueError, QueueSettings
 from backend.core.source_langs import default_target, get_source
@@ -92,6 +93,9 @@ class AddBody(BaseModel):
     folders: list[QueueFolder] = []
     options: JobBody = JobBody()
     target_langs: list[str] | None = None
+    playlist: str | None = None
+    """The playlist each video joins once it has its subtitles, in the order the videos were
+    added."""
 
     @field_validator("target_langs")
     @classmethod
@@ -119,6 +123,10 @@ def queue_of(request: Request) -> QueueRunner:
     return request.app.state.queue
 
 
+def playlists_of(request: Request) -> PlaylistStore:
+    return request.app.state.playlists
+
+
 def _item_not_found(exc: KeyError) -> HTTPException:
     return HTTPException(404, f"unknown queue item {exc.args[0]!r}")
 
@@ -134,6 +142,11 @@ def add_items(body: AddBody, request: Request) -> dict[str, Any]:
     back under `skipped` with the reason, and the rest is queued."""
     if not body.items and not body.folders:
         raise refused(422, BATCH_NOTHING_GIVEN())
+    if body.playlist is not None:
+        try:
+            playlists_of(request).get(body.playlist)
+        except UnknownPlaylist as exc:
+            raise HTTPException(404, str(exc)) from exc
     entries: list[tuple[Path, JobOptions]] = []
     skipped: list[dict[str, Any]] = []
     for entry in body.items:
@@ -154,7 +167,7 @@ def add_items(body: AddBody, request: Request) -> dict[str, Any]:
         per_target = _with_langs(folder, body)
         entries.extend((video, options) for video in scan.media for options in per_target)
     queue = queue_of(request)
-    added = queue.add(entries)
+    added = queue.add(entries, body.playlist)
     skipped.extend(_skipped(*one) for one in added.skipped)
     return {
         "added": queue.describe_items([i.id for i in added.items]),
