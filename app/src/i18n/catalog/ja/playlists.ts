@@ -15,7 +15,7 @@ export const playlists = {
   "playlist.continue": "続きから再生",
   "playlist.continueTitle": "「{title}」を {time} から再生",
   "playlist.play": "再生",
-  "playlist.playTitle": "最初の「{title}」から再生",
+  "playlist.playTitle": "「{title}」を再生",
   "playlist.last": "前回の続き：{title}",
   "playlist.rename": "名前を変更",
   "playlist.delete": "プレイリストを削除",

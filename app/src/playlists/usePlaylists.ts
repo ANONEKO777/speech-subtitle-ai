@@ -94,7 +94,13 @@ export function usePlaylists(backend: Backend | null, seen: unknown, onError: (r
     remove,
     move,
     add: useCallback((id: string, projectId: string) => change((b) => addToPlaylist(b, id, projectId)), [change]),
-    drop: useCallback((id: string, projectId: string) => change((b) => removeFromPlaylist(b, id, projectId)), [change]),
+    drop: useCallback(
+      (id: string, projectId: string) => {
+        setLists((all) => all.map((l) => (l.id === id ? { ...l, entries: l.entries.filter((e) => e.projectId !== projectId) } : l)));
+        change((b) => removeFromPlaylist(b, id, projectId));
+      },
+      [change],
+    ),
     opened: useCallback((id: string, projectId: string) => change((b) => openedFromPlaylist(b, id, projectId)), [change]),
   };
 }

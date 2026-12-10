@@ -14,7 +14,7 @@ export const playlists = {
   "playlist.continue": "繼續播放",
   "playlist.continueTitle": "從 {time} 繼續播放「{title}」",
   "playlist.play": "播放",
-  "playlist.playTitle": "從第一部「{title}」開始播放",
+  "playlist.playTitle": "播放「{title}」",
   "playlist.last": "上次看到：{title}",
   "playlist.rename": "重新命名",
   "playlist.delete": "刪除播放清單",

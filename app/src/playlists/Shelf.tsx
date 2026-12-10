@@ -4,7 +4,7 @@ import type { Backend } from "../api/client";
 import type { LibraryItem } from "../api/library";
 import { useT } from "../i18n/I18nProvider";
 import { Thumb } from "../player/Thumb";
-import { playClock } from "../player/transport";
+import { playClock, resumeAt } from "../player/transport";
 import { Dialog } from "../rerun/Dialog";
 import type { Playlist } from "./api";
 import { type EntryView, continueAt, entryTitle, entryViews, playable } from "./model";
@@ -37,7 +37,7 @@ function Row({ view, at, total, list, p, drag }: { view: EntryView; at: number; 
   const { t } = useT();
   const title = entryTitle(view);
   const { item } = view;
-  const resume = item !== null && item.positionS > 5 && item.positionS < item.durationS - 10;
+  const resume = item !== null && resumeAt(item.positionS, item.durationS) > 0;
   const id = view.entry.projectId;
   return (
     <li
@@ -167,7 +167,7 @@ function Panel({ list, p }: { list: Playlist; p: Props }) {
     (at) => setSaid(t("playlist.moved", { n: at + 1, total: views.length })),
     panel,
   );
-  const resumed = next !== null && next.id === list.last && next.positionS > 5;
+  const resumed = next !== null && next.id === list.last && resumeAt(next.positionS, next.durationS) > 0;
   return (
     <div className="pl-panel" data-testid="playlist-panel" data-list={list.id} ref={panel}>
       <div className="pl-head">

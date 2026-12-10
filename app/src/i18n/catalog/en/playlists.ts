@@ -12,7 +12,7 @@ export const playlists = {
   "playlist.continue": "Continue",
   "playlist.continueTitle": "Continue “{title}” from {time}",
   "playlist.play": "Play",
-  "playlist.playTitle": "Play “{title}” first",
+  "playlist.playTitle": "Play “{title}”",
   "playlist.last": "Last watched: {title}",
   "playlist.rename": "Rename",
   "playlist.delete": "Delete playlist",
