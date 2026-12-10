@@ -10,15 +10,24 @@ from pathlib import Path
 
 import pytest
 from minisign_support import Signer, pubkey, sign
+from source_zip_support import source_folder
 from test_release_workflow import needs_signing_tools, run_script, signing_checkout
 
-from scripts.check_release_files import LINUX_DEB_PLATFORM, LINUX_PLATFORM, linux_names, problems
+from scripts.check_release_files import (
+    LINUX_DEB_PLATFORM,
+    LINUX_PLATFORM,
+    linux_names,
+    linux_sources_name,
+    problems,
+)
 from scripts.check_release_files import main as check
 from scripts.linux_release import main
+from scripts.source_release import add_source_zips
 
 VERSION = "1.2.3"
 INSTALLER = f"Yimu_{VERSION}_x64-setup.exe"
 APPIMAGE, DEB = linux_names(VERSION)
+SOURCES = linux_sources_name(VERSION)
 BASE = "https://github.com/o/r/releases/download/v1.2.3/"
 SIGNER = Signer(b"\x03" * 32)
 
@@ -44,7 +53,11 @@ def built(tmp_path: Path) -> dict[str, Path]:
 
 
 def _add(built: dict[str, Path], version: str = VERSION) -> int:
-    return main([str(built["release"]), version, "--app", str(built["app"])])
+    status = main([str(built["release"]), version, "--app", str(built["app"])])
+    if status == 0:
+        folder = source_folder(built["app"].parent, "linux")
+        add_source_zips(built["release"], version, linux=folder)
+    return status
 
 
 def _check(built: dict[str, Path]) -> list[str]:
@@ -55,7 +68,9 @@ def test_the_linux_files_make_a_whole_release_that_passes(built: dict[str, Path]
     assert _add(built) == 0
     assert _check(built) == []
     listed = (built["release"] / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
-    assert sorted(line.split("  ")[1] for line in listed) == sorted([INSTALLER, APPIMAGE, DEB])
+    assert sorted(line.split("  ")[1] for line in listed) == sorted(
+        [INSTALLER, APPIMAGE, DEB, SOURCES]
+    )
 
 
 def test_adding_twice_leaves_the_same_release(built: dict[str, Path]) -> None:
@@ -68,6 +83,7 @@ def test_a_release_without_the_linux_files_is_refused(built: dict[str, Path]) ->
     assert _check(built) == [
         f"expected the one AppImage {APPIMAGE}, found []",
         f"expected the one .deb {DEB}, found []",
+        f"{SOURCES} is missing: the Linux app is not released without its sources",
     ]
 
 
@@ -119,7 +135,7 @@ def test_signing_names_the_appimage_and_the_deb_for_their_updaters(
     assert _signed_check(release) == []
     assert sorted(p.name for p in release.iterdir()) == sorted(
         [INSTALLER, f"{INSTALLER}.sig", APPIMAGE, f"{APPIMAGE}.sig", DEB, f"{DEB}.sig"]
-        + ["latest.json", "SHA256SUMS.txt"]
+        + [SOURCES, "latest.json", "SHA256SUMS.txt"]
     )
     latest = json.loads((release / "latest.json").read_text(encoding="utf-8"))
     assert sorted(latest["platforms"]) == sorted(
@@ -139,3 +155,26 @@ def test_a_deb_changed_after_signing_is_refused(built: dict[str, Path], tmp_path
     out = _signed_check(release)
     assert f"{DEB}: its SHA-256 is not the one in SHA256SUMS.txt" in out
     assert any(line.startswith(f"{DEB}.sig does not verify") for line in out)
+
+
+def test_a_sources_zip_must_match_its_manifest_and_the_pins(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    assert _add(built) == 0
+    zip_path = built["release"] / SOURCES
+    zip_path.unlink()
+    folder = source_folder(tmp_path / "again", "linux")
+    (folder / "libraries" / "50-libass.tar.xz").write_bytes(b"changed after sources.json")
+    add_source_zips(built["release"], VERSION, linux=folder)
+    assert _check(built) == [
+        f"{SOURCES}: libraries/50-libass.tar.xz is not the file its sources.json lists"
+    ]
+
+
+def test_a_sources_zip_without_the_ubuntu_packages_is_refused(
+    built: dict[str, Path], tmp_path: Path
+) -> None:
+    assert _add(built) == 0
+    (built["release"] / SOURCES).unlink()
+    add_source_zips(built["release"], VERSION, linux=source_folder(tmp_path / "w", "windows"))
+    assert any("sources.json is for 'windows'" in line for line in _check(built))

@@ -182,7 +182,7 @@ BUILD_IF = TESTED + " }}"
 SIGNING_IF = (
     TESTED
     + " && needs.installer.result == 'success' && needs.mac.result == 'success'"
-    + " && needs.linux.result == 'success' }}"
+    + " && needs.linux.result == 'success' && needs.windows-sources.result == 'success' }}"
 )
 
 
@@ -193,7 +193,7 @@ def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
     for name, job in _reading_secrets().items():
         assert "tests" in re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or ""), name
         assert _value(job, JOB_KEY, "if") == SIGNING_IF, name
-    for built in ("installer", "mac", "linux"):
+    for built in ("installer", "mac", "linux", "windows-sources"):
         job = _jobs()[built]
         assert "tests" in re.findall(r"[\w-]+", _value(job, JOB_KEY, "needs") or ""), built
         assert _value(job, JOB_KEY, "if") == BUILD_IF, built
@@ -203,7 +203,10 @@ def test_the_draft_holds_the_mac_app_built_from_clean() -> None:
     jobs = _jobs()
     assert _value(jobs["mac"], JOB_KEY, "uses") == "./.github/workflows/mac-bundle.yml"
     assert "      fresh: ${{ github.event_name == 'push' }}" in jobs["mac"]
-    assert _value(jobs["sign"], JOB_KEY, "needs") == "[version, tests, installer, mac, linux]"
+    assert (
+        _value(jobs["sign"], JOB_KEY, "needs")
+        == "[version, tests, installer, mac, linux, windows-sources]"
+    )
 
 
 def test_the_draft_holds_the_linux_app_built_from_clean() -> None:
@@ -213,6 +216,31 @@ def test_the_draft_holds_the_linux_app_built_from_clean() -> None:
     sign_job = "\n".join(_jobs()["sign"])
     assert "          name: linux-app" in sign_job
     assert "python -m scripts.linux_release dist" in sign_job
+
+
+def test_the_release_holds_the_sources_of_the_windows_and_the_linux_programs() -> None:
+    jobs = _jobs()
+    sources = "\n".join(jobs["windows-sources"])
+    assert "release_sources.py btbn --platform windows" in sources
+    assert "          name: windows-corresponding-source" in sources
+    linux = (WORKFLOW.parent / "linux-bundle.yml").read_text(encoding="utf-8")
+    assert "release_sources.py btbn --platform linux" in linux
+    assert "release_sources.py ubuntu --appdir" in linux
+    assert "          name: linux-corresponding-source" in linux
+    sign_job = "\n".join(jobs["sign"])
+    assert "          name: windows-corresponding-source" in sign_job
+    assert "          name: linux-corresponding-source" in sign_job
+    assert "python -m scripts.source_release dist" in sign_job
+    assert "--windows windows/sources --linux linux/sources" in sign_job
+    checks = [
+        line.strip() for line in jobs["sign"] + jobs["draft"] if "check_release_files" in line
+    ]
+    whole = [line for line in checks if "--mac" in line]
+    assert whole
+    assert all("--windows-sources" in line for line in whole), whole
+    draft = "\n".join(jobs["draft"])
+    for name in ("WINDOWS_SOURCES", "LINUX_SOURCES"):
+        assert f"${{{name}}}" in draft
 
 
 @pytest.mark.parametrize("bundle", ["mac-bundle.yml", "linux-bundle.yml"])
@@ -252,7 +280,7 @@ def test_the_release_check_after_signing_uses_the_key_the_app_trusts() -> None:
     checks = [c for c in _commands(step) if "check_release_files.py" in c]
     assert checks == [
         'python scripts/check_release_files.py dist "${{ needs.version.outputs.version }}"'
-        " --mac --linux"
+        " --mac --linux --windows-sources"
     ]
 
 
@@ -334,7 +362,8 @@ def test_the_draft_job_uploads_only_files_the_updater_accepts() -> None:
     create = next(i for i, line in enumerate(run) if "gh release create" in line)
     assert check < create
     assert re.fullmatch(
-        r'[A-Z_]+=\$\(python3 scripts/check_release_files\.py dist "\$VERSION" --mac --linux\)',
+        r'[A-Z_]+=\$\(python3 scripts/check_release_files\.py dist "\$VERSION"'
+        r" --mac --linux --windows-sources\)",
         run[check],
     ), "a plain assignment fails the step when the check fails; signed, so no --unsigned"
     assert not any(re.search(r"set \+e|\|\||trap ", line) for line in run[: create + 1])

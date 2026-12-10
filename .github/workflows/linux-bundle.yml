@@ -25,7 +25,7 @@ jobs:
   bundle:
     # The oldest Ubuntu the app supports: what is built here runs there and on later systems.
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,6 +137,26 @@ jobs:
           export VST_UPDATE_VERSION="$version" VST_UPDATE_INSTALL_DIR="$work/installed"
           (cd app/src-tauri && cargo test --locked --lib the_updater_replaces_an_installed_appimage -- --ignored) | tee "$work/test.log"
           grep -q "test result: ok. 1 passed" "$work/test.log"
+      # The AppImage carries system libraries (WebKitGTK, GTK, GLib ...) that this runner installed
+      # for the build, so their Ubuntu sources are found here, before anything else is installed.
+      - name: The Ubuntu source packages of the system libraries inside the AppImage
+        run: uv run --no-project --python 3.11 python scripts/release_sources.py ubuntu --appdir "$RUNNER_TEMP/squashfs-root" --out "$RUNNER_TEMP/linux-sources"
+      - name: Programs that BtbN's download steps call
+        run: |
+          sudo apt-get install -y -q --no-install-recommends subversion meson ninja-build autoconf automake libtool libtool-bin autopoint gettext wget curl xz-utils
+      - name: FFmpeg, its libraries and whisper.cpp, at the commits the build is pinned to
+        run: uv run --no-project --python 3.11 python scripts/release_sources.py btbn --platform linux --out "$RUNNER_TEMP/linux-sources"
+      - name: What was collected
+        run: |
+          du -sh "$RUNNER_TEMP/linux-sources"/*
+          ls -l "$RUNNER_TEMP"/linux-sources/libraries | head -n 200
+          cat "$RUNNER_TEMP/linux-sources/README.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-corresponding-source
+          path: ${{ runner.temp }}/linux-sources/
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'push' && 14 || 3 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

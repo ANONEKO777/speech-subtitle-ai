@@ -1,0 +1,186 @@
+"""The corresponding source of the Windows and Linux apps (scripts/release_sources.py): the pins
+agree, the stage download step of BtbN's scripts is run as BtbN runs it, and every file lands in
+sources.json with its SHA-256."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "release_sources", ROOT / "scripts" / "release_sources.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+sources = _load()
+needs_unix_tools = pytest.mark.skipif(
+    sys.platform == "win32" or not all(shutil.which(t) for t in ("bash", "git", "tar", "xz")),
+    reason="the download steps are shell scripts that BtbN runs on Linux",
+)
+
+
+def _json(name: str) -> dict[str, dict[str, str]]:
+    return json.loads((ROOT / "installer" / name).read_text(encoding="utf-8"))
+
+
+def test_the_source_pins_are_the_commits_the_builds_are_pinned_to() -> None:
+    pins = sources.load_pins()
+    assert pins["ffmpeg"]["commit"] == _json("ffmpeg.json")["source_commit"]
+    assert pins["ffmpeg"]["commit"] == _json("linux-tools.json")["ffmpeg"]["source_commit"]
+    assert (
+        pins["btbn"]["tag"]
+        == _json("ffmpeg.json")["tag"]
+        == _json("linux-tools.json")["ffmpeg"]["tag"]
+    )
+    assert pins["whisper"]["commit"] == _json("linux-tools.json")["whisper"]["commit"]
+    assert pins["whisper"]["tag"] == _json("linux-tools.json")["whisper"]["tag"]
+    for part in ("ffmpeg", "btbn", "whisper"):
+        assert len(pins[part]["commit"]) == 40
+
+
+def test_the_variant_is_the_shared_lgpl_build_the_app_downloads() -> None:
+    pins = sources.load_pins()["btbn"]
+    assert pins["variant"] == "lgpl-shared"
+    for platform, target in pins["targets"].items():
+        file = _json("ffmpeg.json" if platform == "windows" else "linux-tools.json")
+        name = file["file"] if platform == "windows" else file["ffmpeg"]["file"]
+        assert f"-{target}-{pins['variant']}-{pins['addin']}." in name
+
+
+def test_a_dsc_lists_the_sha256_of_each_file() -> None:
+    dsc = (
+        "Format: 3.0 (quilt)\nSource: glib2.0\n"
+        "Checksums-Sha1:\n 11 1 glib2.0_2.72.4.orig.tar.xz\n"
+        "Checksums-Sha256:\n"
+        f" {'a' * 64} 5000 glib2.0_2.72.4.orig.tar.xz\n"
+        f" {'b' * 64} 80 glib2.0_2.72.4-0ubuntu2.debian.tar.xz\n"
+        "Files:\n abc 1 x\n"
+    )
+    assert sources.parse_dsc(dsc) == [
+        ("glib2.0_2.72.4.orig.tar.xz", "a" * 64, 5000),
+        ("glib2.0_2.72.4-0ubuntu2.debian.tar.xz", "b" * 64, 80),
+    ]
+
+
+def test_the_manifest_lists_every_file_but_itself_and_the_readme(tmp_path: Path) -> None:
+    (tmp_path / "FFmpeg").mkdir()
+    (tmp_path / "FFmpeg" / "a.tar.gz").write_bytes(b"abc")
+    manifest = sources.read_manifest(tmp_path)
+    manifest.update(platform="windows", pins=sources.load_pins())
+    sources.write_manifest(tmp_path, manifest)
+    again = json.loads((tmp_path / "sources.json").read_text(encoding="utf-8"))
+    assert list(again["files"]) == ["FFmpeg/a.tar.gz"]
+    assert again["files"]["FFmpeg/a.tar.gz"]["size"] == 3
+    readme = (tmp_path / "README.txt").read_text(encoding="utf-8")
+    assert sources.load_pins()["ffmpeg"]["commit"] in readme
+    assert "Windows" in readme
+
+
+def _fake_btbn(root: Path, repo: Path, commit: str) -> Path:
+    btbn = root / "btbn"
+    (btbn / "util").mkdir(parents=True)
+    (btbn / "scripts.d").mkdir()
+    (btbn / "images" / "base").mkdir(parents=True)
+    scripts = {
+        "util/vars.sh": ['TARGET="$1"', 'VARIANT="$2"', "ffbuild_ffver() { echo 801; }"],
+        "util/dl_functions.sh": [
+            'default_dl() { echo "git-mini-clone \\"$SCRIPT_REPO\\" \\"$SCRIPT_COMMIT\\" \\"$1\\""; }',  # noqa: E501
+            "ffbuild_dockerdl() { default_dl .; }",
+        ],
+        "images/base/git-mini-clone.sh": [
+            "#!/bin/bash",
+            'git init -q "$3" && git -C "$3" remote add origin "$1"',
+            'git -C "$3" fetch -q --depth=1 origin "$2" && git -C "$3" checkout -q FETCH_HEAD',
+        ],
+        "images/base/retry-tool.sh": ["#!/bin/bash", '"$@"'],
+        "images/base/check-wget.sh": ["#!/bin/bash", "exit 1"],
+    }
+    for name, lines in scripts.items():
+        (btbn / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (btbn / "scripts.d" / "20-zlib.sh").write_text(
+        f'SCRIPT_REPO="file://{repo.as_posix()}"\nSCRIPT_COMMIT="{commit}"\n'
+        "ffbuild_enabled() { return 0; }\n",
+        encoding="utf-8",
+    )
+    (btbn / "scripts.d" / "50-x264.sh").write_text(
+        "ffbuild_enabled() { [[ $VARIANT == lgpl* ]] && return -1; return 0; }\n"
+        'ffbuild_dockerdl() { echo "echo GPL > x264.txt"; }\n',
+        encoding="utf-8",
+    )
+    (btbn / "scripts.d" / "15-base.sh").write_text(
+        "ffbuild_enabled() { return 0; }\nffbuild_dockerdl() { return 0; }\n", encoding="utf-8"
+    )
+    return btbn
+
+
+def _repo(root: Path) -> tuple[Path, str]:
+    repo = root / "zlib"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "zlib.h").write_text("source", encoding="utf-8")
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "one"], check=True)
+    commit = subprocess.run(
+        [*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    return repo, commit
+
+
+@needs_unix_tools
+def test_only_the_stages_enabled_for_the_variant_are_fetched(tmp_path: Path) -> None:
+    repo, commit = _repo(tmp_path)
+    btbn = _fake_btbn(tmp_path, repo, commit)
+    assert sources.enabled_stages(btbn, "win64", "lgpl-shared", "8.1", tmp_path / "dl") == [
+        "20-zlib"
+    ]
+    gpl = sources.enabled_stages(btbn, "win64", "gpl", "8.1", tmp_path / "dl-gpl")
+    assert gpl == ["20-zlib", "50-x264"]
+
+
+@needs_unix_tools
+def test_a_stage_is_downloaded_with_its_own_commands_and_packed_without_git(tmp_path: Path) -> None:
+    repo, commit = _repo(tmp_path)
+    btbn = _fake_btbn(tmp_path, repo, commit)
+    stages = sources.enabled_stages(btbn, "win64", "lgpl-shared", "8.1", tmp_path / "dl")
+    shims = sources.shims_for(btbn, tmp_path / "shims")
+    out = tmp_path / "out"
+    got = sources.fetch_stage(stages[0], tmp_path / "dl" / "20-zlib.dl", shims, out)
+    assert got["commit"] == commit
+    assert "git-mini-clone" in got["download"]
+    with tarfile.open(out / "libraries" / "20-zlib.tar.xz") as packed:
+        names = packed.getnames()
+    assert "./zlib.h" in names
+    assert not any(".git" in name.split("/") for name in names)
+
+
+@needs_unix_tools
+def test_the_same_stage_packs_to_the_same_bytes(tmp_path: Path) -> None:
+    repo, commit = _repo(tmp_path)
+    btbn = _fake_btbn(tmp_path, repo, commit)
+    sources.enabled_stages(btbn, "win64", "lgpl-shared", "8.1", tmp_path / "dl")
+    shims = sources.shims_for(btbn, tmp_path / "shims")
+    hashes: list[str] = []
+    for run in ("one", "two"):
+        out = tmp_path / run
+        sources.fetch_stage("20-zlib", tmp_path / "dl" / "20-zlib.dl", shims, out)
+        hashes.append(sources.sha256_of(out / "libraries" / "20-zlib.tar.xz"))
+    assert hashes[0] == hashes[1]

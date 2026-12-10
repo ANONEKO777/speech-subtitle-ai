@@ -10,6 +10,7 @@ import re
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -35,7 +36,7 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _toy(tmp_path: Path) -> tuple[dict[str, object], Path]:
+def _toy(tmp_path: Path) -> tuple[dict[str, Any], Path]:
     """Pins whose files are small stand-ins, and a tool folder that holds them."""
     contents = {
         "AppRun-x86_64": b"apprun",

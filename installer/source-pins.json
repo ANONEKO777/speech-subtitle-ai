@@ -1,0 +1,23 @@
+{
+  "comment": "What scripts/release_sources.py downloads into Yimu_<version>_windows-sources.zip and Yimu_<version>_linux-sources.zip, the corresponding source of the FFmpeg builds the app carries. FFmpeg is the BtbN build that installer/ffmpeg.json (Windows) and installer/linux-tools.json (Linux) pin, so ffmpeg.commit is the source_commit of both. btbn.commit is the commit of BtbN/FFmpeg-Builds that the autobuild tag points at: its scripts.d name every library the build links, each at a fixed commit, and its patches are applied to FFmpeg. whisper.commit is the commit of the whisper.cpp tag the app's runtimes are built from (installer/linux-tools.json). tests/test_release_sources.py keeps the copies equal.",
+  "ffmpeg": {
+    "repository": "https://github.com/FFmpeg/FFmpeg.git",
+    "commit": "8dca1586f468bfcbb78ae3ed618af1361d9f140a"
+  },
+  "btbn": {
+    "repository": "https://github.com/BtbN/FFmpeg-Builds.git",
+    "tag": "autobuild-2026-10-31-12-59",
+    "commit": "5031c6f1082414e53688d39e521849905071070d",
+    "addin": "8.1",
+    "variant": "lgpl-shared",
+    "targets": {
+      "windows": "win64",
+      "linux": "linux64"
+    }
+  },
+  "whisper": {
+    "repository": "https://github.com/ggml-org/whisper.cpp.git",
+    "tag": "b5454",
+    "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037"
+  }
+}

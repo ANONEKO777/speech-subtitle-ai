@@ -44,11 +44,13 @@ if (Test-Path (Join-Path $release $linuxFiles[0])) {
     $updates['linux-x86_64'] = $linuxFiles[0]
     $updates['linux-x86_64-deb'] = $linuxFiles[1]
 } else { $linuxFiles = @() }
+# The corresponding source of the Windows installer's programs, and of the Linux app's, which a release holds with them.
+$sourceFiles = @("Yimu_$($version)_windows-sources.zip", "Yimu_$($version)_linux-sources.zip")
 $signatures = @($updates.Values | ForEach-Object { Join-Path $release "$_.sig" })
 Remove-Item (@($signatures) + (Join-Path $release 'latest.json')) -Force -ErrorAction SilentlyContinue
 # Everything in the folder gets uploaded, so it holds nothing this script, build.ps1 and
-# scripts/mac_release.py and scripts/linux_release.py do not write.
-$extra = @(Get-ChildItem $release -Force | Where-Object Name -notin (@($asset, 'SHA256SUMS.txt') + $macFiles + $linuxFiles))
+# scripts/mac_release.py, scripts/linux_release.py and scripts/source_release.py do not write.
+$extra = @(Get-ChildItem $release -Force | Where-Object Name -notin (@($asset, 'SHA256SUMS.txt') + $macFiles + $linuxFiles + $sourceFiles))
 if ($extra) { throw "$release holds files a release does not: $($extra.Name -join ', ')" }
 
 # A secret pasted into GitHub often ends in a line break, which is part of neither the key nor the password.
