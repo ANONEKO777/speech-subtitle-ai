@@ -55,8 +55,10 @@ npm --prefix "$ROOT/app" ci
 
 echo "4/4 Building the frontend, the app, the AppImage and the .deb ..."
 cd "$ROOT/app"
-# linuxdeploy, which packs the AppImage, is itself an AppImage; this runs it without FUSE.
-APPIMAGE_EXTRACT_AND_RUN=1 npx tauri build --bundles appimage,deb --config ../installer/tauri.bundle.linux.conf.json
+# linuxdeploy, which packs the AppImage, is itself an AppImage; APPIMAGE_EXTRACT_AND_RUN runs it
+# without FUSE. NO_STRIP keeps it from stripping the backend: a PyInstaller program carries its
+# archive after the ELF part, which strip would cut off.
+APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true npx tauri build --verbose --bundles appimage,deb     --config ../installer/tauri.bundle.linux.conf.json
 
 BUNDLE="$ROOT/app/src-tauri/target/release/bundle"
 APPIMAGE="$(find "$BUNDLE/appimage" -maxdepth 1 -name '*.AppImage' | head -n 1)"
