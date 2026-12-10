@@ -103,7 +103,8 @@ check("the listed wording is used", allText.includes("帝帝帝大王") && !allT
 await app.shot("03-translated.png");
 
 // ---------- 4. plant a wrong term ----------
-const target = translated.find((c) => c.zh.includes("帝帝帝大王"));
+// a line that names the king once: one with a right and a wrong mention is left by an 8B model
+const target = translated.find((c) => c.zh.split("帝帝帝大王").length === 2) ?? translated.find((c) => c.zh.includes("帝帝帝大王"));
 const planted = target.zh.replace("帝帝帝大王", "德德大王");
 await p.dblclick(`${T(`cue-${target.id}`)} button`);
 await p.waitForSelector(`${T(`cue-${target.id}`)} ${T("cue-editor")}`);
