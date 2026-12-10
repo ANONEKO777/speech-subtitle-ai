@@ -109,30 +109,18 @@ def _misheard(entry: GlossaryEntry, source: str) -> int:
     return count
 
 
-def _why(cue: Cue, entry: GlossaryEntry) -> str | None:
-    """Why `cue` may have `entry` wrong, in words for the model, or None when it looks right: its
-    source says the term, or something speech recognition may have made of it, more often than
-    its translation has the wanted form, or its translation lacks the wanted form and has a near
-    miss of it."""
-    said, misheard, has = entry.said_times(cue.src), _misheard(entry, cue.src), cue.zh.count(entry.zh)
-    if said + misheard > has:
-        spelled = f" ({misheard} of them spelled another way by speech recognition)" if misheard else ""
-        return (
-            f'The source mentions "{entry.term}" {said + misheard} time(s){spelled}, '
-            f'but the translation writes "{entry.zh}" only {has} time(s).'
-        )
-    if _near(entry.zh, cue.zh):
-        return f'The translation has something close to "{entry.zh}" that is not it.'
-    return None
-
-
 def suspects(cue: Cue, entries: Sequence[GlossaryEntry]) -> tuple[GlossaryEntry, ...]:
-    """The entries `cue` may have wrong (`_why`)."""
+    """The entries `cue` may have wrong: its source says the term, or something speech
+    recognition may have made of it, more often than its translation has the wanted form, or
+    its translation lacks the wanted form and has a near miss of it."""
     if not cue.zh:
         return ()
     found: dict[str, GlossaryEntry] = {}
     for entry in entries:
-        if entry.zh not in found and _why(cue, entry) is not None:
+        if entry.zh in found:
+            continue
+        heard = entry.said_times(cue.src) + _misheard(entry, cue.src)
+        if heard > cue.zh.count(entry.zh) or _near(entry.zh, cue.zh):
             found[entry.zh] = entry
     return tuple(found.values())
 
@@ -169,9 +157,8 @@ def _messages(
         f"You check subtitle lines translated from {source.name} into {lang.prompt.target}. "
         f"The term list says how each term must be written in {lang.prompt.target}."
         f"{glossary_block(tuple(terms.values()))}\n\n"
-        "Each line gives its source text (source), its translation (translation), the source "
-        "of the lines just before and after it (before, after) as context, and why it was "
-        "picked (why).\n"
+        "Each line gives its source text (source), its translation (translation), and the "
+        "source of the lines just before and after it (before, after) as context.\n"
         "Decide by yourself whether the translation renders a listed term wrongly: a wrong or "
         "misspelled name, a sound-alike, a literal translation, or a term that speech "
         "recognition misheard in the source, so the source writes it another way.\n"
@@ -182,7 +169,7 @@ def _messages(
         "entry for every line, in the same order."
     )
     lines: list[dict[str, Any]] = []
-    for index, found in batch:
+    for index, _ in batch:
         cue = cues[index]
         lines.append(
             {
@@ -190,9 +177,7 @@ def _messages(
                 "source": cue.src,
                 "translation": cue.zh,
                 "before": cues[index - 1].src if index > 0 else "",
-                "after": cues[index + 1].src if index + 1 < len(cues) else "",
-                "why": " ".join(why for entry in found if (why := _why(cue, entry)) is not None),
-            }
+                "after": cues[index + 1].src if index + 1 < len(cues) else "",            }
         )
     user = json.dumps({"lines": lines}, ensure_ascii=False)
     return [Message(role="system", content=system), Message(role="user", content=user)]
