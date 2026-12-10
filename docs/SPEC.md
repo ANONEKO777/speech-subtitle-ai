@@ -378,19 +378,25 @@ POST   /api/storage/move {target, source?} # 唯一會搬模型檔的呼叫；GE
 
 翻譯時，啟用的表變成詞彙表條目（`GlossaryEntry.listed`），每個請求只帶前後文與要翻的字幕裡說到的條目（英文字母開頭或結尾的詞以整字比對），條目有說明就接在那一行後面。表裡的譯名不受台灣用語等改寫影響（`translate.guarded`）。沒有啟用表的 job，快取鍵與以前相同；啟用或改了表，翻譯步驟的快取鍵就變。
 
-「用專有名詞表修正」（`term_fix`）：模型只看原文說到表中詞（或語音辨識寫成的相近拼法，6 個字母以上的拉丁字詞從詞首比對、同一個開頭字母）的次數比譯文裡的譯名多、或譯文沒有譯名而有接近譯名寫法的字幕，一次 8 句，連同前後句原文。回覆的修改要多出譯名、除了被換掉的寫法外最多再增減 3 個字，並通過翻譯步驟的檢查，才會採用；檢查不過就重問，重問也不過的那批照舊並計入 `unchecked`。採用的修改存成手動編輯，報告存在 `term-fixes.<代碼>.json`，直到使用者關閉檢查面板。
+專有名詞表是權威（`term_miss.py`、`term_fix.py`）。譯文裡的一段字，若像是已啟用的表中某個譯名、本身卻不是任何已啟用條目的譯名，就是一個 miss，會換成那個譯名。像的條件：與譯名共有一段至少 2 個字；長度與譯名差不超過 1 個字（拉丁字母名字的字母數比例 0.8 到 1.25，兩邊詞數相同且各詞首字母相同時放寬到 0.5 到 1.6）；不伸進下一個詞（頭尾都不能是譯名裡沒有的多出字）；相似度中日韓至少 0.6，拉丁字母至少 0.75（首字母相同的多詞名字 0.5）。同一個字重複的片段換成另一個重複的字（德德換帝帝帝）算相符。拉丁字母名字逐詞比對，首字母要相同，譯名首字大寫處這一段也要大寫（`Waldo D` 對 `Waddle Dee`）。一般詞語（魔王、國王、單獨的大王、王子）不夠像，不動。中日韓譯名短於 3 個字、拉丁字母譯名短於 4 個字母的不搜尋。使用者要保留一個其實不同的詞（德德大王是真的角色），就把它加進任一個已啟用的表；它本身是已啟用的譯名，就不是 miss。兩個已啟用的表衝突時，只有 `prefer`（或排序）選中的那個譯名算數，另一個被當成錯的。
+
+模型被明確告知要把哪一段換成哪個譯名（`wrong` 換成 `with`）。它的那一句只有在除了這些詞以外沒有改動、緊貼著詞前後最多增減 3 個字（冠詞、助詞）、每個譯名出現的次數與預期相同、而且通過翻譯步驟的檢查時才採用；否則直接把那一段換成譯名。一批 8 句。重問也不過的 miss 仍直接取代。
+
+這一步在每次有啟用表的翻譯之後自動執行（`pipeline._fix_terms`：匯入、批次佇列、新增語言、重新辨識的對話框），也在「重新翻譯這一句」之後執行，只看有變動的那幾句（`retranslate._fix_terms`），並在「用專有名詞表修正」裡執行。自動執行時使用者手動編輯過的字幕不動，也不做下面的原文判斷。取代的字幕存成手動編輯，報告存在 `term-fixes.<代碼>.json`（`auto: true` 代表是翻譯後自動做的；重新翻譯某幾句後的報告併入舊報告，兩邊都是自動才是 `auto`），直到使用者關閉檢查面板；面板對自動報告多一行說明，提醒使用者把想保留的詞加進表（`terms.fix.auto`）。
+
+「用專有名詞表修正」（按鈕，job kind `term_fix`）除了上面的取代，另外讓模型看原文說到表中詞（或語音辨識寫成的相近拼法，6 個字母以上的拉丁字詞從詞首比對、同一個開頭字母，例如 `king dedeat` 對 `King Dedede`、`Waldo D` 對 `Waddle Dee`）的次數比譯文裡的譯名多的字幕，一次 8 句，連同前後句原文。回覆的修改要寫出譯名的次數不超過原文說到該詞的次數、除了被換掉的寫法外最多再增減 3 個字，並通過翻譯步驟的檢查，才會採用；檢查不過就重問，重問也不過的那批照舊並計入 `unchecked`。採用的修改存成手動編輯。
 
 ```
 GET    /api/term-lists                     # {lists:[{id,name,langs,entries:[{said,wanted,note}]}]}
 POST   /api/term-lists                     # body: {name,langs,entries}，回 201；名稱重複或條目不合法回 422（notice terms.invalid）
 PUT    /api/term-lists/{id}
 DELETE /api/term-lists/{id}
-POST   /api/term-lists/import              # body: {text,name}；CSV（said,<語言代碼…>,note，多個說法用 | 隔開，說法裡的 | 和反斜線前面加反斜線；以 = + - @ 或單引號開頭的格子匯出時前面多一個單引號，匯入時拿掉一個）或匯出的 JSON；名稱、說法、譯名、備註含控制字元（含 Tab）、CSV 欄位超過 131072 字元都回 422（terms.invalid）；名稱重複就加 (2)
+POST   /api/term-lists/import              # body: {text,name}；CSV（said,<語言代碼…>,note，多個說法用 | 隔開，說法裡的 | 和反斜線前面加反斜線；以 = + - @、Tab、CR 或單引號開頭的格子匯出時前面多一個單引號，匯入時拿掉一個，所以匯出再匯入得到同一份表）或匯出的 JSON；名稱、說法、譯名、備註含控制字元（含 Tab）、CSV 欄位超過 131072 字元都回 422（terms.invalid）；名稱重複就加 (2)
 GET    /api/term-lists/{id}/export?format=csv|json
 POST   /api/term-lists/conflicts           # body: {term_lists,target_lang} → {conflicts:[{key,term,options:[{list,text}],chosen}]}
 GET|PUT /api/projects/{id}/term-lists      # 專案啟用的表 {lists,prefer}
 POST   /api/projects/{id}/term-fix         # body: {target_lang?} → 202 job（kind term_fix）；沒啟用表、表裡沒有這個語言的譯名或還沒翻完回 409
-GET    /api/projects/{id}/term-fix?target_lang=   # {report: null | {lang,made_at_ms,looked,unchecked,fixes:[{id,before,after,terms,state:applied|undone|changed}]}}
+GET    /api/projects/{id}/term-fix?target_lang=   # {report: null | {lang,made_at_ms,looked,unchecked,auto,fixes:[{id,before,after,terms,state:applied|undone|changed}]}}；`auto` 為 true 表示報告是翻譯後自動做的，不是使用者按鈕做的；舊報告檔沒有這個欄位時當作 false
 POST   /api/projects/{id}/term-fix/undo|redo      # body: {ids}；使用者之後又改過的字幕不動
 DELETE /api/projects/{id}/term-fix?target_lang=   # 關閉檢查面板，修正留在字幕裡
 ```
