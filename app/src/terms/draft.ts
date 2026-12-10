@@ -38,7 +38,8 @@ export function draftOf(list: TermList): ListDraft {
   };
 }
 
-export const blankDraft = (langs: readonly string[]): ListDraft => ({ name: "", langs, rows: [], nextKey: 0 });
+/** A new list, with one empty row ready to type in. */
+export const blankDraft = (langs: readonly string[]): ListDraft => withRow({ name: "", langs, rows: [], nextKey: 0 });
 
 export const withRow = (draft: ListDraft): ListDraft => ({
   ...draft,

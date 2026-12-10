@@ -135,7 +135,6 @@ const SCREENS: Record<string, Screen> = {
     const { container } = render(wrap(locale, <TermsSection backend={backend} />));
     await screen.findByTestId("terms-list-a");
     click("terms-new");
-    click("terms-add-row");
     type("terms-note-0", "Only a note");
     click("terms-save");
     await screen.findByTestId("terms-problems");

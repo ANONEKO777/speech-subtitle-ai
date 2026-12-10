@@ -5,6 +5,14 @@ import { fileNameFor, flaggedRows } from "./problemText";
 
 const LIST: TermList = { id: "a", name: "Games", langs: ["zh-TW", "ja"], entries: [{ said: ["Dee Dee", "dede"], wanted: { "zh-TW": "DD" }, note: "king" }] };
 
+describe("a new list", () => {
+  it("has one empty row to type in, which saving drops while it stays empty", () => {
+    const draft = { ...blankDraft(["zh-TW"]), name: "New" };
+    expect(draft.rows).toHaveLength(1);
+    expect(bodyOf(draft).entries).toEqual([]);
+  });
+});
+
 describe("the spellings of a term", () => {
   it("are told apart by | and trimmed, and an empty one is dropped", () => {
     expect(splitSaid(" Dee Dee | dede || ")).toEqual(["Dee Dee", "dede"]);
