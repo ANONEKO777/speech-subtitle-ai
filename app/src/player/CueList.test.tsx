@@ -13,6 +13,8 @@ const editor = () => ({
   refusal: null,
   onCommit: () => Promise.resolve(true),
   onCancel: () => undefined,
+  onRetranslate: () => undefined,
+  retranslateBlocked: null,
 });
 
 function list(marks: boolean) {
@@ -29,8 +31,11 @@ function list(marks: boolean) {
       targetLang="zh-TW"
       editingId={null}
       editor={editor}
+      asked={new Set()}
+      retranslateBlocked={null}
       onSeek={() => undefined}
       onEdit={() => undefined}
+      onRetranslate={() => undefined}
     />,
   );
 }

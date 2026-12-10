@@ -7,6 +7,8 @@ import { SpokenLang } from "./spokenLang";
 import type { Target } from "../api/targets";
 import { type Look, type Playback, takeStill } from "../api/library";
 import { type CueEditing, type Loaded, useCueEditing } from "../editor/useCueEditing";
+import { active as retranslating } from "../editor/retranslate";
+import { useRetranslate } from "../editor/useRetranslate";
 import { exportItems } from "../export/exports";
 import { useT } from "../i18n/I18nProvider";
 import type { Settings } from "../settings/settings";
@@ -114,12 +116,14 @@ export function Player(props: Props) {
   const { toast, show: showToast, hide: hideToast } = useToast();
 
   const own = useCueEditing(backend, projectId, lang, loaded, props.onSaved);
+  const again = useRetranslate(backend, projectId, lang, own.adopt, setStatus);
   const locked = props.locked ?? null;
+  const busy = locked ?? (retranslating(again.run) ? translate("retranslate.busy") : null);
   const editing = useMemo<CueEditing>(() => {
-    if (locked === null) return own;
-    const refuse = () => setStatus(locked);
+    if (busy === null) return own;
+    const refuse = () => setStatus(busy);
     return { ...own, state: { ...own.state, undo: [] }, editingId: null, begin: refuse, undo: async () => refuse() };
-  }, [own, locked]);
+  }, [own, busy]);
   const summary = useSummary(backend, projectId, lang, loaded);
   const cues = editing.state.cues;
   const { offsetMs, change: changeOffset } = useOffset(backend, projectId, playback.offsetMs);
@@ -145,9 +149,17 @@ export function Player(props: Props) {
     },
   });
 
+  // a message about the lines of one language, such as "press Ctrl+Z", does not follow the switch to another
   useEffect(() => {
     setStatus(notice);
-  }, [notice]);
+  }, [notice, lang]);
+  // nor does it outlive an undo of the change it was about
+  const depth = own.state.undo.length;
+  const deepest = useRef(depth);
+  useEffect(() => {
+    if (depth < deepest.current) setStatus(notice);
+    deepest.current = depth;
+  }, [depth, notice]);
   useEffect(() => () => window.clearTimeout(osdTimer.current), []);
 
   const undo = editing.undo;
@@ -451,6 +463,7 @@ export function Player(props: Props) {
         onMakeSummary={props.onMakeSummary}
         summaryBlocked={props.summaryBlocked}
         failed={failed}
+        retranslate={{ run: again.run, blocked: locked, onLines: again.start, onCancel: again.cancel }}
         summary={summary?.text}
         summaryDegraded={summary?.degraded ?? false}
         summaryFailed={summary?.failed ?? false}

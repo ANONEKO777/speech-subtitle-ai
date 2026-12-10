@@ -6,6 +6,7 @@ import { WindowErrorBoundary } from "./WindowErrorBoundary";
 import "./styles.css";
 import "./manage.css";
 import "./rerun/rerun.css";
+import "./editor/retranslate.css";
 import "./deletion/deletion.css";
 import "./batch/mark.css";
 

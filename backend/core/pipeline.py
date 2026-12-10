@@ -186,6 +186,9 @@ class LlmSession:
     summarize: ChatFn
     translate_for: Callable[[int], ChatFn] | None = None
     """The chat for a translation request about that many cues, or None to use `translate`."""
+    reseed: Callable[[int], LlmSession] | None = None
+    """The same chats sampling with another seed, so a line asked for again can get another
+    reply. None where the chats cannot take one."""
 
 
 ProgressCb = Callable[[float], None]

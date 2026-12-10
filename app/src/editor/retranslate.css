@@ -1,0 +1,137 @@
+/* translating subtitle lines again with the model */
+.retranslate-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.retranslate-note > .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  animation: spin 1.2s linear infinite;
+}
+
+.retranslate-body {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.retranslate-body .bar {
+  height: 4px;
+}
+
+.retranslate-note button,
+.failed-actions button {
+  flex: none;
+  height: 24px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+/* the two actions take a row of their own under the text, so the text keeps the note's width */
+.failed-note:has(.failed-actions) {
+  flex-wrap: wrap;
+}
+
+.failed-note .failed-actions {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* the row's own button is drawn by `.cues li button`; these win over it, its hover and the active row's marker */
+.cues li[data-failed] {
+  position: relative;
+}
+
+.cues li[data-failed] > button:first-child {
+  padding-right: 36px;
+}
+
+.cues li[data-failed] button.row-retranslate {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--danger);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.cues li[data-failed] button.row-retranslate:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
+.cues li[data-failed] button.row-retranslate::before,
+.cues .editor button.editor-retranslate::before {
+  content: none;
+}
+
+.cues li[data-failed] button.row-retranslate .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.cues li[data-retranslating="true"] .zh {
+  opacity: 0.55;
+}
+
+.editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editor-foot .editor-hint {
+  margin: 0;
+}
+
+.cues .editor button.editor-retranslate {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.cues .editor button.editor-retranslate:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cues .editor button.editor-retranslate .icon {
+  width: 12px;
+  height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retranslate-note > .icon {
+    animation: none;
+  }
+}

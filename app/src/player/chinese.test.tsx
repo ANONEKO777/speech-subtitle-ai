@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 const cue = { id: 1, startMs: 0, endMs: 1000, src: "我們開發軟件。", lang: "zh", zh: "We make software." };
-const hooks = { validate: () => null, refusal: null, onCommit: () => Promise.resolve(true), onCancel: () => undefined };
+const hooks = { validate: () => null, refusal: null, onCommit: () => Promise.resolve(true), onCancel: () => undefined, onRetranslate: () => undefined, retranslateBlocked: null };
 
 describe("the lang of a line in the speaker's words", () => {
   it.each([

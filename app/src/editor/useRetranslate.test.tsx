@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Cue } from "../player/cues";
+import { type Loaded, useCueEditing } from "./useCueEditing";
+import { useRetranslate } from "./useRetranslate";
+
+class Stream {
+  static all: Stream[] = [];
+  readonly listeners = new Map<string, (e: MessageEvent<string>) => void>();
+  onerror: (() => void) | null = null;
+  closed = false;
+  constructor(readonly url: string) {
+    Stream.all.push(this);
+  }
+  addEventListener(name: string, listener: (e: MessageEvent<string>) => void) {
+    this.listeners.set(name, listener);
+  }
+  close() {
+    this.closed = true;
+  }
+  emit(name: string, data: unknown) {
+    this.listeners.get(name)?.({ data: JSON.stringify(data) } as MessageEvent<string>);
+  }
+}
+
+const backend = { port: 1, token: "t" };
+const cue = (id: number, zh: string): Cue => ({ id, startMs: id * 1000, endMs: id * 1000 + 900, src: `line ${id}`, lang: "ja", zh });
+const loaded: Loaded = { cues: [cue(1, "一"), cue(2, ""), cue(3, "三")], editedIds: [] };
+let onDisk: Cue[];
+let calls: string[];
+let puts: string[][];
+
+beforeEach(() => {
+  Stream.all = [];
+  onDisk = [...loaded.cues];
+  calls = [];
+  puts = [];
+  vi.stubGlobal("EventSource", Stream);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${url.replace(/^https?:\/\/[^/]+/, "")}`);
+      const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
+      if (url.includes("/retranslate")) return json({ id: "j1" });
+      if (url.includes("/cancel")) return json({});
+      if (url.includes("/edits")) return json({ ids: onDisk.filter((c, i) => c.zh !== loaded.cues[i]?.zh).map((c) => c.id) });
+      if (method === "PUT") {
+        const sent = (JSON.parse(String(init?.body)) as { cues: { zh: string }[] }).cues.map((c) => c.zh);
+        puts.push(sent);
+        onDisk = onDisk.map((c, i) => ({ ...c, zh: sent[i] ?? c.zh }));
+        return json({});
+      }
+      return json({ cues: onDisk.map((c) => ({ id: c.id, start_ms: c.startMs, end_ms: c.endMs, src: c.src, lang: c.lang, zh: c.zh })) });
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function useBoth() {
+  const editing = useCueEditing(backend, "p1", "zh-TW", loaded);
+  const [said, setSaid] = useState<string[]>([]);
+  const again = useRetranslate(backend, "p1", "zh-TW", editing.adopt, (m) => setSaid((s) => [...s, m]));
+  return { editing, again, said };
+}
+
+async function started(ids: number[]) {
+  const hook = renderHook(useBoth);
+  act(() => hook.result.current.again.start(ids));
+  expect(hook.result.current.again.run.kind).toBe("starting");
+  await waitFor(() => expect(Stream.all).toHaveLength(1));
+  return { hook, stream: Stream.all[0]! };
+}
+
+describe("translating lines again from the player", () => {
+  it("follows the job and takes the saved lines as one change that undo puts back", async () => {
+    const { hook, stream } = await started([2, 3]);
+    expect(calls).toContain("POST /api/projects/p1/retranslate");
+    expect(hook.result.current.again.run.kind).toBe("waiting");
+    act(() => stream.emit("status", { status: "running" }));
+    act(() => stream.emit("progress", { done: 1, total: 2, cue: 2 }));
+    expect(hook.result.current.again.run).toMatchObject({ kind: "running", done: 1 });
+    onDisk = [cue(1, "一"), cue(2, "新二"), cue(3, "新三")];
+    await act(async () => stream.emit("done", { lines: [{ id: 2, result: "changed" }, { id: 3, result: "changed" }] }));
+    await waitFor(() => expect(hook.result.current.again.run.kind).toBe("idle"));
+    expect(stream.closed).toBe(true);
+    const { state } = hook.result.current.editing;
+    expect(state.cues.map((c) => c.zh)).toEqual(["一", "新二", "新三"]);
+    expect([...state.edited].sort()).toEqual([2, 3]);
+    expect(state.undo).toHaveLength(1);
+    expect(hook.result.current.said).toEqual(["2 則已重新翻譯。按 Ctrl+Z 可以復原。"]);
+    await act(async () => hook.result.current.editing.undo());
+    expect(puts).toEqual([["一", "", "三"]]);
+    expect(hook.result.current.editing.state.cues.map((c) => c.zh)).toEqual(["一", "", "三"]);
+  });
+
+  it("says a line kept as it was and changes nothing", async () => {
+    const { hook, stream } = await started([2]);
+    await act(async () => stream.emit("done", { lines: [{ id: 2, result: "kept", error: "x" }] }));
+    await waitFor(() => expect(hook.result.current.again.run.kind).toBe("idle"));
+    expect(hook.result.current.editing.state.undo).toEqual([]);
+    expect(hook.result.current.said).toEqual(["1 則模型的回答沒有通過檢查，維持原樣。"]);
+  });
+
+  it("cancels the job and says that nothing changed", async () => {
+    const { hook, stream } = await started([2]);
+    act(() => hook.result.current.again.cancel());
+    expect(hook.result.current.again.run).toMatchObject({ cancelling: true });
+    await waitFor(() => expect(calls).toContain("POST /api/jobs/j1/cancel"));
+    act(() => stream.emit("cancelled", {}));
+    expect(hook.result.current.again.run.kind).toBe("idle");
+    expect(hook.result.current.said).toEqual(["已取消重新翻譯，字幕沒有改變。"]);
+  });
+
+  it("asks for nothing more while a request is under way", async () => {
+    const { hook } = await started([2]);
+    act(() => hook.result.current.again.start([3]));
+    expect(calls.filter((c) => c.includes("/retranslate"))).toHaveLength(1);
+  });
+});

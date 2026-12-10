@@ -54,6 +54,7 @@ function panel(over: Partial<React.ComponentProps<typeof SidePanel>> = {}) {
       onMakeSummary={() => undefined}
       summaryBlocked={null}
       failed={new Map<number, FailedKind>([[2, "empty"], [3, "english"]])}
+      retranslate={{ run: { kind: "idle" }, blocked: null, onLines: () => undefined, onCancel: () => undefined }}
       summary={undefined}
       summaryDegraded={false}
       exports={[]}
@@ -154,5 +155,48 @@ describe("the languages of a project", () => {
   it("offers nothing to add once the project has every language", () => {
     panel({ addable: [] });
     expect(screen.queryByTestId("add-target")).toBeNull();
+  });
+});
+
+describe("asking the model to translate lines again", () => {
+  const idle = { run: { kind: "idle" as const }, blocked: null, onLines: vi.fn(), onCancel: vi.fn() };
+
+  it("asks for every failed line of the language, in list order, from the note above the list", () => {
+    const onLines = vi.fn();
+    panel({ retranslate: { ...idle, onLines } });
+    fireEvent.click(screen.getByTestId("retranslate-failed"));
+    expect(onLines).toHaveBeenCalledWith([2, 3]);
+  });
+
+  it("asks for one failed line from its row, and a line that did not fail has no such button", () => {
+    const onLines = vi.fn();
+    panel({ retranslate: { ...idle, onLines } });
+    expect(within(screen.getByTestId("cue-1")).queryByTestId("retranslate-row")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("cue-3")).getByTestId("retranslate-row"));
+    expect(onLines).toHaveBeenCalledWith([3]);
+  });
+
+  it("shows the request under way with a cancel, and starts no other meanwhile", () => {
+    const onCancel = vi.fn();
+    const run = { kind: "running" as const, ids: [2, 3], jobId: "j", done: 1, cancelling: false };
+    panel({ retranslate: { ...idle, run, onCancel } });
+    const status = screen.getByTestId("retranslate-status");
+    expect(status.dataset["done"]).toBe("1");
+    expect(screen.getByTestId("retranslate-text").textContent).toBe("正在重新翻譯：已完成 1／2 則");
+    fireEvent.click(screen.getByTestId("retranslate-cancel"));
+    expect(onCancel).toHaveBeenCalled();
+    const all = screen.getByTestId("retranslate-failed") as HTMLButtonElement;
+    expect(all.disabled).toBe(true);
+    expect(all.title).toBe("正在重新翻譯字幕，完成後才能編輯。");
+    expect(screen.getByTestId("cue-2").dataset["retranslating"]).toBe("true");
+    expect(screen.getByTestId("cue-1").dataset["retranslating"]).toBeUndefined();
+  });
+
+  it("says why it cannot start while the subtitles are locked", () => {
+    const why = "正在重新辨識這部影片";
+    panel({ retranslate: { ...idle, blocked: why } });
+    const row = within(screen.getByTestId("cue-2")).getByTestId("retranslate-row") as HTMLButtonElement;
+    expect([row.disabled, row.title]).toEqual([true, why]);
+    expect(screen.queryByTestId("retranslate-status")).toBeNull();
   });
 });
