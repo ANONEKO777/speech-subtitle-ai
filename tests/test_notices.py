@@ -116,6 +116,7 @@ _TRANSLATION_DATA = frozenset(
         "core/line_breaks.py",
         "core/segmenter.py",
         "core/source_langs.py",
+        "core/term_miss.py",
         "core/translate.py",
         "core/unspaced.py",
         "core/zh_routes.py",
