@@ -523,3 +523,52 @@ def test_a_line_translated_again_with_term_lists_on_gets_its_misses_replaced() -
     assert [c.zh for c in saved[0]] == ["第零句。", "帝帝帝大王來了。"]
     assert outcome.terms is not None
     assert _fixes(outcome.terms) == [(1, "德德大王來了。", "帝帝帝大王來了。")]
+
+
+@pytest.mark.parametrize(
+    ("term", "listed", "talk", "line", "reply"),
+    [
+        (
+            "ユニティ",
+            "Unity",
+            "ユニティを使った。",
+            "We used Unite in the community.",
+            "We used Unity in the community.",
+        ),
+        (
+            "ユニティ",
+            "Unity",
+            "ユニティを逃した。",
+            "We lost the opportunity of Unite.",
+            "We lost the opportunity of Unity.",
+        ),
+        ("Lnk", "Link", "Click Lnk.", "Click the blink Lnk.", "Click the blink Link."),
+    ],
+)
+def test_a_latin_term_inside_a_longer_word_is_not_a_translation_the_line_has(
+    term: str, listed: str, talk: str, line: str, reply: str
+) -> None:
+    cues = _cues((talk, line))
+    _, chat = _model({0: reply})
+
+    report = term_fix.correct(
+        cues, (GlossaryEntry(term, listed, listed=True),), chat, ZH, JA, sleep=lambda s: None
+    )
+
+    assert _fixes(report) == [(0, line, reply)]
+
+
+def test_a_review_may_change_a_japanese_particle_beside_the_term() -> None:
+    cues = _cues(("Dedede came.", "大王来た。"), lang="en")
+    _, chat = _model({0: "デデデ大王が来た。"})
+
+    report = term_fix.correct(
+        cues,
+        (GlossaryEntry("Dedede", "デデデ大王", listed=True),),
+        chat,
+        get("ja"),
+        EN,
+        sleep=lambda s: None,
+    )
+
+    assert _fixes(report) == [(0, "大王来た。", "デデデ大王が来た。")]

@@ -42,7 +42,16 @@ from backend.core.languages import Language
 from backend.core.model import Cue
 from backend.core.source_langs import SourceLanguage
 from backend.core.subtitle_io import read_text_file, write_text_file
-from backend.core.term_miss import PARTICLES, Miss, copied, corrected, is_cjk, misheard, misses
+from backend.core.term_miss import (
+    PARTICLES,
+    Miss,
+    copied,
+    corrected,
+    is_cjk,
+    misheard,
+    misses,
+    pattern,
+)
 from backend.core.translate import (
     GlossaryEntry,
     check_line,
@@ -143,9 +152,10 @@ def _heard(zh: str, entries: Sequence[GlossaryEntry], source: str) -> int:
 
 
 def _spelled(zh: str) -> re.Pattern[str]:
-    """How a listed translation is found in a line: a Latin one in any capitalisation, since the
-    model may not rewrite a correct "lightmap" as "Lightmap", and a CJK one letter for letter."""
-    return re.compile(re.escape(zh), 0 if is_cjk(zh) else re.IGNORECASE)
+    """How a listed translation is found in a line: in any capitalisation, since the model may
+    not rewrite a correct "lightmap" as "Lightmap", and as a whole word where it starts or ends
+    with a Latin letter or digit, so "unity" in "community" is not "Unity"."""
+    return pattern(zh)
 
 
 def _times(zh: str, text: str) -> int:
@@ -183,6 +193,11 @@ def _places(text: str, words: Collection[str]) -> list[tuple[int, int]]:
 _ARTICLES = frozenset({"a", "an", "the"})
 
 
+_JA_PARTICLES = frozenset("のがはをにでともへ")
+"""Japanese words that stand next to a term in a review without being a new name. Only
+`_brings_in` uses them: in `term_miss` the same kana would make あなた a look-alike of ひなた."""
+
+
 def _brings_in(
     before: str, after: str, j1: int, j2: int, places: Sequence[tuple[int, int]]
 ) -> bool:
@@ -191,7 +206,12 @@ def _brings_in(
     (他生氣了 becoming 帝帝帝大王,卡比生氣了)."""
     beside = "".join(after[k] for k in range(j1, j2) if not any(s <= k < e for s, e in places))
     return any(
-        not (word in PARTICLES or word.casefold() in _ARTICLES or word in before)
+        not (
+            word in PARTICLES
+            or word in _JA_PARTICLES
+            or word.casefold() in _ARTICLES
+            or word in before
+        )
         for word in _UNIT.findall(beside)
     )
 
