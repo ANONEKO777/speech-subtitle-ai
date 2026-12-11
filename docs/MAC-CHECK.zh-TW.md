@@ -23,7 +23,7 @@ GitHub 的 macOS 機器已經自動做過：建置安裝檔、檢查簽章、用
 2. 核對檔案：在「終端機」執行下面這行（把版本換成實際的數字），結果要和同一頁 `SHA256SUMS.txt` 裡那個檔案的那一行相同。
 
    ```
-   shasum -a 256 ~/Downloads/Yimu_0.2.0_aarch64.dmg
+   shasum -a 256 ~/Downloads/Yimu_0.3.0_aarch64.dmg
    ```
 
 要試還沒發布的版本時：打開專案的 **Actions** 頁面（要登入 GitHub），左側選 **mac bundle**，按 **Run workflow**（選 `main`），等它跑完（約半小時），在那次執行頁面最下面的 **Artifacts** 下載 `mac-app`，解壓縮得到 `.dmg`。這種檔案保留 14 天，也沒有 `SHA256SUMS.txt` 可以核對。

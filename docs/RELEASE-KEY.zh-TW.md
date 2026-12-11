@@ -116,6 +116,6 @@ App 會用「更新簽章」確認下載到的更新檔真的是你發布的。�
 ## 之後每次發布時
 
 1. 告訴我們要發布的版本號。我們改版本號、寫更新說明，開 PR 給你看。
-2. 合併後，在 `main` 上推送版本標籤，標籤訊息用那個版本的更新說明（例如 `git tag -a v0.3.0 -F docs/release-notes/v0.3.0.md`，再 `git push origin v0.3.0`）。
+2. 合併後，在 `main` 上推送版本標籤，標籤訊息用那個版本的更新說明。例如 0.3.0 是 `git fetch origin`，`git show origin/main:docs/release-notes/v0.3.0.md | git tag -a v0.3.0 -F - origin/main`，再 `git push origin v0.3.0`。指定 `origin/main`，標籤才會打在合併後的那一版，不受你資料夾停在哪個版本影響。請在 Git Bash 或 PowerShell 7（`pwsh`）裡執行，不要用 Windows PowerShell 5.1（`powershell.exe`），它會把中文變成問號。推送前先用 `git cat-file tag v0.3.0` 確認更新說明的中文是正常的。
 3. 測試、Windows、Mac、Linux 的打包和 Windows、Linux 的原始碼收集都完成後，GitHub 會通知你有一個等待核准的部署。只有後面的簽章工作拿得到金鑰。到該次流程的頁面按「Review deployments」，勾選 `release`，按「Approve and deploy」。請在 14 天內核准：簽章工作要用的未簽章安裝檔、Mac 和 Linux 的檔案只保留 14 天，超過後才核准，工作會因為檔案過期而失敗；這時在該次流程按「Re-run all jobs」重新建置。
 4. 流程跑完後，到 Releases 頁面看那個**草稿**，確認檔案和說明，再按「Publish release」。按之前，使用者看不到，App 也收不到更新。
