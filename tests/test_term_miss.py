@@ -209,3 +209,26 @@ def test_a_whole_word_look_alike_is_still_a_miss(
     listed: tuple[str, ...], line: str, found: list[tuple[str, str]]
 ) -> None:
     assert [(m.wrong, m.wanted) for m in misses(line, listed)] == found
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["それはあなたの本", "私があなたに会う", "本をあなたに渡す", "これもあなた次第"],
+)
+def test_a_japanese_particle_does_not_make_a_word_a_look_alike_of_a_term(source: str) -> None:
+    assert misheard("ひなた", pattern("ひなた"), source) == ()
+
+
+@pytest.mark.parametrize(
+    ("term", "line", "fixed"),
+    [
+        ("となりのトトロ", "になりのトトロ", "となりのトトロ"),
+        ("でんぱ組", "にんぱ組が好き", "でんぱ組が好き"),
+        ("ぽよぽよ", "ぽよぽもが好き", "ぽよぽもが好き"),
+        ("ひなた", "になたが来た", "ひなたが来た"),
+    ],
+)
+def test_a_japanese_particle_beside_a_look_alike_is_not_part_of_the_correction(
+    term: str, line: str, fixed: str
+) -> None:
+    assert corrected(line, misses(line, [term])) == fixed
