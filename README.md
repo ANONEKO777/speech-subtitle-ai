@@ -58,6 +58,63 @@ The release also holds the exact source of the programs the app carries under li
 
 On Windows, on a Mac and on Linux the app checks GitHub for the newest published release when it starts, at most once a day, and when you press "Check for updates" in the settings. It offers a new version in a banner and installs nothing until you click. The update is checked against its signature before it installs. On a Mac, an app that macOS runs from a read-only place (the disk image, or a download you have not moved) cannot update: the app says so and asks you to drag it into **Applications** and open it from there. macOS may also ask for an administrator's name and password. On Linux the AppImage replaces its own file, which must be writable by you, and the `.deb` installs with `pkexec`, which asks for your password. If you installed a 0.1.0 build by hand, download and run the new installer by hand once: the update signing key changed, so that build cannot update itself. If the installer asks you to uninstall the old version, leave the box that deletes downloaded data unticked, and your models and projects stay.
 
+## Supported languages
+
+The app recognizes the speech of four kinds of video, and translates each kind into its own set of subtitle languages. The first table says what each video language needs on your computer, and the second what it can be translated into. In the app, the settings page shows the same lists under "Supported languages", together with what this computer can run right now.
+
+<!-- languages:begin. Written by `uv run python scripts/language_tables.py --write` from the app's language tables. Edit the script, not this block. -->
+
+| Video language | Code | Subtitles by default | Needs on your computer |
+| --- | --- | --- | --- |
+| English | `en` | Traditional Chinese (Taiwan) | Nothing extra |
+| Japanese | `ja` | Traditional Chinese (Taiwan) | Nothing extra |
+| Japanese and English mixed | `ja+en` | Traditional Chinese (Taiwan) | A GPU (no CPU mode) and the Qwen3-ASR speech engine files, which the 24 GB model set installs |
+| Chinese (Mandarin) | `zh` | English | Nothing extra |
+
+| Video language | Subtitle languages |
+| --- | --- |
+| English | **Supported**: Traditional Chinese (Taiwan), Simplified Chinese, Japanese, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Indonesian<br>**Experimental**: Korean, Thai |
+| Japanese | **Supported**: Traditional Chinese (Taiwan), Simplified Chinese, English<br>**Experimental**: Korean, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Thai, Indonesian |
+| Japanese and English mixed | **Supported**: Traditional Chinese (Taiwan) |
+| Chinese (Mandarin) | **Supported**: English<br>**Experimental**: Japanese |
+
+**Supported** pairs are regular choices. **Experimental** pairs work, but their translation quality has not been rated yet: a sentence may fail and be left blank or shown in English, and the window labels them “experimental”. A subtitle language that is not listed for a video language is not available for it. “Nothing extra” means the speech model your profile installs is enough.
+
+| Code | Subtitle language |
+| --- | --- |
+| `zh-TW` | Traditional Chinese (Taiwan) |
+| `zh-CN` | Simplified Chinese |
+| `en` | English |
+| `ja` | Japanese |
+| `ko` | Korean |
+| `es` | Spanish |
+| `fr` | French |
+| `de` | German |
+| `pt` | Portuguese (Brazil) |
+| `it` | Italian |
+| `ru` | Russian |
+| `vi` | Vietnamese |
+| `th` | Thai |
+| `id` | Indonesian |
+
+<!-- languages:end -->
+
+**Limits:**
+
+- Other video languages, such as Korean or Spanish speech, are not recognized. Chinese means Mandarin. Cantonese is not supported, and the language guess can call a Cantonese video Chinese.
+- A mixed Japanese and English video gets Traditional Chinese (Taiwan) subtitles only, and it has not been tried on a Mac.
+- No native reader has rated the experimental pairs, or the Chinese to English translation. English and Simplified Chinese from Japanese were compared by a language model only (see below).
+- A burned-in subtitle needs a font on the computer that draws the language. When none is installed, the window names the font to install.
+- When a video has several audio tracks, the app uses the first one.
+
+### How the translations of Japanese talks were checked
+
+English and Simplified Chinese are translated straight from the Japanese, not through Traditional Chinese. They were checked automatically and by a blind comparison on 12 sample lines each, judged by a language model. For English the project owner's pick is also recorded: of the 11 sentences where the routes differed, the owner chose the direct translation from Japanese for 10. Neither was a panel of native speakers. The ten experimental languages were checked automatically and by the same language-model pass on 8 sample lines each (12 for Korean), and no native speaker has judged their quality. A sentence that fails every check is shown in English (Korean) or left empty (every other experimental language), and the window marks it.
+
+A Japanese sentence often needs more than two lines in the other nine languages (Spanish to Indonesian). Under the video, in exported subtitle files and in burned-in video such a sentence is shown as several screens of at most two lines of 42 characters, one after another within its own time. The cue list and the editor keep it whole. A line break you type in the editor is kept. When a sentence is too short in time for the screens it needs, its lines are shared among the screens its time allows, so a screen can have more than two. A word longer than a line takes a line of its own. Thai lines and screens are cut between words, with the dictionary that Windows and macOS ship. For a Japanese talk, burned-in Russian and Vietnamese use Arial, and Thai uses Leelawadee UI or Tahoma.
+
+Quality differs by language, and the only evidence is from Japanese talks: 149 sample lines checked with a test script that is not the app itself (`docs/p25/ja-multilang-evidence.md`). For Korean, the automatic checks failed 6 of the 149 lines (4 percent): the model kept writing kana or Chinese characters inside the Korean and the line failed every attempt. In the blind pass by a language model, no Korean route was usable as is. That language model reads Thai, Vietnamese and Indonesian poorly, so its verdicts on those three have low confidence. For Thai, nobody who reads it has checked a sample. The automatic style and problem checks found a phrase the Japanese does not have in one line and garbled katakana names. All ten languages are marked experimental for that reason.
+
 ## Features
 
 ### The whole pipeline runs locally
@@ -140,7 +197,7 @@ Queue many videos and let them run, overnight if you like. Add several files at 
 
 When you start the app and a model or a program that your profile needs is not installed, a setup wizard detects your GPU, VRAM, driver, RAM and free disk. It recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only), lists every download with its size and license, downloads with progress and a cancel button, and ends with a self-test. If the GPU test fails, it falls back to the CPU and says why.
 
-The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows, on a Mac and on Linux the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page.
+The gear button opens the settings page. There you can verify, repair, re-download or delete each model and runtime, check for updates, move the models folder, switch the profile at any time, choose the language model (built in, Ollama, or a cloud model after you agree that the text leaves your PC), and read the license of every component. On Windows, on a Mac and on Linux the app also checks for a new version at startup, at most once a day, and offers it in a banner. It installs nothing until you click, and you can turn the check off on the same page. The "Supported languages" page lists the video languages the app recognizes and the subtitle languages each can be translated into, marks the experimental ones, and greys out a video language this computer cannot process now, with the reason.
 
 Two more settings pages are about looks. The window language is Traditional Chinese, English, Simplified Chinese or Japanese, or it follows the system, and a change applies at once with no restart. The Simplified Chinese and Japanese window texts are machine translations that no native speaker has reviewed, and the picker says so. The app icon page lets you pick the color of the app icon from a set of color pairs. It changes at once and stays after a restart or an update. On Windows it applies to the window, the taskbar button and the Start menu and desktop shortcuts the installer made, but not to an icon you pinned to the taskbar or to the program file. On a Mac the Dock shows the color while the app is open. On Linux the page is not shown.
 
@@ -152,15 +209,15 @@ Two more settings pages are about looks. The window language is Traditional Chin
 | --- | --- |
 | <img src="docs/media/settings-models.png" alt="The settings page listing installed models and runtimes" width="440"> | <img src="docs/media/settings-hardware.png" alt="The hardware page with the detected GPU and the three profiles" width="440"> |
 
-### Thirteen target languages
+### Fourteen subtitle languages
 
-Traditional Chinese (Taiwan) is the default. A project can hold several languages side by side, and a selector in the cue column switches between them. Each language has its own prompt and its own script check, so a reply in the wrong writing system is rejected and asked again. See [Target languages](#target-languages).
+Traditional Chinese (Taiwan) is the default for English and Japanese videos, and English for Chinese videos. A project can hold several languages side by side, and a selector in the cue column switches between them. Each language has its own prompt and its own script check, so a reply in the wrong writing system is rejected and asked again. See [Supported languages](#supported-languages).
 
 <img src="docs/media/languages.png" alt="The same talk shown in Japanese, with the language selector in the cue column" width="760">
 
 ### English, Japanese, Chinese and mixed videos
 
-The "video language" menu says what language the people in the video speak: English, Japanese, Japanese and English mixed, or Chinese. It rests on "Auto". A Japanese video is recognized as Japanese, cut into subtitle lines at Japanese punctuation and meaning units, and translated into the language you pick beside it: Traditional Chinese (Taiwan) by default, or English, Simplified Chinese, or one of ten experimental languages (see [Target languages](#target-languages)). The subtitle language menu sits next to the video language menu. A Japanese project can hold several subtitle languages: a button in the cue column adds another one, which only translates again, and the language selector there switches between them, for playing, export and burned-in subtitles. In the batch queue one video can have several subtitle languages, each its own row with its own state, and a failed one can be retried alone. A sentence that failed every check is marked in the cue list with a count and the reason, and can be filtered. The bilingual mode of the player shows the Japanese original and the Traditional Chinese together under the video. The subtitle offset, editing, export and burned-in subtitles work the same as for English. Each item in the batch queue can have its own video language, and the library and the queue put a small tag on a Japanese video. The original is the source of the translation and the summary, so the list does not let you edit it, only the translation and the times. Burning Japanese subtitles needs a Japanese font on the computer: Yu Gothic, Meiryo or MS Gothic on Windows, and on a Mac one that macOS ships, such as Hiragino Sans. The window says so when there is none.
+The "video language" menu says what language the people in the video speak: English, Japanese, Japanese and English mixed, or Chinese. It rests on "Auto". A Japanese video is recognized as Japanese, cut into subtitle lines at Japanese punctuation and meaning units, and translated into the language you pick beside it: Traditional Chinese (Taiwan) by default, or English, Simplified Chinese, or one of ten experimental languages (see [Supported languages](#supported-languages)). The subtitle language menu sits next to the video language menu. A Japanese project can hold several subtitle languages: a button in the cue column adds another one, which only translates again, and the language selector there switches between them, for playing, export and burned-in subtitles. In the batch queue one video can have several subtitle languages, each its own row with its own state, and a failed one can be retried alone. A sentence that failed every check is marked in the cue list with a count and the reason, and can be filtered. The bilingual mode of the player shows the Japanese original and the Traditional Chinese together under the video. The subtitle offset, editing, export and burned-in subtitles work the same as for English. Each item in the batch queue can have its own video language, and the library and the queue put a small tag on a Japanese video. The original is the source of the translation and the summary, so the list does not let you edit it, only the translation and the times. Burning Japanese subtitles needs a Japanese font on the computer: Yu Gothic, Meiryo or MS Gothic on Windows, and on a Mac one that macOS ships, such as Hiragino Sans. The window says so when there is none.
 
 The third choice, "Japanese and English mixed", is for a talk where a Japanese speaker is followed by an English speaker. The app recognizes both languages in the one video, and every subtitle line keeps its own language. The cue list and the editor put a small "JA" or "EN" next to each original line, and only in a mixed video. In the bilingual mode of the player, each original line is shown in its own language, together with the Traditional Chinese line. The Traditional Chinese line is on top by default, and the toolbar switch "Traditional Chinese on top" swaps the order. Editing never merges two neighbouring lines of different languages. The library and the queue put the tag "Japanese + English" on these videos. The original subtitle file of a mixed video is exported as `<video>.ja-en.srt`, and burning subtitles into it needs the same Japanese font as a Japanese video. Picking the mixed choice shows a note that only Traditional Chinese subtitles come out and that it needs the Qwen3 model files, which the 24 GB model set installs. The choice needs those Qwen3 speech engine files and a GPU, because it has no CPU mode. It has not been tried on a Mac. When this PC cannot run it, the choice is greyed out and its text says why, for example that the models are not installed or that this PC runs on the CPU. If a job starts anyway, the window shows the refusal message as it is. The app does not fall back to another engine.
 
@@ -174,7 +231,7 @@ The last choice, "Chinese", is for a talk in Mandarin. The app recognizes it as 
 
 **No import takes a language nobody picked or heard.** For a video that has no subtitles yet, from the toolbar on any screen or by dropping it on the window, the app waits for the guess when you did not pick a language (you can cancel, or stop waiting and choose). A clear guess starts the run, and the progress screen names it. When the guess is unsure, fails, takes longer than 25 seconds or cannot run here, or when a mixed talk is heard on a PC that cannot process it, the app asks you for the language. When you did pick one and the video clearly sounds like another, it asks once. A pick holds for one new video. A video that already has subtitles opens at once. The Add dialog follows the same rules for each file, and asks you to choose the language of a folder, whose videos are not checked.
 
-**Limits:** A Japanese video can produce subtitles and a summary in every language of [Target languages](#target-languages) except Japanese. Ten of them are experimental. A mixed Japanese and English video can only produce Traditional Chinese (Taiwan). A Chinese video can produce English and Japanese (experimental). Other target languages are not supported yet. The mixed choice needs the Qwen3 model files (installed with the 24 GB model set) and a GPU. You can pick the video language yourself. The app also guesses it once (see above), but the guess can be wrong, and it cannot choose between audio tracks.
+**Limits:** Which subtitle languages each video language can get, which of them are experimental, and what each needs on your computer is in [Supported languages](#supported-languages). You can pick the video language yourself. The app also guesses it once (see above), but the guess can be wrong, and it cannot choose between audio tracks.
 
 ### More
 
@@ -198,7 +255,7 @@ These are the limits of the current version, so you can decide what to trust.
 - **The features new in 0.3.0** (translating a line again, playlists and term lists) have been used in a real window on Windows only, not on a Mac or on Linux.
 - **This project is developed and measured on one PC** (see [System requirements](#system-requirements)). The 8 GB GPU, CPU-only and 16 GB Mac setups have not been run on matching hardware.
 - **A summary can be wrong.** A language model on your PC writes it, and the app says so under every summary.
-- **Experimental target languages** have been checked by automatic tests and one language-model pass, and no native speaker has judged their quality (see [Target languages](#target-languages)). The Chinese to English and Chinese to Japanese translations have not been rated by a native reader either.
+- **Experimental target languages** have been checked by automatic tests and one language-model pass, and no native speaker has judged their quality (see [Supported languages](#supported-languages)). The Chinese to English and Chinese to Japanese translations have not been rated by a native reader either.
 - **The Simplified Chinese and Japanese window texts** are machine translations that no native speaker has reviewed.
 
 ## In development
@@ -275,9 +332,9 @@ The window plays what the system's web view can decode (WebView2 on Windows, Web
 uv run python -m backend.cli talk.mp4 --lang ja
 ```
 
-This writes `talk.vst\` next to the video with `en.srt`, `ja.srt`, `bilingual.en-ja.ass`, `summary.ja.md` and `project.json`. Running the command again does nothing because every step is cached. `--lang` takes any code from [Target languages](#target-languages), and `--help` lists every option. A project keeps one translation per language.
+This writes `talk.vst\` next to the video with `en.srt`, `ja.srt`, `bilingual.en-ja.ass`, `summary.ja.md` and `project.json`. Running the command again does nothing because every step is cached. `--lang` takes any code from [Supported languages](#supported-languages), and `--help` lists every option. A project keeps one translation per language.
 
-For a Japanese video use `--source-lang ja`. It translates into Traditional Chinese by default, and `--lang` picks any other language of [Target languages](#target-languages) except Japanese, for example `--lang en` or `--lang fr`:
+For a Japanese video use `--source-lang ja`. It translates into Traditional Chinese by default, and `--lang` picks any other language of [Supported languages](#supported-languages) except Japanese, for example `--lang en` or `--lang fr`:
 
 ```powershell
 uv run python -m backend.cli talk.mp4 --source-lang ja
@@ -285,13 +342,21 @@ uv run python -m backend.cli talk.mp4 --source-lang ja
 
 In the project folder the Japanese original is `ja.srt` and the translation is `zh-TW.srt`.
 
-For a talk that mixes Japanese and English use `--source-lang ja+en`. It also translates into Traditional Chinese only, and it needs the Qwen3 model files, which the 24 GB profile installs:
+For a talk that mixes Japanese and English use `--source-lang ja+en`. It also translates into Traditional Chinese only, and it needs a GPU and the Qwen3 model files, which the 24 GB profile installs:
 
 ```powershell
 uv run python -m backend.cli talk.mp4 --source-lang ja+en
 ```
 
 In the project folder the original-language subtitles are `src.srt` and the translation is `zh-TW.srt`.
+
+For a talk in Mandarin use `--source-lang zh`. It translates into English by default, and `--lang ja` gives Japanese (experimental). `--keep-script` keeps the Chinese characters as recognized instead of converting them to Traditional characters:
+
+```powershell
+uv run python -m backend.cli talk.mp4 --source-lang zh
+```
+
+In the project folder the Chinese original is `zh.srt` and the translation is `en.srt`.
 
 ## Privacy
 
@@ -310,48 +375,6 @@ This is what leaves your PC, and when:
 **ONNX Runtime telemetry.** Voice detection uses Microsoft's ONNX Runtime, whose official builds have telemetry on by default. When the app loads it, it turns off what ONNX Runtime lets an application turn off. On Windows, a few start-up events are still written to Windows event tracing before that is possible. When we measured version 1.31.1, they held the processor name and number of logical processors, the amount of memory, the graphics card names and driver versions, the runtime's version and processor backend, and a few technical flags, and nothing from the video. Windows may collect these events and, depending on your Windows diagnostic data settings, send them to Microsoft. If a Windows trace session enables ONNX Runtime's event provider again, or asks it for its state, while voice detection is running, more than the start-up events can be written: in our test, entries for the runs of the voice detector with their number and total time, and, on the state request, also the model's file name (`silero_vad.onnx`) and technical details of the model. On a Mac, the ONNX Runtime package contains the address of a Microsoft telemetry server, so we infer that it can send telemetry. The app sets `ORT_DISABLE_TELEMETRY=1` before it loads the package, and ONNX Runtime's privacy notes say that this turns that sending off. We have not measured on a Mac what is actually sent.
 
 **The window.** On a Mac it is drawn by the system's WebKit, and we have not examined what WebKit connects to. On Windows it is drawn by Microsoft's WebView2 runtime, which connects to Microsoft on its own while the app is open. In a test run with an idle window it fetched configuration from `config.edge.skype.com`, asked `edge.microsoft.com` about component updates and downloaded a file from `msedge.b.tlu.dl.delivery.mp.microsoft.com`. This app does not control those connections, and we did not examine what they carry. WebView2's diagnostic data follows your Windows settings and [Microsoft's description of it](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy).
-
-## Target languages
-
-| Code | Language | Note |
-| --- | --- | --- |
-| zh-TW | Traditional Chinese (Taiwan) | Default |
-| zh-CN | Simplified Chinese | |
-| ja | Japanese | |
-| ko | Korean | Experimental |
-| es | Spanish | |
-| fr | French | |
-| de | German | |
-| pt | Portuguese | |
-| it | Italian | |
-| ru | Russian | |
-| vi | Vietnamese | |
-| th | Thai | Experimental |
-| id | Indonesian | |
-
-The video language (what the people in the video speak) decides which subtitle languages you can get:
-
-| Video language | Subtitle languages | Note |
-| --- | --- | --- |
-| English | The thirteen above | Default |
-| Japanese | Every language of the table above except Japanese, and English | See the table below |
-| Japanese and English mixed | Traditional Chinese (Taiwan) | Needs the Qwen3 model files (installed with the 24 GB model set) and a GPU. Other languages are not supported yet |
-| Chinese (Mandarin) | English (default) and Japanese | Japanese is experimental. The Chinese original is shown in Traditional characters unless you keep the characters as recognized |
-
-A Japanese talk can be translated into these languages. A project holds several of them side by side, and adding another one translates the video again without recognizing the speech again.
-
-| Subtitle language for a Japanese talk | Status |
-| --- | --- |
-| Traditional Chinese (Taiwan) | Supported, the default |
-| English | Supported. Translated straight from the Japanese |
-| Simplified Chinese | Supported. Translated straight from the Japanese, not through Traditional Chinese |
-| Korean, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Thai, Indonesian | Experimental |
-
-English and Simplified Chinese were checked automatically and by a blind comparison on 12 sample lines each, judged by a language model. For English the project owner's pick is also recorded: of the 11 sentences where the routes differed, the owner chose the direct translation from Japanese for 10. Neither was a panel of native speakers. The ten experimental languages were checked automatically and by the same language-model pass on 8 sample lines each (12 for Korean), and no native speaker has judged their quality. A sentence that fails every check is shown in English (Korean) or left empty (every other language here), and the window marks it.
-
-A Japanese sentence often needs more than two lines in the other nine languages (Spanish to Indonesian above). Under the video, in exported subtitle files and in burned-in video such a sentence is shown as several screens of at most two lines of 42 characters, one after another within its own time. The cue list and the editor keep it whole. A line break you type in the editor is kept. When a sentence is too short in time for the screens it needs, its lines are shared among the screens its time allows, so a screen can have more than two. A word longer than a line takes a line of its own. Thai lines and screens are cut between words, with the dictionary that Windows and macOS ship. Burned-in Russian and Vietnamese use Arial, and Thai uses Leelawadee UI or Tahoma.
-
-Quality differs by language, and the only evidence is from Japanese talks: 149 sample lines checked with a test script that is not the app itself (`docs/p25/ja-multilang-evidence.md`). For Korean, the automatic checks failed 6 of the 149 lines (4 percent): the model kept writing kana or Chinese characters inside the Korean and the line failed every attempt. In the blind pass by a language model, no Korean route was usable as is. That language model reads Thai, Vietnamese and Indonesian poorly, so its verdicts on those three have low confidence. For Thai, nobody who reads it has checked a sample. The automatic style and problem checks found a phrase the Japanese does not have in one line and garbled katakana names. All ten languages are marked experimental for that reason.
 
 ## Media credits
 

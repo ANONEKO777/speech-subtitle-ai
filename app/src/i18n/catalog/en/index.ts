@@ -22,8 +22,9 @@ import { robustness } from "./robustness";
 import { settings } from "./settings";
 import { shell } from "./shell";
 import { summary } from "./summary";
+import { support } from "./support";
 import { terms } from "./terms";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const en = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...playlists, ...rerun, ...retranslate, ...robustness, ...settings, ...shell, ...summary, ...terms, ...update, ...wizard } as const;
+export const en = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...playlists, ...rerun, ...retranslate, ...robustness, ...settings, ...shell, ...summary, ...support, ...terms, ...update, ...wizard } as const;

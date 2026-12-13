@@ -1,0 +1,27 @@
+import type { support as en } from "../en/support";
+
+export const support = {
+  "langs.nav": "支援語言",
+  "langs.title": "支援語言",
+  "langs.hint": "程式認得哪些影片語言，每一種又能翻成哪些字幕語言。能不能處理，是在這台電腦上檢查的。",
+  "langs.ready": "這台電腦可以處理",
+  "langs.notReady": "這台電腦目前無法處理",
+  "langs.supported": "支援",
+  "langs.experimental": "實驗性",
+  "langs.default": "預設字幕",
+  "langs.needs": "需要",
+  "langs.needs.none": "設定檔的語音模型就夠了，不需要其他東西",
+  "langs.need.gpu": "一張顯示卡（沒有 CPU 模式）",
+  "langs.need.qwen3": "Qwen3-ASR 語音引擎的檔案（24 GB 的模型組會安裝）",
+  "langs.need.engine": "{engine} 語音引擎的檔案",
+  "langs.legend.title": "標示的意思",
+  "langs.legend.supported": "一般的選項。",
+  "langs.legend.experimental": "可以用，但翻譯品質還沒有評分。有些句子可能翻不出來，會留空或改用英文顯示，請自己檢查。",
+  "langs.legend.missing": "沒有列在某個影片語言下面的字幕語言，就不能選。",
+  "langs.limitsTitle": "限制",
+  "langs.limit.languages": "不認得其他影片語言，例如講韓文或西班牙文的影片。",
+  "langs.limit.chinese": "中文指的是國語。不支援粵語，而語言偵測可能把粵語影片判成中文。",
+  "langs.limit.rated": "實驗性的組合與中文翻英文，都還沒有母語讀者評過品質。",
+  "langs.limit.font": "燒入字幕需要這台電腦上有能顯示那種語言的字型。沒有的話，視窗會寫出要安裝哪個字型。",
+  "langs.limit.track": "影片有好幾條音軌時，用第一條。",
+} satisfies Record<keyof typeof en, string>;

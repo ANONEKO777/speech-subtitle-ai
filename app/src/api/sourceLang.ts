@@ -60,6 +60,9 @@ const UNAVAILABLE_KEYS: Readonly<Record<string, PlainKey>> = {
   cpu: "source.unavailable.cpu",
 };
 
+/** Why this machine cannot process a source language, in words, from the backend's reason code. */
+export const unavailableReason = (reason: unknown, t: Translate = tZhTW): string => t(UNAVAILABLE_KEYS[String(reason)] ?? "source.unavailable.unknown");
+
 /** The source languages this machine cannot process, each with the reason in words. A language that is not listed can be picked. */
 export type Unavailable = Readonly<Partial<Record<SourceLang, string>>>;
 
@@ -71,7 +74,7 @@ export function parseUnavailable(sources: unknown, t: Translate = tZhTW): Unavai
     const s = item as Record<string, unknown>;
     const code = SOURCE_LANGS.find((l) => l.code === s["code"])?.code;
     if (code === undefined || s["available"] !== false) continue;
-    out[code] = t(UNAVAILABLE_KEYS[String(s["reason"])] ?? "source.unavailable.unknown");
+    out[code] = unavailableReason(s["reason"], t);
   }
   return out;
 }

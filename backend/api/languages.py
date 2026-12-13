@@ -11,7 +11,7 @@ from backend.core.audio import AudioError
 from backend.core.language_detect import Detection, with_chinese
 from backend.core.languages import DEFAULT_CODE, LANGUAGES
 from backend.core.media import accepted_extensions, is_media
-from backend.core.source_langs import MIXED_SOURCE, SOURCES, SourceLanguage
+from backend.core.source_langs import MIXED_SOURCE, SOURCES, Need, SourceLanguage
 from backend.engines.base import EngineError
 from backend.engines.table import missing_files
 from backend.manager.active import runs_on_cpu
@@ -21,15 +21,20 @@ router = APIRouter(prefix="/api", tags=["languages"])
 
 
 def _unavailable(source: SourceLanguage, request: Request, ctx: Context) -> str | None:
-    """Why a job in this source language would be refused on this machine, before it starts:
-    `cpu` when jobs run on the CPU and the speech engine has no CPU build, `missing_files` when
-    the engine is not installed. None when it can run."""
-    if source.asr_engine is None:
-        return None
-    if runs_on_cpu(request.app.state.user_data, ctx.detect_hardware, ctx.registry):
-        return "cpu"
-    if missing_files(source.asr_engine, ctx.storage, registry=ctx.registry):
-        return "missing_files"
+    """Why a job in this source language would be refused on this machine, before it starts, from
+    the first of its `needs` that is not met: `cpu` when it needs a GPU and jobs run on the CPU,
+    `missing_files` when its speech engine is not installed. None when it can run."""
+    for need in source.needs:
+        if need is Need.GPU and runs_on_cpu(
+            request.app.state.user_data, ctx.detect_hardware, ctx.registry
+        ):
+            return "cpu"
+        if (
+            need is Need.ENGINE_FILES
+            and source.asr_engine is not None
+            and missing_files(source.asr_engine, ctx.storage, registry=ctx.registry)
+        ):
+            return "missing_files"
     return None
 
 
@@ -47,6 +52,8 @@ def list_languages(request: Request, ctx: Context) -> dict[str, Any]:
                 "default_target": source.home,
                 "available": reasons[source.code] is None,
                 "reason": reasons[source.code],
+                "needs": [str(need) for need in source.needs],
+                "engine": source.asr_engine,
                 "targets": [
                     {
                         "code": lang.code,

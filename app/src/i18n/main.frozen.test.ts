@@ -259,6 +259,13 @@ const ADDED_BY_V3Z2: Readonly<Record<string, string>> = {
   "batch.clearKept.other": "V3Z2: the same, for several",
 };
 
+/** The settings section that lists the supported video and subtitle languages. */
+const ADDED_BY_V4L: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("langs."))
+    .map((key) => [key, "V4L: the supported languages section"]),
+);
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...CHANGED_BY_V3L,
@@ -268,6 +275,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3B,
     ...ADDED_BY_V3Z,
     ...ADDED_BY_V3Z2,
+    ...ADDED_BY_V4L,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
@@ -311,6 +319,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3B,
     ...ADDED_BY_V3Z,
     ...ADDED_BY_V3Z2,
+    ...ADDED_BY_V4L,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
