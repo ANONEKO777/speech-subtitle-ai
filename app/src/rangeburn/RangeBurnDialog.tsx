@@ -285,6 +285,8 @@ export function RangeBurnDialog(p: Props) {
 
   const exportIt = async () => {
     if (starting || p.busy || rangeProblem(range, media)) return;
+    // the button is disabled while the burn runs, and a disabled button drops the focus out of the dialog and its keys
+    root.current?.focus();
     setStarting(true);
     try {
       await p.onExport(range);

@@ -145,6 +145,7 @@ describe("the range picker", () => {
     await act(() => Promise.resolve());
     expect(onExport).toHaveBeenCalledTimes(1);
     expect(onExport).toHaveBeenCalledWith({ startMs: 83_000, endMs: 113_000 });
+    expect(screen.getByTestId("range-burn").contains(document.activeElement)).toBe(true);
   });
 
   it("cannot start while another burn runs", () => {

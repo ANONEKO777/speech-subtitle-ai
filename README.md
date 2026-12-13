@@ -124,7 +124,7 @@ Speech recognition changes between versions of the app. A talk whose subtitles c
 
 ### Export
 
-Export SRT (original, translation or bilingual), ASS, VTT, and the summary as Markdown. Subtitle files are plain UTF-8 and open in any player. You can also burn the subtitles into an MP4, for the whole video or for 30 seconds from where you are.
+Export SRT (original, translation or bilingual), ASS, VTT, and the summary as Markdown. Subtitle files are plain UTF-8 and open in any player. You can also burn the subtitles into an MP4, for the whole video, for 30 seconds from where you are, or for a part you choose. "Burn subtitles into MP4 (choose a part)" opens a timeline like a video editor's: it starts on 30 seconds from where you are, shows the subtitle lines as blocks, and you drag the yellow start and end edges, move the whole part, or drag across an empty spot to draw a new one. The edges snap to the start and end of lines and to the playhead (hold Alt to place them freely). Ctrl + wheel or a pinch zooms, from the whole video down to single frames, and the wheel scrolls. You can also type the start, end or length, mark the start and end at the playhead with I and O, and play the part in the preview with the subtitles as they will be burned in. "Export this part" writes `<video>.<start>_<end>.<language>.burned.mp4` with the same progress and Cancel as the other exports. Closing the picker does not stop the export: its progress stays on the player.
 
 <img src="docs/media/export-menu.png" alt="The export menu listing SRT, ASS, VTT, the summary and the burned-in video" width="760">
 

@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type RefObject, useEffect } from "react";
 
-const FOCUSABLE = ":is(button, select, input):not(:disabled)";
+const FOCUSABLE = ":is(button, select, input, summary, [tabindex=\"0\"]):not(:disabled)";
 
 const isRadio = (el: Element | null): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === "radio";
 

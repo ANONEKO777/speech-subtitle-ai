@@ -1,6 +1,7 @@
 /* The range picker for a burned-in export of part of the video (`RangeBurnDialog.tsx`). */
 
-.rb-card {
+/* `.modal-card` is 720 px wide: the timeline needs the room. */
+.modal-card.rb-card {
   width: min(1120px, 96vw);
   max-height: 96vh;
   gap: var(--space-2);
@@ -41,7 +42,7 @@
   bottom: 5%;
   font-family: var(--font-sans);
   font-size: var(--rb-sub-size);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-regular);
   line-height: 1.2;
   text-align: center;
   white-space: pre-line;

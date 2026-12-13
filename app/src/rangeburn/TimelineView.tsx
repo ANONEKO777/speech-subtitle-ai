@@ -27,6 +27,8 @@ import {
 export const RULER_PX = 26;
 export const TRACK_PX = 52;
 const WHEEL_ZOOM = 0.0018;
+/** A drag this close to either side scrolls the timeline, faster the farther out the pointer is. */
+const EDGE_SCROLL_PX = 24;
 
 /** What a drag, a wheel turn or a key on an edge changed. A field left out stays as it was. */
 export interface TimelineChange {
@@ -143,15 +145,16 @@ function draw(canvas: HTMLCanvasElement, p: Props) {
   ctx.fillRect(Math.round(outPx) - 1, 0, 2, height);
 
   if (p.guideMs !== null) {
-    const x = Math.round(pxAt(view, p.guideMs)) + 0.5;
-    ctx.strokeStyle = INK.guide;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 3]);
+    // over the range edge it snapped, so it shows as a green edge with a marker on the ruler
+    const x = Math.round(pxAt(view, p.guideMs));
+    ctx.fillStyle = INK.guide;
+    ctx.fillRect(x - 1, 0, 2, height);
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.moveTo(x - 6, RULER_PX - 1);
+    ctx.lineTo(x, RULER_PX - 8);
+    ctx.lineTo(x + 6, RULER_PX - 1);
+    ctx.closePath();
+    ctx.fill();
   }
 
   const head = Math.round(pxAt(view, p.playheadMs));
@@ -177,6 +180,7 @@ export function Timeline(p: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
+  const pointer = useRef({ x: 0, alt: false });
   const latest = useRef(p);
   latest.current = p;
   const targets = useMemo(() => snapTargets(p.cues, p.offsetMs, p.media), [p.cues, p.offsetMs, p.media]);
@@ -218,12 +222,35 @@ export function Timeline(p: Props) {
     return { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) };
   };
 
-  const step = (e: PointerEvent, x: number) => {
+  const apply = (x: number, alt: boolean, view: View) => {
     const current = drag.current;
     if (!current) return;
-    const out = dragTo(current, x, { range: p.range, view: p.view, media: p.media, targets: p.snap && !e.altKey ? targets : null, playheadMs: p.playheadMs });
-    p.onChange({ range: out.range, view: out.view, guideMs: out.guideMs, ...(out.playheadMs === null ? {} : { playheadMs: out.playheadMs }) });
+    const now = latest.current;
+    const out = dragTo(current, x, { range: now.range, view, media: now.media, targets: now.snap && !alt ? targets : null, playheadMs: now.playheadMs });
+    now.onChange({ range: out.range, view: out.view, guideMs: out.guideMs, ...(out.playheadMs === null ? {} : { playheadMs: out.playheadMs }) });
   };
+  const step = (e: PointerEvent, x: number) => {
+    pointer.current = { x, alt: e.altKey };
+    apply(x, e.altKey, p.view);
+  };
+
+  // An edge, the range or a new range dragged against either side keeps going: the timeline scrolls under it.
+  useEffect(() => {
+    let handle = 0;
+    const tick = () => {
+      const kind = drag.current?.kind;
+      const { x, alt } = pointer.current;
+      const now = latest.current;
+      const over = x < EDGE_SCROLL_PX ? x - EDGE_SCROLL_PX : x > now.view.widthPx - EDGE_SCROLL_PX ? x - now.view.widthPx + EDGE_SCROLL_PX : 0;
+      if (over !== 0 && (kind === "in" || kind === "out" || kind === "move" || kind === "create")) {
+        const view = panBy(now.view, now.media, Math.max(-40, Math.min(40, over * 0.5)));
+        if (view.leftMs !== now.view.leftMs) apply(x, alt, view);
+      }
+      handle = requestAnimationFrame(tick);
+    };
+    handle = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(handle);
+  });
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.button !== 1) return;
@@ -285,6 +312,9 @@ export function Timeline(p: Props) {
       data-testid="rb-timeline"
       role="group"
       aria-label={t("rangeBurn.timeline")}
+      data-px-per-sec={p.view.pxPerSec}
+      data-left-ms={p.view.leftMs}
+      data-guide-ms={p.guideMs ?? undefined}
       style={{ height: RULER_PX + TRACK_PX }}
       onPointerDown={onPointerDown}
       onPointerMove={(e) => step(e, pointAt(e).x)}
