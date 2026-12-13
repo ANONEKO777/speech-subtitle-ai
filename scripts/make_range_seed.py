@@ -6,8 +6,8 @@
 It makes two invented videos with ffmpeg and runs the pipeline over each with the fake engines the
 API tests use, so no model runs, then writes the subtitle lines itself:
 
-- `OUT/range-talk.mp4`, 4 minutes of a moving test picture with a silent sound track and a line every 6 s
-  (`Line 7` and `第 7 句`), for the export and the subtitle checks.
+- `OUT/range-talk.mp4`, 4 minutes of a moving test picture with a silent sound track and a line
+  every 6 s (`Line 7` and `第 7 句`), for the export and the subtitle checks.
 - `OUT/range-long.mp4`, 2 hours at a small size with 3000 lines, for the timeline frame times.
 
 `OUT/projects/<id>` are the project folders to copy into the window's projects folder.
