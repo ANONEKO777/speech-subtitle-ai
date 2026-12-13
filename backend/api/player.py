@@ -68,9 +68,12 @@ class StillBody(Look):
 
 
 class BurnBody(Look):
+    """The part from `start_s` to `end_s` seconds, or to the end of the video when `end_s` is
+    None."""
+
     lang: str | None = None
     start_s: float = Field(default=0, ge=0, le=1e7)
-    duration_s: float | None = Field(default=None, gt=0, le=1e7)
+    end_s: float | None = Field(default=None, gt=0, le=1e7)
     dir: str | None = None
 
 
@@ -312,9 +315,11 @@ def put_playback(pid: str, body: PlaybackBody, request: Request) -> dict[str, An
 
 @router.get("/projects/{pid}/media")
 def get_media(pid: str, request: Request) -> dict[str, Any]:
-    """What the player needs to know about the picture: `frame_rate`, null when unknown."""
+    """What the player needs to know about the media: `frame_rate`, null when unknown, and
+    `size_bytes`, the size of the file, which an export's size is guessed from."""
     _, video = _known(request, pid)
-    return {"frame_rate": render.frame_rate(_video(video))}
+    found = _video(video)
+    return {"frame_rate": render.frame_rate(found), "size_bytes": found.stat().st_size}
 
 
 @router.get("/projects/{pid}/thumbnail")
@@ -355,14 +360,17 @@ def take_still(pid: str, body: StillBody, request: Request) -> dict[str, Any]:
         look = _look(body, cues, get(code), _screen(store, pid, get(code)))
         burn = (cues, get(code).wrap, look, store.playback(pid).offset_ms)
     folder = _out_dir(request, body.dir, "screenshots")
-    t = body.time_s
-    stamp = f"{int(t // 3600):02d}-{int(t // 60 % 60):02d}-{t % 60:06.3f}"
-    out = _free(folder, video.stem, f"_{stamp}{'_sub' if burn else ''}", ".png")
+    out = _free(folder, video.stem, f"_{_stamp(body.time_s)}{'_sub' if burn else ''}", ".png")
     try:
-        render.still(_video(video), t, out, burn=burn)
+        render.still(_video(video), body.time_s, out, burn=burn)
     except AudioError as exc:
         raise HTTPException(500, str(exc)) from exc
     return {"path": str(out), "png_base64": base64.b64encode(out.read_bytes()).decode("ascii")}
+
+
+def _stamp(t: float) -> str:
+    """A time for a file name, `hh-mm-ss.mmm`."""
+    return f"{int(t // 3600):02d}-{int(t // 60 % 60):02d}-{t % 60:06.3f}"
 
 
 def _screen(store: ProjectStore, pid: str, lang: Language) -> Screen | None:
@@ -402,12 +410,13 @@ def start_burn(pid: str, body: BurnBody, request: Request) -> dict[str, Any]:
     code, cues = _cues(store, pid, body.lang)
     source = _video(video)
     total = probe_duration_s(source) or store.length_s(pid)
-    duration = body.duration_s or (total - body.start_s)
-    if duration <= 0 or (total and body.start_s >= total):
-        raise refused(422, notices.PLAYER_PAST_END())
+    try:
+        part = render.part_of(total, body.start_s, body.end_s)
+    except render.BadPart as exc:
+        raise HTTPException(422, str(exc)) from exc
     folder = _out_dir(request, body.dir, "exports")
-    clip = f".{int(body.start_s)}s-{int(duration)}s" if body.duration_s else ""
-    out = _free(folder, video.stem, f"{clip}.{code}.burned", ".mp4")
+    shown = "" if body.end_s is None else f".{_stamp(part.start_s)}_{_stamp(part.end_s)}"
+    out = _free(folder, video.stem, f"{shown}.{code}.burned", ".mp4")
     try:
         job = _burns(request).start(
             source,
@@ -416,8 +425,7 @@ def start_burn(pid: str, body: BurnBody, request: Request) -> dict[str, Any]:
             wrap=get(code).wrap,
             look=_look(body, cues, get(code), _screen(store, pid, get(code))),
             offset_ms=store.playback(pid).offset_ms,
-            start_s=body.start_s,
-            duration_s=duration,
+            part=part,
             project_id=pid,
             admit=partial(store.folder, pid),
         )

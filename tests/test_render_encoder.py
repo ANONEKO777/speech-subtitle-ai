@@ -108,5 +108,5 @@ def test_a_burn_on_such_a_pc_fails_with_the_plain_message(
     job = render.BurnJob.__new__(render.BurnJob)
     with pytest.raises(render.EncoderMissing, match="H.264"):
         render.BurnBook()._encode(  # pyright: ignore[reportPrivateUsage]
-            job, tmp_path / "v.mp4", tmp_path, tmp_path / "o.mp4", 0.0, 1.0
+            job, tmp_path / "v.mp4", tmp_path, tmp_path / "o.mp4", render.Part(0.0, 1.0)
         )

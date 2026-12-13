@@ -16,6 +16,7 @@ import { notices2 } from "./notices2";
 import { noticesTerms } from "./noticesTerms";
 import { player } from "./player";
 import { playlists } from "./playlists";
+import { rangeBurn } from "./rangeBurn";
 import { rerun } from "./rerun";
 import { retranslate } from "./retranslate";
 import { robustness } from "./robustness";
@@ -27,4 +28,4 @@ import { terms } from "./terms";
 import { update } from "./update";
 import { wizard } from "./wizard";
 
-export const en = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...playlists, ...rerun, ...retranslate, ...robustness, ...settings, ...shell, ...summary, ...support, ...terms, ...update, ...wizard } as const;
+export const en = { ...appicon, ...autoUpdate, ...batch, ...deletion, ...editor, ...errors, ...exports, ...hardware, ...importer, ...languages, ...licenses, ...llm, ...models, ...notices, ...notices2, ...noticesTerms, ...player, ...playlists, ...rangeBurn, ...rerun, ...retranslate, ...robustness, ...settings, ...shell, ...summary, ...support, ...terms, ...update, ...wizard } as const;

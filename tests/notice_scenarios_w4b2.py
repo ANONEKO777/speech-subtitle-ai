@@ -455,7 +455,7 @@ def _ffmpeg_said(entry: Entry) -> Entry:
 
 
 def _burn_error(client: Any, pid: str) -> Entry:
-    job = client.post(f"/api/projects/{pid}/burn", json={"start_s": 0, "duration_s": 2}).json()
+    job = client.post(f"/api/projects/{pid}/burn", json={"start_s": 0, "end_s": 2}).json()
     deadline = time.monotonic() + 30
     while (state := client.get(f"/api/burns/{job['id']}").json())["state"] == "running":
         assert time.monotonic() < deadline, state
@@ -499,14 +499,14 @@ def _player(found: dict[str, Entry], tmp: Path) -> None:
                 _reply(shot(dir=str(tmp / "elsewhere"))), str(tmp), "<tmp>"
             )
         found["player.pastEnd"] = _reply(
-            client.post(f"/api/projects/{pid}/burn", json={"start_s": 5000, "duration_s": 3})
+            client.post(f"/api/projects/{pid}/burn", json={"start_s": 5000, "end_s": 5003})
         )
         burns = cast("render.BurnBook", app.state.burns)
         with pytest.MonkeyPatch.context() as mp:
             running = render.BurnJob("busy", tmp / "busy.mp4")
             mp.setitem(burns._jobs, "busy", running)
             found["player.burnBusy"] = _reply(
-                client.post(f"/api/projects/{pid}/burn", json={"start_s": 0, "duration_s": 1})
+                client.post(f"/api/projects/{pid}/burn", json={"start_s": 0, "end_s": 1})
             )
         movie.write_bytes(b"not a video")
         found["player.thumbnailFailed"] = _ffmpeg_said(

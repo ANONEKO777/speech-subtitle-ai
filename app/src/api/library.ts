@@ -129,8 +129,23 @@ export async function fetchPlayback(b: Backend, projectId: string): Promise<Play
 
 /** Frames per second of the picture, or null when ffprobe cannot tell. */
 export async function fetchFrameRate(b: Backend, projectId: string): Promise<number | null> {
-  const rate = asRecord(await call(b, `/api/projects/${projectId}/media`))?.["frame_rate"];
-  return typeof rate === "number" && rate > 0 ? rate : null;
+  return (await fetchMedia(b, projectId)).frameRate;
+}
+
+/** The video's frame rate (null when unknown) and the size of its file in bytes (null when unknown). */
+export interface MediaFacts {
+  readonly frameRate: number | null;
+  readonly sizeBytes: number | null;
+}
+
+export async function fetchMedia(b: Backend, projectId: string): Promise<MediaFacts> {
+  const o = asRecord(await call(b, `/api/projects/${projectId}/media`));
+  const rate = o?.["frame_rate"];
+  const size = o?.["size_bytes"];
+  return {
+    frameRate: typeof rate === "number" && rate > 0 ? rate : null,
+    sizeBytes: typeof size === "number" && size > 0 ? size : null,
+  };
 }
 
 export interface PlaybackChange {
@@ -227,17 +242,26 @@ export const burnViewOf = (body: unknown): BurnView => {
   };
 };
 
+/** A burn of the part from `startS` to `endS` seconds, or to the end of the video when `endS` is null. */
+export interface BurnRequest {
+  readonly lang: string;
+  readonly dir: string;
+  readonly look: Look;
+  readonly startS: number;
+  readonly endS: number | null;
+}
+
 export async function startBurn(
   b: Backend,
   projectId: string,
-  req: { lang: string; dir: string; look: Look; startS: number; durationS: number | null },
+  req: BurnRequest,
 ): Promise<BurnView> {
   const body = JSON.stringify({
     ...lookBody(req.look),
     lang: req.lang,
     dir: req.dir || null,
     start_s: req.startS,
-    duration_s: req.durationS,
+    end_s: req.endS,
   });
   return burnViewOf(await call(b, `/api/projects/${projectId}/burn`, { method: "POST", body }));
 }

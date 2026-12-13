@@ -259,6 +259,12 @@ const ADDED_BY_V3Z2: Readonly<Record<string, string>> = {
   "batch.clearKept.other": "V3Z2: the same, for several",
 };
 
+const ADDED_BY_V4C: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("rangeBurn.") || key.startsWith("notice.player.range"))
+    .map((key) => [key, "V4C: new, burning subtitles into a part of the video picked on a timeline"]),
+);
+
 /** The settings section that lists the supported video and subtitle languages. */
 const ADDED_BY_V4L: Readonly<Record<string, string>> = Object.fromEntries(
   Object.keys(CATALOGS.en)
@@ -275,6 +281,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3B,
     ...ADDED_BY_V3Z,
     ...ADDED_BY_V3Z2,
+    ...ADDED_BY_V4C,
     ...ADDED_BY_V4L,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
@@ -319,6 +326,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3B,
     ...ADDED_BY_V3Z,
     ...ADDED_BY_V3Z2,
+    ...ADDED_BY_V4C,
     ...ADDED_BY_V4L,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,

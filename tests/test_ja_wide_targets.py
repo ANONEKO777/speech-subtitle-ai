@@ -773,7 +773,7 @@ class TestProject:
                 body = {"time_s": 1, "burn": True, "lang": code}
                 shot = client.post(f"/api/projects/{pid}/screenshot", json=body)
                 assert shot.status_code == 200, shot.text
-                clip = {"lang": code, "duration_s": 5}
+                clip = {"lang": code, "end_s": 5}
                 burned = client.post(f"/api/projects/{pid}/burn", json=clip)
                 assert burned.status_code == 202, burned.text
         wanted = ROUTES["th"].screen

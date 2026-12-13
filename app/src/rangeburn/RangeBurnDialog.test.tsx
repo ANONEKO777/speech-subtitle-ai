@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Cue } from "../player/cues";
+import { RangeBurnDialog } from "./RangeBurnDialog";
+import type { TimeRange } from "./timeline";
+
+const CUES: Cue[] = [
+  { id: 1, startMs: 61_000, endMs: 64_000, src: "Hello", lang: "en", zh: "你好" },
+  { id: 2, startMs: 95_000, endMs: 99_000, src: "Again", lang: "en", zh: "再一次" },
+];
+
+const behind = vi.fn();
+const onClose = vi.fn();
+const onExport = vi.fn((_range: TimeRange) => Promise.resolve());
+
+function open(busy = false) {
+  render(
+    <RangeBurnDialog
+      backend={{ port: 1, token: "t" }}
+      projectId="p"
+      src="video.mp4"
+      durationMs={600_000}
+      positionMs={83_000}
+      cues={CUES}
+      offsetMs={0}
+      lang="zh-TW"
+      mode="both"
+      zhFirst
+      color="#ffffff"
+      failed={new Map()}
+      look={() => ({ mode: "both", zhFirst: true, sizeRatio: 0.05, color: "#ffffff" })}
+      busy={busy}
+      status={null}
+      onExport={onExport}
+      onClose={onClose}
+    />,
+  );
+  return screen.getByTestId("range-burn");
+}
+
+const value = (id: string) => (screen.getByTestId(id) as HTMLInputElement).value;
+const handleAt = (edge: "in" | "out") => Number(screen.getByTestId(`rb-handle-${edge}`).getAttribute("aria-valuenow"));
+const key = (target: Element, name: string, extra: Partial<KeyboardEventInit> = {}) => fireEvent.keyDown(target, { key: name, ...extra });
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ frame_rate: 25, size_bytes: 600_000_000 }), { status: 200 })));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1000 });
+  HTMLVideoElement.prototype.requestVideoFrameCallback = () => 1;
+  HTMLVideoElement.prototype.cancelVideoFrameCallback = () => undefined;
+  HTMLVideoElement.prototype.pause = () => undefined;
+  HTMLCanvasElement.prototype.getContext = () => null;
+  window.addEventListener("keydown", behind);
+});
+
+afterEach(() => {
+  window.removeEventListener("keydown", behind);
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("the range picker", () => {
+  it("opens on thirty seconds from where the player was, with the size it will about be", async () => {
+    open();
+    await act(() => Promise.resolve());
+    expect(value("rb-in")).toBe("1:23.000");
+    expect(value("rb-out")).toBe("1:53.000");
+    expect(value("rb-length")).toBe("0:30.000");
+    expect([handleAt("in"), handleAt("out")]).toEqual([83_000, 113_000]);
+    expect(screen.getByTestId("rb-note").textContent).toBe("長度 0:30.000，大約 30.0 MB");
+  });
+
+  it("keeps its keys from the player behind it and closes on Escape", () => {
+    const dialog = open();
+    key(dialog, "i");
+    key(dialog, "ArrowRight");
+    key(dialog, " ");
+    expect(behind).not.toHaveBeenCalled();
+    key(dialog, "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the start and the end at the playhead with I and O", () => {
+    const dialog = open();
+    key(dialog, "ArrowRight", { shiftKey: true });
+    key(dialog, "ArrowRight");
+    key(dialog, "i");
+    expect(handleAt("in")).toBe(94_000);
+    key(dialog, "ArrowRight", { shiftKey: true });
+    key(dialog, "o");
+    expect([handleAt("in"), handleAt("out")]).toEqual([94_000, 104_000]);
+    expect(screen.getByTestId("rb-said").textContent).toBe("結束 1:44.000");
+    key(dialog, "Home");
+    expect(screen.getByTestId("rb-clock").textContent).toContain("1:34.000");
+  });
+
+  it("moves a focused edge one frame with an arrow, a second with Shift, and says where it is", async () => {
+    open();
+    await act(() => Promise.resolve());
+    const edge = screen.getByTestId("rb-handle-out");
+    key(edge, "ArrowLeft");
+    expect(handleAt("out")).toBe(112_960);
+    key(edge, "ArrowRight", { shiftKey: true });
+    expect(handleAt("out")).toBe(113_960);
+    expect(screen.getByTestId("rb-said").textContent).toBe("結束 1:53.960");
+    expect(screen.getByTestId("rb-clock").textContent).toContain("1:23.000");
+  });
+
+  it("takes typed times, and refuses a wrong one with the reason, leaving the range as it was", () => {
+    open();
+    const end = screen.getByTestId("rb-out");
+    fireEvent.change(end, { target: { value: "1:10" } });
+    fireEvent.blur(end);
+    expect(screen.getByTestId("rb-note").textContent).toBe("結束要在開始之後");
+    expect(handleAt("out")).toBe(113_000);
+    fireEvent.change(end, { target: { value: "1:2x" } });
+    key(end, "Enter");
+    expect(screen.getByRole("alert").textContent).toBe("請輸入像 1:23.500 或 1:02:03.500 這樣的時間");
+    fireEvent.change(end, { target: { value: "2:05.5" } });
+    key(end, "Enter");
+    expect(handleAt("out")).toBe(125_500);
+    expect(value("rb-length")).toBe("0:42.500");
+    const length = screen.getByTestId("rb-length");
+    fireEvent.change(length, { target: { value: "0.4" } });
+    fireEvent.blur(length);
+    expect(screen.getByTestId("rb-note").textContent).toBe("範圍至少要 1 秒");
+    fireEvent.change(length, { target: { value: "20:00" } });
+    fireEvent.blur(length);
+    expect(screen.getByTestId("rb-note").textContent).toBe("影片在 10:00.000 就結束了");
+  });
+
+  it("exports the range once, however often the button is pressed", async () => {
+    open();
+    const button = screen.getByTestId("rb-export");
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await act(() => Promise.resolve());
+    expect(onExport).toHaveBeenCalledTimes(1);
+    expect(onExport).toHaveBeenCalledWith({ startMs: 83_000, endMs: 113_000 });
+    expect(screen.getByTestId("range-burn").contains(document.activeElement)).toBe(true);
+  });
+
+  it("cannot start while another burn runs", () => {
+    open(true);
+    expect((screen.getByTestId("rb-export") as HTMLButtonElement).disabled).toBe(true);
+  });
+});

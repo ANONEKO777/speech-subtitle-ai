@@ -160,7 +160,7 @@ def test_burn_in_export_runs_in_the_background_and_ends_as_a_playable_clip(
     pid, _ = processed(client, movie)
     start = client.post(
         f"/api/projects/{pid}/burn",
-        json={"dir": str(pick(tmp_path, tmp_path / "out")), "start_s": 1, "duration_s": 4},
+        json={"dir": str(pick(tmp_path, tmp_path / "out")), "start_s": 1, "end_s": 5},
     )
     assert start.status_code == 202, start.text
     job_id = start.json()["id"]
@@ -231,14 +231,17 @@ def test_burn_starting_past_the_end_is_refused_even_with_a_duration(
     client: Client, movie: Path
 ) -> None:
     pid, _ = processed(client, movie)
-    past = client.post(f"/api/projects/{pid}/burn", json={"start_s": 5000, "duration_s": 3})
+    past = client.post(f"/api/projects/{pid}/burn", json={"start_s": 5000, "end_s": 5003})
     assert past.status_code == 422
 
 
 @needs_ffmpeg
 def test_media_reports_the_frame_rate_of_the_picture(client: Client, movie: Path) -> None:
     pid, _ = processed(client, movie)
-    assert client.get(f"/api/projects/{pid}/media").json() == {"frame_rate": 25.0}
+    assert client.get(f"/api/projects/{pid}/media").json() == {
+        "frame_rate": 25.0,
+        "size_bytes": movie.stat().st_size,
+    }
 
 
 def test_frame_rates_ffprobe_cannot_state_are_not_used() -> None:

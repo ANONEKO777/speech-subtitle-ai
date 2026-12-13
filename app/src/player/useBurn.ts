@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  type Backend,
-} from "../api/client";
-import { type BurnView, type Look, cancelBurn, fetchBurn, startBurn } from "../api/library";
+import type { Backend } from "../api/client";
+import { type BurnRequest, type BurnView, cancelBurn, fetchBurn, startBurn } from "../api/library";
 import { type Said, said } from "../i18n/said";
 
 /** The burned-in video export that is running or just ended, followed by polling the backend. */
@@ -33,7 +31,7 @@ export function useBurn(backend: Backend, onEnd: (view: BurnView) => void) {
   }, [backend, id]);
 
   const start = useCallback(
-    async (projectId: string, req: { lang: string; dir: string; look: Look; startS: number; durationS: number | null }) => {
+    async (projectId: string, req: BurnRequest) => {
       setError(null);
       try {
         setView(await startBurn(backend, projectId, req));

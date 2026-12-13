@@ -1267,6 +1267,21 @@ PLAYER_VIDEO_GONE = _template(
     "player.videoGone", "the video is not at {path} any more", path="text"
 )
 PLAYER_PAST_END = _template("player.pastEnd", "start_s is past the end of the video")
+PLAYER_RANGE_ORDER = _template(
+    "player.rangeOrder",
+    "the end of the part ({end}) is not after its start ({start})",
+    start="text",
+    end="text",
+)
+PLAYER_RANGE_PAST_END = _template(
+    "player.rangePastEnd",
+    "the end of the part ({end}) is past the end of the video ({length})",
+    end="text",
+    length="text",
+)
+PLAYER_RANGE_SHORT = _template(
+    "player.rangeShort", "the part must be at least {min} s long", min="text"
+)
 PROJECT_SET_ASIDE = _template(
     "project.setAside",
     "{file} was damaged, so it was moved to {moved} and a new project was started for the video. "
