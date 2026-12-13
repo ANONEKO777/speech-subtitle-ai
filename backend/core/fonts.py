@@ -475,16 +475,16 @@ def target_font(
     """The font to burn the translation of `cues` in, from `wanted` or else the language's own. A
     language that keeps the default font (Chinese, English) is not looked up, as before; a Mac has
     its own choice for some of them, and for one in Latin letters asks whether Arial draws it. One
-    with fonts of its own (Korean, Russian, or the `wanted` of a route) goes to the first installed
-    one that draws every character of its text, or raises `FontMissing` saying what is missing."""
+    with fonts of its own (Korean, Russian, Vietnamese, Thai, or the `wanted` of a route) goes to
+    the first installed one that draws every character of its text, or raises `FontMissing` saying
+    what is missing."""
     chosen = tuple(wanted) or lang.fonts
     families = fonts_for(chosen)
+    mac = sys.platform == "darwin"
+    if mac and not wanted and lang.code in MACOS_LATIN_TARGETS:
+        return _arial_on_a_mac(cues, lookup or system_coverage)
     if chosen == (DEFAULT_FONT,):
-        if sys.platform != "darwin":
-            return families[0]
-        if lang.code in MACOS_LATIN_TARGETS:
-            return _arial_on_a_mac(cues, lookup or system_coverage)
-        return MACOS_TARGET_FONTS.get(lang.code, families[0])
+        return MACOS_TARGET_FONTS.get(lang.code, families[0]) if mac else families[0]
     needed = _beyond_ascii(cues)
     family = families[0]
     if needed:

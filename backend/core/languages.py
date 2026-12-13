@@ -469,6 +469,7 @@ def _build() -> dict[str, Language]:
             _check_latin("Vietnamese"),
             _LATIN_DENSITY,
             clean=_clean_latin,
+            fonts=("Arial", "Segoe UI", "Tahoma"),
         ),
         make(
             "th",
@@ -479,6 +480,7 @@ def _build() -> dict[str, Language]:
             clean=_clean_non_latin,
             wrap=Wrap.THAI,
             quality="experimental",
+            fonts=("Leelawadee UI", "Tahoma"),
         ),
         make(
             "id",
