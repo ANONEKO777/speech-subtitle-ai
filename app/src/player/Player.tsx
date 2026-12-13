@@ -17,12 +17,14 @@ import { Controls } from "./Controls";
 import { BurnCard, HelpOverlay, Toast } from "./Overlays";
 import { SidePanel, type Tab } from "./SidePanel";
 import type { Cue } from "./cues";
-import { openFailures, translationLang } from "./failures";
+import { openFailures } from "./failures";
+import { SubtitleLines } from "./SubtitleLines";
 import { languageName } from "../i18n/languageName";
 import { type Action, isArrow, keyAction } from "./shortcuts";
 import { adjacentCue, clampOffset, playClock, startOnVideo } from "./transport";
 import { useActiveCue } from "./useActiveCue";
 import { useBurn } from "./useBurn";
+import { RangeBurnDialog } from "../rangeburn/RangeBurnDialog";
 import { useIdle } from "./useIdle";
 import { useOffset } from "./useOffset";
 import { useToast } from "./useToast";
@@ -221,14 +223,24 @@ export function Player(props: Props) {
     } else if (view.state === "failed") fail((reason) => translate("player.err.export", { reason }), view.error ?? plainText(""));
     else showToast({ text: translate("player.burn.cancelled") });
   });
-  const startBurn = (clip: boolean) =>
-    void burn.start(projectId, {
-      lang,
-      dir: settings.outputDir,
-      look: look(),
-      startS: clip ? (video.current?.currentTime ?? 0) : 0,
-      durationS: clip ? CLIP_S : null,
-    });
+  const startBurn = (clip: boolean) => {
+    const v = video.current;
+    const at = clip ? (v?.currentTime ?? 0) : 0;
+    const end = v && Number.isFinite(v.duration) && v.duration > 0 ? Math.min(at + CLIP_S, v.duration) : at + CLIP_S;
+    void burn.start(projectId, { lang, dir: settings.outputDir, look: look(), startS: at, endS: clip ? end : null });
+  };
+  const [rangeFrom, setRangeFrom] = useState<number | null>(null);
+  const openRange = () => {
+    const v = video.current;
+    v?.pause();
+    setRangeFrom((v?.currentTime ?? 0) * 1000);
+  };
+  const burnStatus = (
+    <>
+      <BurnCard view={burn.view} error={burn.error} onCancel={burn.cancel} />
+      <Toast toast={toast} onClose={hideToast} />
+    </>
+  );
 
   const seekMs = useCallback((ms: number) => {
     if (video.current) video.current.currentTime = ms / 1000;
@@ -351,10 +363,6 @@ export function Player(props: Props) {
 
   const { idle, wake } = useIdle(stage, IDLE_MS);
 
-  const lines: Array<{ side: "src" | "zh"; lang: string; text: string; screens?: true }> = [];
-  if (cue && settings.mode !== "zh") lines.push({ side: "src", lang: cue.lang, text: cue.src });
-  if (cue && settings.mode !== "en") lines.push({ side: "zh", lang: translationLang(cue, lang, failed.get(cue.id)), text: cue.screens?.[screen]?.zh ?? cue.zh, screens: cue.screens && true });
-  if (settings.zhFirst) lines.reverse();
   const spoken = useCallback((code: string) => sourceHtmlLang(code, source.keepScript), [source.keepScript]);
 
   const subtitleStyle = {
@@ -391,8 +399,7 @@ export function Player(props: Props) {
               {osd}
             </div>
           )}
-          <BurnCard view={burn.view} error={burn.error} onCancel={burn.cancel} />
-          <Toast toast={toast} onClose={hideToast} />
+          {rangeFrom === null && burnStatus}
           <Controls
             paused={t.paused}
             time={t.time}
@@ -438,11 +445,7 @@ export function Player(props: Props) {
           </div>
         )}
         <div className="subtitle" data-testid="subtitle" style={subtitleStyle}>
-          {lines.map((line) => (
-            <p key={line.side} data-lang={line.side} data-cue-lang={line.side === "src" ? line.lang : undefined} data-screens={line.screens} lang={spoken(line.lang)}>
-              {line.text}
-            </p>
-          ))}
+          <SubtitleLines cue={cue} screen={screen} mode={settings.mode} zhFirst={settings.zhFirst} lang={lang} failed={cue && failed.get(cue.id)} />
         </div>
       </div>
       <SidePanel
@@ -473,6 +476,7 @@ export function Player(props: Props) {
         actions={[
           { id: "burn-full", label: translate("player.burn.full"), run: () => startBurn(false), disabled: burn.view?.state === "running" },
           { id: "burn-clip", label: translate("player.burn.clip", { seconds: CLIP_S }), run: () => startBurn(true), disabled: burn.view?.state === "running" },
+          { id: "burn-range", label: translate("rangeBurn.menu"), run: openRange, disabled: !(t.duration > 0) },
         ]}
         status={status ?? locked}
         onStatus={setStatus}
@@ -485,6 +489,27 @@ export function Player(props: Props) {
         batch={props.batch}
         batchBadge={props.batchBadge}
       />
+      {rangeFrom !== null && (
+        <RangeBurnDialog
+          backend={backend}
+          projectId={projectId}
+          src={convertFileSrc(videoPath)}
+          durationMs={t.duration * 1000}
+          positionMs={rangeFrom}
+          cues={cues}
+          offsetMs={offsetMs}
+          lang={lang}
+          mode={settings.mode}
+          zhFirst={settings.zhFirst}
+          color={settings.color}
+          failed={failed}
+          look={look}
+          busy={burn.view?.state === "running"}
+          status={burnStatus}
+          onExport={(range) => burn.start(projectId, { lang, dir: settings.outputDir, look: look(), startS: range.startMs / 1000, endS: range.endMs / 1000 })}
+          onClose={() => setRangeFrom(null)}
+        />
+      )}
     </div>
     </SpokenLang.Provider>
   );
