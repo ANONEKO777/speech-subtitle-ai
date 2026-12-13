@@ -285,7 +285,7 @@ def arial_here(tmp_path: Path) -> fonts.Lookup:
     return lambda chars: macos_coverage(chars, [folder])
 
 
-@pytest.mark.parametrize("code", LATIN_TARGETS)
+@pytest.mark.parametrize("code", [*LATIN_TARGETS, "vi"])
 def test_a_translation_in_latin_letters_burns_in_arial_on_a_mac(
     code: str, tmp_path: Path, as_mac: None
 ) -> None:
@@ -380,11 +380,11 @@ def test_a_translation_in_plain_ascii_burns_in_arial_on_a_mac_with_no_lookup(as_
 
 
 def test_the_latin_targets_are_the_ones_this_file_means() -> None:
-    assert LATIN_TARGETS == ["de", "en", "es", "fr", "id", "it", "pt", "vi"]
+    assert LATIN_TARGETS == ["de", "en", "es", "fr", "id", "it", "pt"]
 
 
 @windows_host
-@pytest.mark.parametrize("code", ["ja", "zh-CN", "vi", "en"])
+@pytest.mark.parametrize("code", ["ja", "zh-CN", "en"])
 def test_these_translations_on_windows_keep_the_default_font(code: str) -> None:
     assert target_font(cues("x", "en", "字"), get_language(code), lambda _c: lambda _f: None) == (
         "Microsoft JhengHei"

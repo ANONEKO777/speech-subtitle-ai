@@ -78,8 +78,9 @@ symbol weakly (a macOS without it leaves it empty) and the name is not on its sh
 whose use is guarded by a version test.
 
 Burned subtitles use fonts that ship with macOS: Heiti TC for Traditional Chinese, Heiti SC for
-Simplified Chinese, Hiragino Sans for Japanese, Apple SD Gothic Neo for Korean, and Arial for
-English, the other languages in Latin letters and Russian. A translation in Latin letters with a
+Simplified Chinese, Hiragino Sans for Japanese, Apple SD Gothic Neo for Korean, Thonburi for
+Thai (whatever the language of the talk), and Arial for English, the other languages in Latin
+letters and Russian. A translation in Latin letters with a
 character Arial lacks, such as a name in kanji or the wide space of Japanese text, burns in Heiti TC
 as a whole: on the runner libass found no font to fall back to from Arial for kanji. So does a
 Russian translation with such a space. An English line of the spoken language is in
