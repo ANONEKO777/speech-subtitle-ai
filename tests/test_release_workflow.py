@@ -206,6 +206,33 @@ def test_a_tag_is_signed_only_after_its_tests_passed() -> None:
         assert _value(job, JOB_KEY, "if") == BUILD_IF, built
 
 
+def _artifact_names(workflows: list[Path], action: str) -> list[str]:
+    names: list[str] = []
+    for path in workflows:
+        text = path.read_text(encoding="utf-8")
+        for step in re.split(r"(?m)^      - ", text):
+            if f"actions/{action}-artifact@" in step:
+                match = re.search(r"(?m)^ {10}name: (.+)$", step)
+                assert match, f"{path.name}: a {action}-artifact step without a name"
+                names.append(match.group(1).strip())
+    return names
+
+
+def test_every_artifact_the_release_downloads_is_uploaded_under_that_name() -> None:
+    bundles = [WORKFLOW.parent / "mac-bundle.yml", WORKFLOW.parent / "linux-bundle.yml"]
+    downloaded = _artifact_names([WORKFLOW], "download")
+    uploaded = _artifact_names([WORKFLOW, *bundles], "upload")
+    assert downloaded
+    assert not [name for name in downloaded if name not in uploaded], (downloaded, uploaded)
+
+
+def test_the_unsigned_windows_installer_artifact_says_so() -> None:
+    name = "windows-installer-unsigned-${{ needs.version.outputs.version }}"
+    assert _artifact_names([WORKFLOW], "upload").count(name) == 1
+    assert _artifact_names([WORKFLOW], "download").count(name) == 1
+    assert "unsigned-installer-" not in WORKFLOW.read_text(encoding="utf-8")
+
+
 def test_the_draft_holds_the_mac_app_built_from_clean() -> None:
     jobs = _jobs()
     assert _value(jobs["mac"], JOB_KEY, "uses") == "./.github/workflows/mac-bundle.yml"
