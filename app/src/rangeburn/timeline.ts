@@ -84,6 +84,27 @@ export function reveal(v: View, media: Media, ms: number): View {
   return clampView({ ...v, leftMs: ms - span * 0.1 }, media);
 }
 
+/**
+ * Scrolls by the least that brings `ms` back inside the window, `marginPx` from the edge it left
+ * by: a key that moves the playhead past the edge shows it just inside, and a jump shows it at the near side.
+ */
+export function keepInView(v: View, media: Media, ms: number, marginPx = 24): View {
+  const marginMs = (Math.min(marginPx, v.widthPx / 4) / v.pxPerSec) * 1000;
+  const span = visibleMs(v);
+  if (ms < v.leftMs + marginMs) return clampView({ ...v, leftMs: ms - marginMs }, media);
+  if (ms > v.leftMs + span - marginMs) return clampView({ ...v, leftMs: ms + marginMs - span }, media);
+  return v;
+}
+
+/** The narrowest a line's block is drawn, so a line stays visible when the whole video is on screen. */
+export const MIN_BLOCK_PX = 3;
+
+/** Where a line's block goes on the track: its left edge and its width, at least `MIN_BLOCK_PX`. */
+export function cueBlock(v: View, startMs: number, endMs: number): { readonly x: number; readonly w: number } {
+  const x = pxAt(v, startMs);
+  return { x, w: Math.max(MIN_BLOCK_PX, pxAt(v, endMs) - x) };
+}
+
 /** Where the zoom is between its limits, 0 (whole video) to 1 (deepest), on a log scale for a slider. */
 export function zoomShare(v: View, media: Media): number {
   const { min, max } = zoomLimits(media, v.widthPx);

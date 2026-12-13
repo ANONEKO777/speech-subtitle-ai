@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useT } from "../i18n/I18nProvider";
 import type { Cue } from "../player/cues";
+import { INK, OUTSIDE } from "./ink";
 import { edgeStep } from "./keys";
 import {
   type Drag,
@@ -10,6 +11,7 @@ import {
   beginDrag,
   centreOn,
   clock,
+  cueBlock,
   dragTo,
   firstEndingAfter,
   hitTest,
@@ -26,6 +28,8 @@ import {
 
 export const RULER_PX = 26;
 export const TRACK_PX = 52;
+/** The ruler's labels take this much of its height from the top. */
+const LABEL_PX = 18;
 const WHEEL_ZOOM = 0.0018;
 /** A drag this close to either side scrolls the timeline, faster the farther out the pointer is. */
 const EDGE_SCROLL_PX = 24;
@@ -55,24 +59,6 @@ interface Props {
   readonly onChange: (change: TimelineChange) => void;
 }
 
-/** The colours of the design tokens in `styles.css`, which a canvas cannot read as variables. */
-const INK = {
-  ruler: "#121215",
-  track: "#0b0b0d",
-  tick: "rgb(255 255 255 / 0.22)",
-  tickMajor: "rgb(255 255 255 / 0.45)",
-  label: "#a3a3ab",
-  cue: "#2c2c33",
-  cueEdge: "rgb(255 255 255 / 0.16)",
-  cueIn: "#5a4a26",
-  cueText: "#d4d4d8",
-  outside: "rgb(0 0 0 / 0.45)",
-  range: "rgb(240 178 62 / 0.14)",
-  accent: "#f0b23e",
-  playhead: "#ff6b6b",
-  guide: "#5ad19a",
-};
-
 function draw(canvas: HTMLCanvasElement, p: Props) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -89,6 +75,7 @@ function draw(canvas: HTMLCanvasElement, p: Props) {
   ctx.fillStyle = INK.track;
   ctx.fillRect(0, RULER_PX, view.widthPx, TRACK_PX);
 
+  const head = Math.round(pxAt(view, p.playheadMs));
   const marks = ticks(view, media);
   const hours = media.durationMs >= 3_600_000;
   ctx.fillStyle = INK.tick;
@@ -100,7 +87,10 @@ function draw(canvas: HTMLCanvasElement, p: Props) {
     const x = Math.round(pxAt(view, ms));
     ctx.fillRect(x, RULER_PX - 12, 1, 12);
     ctx.fillStyle = INK.label;
-    ctx.fillText(clock(ms, marks.decimals, hours), x + 4, 4);
+    const text = clock(ms, marks.decimals, hours);
+    // a label never sits under the playhead's flag
+    const clear = x + 4 < head + 8 && x + 4 + ctx.measureText(text).width > head - 6;
+    ctx.fillText(text, clear ? head + 8 : x + 4, 4);
     ctx.fillStyle = INK.tickMajor;
   }
 
@@ -112,8 +102,7 @@ function draw(canvas: HTMLCanvasElement, p: Props) {
   for (let i = firstEndingAfter(cues, view.leftMs - offsetMs); i < cues.length; i++) {
     const cue = cues[i];
     if (!cue || cue.startMs + offsetMs > rightMs) break;
-    const x = pxAt(view, cue.startMs + offsetMs);
-    const w = Math.max(1, pxAt(view, cue.endMs + offsetMs) - x);
+    const { x, w } = cueBlock(view, cue.startMs + offsetMs, cue.endMs + offsetMs);
     const inside = cue.endMs + offsetMs > range.startMs && cue.startMs + offsetMs < range.endMs;
     ctx.fillStyle = inside ? INK.cueIn : INK.cue;
     ctx.fillRect(x, top, w, blockH);
@@ -134,15 +123,16 @@ function draw(canvas: HTMLCanvasElement, p: Props) {
 
   const inPx = pxAt(view, range.startMs);
   const outPx = pxAt(view, range.endMs);
-  ctx.fillStyle = INK.outside;
+  ctx.fillStyle = OUTSIDE;
   if (inPx > 0) ctx.fillRect(0, RULER_PX, Math.min(inPx, view.widthPx), TRACK_PX);
   if (outPx < view.widthPx) ctx.fillRect(Math.max(0, outPx), RULER_PX, view.widthPx - Math.max(0, outPx), TRACK_PX);
   ctx.fillStyle = INK.range;
   ctx.fillRect(inPx, 0, outPx - inPx, height);
   ctx.fillStyle = INK.accent;
   ctx.fillRect(inPx, RULER_PX - 3, outPx - inPx, 3);
-  ctx.fillRect(Math.round(inPx) - 1, 0, 2, height);
-  ctx.fillRect(Math.round(outPx) - 1, 0, 2, height);
+  // the edges start under the ruler's labels, so a label next to one stays readable
+  ctx.fillRect(Math.round(inPx) - 1, LABEL_PX, 2, height - LABEL_PX);
+  ctx.fillRect(Math.round(outPx) - 1, LABEL_PX, 2, height - LABEL_PX);
 
   if (p.guideMs !== null) {
     // over the range edge it snapped, so it shows as a green edge with a marker on the ruler
@@ -157,7 +147,6 @@ function draw(canvas: HTMLCanvasElement, p: Props) {
     ctx.fill();
   }
 
-  const head = Math.round(pxAt(view, p.playheadMs));
   if (head >= -6 && head <= view.widthPx + 6) {
     ctx.fillStyle = INK.playhead;
     ctx.fillRect(head, 0, 1, height);

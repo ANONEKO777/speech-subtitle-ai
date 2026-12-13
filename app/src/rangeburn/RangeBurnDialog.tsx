@@ -20,6 +20,7 @@ import {
   clock,
   firstRange,
   fitView,
+  keepInView,
   mark,
   parseClock,
   rangeProblem,
@@ -91,6 +92,7 @@ export function RangeBurnDialog(p: Props) {
   const [said, setSaid] = useState("");
   const [starting, setStarting] = useState(false);
   const [pictureH, setPictureH] = useState(0);
+  const [shape, setShape] = useState(16 / 9);
   const panKey = useRef(false);
   const panned = useRef(false);
   const hours = p.durationMs >= 3_600_000;
@@ -118,6 +120,7 @@ export function RangeBurnDialog(p: Props) {
     if (!el) return;
     const measure = () => {
       const box = el.clientHeight;
+      if (el.videoWidth > 0 && el.videoHeight > 0) setShape(el.videoWidth / el.videoHeight);
       setPictureH(el.videoWidth > 0 ? Math.min(box, (el.clientWidth * el.videoHeight) / el.videoWidth) : box);
     };
     const seen = new ResizeObserver(measure);
@@ -134,9 +137,15 @@ export function RangeBurnDialog(p: Props) {
       const at = Math.min(Math.max(0, ms), p.durationMs);
       setPlayheadMs(at);
       if (video.current) video.current.currentTime = at / 1000;
+      return at;
     },
     [p.durationMs],
   );
+  // A key that moves the playhead off the screen scrolls the timeline the least that brings it back. A click or a scrub stays put.
+  const seekAndShow = (ms: number) => {
+    const at = seek(ms);
+    setView((v) => v && keepInView(v, media, at));
+  };
 
   // While it plays the playhead follows the video, the timeline pages along, and playing the range stops or loops at its end.
   const follow = useRef({ range, loop, playing, media });
@@ -212,12 +221,12 @@ export function RangeBurnDialog(p: Props) {
       case "mark":
         return changeRange(mark(range, c.edge, playheadMs, media), c.edge);
       case "seek":
-        return seek(playheadMs + c.ms);
+        return seekAndShow(playheadMs + c.ms);
       case "frame":
         video.current?.pause();
-        return seek((Math.round(playheadMs / frameMs) + c.dir) * frameMs);
+        return seekAndShow((Math.round(playheadMs / frameMs) + c.dir) * frameMs);
       case "jump":
-        return seek(c.edge === "in" ? range.startMs : range.endMs);
+        return seekAndShow(c.edge === "in" ? range.startMs : range.endMs);
       case "zoom":
         return view && setView(zoomBy(view, media, c.dir > 0 ? ZOOM_STEP : 1 / ZOOM_STEP, view.widthPx / 2));
       case "fit":
@@ -284,7 +293,7 @@ export function RangeBurnDialog(p: Props) {
   })();
 
   const exportIt = async () => {
-    if (starting || p.busy || rangeProblem(range, media)) return;
+    if (starting || p.busy || problem || rangeProblem(range, media)) return;
     // the button is disabled while the burn runs, and a disabled button drops the focus out of the dialog and its keys
     root.current?.focus();
     setStarting(true);
@@ -342,7 +351,7 @@ export function RangeBurnDialog(p: Props) {
         </div>
         <p className="rb-hint">{t("rangeBurn.hint")}</p>
 
-        <div className="rb-preview">
+        <div className="rb-preview" style={{ aspectRatio: shape }}>
           <video
             ref={video}
             src={p.src}
@@ -456,8 +465,22 @@ export function RangeBurnDialog(p: Props) {
         </details>
 
         <div className="rb-footer">
-          <div className="rb-status">{p.status}</div>
-          <button type="button" className="primary" data-testid="rb-export" disabled={p.busy || starting} onClick={() => void exportIt()}>
+          <div className="rb-status">
+            {problemText && (
+              <p className="rb-why" id="rb-export-why" data-testid="rb-export-why">
+                {t("rangeBurn.exportBlocked", { reason: problemText })}
+              </p>
+            )}
+            {p.status}
+          </div>
+          <button
+            type="button"
+            className="primary"
+            data-testid="rb-export"
+            disabled={p.busy || starting || problem !== null}
+            aria-describedby={problemText ? "rb-export-why" : undefined}
+            onClick={() => void exportIt()}
+          >
             <Film className="icon" aria-hidden />
             {t("rangeBurn.export")}
           </button>
