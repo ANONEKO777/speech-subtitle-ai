@@ -55,6 +55,26 @@ def test_a_mixed_talk_is_offered_only_when_the_qwen3_files_are_installed(tmp_pat
         assert sources(client)["ja+en"]["reason"] is None
 
 
+def test_each_source_says_what_it_needs_beyond_the_profile(tmp_path: Path) -> None:
+    client, _ = open_app(tmp_path / "data", BIG_GPU)
+    with client:
+        found = sources(client)
+        assert {code: found[code]["needs"] for code in found} == {
+            "en": [],
+            "ja": [],
+            "ja+en": ["gpu", "engine_files"],
+            "zh": [],
+        }
+        assert found["ja+en"]["engine"] == ENGINE
+        assert found["en"]["engine"] is None
+
+
+def test_a_mixed_talk_without_the_files_on_the_cpu_names_the_cpu_first(tmp_path: Path) -> None:
+    client, _ = open_app(tmp_path / "data", NO_GPU)
+    with client:
+        assert sources(client)["ja+en"]["reason"] == "cpu"
+
+
 def test_a_mixed_talk_is_refused_while_jobs_run_on_the_cpu(tmp_path: Path) -> None:
     client, context = open_app(tmp_path / "data", NO_GPU)
     with client:
