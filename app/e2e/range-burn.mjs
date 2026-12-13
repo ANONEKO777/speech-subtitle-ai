@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { launch, sleep, strayProcesses, userDataDir } from "./lib.mjs";
+import { launch, powershell, sleep, strayProcesses, userDataDir } from "./lib.mjs";
 
 const [projects, shots, out, portArg] = process.argv.slice(2);
 if (!projects || !shots || !out) throw new Error("usage: range-burn.mjs <projects> <shots> <out-dir> [port]");
@@ -41,6 +41,11 @@ await p.evaluate((dir) => {
 }, out);
 await p.reload();
 await p.waitForSelector('[data-testid="ready"]', { timeout: 30000 });
+const webviews = powershell(
+  `Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'remote-debugging-port=${port}' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { if ($_.CommandLine -match '--mute-audio') { 'muted' } else { 'loud' } }`,
+).split(/\s+/).filter(Boolean);
+// --mute-audio is a switch of the browser process (no --type=), which mutes every page it shows
+note("0 window is muted", webviews.length > 0 && webviews.every((w) => w === "muted"), `WebView2 processes on port ${port}: ${JSON.stringify(webviews)}`);
 const session = await p.context().newCDPSession(p);
 const { windowId } = await session.send("Browser.getWindowForTarget");
 const resize = async (width, height = 800) => {
