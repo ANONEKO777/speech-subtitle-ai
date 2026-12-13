@@ -23,6 +23,7 @@ import { languageName } from "../i18n/languageName";
 import { type Action, isArrow, keyAction } from "./shortcuts";
 import { adjacentCue, clampOffset, playClock, startOnVideo } from "./transport";
 import { useActiveCue } from "./useActiveCue";
+import { CLIP_S, clipSpan } from "./clip";
 import { useBurn } from "./useBurn";
 import { RangeBurnDialog } from "../rangeburn/RangeBurnDialog";
 import { useIdle } from "./useIdle";
@@ -87,7 +88,6 @@ function extension(path: string): string {
 
 /** A seek lands on the frame at or before the target. Aiming a few frames into the cue makes that frame belong to the cue, so its subtitle shows. */
 const SEEK_NUDGE_MS = 50;
-const CLIP_S = 30;
 const IDLE_MS = 2500;
 
 /** True when the key should go to the focused control, not the player. */
@@ -225,14 +225,15 @@ export function Player(props: Props) {
   });
   const startBurn = (clip: boolean) => {
     const v = video.current;
-    const at = clip ? (v?.currentTime ?? 0) : 0;
-    const end = v && Number.isFinite(v.duration) && v.duration > 0 ? Math.min(at + CLIP_S, v.duration) : at + CLIP_S;
-    void burn.start(projectId, { lang, dir: settings.outputDir, look: look(), startS: at, endS: clip ? end : null });
+    const span = clipSpan(v?.currentTime ?? 0, v && Number.isFinite(v.duration) ? v.duration : 0);
+    void burn.start(projectId, { lang, dir: settings.outputDir, look: look(), startS: clip ? span.startS : 0, endS: clip ? span.endS : null });
   };
   const [rangeFrom, setRangeFrom] = useState<number | null>(null);
   const openRange = () => {
     const v = video.current;
     v?.pause();
+    // a message of the player, such as where it resumed, is not for the picker, whose status area shows only the burn's
+    hideToast();
     setRangeFrom((v?.currentTime ?? 0) * 1000);
   };
   const burnStatus = (
