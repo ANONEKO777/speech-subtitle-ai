@@ -137,6 +137,59 @@ describe("the range picker", () => {
     expect(screen.getByTestId("rb-note").textContent).toBe("影片在 10:00.000 就結束了");
   });
 
+  it("scrolls the timeline with the playhead when a key moves it off the screen, and back for Home", async () => {
+    const dialog = open();
+    await act(() => Promise.resolve());
+    const timeline = screen.getByTestId("rb-timeline");
+    const shown = () => {
+      const left = Number(timeline.dataset["leftMs"]);
+      return { left, right: left + (1000 / Number(timeline.dataset["pxPerSec"])) * 1000 };
+    };
+    const playhead = () => {
+      const [m = 0, ss = 0] = (screen.getByTestId("rb-clock").textContent ?? "").split(" / ")[0]?.split(":").map(Number) ?? [];
+      return (m * 60 + ss) * 1000;
+    };
+    for (let i = 0; i < 12; i++) key(dialog, "ArrowRight", { shiftKey: true });
+    expect(playhead()).toBe(203_000);
+    expect(shown().left).toBeLessThan(203_000);
+    expect(shown().right).toBeGreaterThan(203_000);
+    const afterRight = shown();
+    key(dialog, "ArrowRight");
+    expect(shown().left - afterRight.left).toBeLessThanOrEqual(1000 + 1);
+    key(dialog, "Home");
+    expect(playhead()).toBe(83_000);
+    expect(shown().left).toBeLessThan(83_000);
+    expect(shown().right).toBeGreaterThan(83_000);
+    key(dialog, "End");
+    key(dialog, ".");
+    expect(shown().right).toBeGreaterThan(playhead());
+    key(dialog, "End");
+    for (let i = 0; i < 60; i++) key(dialog, "ArrowLeft", { shiftKey: true });
+    expect(playhead()).toBe(0);
+    expect(shown().left).toBe(0);
+  });
+
+  it("does not export while a typed time is wrong, says why next to the button, and exports again once it is right", async () => {
+    open();
+    const end = screen.getByTestId("rb-out");
+    fireEvent.change(end, { target: { value: "1:10" } });
+    fireEvent.blur(end);
+    const button = screen.getByTestId("rb-export") as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getByTestId("rb-export-why").textContent).toBe("先改好時間才能匯出：結束要在開始之後");
+    expect(button.getAttribute("aria-describedby")).toBe("rb-export-why");
+    fireEvent.click(button);
+    await act(() => Promise.resolve());
+    expect(onExport).not.toHaveBeenCalled();
+    fireEvent.change(end, { target: { value: "2:00" } });
+    key(end, "Enter");
+    expect(button.disabled).toBe(false);
+    expect(screen.queryByTestId("rb-export-why")).toBeNull();
+    fireEvent.click(button);
+    await act(() => Promise.resolve());
+    expect(onExport).toHaveBeenCalledWith({ startMs: 83_000, endMs: 120_000 });
+  });
+
   it("exports the range once, however often the button is pressed", async () => {
     open();
     const button = screen.getByTestId("rb-export");

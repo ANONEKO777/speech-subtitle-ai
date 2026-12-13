@@ -9,6 +9,8 @@ API tests use, so no model runs, then writes the subtitle lines itself:
 - `OUT/range-talk.mp4`, 4 minutes of a moving test picture with a silent sound track and a line
   every 6 s (`Line 7` and `第 7 句`), for the export and the subtitle checks.
 - `OUT/range-long.mp4`, 2 hours at a small size with 3000 lines, for the timeline frame times.
+- `OUT/range-portrait.mp4`, 30 seconds of a portrait picture with a line every 6 s, for the
+  shape of the preview.
 
 `OUT/projects/<id>` are the project folders to copy into the window's projects folder.
 """
@@ -72,13 +74,19 @@ def main() -> None:
     talk, long = out / "range-talk.mp4", out / "range-long.mp4"
     make_video(talk, 240, "640x360", 25)
     make_video(long, 7200, "192x108", 5)
+    portrait = out / "range-portrait.mp4"
+    make_video(portrait, 30, "360x640", 25)
     data = out / "data"
     shutil.rmtree(data, ignore_errors=True)
     projects = out / "projects"
     shutil.rmtree(projects, ignore_errors=True)
     app = create_app(AppConfig(data, GUARD, Rig().resolve, projects_dir=projects))
     with open_client(app) as client:
-        for video, cues in ((talk, lines(40, 6000, 4000)), (long, lines(3000, 2400, 1800))):
+        for video, cues in (
+            (talk, lines(40, 6000, 4000)),
+            (long, lines(3000, 2400, 1800)),
+            (portrait, lines(5, 6000, 4000)),
+        ):
             print(f"project folder {finish(client, video, cues, projects)}")
 
 

@@ -17,9 +17,9 @@
 .rb-preview {
   position: relative;
   justify-self: center;
-  height: clamp(140px, 30vh, 380px);
+  /* what the dialog (at most 96vh) leaves besides its other rows; the shape of the picture (`aspect-ratio`) is set from the video itself */
+  height: clamp(150px, calc(96vh - 480px), 480px);
   max-width: 100%;
-  aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: var(--radius-md);
   background: var(--stage);
@@ -262,6 +262,12 @@
   width: auto;
   max-width: none;
   box-shadow: none;
+}
+
+.rb-why {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
 }
 
 .rb-footer button.primary {

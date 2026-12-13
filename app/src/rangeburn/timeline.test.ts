@@ -5,12 +5,14 @@ import {
   beginDrag,
   clampView,
   clock,
+  cueBlock,
   dragTo,
   firstEndingAfter,
   firstRange,
   fitView,
   hitTest,
   isClick,
+  keepInView,
   mark,
   moveRange,
   msAt,
@@ -79,6 +81,26 @@ describe("the view", () => {
     expect(reveal(v, TEN_MIN, 65_000)).toBe(v);
     const moved = reveal(v, TEN_MIN, 200_000);
     expect(pxAt(moved, 200_000)).toBeCloseTo(100);
+  });
+
+  it("keeps a playhead on screen with the least scrolling plus a margin, whichever side it left", () => {
+    const v = zoomToRange(fitView(TEN_MIN, 1000), TEN_MIN, { startMs: 60_000, endMs: 70_000 });
+    expect(keepInView(v, TEN_MIN, 65_000, 24)).toBe(v);
+    const right = keepInView(v, TEN_MIN, 100_000, 24);
+    expect(pxAt(right, 100_000)).toBeCloseTo(1000 - 24);
+    const left = keepInView(v, TEN_MIN, 10_000, 24);
+    expect(pxAt(left, 10_000)).toBeCloseTo(24);
+    expect(keepInView(v, TEN_MIN, 0, 24).leftMs).toBe(0);
+    expect(keepInView(v, TEN_MIN, 600_000, 24).leftMs + visibleMs(v)).toBeCloseTo(600_000);
+  });
+
+  it("gives a line a visible width at every zoom, and keeps its true width when it is wider", () => {
+    const far = fitView(TWO_HOURS, 1000);
+    const block = cueBlock(far, 3_600_000, 3_602_000);
+    expect(block.w).toBeGreaterThanOrEqual(3);
+    expect(block.x).toBeCloseTo(pxAt(far, 3_600_000));
+    const near = zoomToRange(far, TWO_HOURS, { startMs: 3_600_000, endMs: 3_610_000 });
+    expect(cueBlock(near, 3_600_000, 3_602_000).w).toBeCloseTo(pxAt(near, 3_602_000) - pxAt(near, 3_600_000));
   });
 });
 

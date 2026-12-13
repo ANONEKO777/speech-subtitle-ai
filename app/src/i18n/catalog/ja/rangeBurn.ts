@@ -23,6 +23,7 @@ export const rangeBurn = {
   "rangeBurn.setStartLabel": "開始を現在位置に設定 (I)",
   "rangeBurn.setEndLabel": "終了を現在位置に設定 (O)",
   "rangeBurn.export": "この範囲をエクスポート",
+  "rangeBurn.exportBlocked": "時間を直してからエクスポートしてください：{reason}",
   "rangeBurn.estimate": "長さ {length}、約 {size}",
   "rangeBurn.mb": "{n} MB",
   "rangeBurn.gb": "{n} GB",

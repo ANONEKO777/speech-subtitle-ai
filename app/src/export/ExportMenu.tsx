@@ -28,6 +28,7 @@ export function ExportMenu({ backend, projectId, items, actions = [], onResult }
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +65,7 @@ export function ExportMenu({ backend, projectId, items, actions = [], onResult }
       }}
     >
       <button
+        ref={button}
         type="button"
         className="ghost menu-button"
         data-testid="export-menu"
@@ -98,6 +100,8 @@ export function ExportMenu({ backend, projectId, items, actions = [], onResult }
               data-testid={`export-${action.id}`}
               disabled={action.disabled}
               onClick={() => {
+                // the entry goes away with the menu, so the focus returns to the button, where whatever the action opens gives it back
+                button.current?.focus();
                 setOpen(false);
                 action.run();
               }}

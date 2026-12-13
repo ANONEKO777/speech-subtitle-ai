@@ -236,3 +236,48 @@ def test_a_part_cancelled_while_it_burns_leaves_no_file(
         job = client.get(f"/api/burns/{job['id']}").json()
     assert job["state"] == "cancelled"
     assert list(folder.iterdir()) == []
+
+
+def _band_frames(path: Path) -> list[bytes]:
+    """The bottom band of every frame of `path`, in order."""
+    out = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-vf", "crop=iw:ih/3:0:ih*2/3,format=gray"]
+        + ["-f", "rawvideo", "-"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    size = 480 * 90
+    assert len(out) % size == 0
+    return [out[i : i + size] for i in range(0, len(out), size)]
+
+
+def _flips(on: list[bool]) -> list[int]:
+    """The frame numbers at which `on` changes, counting a first frame that is on."""
+    return [i for i, now in enumerate(on) if now != (on[i - 1] if i else False)]
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("part", [Part(0.0, 3.0), Part(3.0, 6.0), Part(0.0, 10.0)], ids=str)
+def test_a_cue_shows_on_the_frame_it_starts_and_goes_on_the_frame_it_ends(
+    clip: Path, tmp_path: Path, part: Part
+) -> None:
+    """The subtitle is judged against the source clip frame by frame, so a shifted track (here
+    anything over one frame) shows as a cue that appears or goes late or early."""
+    out = tmp_path / "out.mp4"
+    _burn(clip, out, part)
+    plain = tmp_path / "plain.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-ss", f"{part.start_s}", "-t", f"{part.duration_s}"]
+        + ["-i", str(clip), "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(plain)],
+        check=True,
+    )
+    burned, bare = _band_frames(out), _band_frames(plain)
+    assert abs(len(burned) - len(bare)) <= 1
+    seen = [_apart(a, b) > 3 for a, b in zip(burned, bare, strict=False)]
+    due = [
+        any(c.start_ms <= (part.start_s + i / FPS) * 1000 < c.end_ms for c in CUES)
+        for i in range(len(seen))
+    ]
+    got, want = _flips(seen), _flips(due)
+    assert len(got) == len(want), (got, want)
+    assert all(abs(g - w) <= 1 for g, w in zip(got, want, strict=True)), (got, want)
