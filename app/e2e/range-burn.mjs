@@ -18,6 +18,7 @@ const dirs = readdirSync(projects);
 const meta = (d) => JSON.parse(readFileSync(join(projects, d, "project.json"), "utf8"));
 const talk = dirs.find((d) => meta(d).video_path.includes("range-talk"));
 const long = dirs.find((d) => meta(d).video_path.includes("range-long"));
+const portrait = dirs.find((d) => meta(d).video_path.includes("range-portrait"));
 const source = meta(talk).video_path;
 const results = [];
 const note = (lane, ok, detail) => {
@@ -83,9 +84,21 @@ const state = () =>
       video: { t: v.currentTime, paused: v.paused },
       subtitle: n("rb-subtitle").textContent,
       card: box(document.querySelector(".rb-card")).width,
+      cardScrolls: document.querySelector(".rb-card").scrollHeight > document.querySelector(".rb-card").clientHeight + 1,
+      preview: { w: box(n("rb-video")).width, h: box(n("rb-video")).height },
+      exportDisabled: n("rb-export").disabled,
+      why: n("rb-export-why")?.textContent ?? null,
+      focus: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
     };
   });
 const pps = (s) => s.pps;
+const clockMs = (text) => {
+  const [m, rest] = text.split(" / ")[0].split(/:(?=\d+(?:\.\d+)?$)/);
+  const [h, mm] = m.includes(":") ? m.split(":").map(Number) : [0, Number(m)];
+  return ((h * 60 + mm) * 60 + Number(rest)) * 1000;
+};
+/** Where the playhead is on the timeline in px from its left edge. */
+const headX = (s) => ((clockMs(s.clock) - s.leftMs) / 1000) * s.pps;
 /** The screen x of a time on the timeline. */
 const xOf = (s, ms) => s.tl.x + ((ms - s.leftMs) / 1000) * s.pps;
 const trackY = (s) => s.tl.y + 26 + 26;
@@ -113,6 +126,7 @@ async function openPicker(id) {
   await p.waitForFunction(() => document.querySelector('[data-testid="video"]')?.readyState >= 1);
   await p.evaluate(() => (document.querySelector('[data-testid="video"]').muted = true));
 }
+const state_player_focus = () => p.evaluate(() => document.activeElement?.dataset?.testid ?? document.activeElement?.tagName);
 async function openRange() {
   await p.click('[data-testid="export-menu"]');
   await p.click('[data-testid="export-burn-range"]');
@@ -305,13 +319,156 @@ const clip = await p.isEnabled('[data-testid="export-burn-clip"]');
 await p.keyboard.press("Escape");
 note("12 player keys after the picker", Math.abs(t1 - t0 - 5) < 0.6 && clip, `→ moved the player ${(t1 - t0).toFixed(2)} s, the 30 s choice enabled: ${clip}`);
 
+// 14 a message of the player does not show inside the picker, and the keys that move the playhead keep it on screen
+await openPicker(talk);
+const resumeToast = await p.isVisible('[data-testid="toast"]');
+await openRange();
+const toastInside = await p.locator('[data-testid="range-burn"] [data-testid="toast"]').count();
+s = await state();
+await shot("14-opened-after-resume.png");
+note("14 no player toast in the picker", toastInside === 0, `the player showed its resume message before opening: ${resumeToast}; messages inside the picker: ${toastInside}`);
+await p.click('[data-testid="rb-zoom-range"]');
+await p.keyboard.press("Equal");
+await p.keyboard.press("Equal");
+s = await state();
+const keys = [
+  ...Array(6).fill("Shift+ArrowRight"),
+  ...Array(3).fill("ArrowRight"),
+  "End",
+  ...Array(5).fill("Shift+ArrowRight"),
+  "Home",
+  ...Array(5).fill("Shift+ArrowLeft"),
+  ...Array(3).fill("Period"),
+  ...Array(3).fill("Comma"),
+  ...Array(20).fill("Shift+ArrowRight"),
+  "Home",
+  ...Array(30).fill("Shift+ArrowLeft"),
+  ...Array(2).fill("ArrowLeft"),
+];
+let off = 0;
+let margin = Infinity;
+let shotAt = null;
+let first = null;
+for (const [i, key] of keys.entries()) {
+  await p.keyboard.press(key);
+  s = await state();
+  const x = headX(s);
+  if (first === null) first = { x, left: s.leftMs };
+  if (x < 0 || x > s.tl.w) off++;
+  margin = Math.min(margin, x, s.tl.w - x);
+  if (i === 5) {
+    shotAt = `after 6 x Shift+Right the playhead is at ${x.toFixed(0)} px of ${s.tl.w.toFixed(0)}`;
+    await shot("15-keys-playhead.png");
+  }
+}
+note("14 keys keep the playhead on screen", off === 0 && margin >= 0, `${keys.length} key presses (arrows, Shift+arrows, , . Home End); presses with the playhead off the timeline: ${off}; least distance to an edge ${margin.toFixed(1)} px; ${shotAt}; the first press moved it to ${first.x.toFixed(0)} px`);
+
+// 15 a wrong typed time blocks the export and says why next to it; a right one frees it
+await typeInto("rb-out", "abc");
+s = await state();
+await shot("16-wrong-time.png");
+const countBefore = readdirSync(out).filter((f) => f.endsWith(".mp4")).length;
+if (s.exportDisabled) {
+  const b = await p.locator('[data-testid="rb-export"]').boundingBox();
+  await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await sleep(700);
+}
+const started = (await p.locator('[data-testid="burn-progress"]').count()) > 0;
+note("15 wrong time blocks the export", s.exportDisabled && s.why !== null && !started, `export disabled: ${s.exportDisabled}; reason next to it: "${s.why}"; note "${s.note}"; a click on it started an export: ${started}`);
+await typeInto("rb-out", "1:00");
+s = await state();
+note("15 a right time frees it", !s.exportDisabled && s.why === null, `end typed 1:00 -> range ${s.fields.in} to ${s.fields.out}, export disabled: ${s.exportDisabled}`);
+
+// 16 closing the picker returns the focus to the export button
+const focusAfter = [];
+for (const how of ["Escape", "close"]) {
+  if (how === "close") await openRange();
+  if (how === "Escape") await p.keyboard.press("Escape");
+  else await p.click('[data-testid="rb-close"]');
+  await p.waitForSelector('[data-testid="range-burn"]', { state: "detached" });
+  focusAfter.push(`${how}: ${(await state_player_focus())}`);
+}
+note("16 focus after closing", focusAfter.every((f) => f.endsWith("export-menu")), focusAfter.join("; "));
+
+// 17 the 30 s clip a moment before the end of the video still makes a clip
+const before17 = new Set(readdirSync(out).filter((f) => f.endsWith(".mp4")));
+await p.evaluate(() => {
+  const v = document.querySelector('[data-testid="video"]');
+  v.pause();
+  v.muted = true;
+  v.currentTime = v.duration - 0.4;
+});
+await sleep(500);
+const from17 = await p.evaluate(() => document.querySelector('[data-testid="video"]').currentTime);
+await p.click('[data-testid="export-menu"]');
+await p.click('[data-testid="export-burn-clip"]');
+// the finished toast, or the card when the backend refused the part
+await p.waitForFunction(
+  () => document.querySelector('[data-testid="toast-text"]')?.textContent?.includes(".mp4") || (document.querySelector('[data-testid="burn-progress"]') && !document.querySelector('[data-testid="burn-percent"]')),
+  null,
+  { timeout: 120000 },
+);
+const card17 = await p.locator('[data-testid="burn-progress"]').count();
+const toast17 = card17 ? await p.textContent('[data-testid="burn-progress"]') : await p.textContent('[data-testid="toast-text"]');
+const made = readdirSync(out).filter((f) => f.endsWith(".mp4") && !before17.has(f));
+await shot("17-clip-near-end.png");
+const length17 = made.length ? Number(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", join(out, made[0])], { encoding: "utf8" }).trim()) : null;
+note("17 30 s clip at the end", made.length === 1 && Math.abs(length17 - 30) <= 0.1, `from ${from17.toFixed(2)} s of a 240 s video: files ${JSON.stringify(made)}, video stream ${length17} s; toast "${toast17}"`);
+
+// 18 the preview is as large as the free height allows, in the shape of the picture
+await openPicker(portrait);
+await openRange();
+s = await state();
+await shot("18-portrait-preview.png");
+const sub = await p.evaluate(() => {
+  const v = document.querySelector('[data-testid="rb-video"]').getBoundingClientRect();
+  const t = document.querySelector('[data-testid="rb-subtitle"]').getBoundingClientRect();
+  return { inside: t.left >= v.left - 1 && t.right <= v.right + 1 && t.bottom <= v.bottom + 1, v: [v.width, v.height].map(Math.round) };
+});
+note("18 portrait preview", s.preview.h > 200 && s.preview.w < s.preview.h && sub.inside && !s.cardScrolls, `window 1280x800: portrait preview ${Math.round(s.preview.w)}x${Math.round(s.preview.h)} px, subtitle box inside the picture: ${sub.inside}, dialog scrolls: ${s.cardScrolls}`);
+await p.keyboard.press("Escape");
+await openPicker(talk);
+await openRange();
+s = await state();
+await shot("19-landscape-preview.png");
+note("18 landscape preview", s.preview.h >= 250, `window 1280x800: preview ${Math.round(s.preview.w)}x${Math.round(s.preview.h)} px, dialog scrolls: ${s.cardScrolls}`);
+await p.keyboard.press("Escape");
+
 // 13 frame times of the timeline with 3000 lines on a 2 h video
 await openPicker(long);
 const lines = await p.locator('[data-testid="cue-list"] > li').count();
 await openRange();
 await p.keyboard.press("Backslash");
 s = await state();
-await shot("14-long-fit.png");
+await shot("20-long-fit.png");
+const seen = await p.evaluate(() => {
+  const c = document.querySelector(".rb-canvas");
+  const dpr = window.devicePixelRatio || 1;
+  const ctx = c.getContext("2d");
+  const px = (x, y) => [...ctx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data.slice(0, 3)];
+  const light = (rgb) => {
+    const [r, g, b] = rgb.map((v) => (v / 255) ** 2.2);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  // the track above the blocks (y 30) against the blocks (y 52), outside the range (x 600) and inside it (x 2 to 3)
+  const out = ratio(px(600, 52), px(600, 30));
+  const inside = ratio(px(2, 52), px(2, 30));
+  const band = [];
+  for (let x = 40; x < 960; x += 40) band.push(light(px(x, 52)) > light(px(x, 30)) * 2);
+  // amber (the edges of the range) in the rows of the ruler labels over the first 60 px
+  let marks = 0;
+  for (let x = 0; x < 60; x++)
+    for (let y = 4; y < 17; y++) {
+      const [r, g, b] = px(x, y);
+      if (r > 200 && g > 150 && b < 120) marks++;
+    }
+  return { out: +out.toFixed(2), inside: +inside.toFixed(2), band: band.every(Boolean), marks };
+});
+note("13 cue blocks at fit", seen.out >= 3 && seen.band && seen.marks === 0, `2 h video, 3000 lines, whole video on screen: block against track contrast ${seen.out}:1 outside the range and ${seen.inside}:1 inside it; every sampled column shows a block: ${seen.band}; amber pixels over the first ruler label: ${seen.marks}`);
 const idle = await p.evaluate(
   () =>
     new Promise((done) => {
