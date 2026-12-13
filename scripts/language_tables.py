@@ -330,7 +330,9 @@ def write(root: Path = ROOT) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Check or rewrite the language tables of the READMEs.")
+    parser = argparse.ArgumentParser(
+        description="Check or rewrite the language tables of the READMEs."
+    )
     parser.add_argument("--write", action="store_true", help="rewrite the blocks that differ")
     args = parser.parse_args(argv)
     if args.write:
