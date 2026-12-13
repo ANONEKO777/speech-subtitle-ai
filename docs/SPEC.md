@@ -7,7 +7,7 @@
 桌面應用程式，讓使用者對**沒有字幕的英文演講影片**：
 
 1. 自動語音辨識（STT），產生帶時間軸的英文字幕。
-2. 翻譯成使用者選的目標語言（預設**繁體中文（台灣用語）**，另支援 12 種，見 §8.4），產生雙語字幕。
+2. 翻譯成使用者選的目標語言（預設**繁體中文（台灣用語）**，另支援 13 種，見 §8.4），產生雙語字幕。
 3. 內建播放器，在影片**下方**顯示中英字幕（不燒進影片，字幕為獨立檔案）。
 4. 用本地 LLM（或可選的雲端 API）產生重點整理。
 5. 可打包成安裝程式給他人安裝。CUDA 執行環境與模型**不放進安裝包**，由程式內介面另外下載。
@@ -306,7 +306,7 @@ DELETE /api/models/{id}
 POST /api/projects                       # body: {video_path}
 GET  /api/projects/{id}                  # 狀態、檔案路徑、設定；steps 是 active_lang 的各步驟，languages 是每個語言的 translate/export/summarize 狀態
 POST /api/languages/detect                # 內文 `{video_path, offer_chinese}`（絕對路徑的媒體檔，否則 422；`offer_chinese` 預設 false）。回 `{detected, suggested, mixed_unavailable, confidence, sure, shares:{ja,en}, clear, samples:[{start_s, code, probability, speech_s}]}`，`detected` 與 `suggested` 是 `en`、`ja`、`ja+en` 或 null（聲音太少），送 `offer_chinese: true` 時另外可能是 `zh`，`shares` 也可能多一個 `zh`。Whisper 或 VAD 模型沒裝、CPU 設定檔、讀不了音訊或 Whisper 失敗回 503（只代表沒有猜測，不代表影片有問題）。見 §5.0
-GET  /api/languages                      # 可用的目標語言、品質標籤（stable|experimental）與各自的輸出檔名；另有 `sources`，影片語言清單 [{code, name, native_name, available, reason}]，`reason` 是 null、`missing_files`（沒有 Qwen3 檔案）或 `cpu`（工作在 CPU 上跑），視窗用它把這台電腦跑不了的選項停用（見 §10）
+GET  /api/languages                      # 可用的目標語言、品質標籤（stable|experimental）與各自的輸出檔名；另有 `sources`，影片語言清單 [{code, name, native_name, default_target, available, reason, needs, engine, targets}]，`reason` 是 null、`missing_files`（沒有 Qwen3 檔案）或 `cpu`（工作在 CPU 上跑），`needs` 是設定檔的語音模型以外還需要的東西（`gpu`、`engine_files`，來自 `SourceLanguage.needs`），`engine` 是它自己的語音引擎（沒有就是 null）。視窗用它把這台電腦跑不了的選項停用（見 §10），設定頁的「支援語言」也從它畫出整張清單。README 的語言表由 `scripts/language_tables.py` 從同一張表產生，`tests/test_language_tables.py` 在 README 與表不一致時失敗
 POST /api/projects/{id}/jobs             # body: {engine, llm, llm_model, cpu, term_lists, summary_en, batch_size, target_lang, source_lang}（source_lang 預設 en，見 §5.0；term_lists 見 §9.3，省略就用專案記住的表）；target_lang 對照登錄表，未知代碼回 422，預設 zh-TW；步驟一律全跑，輸入沒變的自動跳過；同專案已有未完成 job 回 409
 GET  /api/jobs/{id}/events               # SSE 進度
 GET  /api/jobs/{id}                       # job 狀態與總進度

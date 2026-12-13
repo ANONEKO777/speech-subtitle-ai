@@ -13,6 +13,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from enum import StrEnum
 from types import MappingProxyType
 
 from backend.core import unspaced, zh_routes
@@ -43,6 +44,15 @@ _MIDDLE_DOT = "·"
 
 class UnknownSource(ValueError):
     pass
+
+
+class Need(StrEnum):
+    """What a source language needs on the machine beyond the speech model of the profile."""
+
+    ENGINE_FILES = "engine_files"
+    """The files of its own speech engine (`asr_engine`)."""
+    GPU = "gpu"
+    """A GPU, because its own engine has no CPU build."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +160,11 @@ class SourceLanguage:
     @property
     def mixed(self) -> bool:
         return bool(self.members)
+
+    @property
+    def needs(self) -> tuple[Need, ...]:
+        """What this machine must have for a job in this language, beyond the profile's model."""
+        return () if self.asr_engine is None else (Need.GPU, Need.ENGINE_FILES)
 
     @property
     def checks_notes(self) -> bool:

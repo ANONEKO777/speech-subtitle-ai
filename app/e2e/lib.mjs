@@ -93,7 +93,7 @@ export async function launch({ projects, port = Number(process.env.VST_CDP_PORT 
       ...profileSeam({ ...process.env, ...env }),
       ...env,
       VST_PROJECTS: projects,
-      // a live check never makes a sound on this machine
+      // A live check must never make a sound on the operator's machine.
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --mute-audio`,
     },
     stdio: "ignore",
