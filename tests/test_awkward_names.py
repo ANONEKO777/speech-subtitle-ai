@@ -89,7 +89,7 @@ def test_screenshots_and_a_burned_clip_are_saved_for_an_awkward_video_name(
             for body in ({"time_s": 0.5}, {"time_s": 0.5}, {"time_s": 1.0, "burn": True})
         ]
         assert [r.status_code for r in shots] == [200, 200, 200], [r.text[:300] for r in shots]
-        burn = client.post(f"/api/projects/{pid}/burn", json={"duration_s": 1})
+        burn = client.post(f"/api/projects/{pid}/burn", json={"end_s": 1})
         assert burn.status_code == 202, burn.text
         burned = finished(client, f"/api/burns/{burn.json()['id']}", "state", ("running",))
         assert burned["state"] == "done", burned["error"]
@@ -100,7 +100,9 @@ def test_screenshots_and_a_burned_clip_are_saved_for_an_awkward_video_name(
     assert sorted((data / "screenshots").iterdir()) == sorted(pictures)
     assert list((data / "exports").iterdir()) == [export]
     ends = ["_00-00-00.500.png", "_00-00-00.500-2.png", "_00-00-01.000_sub.png"]
-    for path, end in zip([*pictures, export], [*ends, ".0s-1s.zh-TW.burned.mp4"], strict=True):
+    for path, end in zip(
+        [*pictures, export], [*ends, ".00-00-00.000_00-00-01.000.zh-TW.burned.mp4"], strict=True
+    ):
         assert path.is_file()
         assert path.name.startswith(stem[:12]) and path.name.endswith(end), path.name
         assert as_counted(path.name) <= 255

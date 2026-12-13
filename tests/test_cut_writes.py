@@ -34,8 +34,7 @@ def start_burn(book: render.BurnBook, out: Path) -> render.BurnJob:
         wrap=wrap,
         look=LOOK,
         offset_ms=0,
-        start_s=0,
-        duration_s=1,
+        part=render.Part(0, 1),
     )
 
 

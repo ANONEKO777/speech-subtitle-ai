@@ -843,6 +843,26 @@
     "english": "start_s is past the end of the video",
     "params": {}
   },
+  "player.rangeOrder": {
+    "english": "the end of the part ({end}) is not after its start ({start})",
+    "params": {
+      "start": "text",
+      "end": "text"
+    }
+  },
+  "player.rangePastEnd": {
+    "english": "the end of the part ({end}) is past the end of the video ({length})",
+    "params": {
+      "end": "text",
+      "length": "text"
+    }
+  },
+  "player.rangeShort": {
+    "english": "the part must be at least {min} s long",
+    "params": {
+      "min": "text"
+    }
+  },
   "player.stillFailed": {
     "english": "still of {video} failed: {output}",
     "params": {

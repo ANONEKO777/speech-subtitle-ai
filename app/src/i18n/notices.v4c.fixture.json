@@ -1,0 +1,43 @@
+{
+  "player.rangeOrder": {
+    "text": "the end of the part (0:01:15.500) is not after its start (0:01:30.000)",
+    "notices": [
+      {
+        "code": "player.rangeOrder",
+        "params": {
+          "start": "0:01:30.000",
+          "end": "0:01:15.500"
+        },
+        "message": "the end of the part (0:01:15.500) is not after its start (0:01:30.000)"
+      }
+    ],
+    "zh": "範圍的結束點（0:01:15.500）沒有在開始點（0:01:30.000）之後"
+  },
+  "player.rangePastEnd": {
+    "text": "the end of the part (1:02:05.250) is past the end of the video (0:10:00.000)",
+    "notices": [
+      {
+        "code": "player.rangePastEnd",
+        "params": {
+          "end": "1:02:05.250",
+          "length": "0:10:00.000"
+        },
+        "message": "the end of the part (1:02:05.250) is past the end of the video (0:10:00.000)"
+      }
+    ],
+    "zh": "範圍的結束點（1:02:05.250）超過了影片的長度（0:10:00.000）"
+  },
+  "player.rangeShort": {
+    "text": "the part must be at least 1 s long",
+    "notices": [
+      {
+        "code": "player.rangeShort",
+        "params": {
+          "min": "1"
+        },
+        "message": "the part must be at least 1 s long"
+      }
+    ],
+    "zh": "範圍至少要 1 秒長"
+  }
+}

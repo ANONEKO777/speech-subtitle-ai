@@ -87,6 +87,7 @@ def test_every_code_has_a_scenario_so_the_window_proves_its_chinese() -> None:
                     "lx",
                     "terms",
                     "v3p",
+                    "v4c",
                 )
             ),
         )
@@ -494,8 +495,7 @@ def test_a_failed_burn_keeps_the_notice(tmp_path: Path, monkeypatch: pytest.Monk
         wrap=render.Wrap.CJK,
         look=SubtitleLook("both", True, 0.05, "#ffffff"),
         offset_ms=0,
-        start_s=0.0,
-        duration_s=1.0,
+        part=render.Part(0.0, 1.0),
     )
     _until(lambda: job.state != "running")
     book.shutdown()

@@ -38,6 +38,10 @@ from backend.core.notices import (
     NO_H264_WINDOWS,
     PLAYER_BURN_BUSY,
     PLAYER_BURN_FAILED,
+    PLAYER_PAST_END,
+    PLAYER_RANGE_ORDER,
+    PLAYER_RANGE_PAST_END,
+    PLAYER_RANGE_SHORT,
     PLAYER_STILL_FAILED,
     PLAYER_STILL_NO_PICTURE,
     PLAYER_THUMBNAIL_FAILED,
@@ -150,6 +154,56 @@ def _video_encoder(ffmpeg: str, system: str | None = None) -> tuple[str, ...]:
     if not _h264_mf_works(ffmpeg):
         raise noticed(EncoderMissing, NO_H264_WINDOWS())
     return ("-c:v", "h264_mf", "-rate_control", "quality", "-quality", _MF_QUALITY)
+
+
+MIN_PART_S = 1.0
+"""The shortest part of a video a burn exports."""
+_END_SLACK_S = 0.5
+"""How far past the video's measured length a part may end and be cut back to it. The window's
+player and ffprobe can disagree on the length by a few frames."""
+
+
+class BadPart(ValueError):
+    """The part of the video asked for cannot be burned."""
+
+
+@dataclass(frozen=True, slots=True)
+class Part:
+    """The stretch of the video a burn covers, in seconds from the start of the video."""
+
+    start_s: float
+    end_s: float
+
+    @property
+    def duration_s(self) -> float:
+        return self.end_s - self.start_s
+
+
+def _clock(seconds: float) -> str:
+    ms = round(seconds * 1000)
+    return f"{ms // 3_600_000}:{ms // 60_000 % 60:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}"
+
+
+def part_of(length_s: float, start_s: float, end_s: float | None) -> Part:
+    """The part from `start_s` to `end_s` of a video `length_s` long (0 when unknown), or to its
+    end when `end_s` is None. An end a little past the length is cut back to it. Raises BadPart
+    for a part that starts at or after the end, ends before it starts, ends well past the video,
+    or is shorter than `MIN_PART_S`."""
+    if length_s and start_s >= length_s:
+        raise noticed(BadPart, PLAYER_PAST_END())
+    if end_s is None:
+        if length_s <= start_s:
+            raise noticed(BadPart, PLAYER_PAST_END())
+        return Part(start_s, length_s)
+    if end_s <= start_s:
+        raise noticed(BadPart, PLAYER_RANGE_ORDER(start=_clock(start_s), end=_clock(end_s)))
+    if length_s and end_s > length_s + _END_SLACK_S:
+        said = PLAYER_RANGE_PAST_END(end=_clock(end_s), length=_clock(length_s))
+        raise noticed(BadPart, said)
+    part = Part(start_s, min(end_s, length_s) if length_s else end_s)
+    if part.duration_s < MIN_PART_S:
+        raise noticed(BadPart, PLAYER_RANGE_SHORT(min=f"{MIN_PART_S:g}"))
+    return part
 
 
 BurnState = Literal["running", "done", "failed", "cancelled"]
@@ -429,13 +483,12 @@ class BurnBook:
         wrap: Wrap,
         look: SubtitleLook,
         offset_ms: int,
-        start_s: float,
-        duration_s: float,
+        part: Part,
         on_done: Callable[[BurnJob], None] | None = None,
         project_id: str = "",
         admit: Callable[[], object] | None = None,
     ) -> BurnJob:
-        """Begin burning `duration_s` seconds from `start_s` into `out`. Refuses while another burn
+        """Begin burning `part` of the video into `out`. Refuses while another burn
         runs. The caller has chosen a free `out` name. `admit` runs with the book held, so it and
         `holding` never overlap, and raises when the project may no longer be burned."""
         with self._lock:
@@ -451,7 +504,7 @@ class BurnBook:
                 del self._jobs[old.id]
             thread = threading.Thread(
                 target=self._run,
-                args=(job, video, cues, wrap, look, offset_ms, start_s, duration_s, on_done),
+                args=(job, video, cues, wrap, look, offset_ms, part, on_done),
                 daemon=True,
             )
             self._threads.append(thread)
@@ -503,8 +556,7 @@ class BurnBook:
         wrap: Wrap,
         look: SubtitleLook,
         offset_ms: int,
-        start_s: float,
-        duration_s: float,
+        part: Part,
         on_done: Callable[[BurnJob], None] | None,
     ) -> None:
         partial = _partial(job.output, "part.mp4", job.id)
@@ -515,8 +567,8 @@ class BurnBook:
                 write_text_file(note, str(partial.absolute()))
             with tempfile.TemporaryDirectory(prefix="vst-burn-") as tmp:
                 folder = Path(tmp)
-                _ass_file(folder, cues, wrap, look, offset_ms - round(start_s * 1000))
-                self._encode(job, video, folder, partial, start_s, duration_s)
+                _ass_file(folder, cues, wrap, look, offset_ms - round(part.start_s * 1000))
+                self._encode(job, video, folder, partial, part)
             if job.cancel.is_set():
                 self._finish(job, "cancelled")
                 return
@@ -537,8 +589,7 @@ class BurnBook:
         video: Path,
         folder: Path,
         partial: Path,
-        start_s: float,
-        duration_s: float,
+        part: Part,
     ) -> None:
         audio = (
             ["-c:a", "copy"]
@@ -556,11 +607,11 @@ class BurnBook:
             "pipe:1",
             "-nostats",
             "-ss",
-            f"{start_s:.3f}",
+            f"{part.start_s:.3f}",
             "-i",
             str(video.absolute()),
             "-t",
-            f"{duration_s:.3f}",
+            f"{part.duration_s:.3f}",
             "-map",
             "0:v:0",
             "-map",
@@ -595,8 +646,8 @@ class BurnBook:
             assert proc.stdout is not None
             for line in proc.stdout:
                 key, _, value = line.strip().partition("=")
-                if key == "out_time_us" and value.isdigit() and duration_s > 0:
-                    job.percent = min(99.0, int(value) / 1e6 / duration_s * 100)
+                if key == "out_time_us" and value.isdigit():
+                    job.percent = min(99.0, int(value) / 1e6 / part.duration_s * 100)
             code = proc.wait()
             if job.cancel.is_set():
                 return
