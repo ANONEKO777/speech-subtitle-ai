@@ -68,13 +68,14 @@ def test_a_part_that_cannot_be_burned_says_why(
 
 @pytest.fixture
 def clip(tmp_path: Path) -> Path:
-    """Ten seconds of a moving test picture with a tone, so each frame differs from the next."""
+    """Ten seconds of a moving test picture with a silent sound track, so each frame differs from
+    the next and the clip has sound to keep."""
     path = tmp_path / "talk.mp4"
     subprocess.run(
         [
             *("ffmpeg", "-v", "error", "-y"),
             *("-f", "lavfi", "-i", f"testsrc2=s=480x270:r={FPS}:d={LENGTH_S}"),
-            *("-f", "lavfi", "-i", f"sine=frequency=440:duration={LENGTH_S}"),
+            *("-f", "lavfi", "-i", f"anullsrc=r=44100:cl=mono:d={LENGTH_S}"),
             *("-c:v", "libx264", "-g", "50", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"),
             str(path),
         ],

@@ -17,7 +17,7 @@ npm --prefix app install            # once
 (cd app && npx tauri build --no-bundle)   # release exe with the frontend embedded, about 1.5 to 4 min
 ```
 
-The drivers start the exe themselves with a disposable projects folder and WebView2's DevTools port (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`), then attach with `playwright-core` over CDP. Ready means the page shows `[data-testid="ready"]` (the backend printed its READY line). Do not start a second window while another one holds port 9222. Pass a new port to `launch()` to run side by side.
+The drivers start the exe themselves with a disposable projects folder and WebView2's DevTools port (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 --mute-audio`, so a live check never makes a sound), then attach with `playwright-core` over CDP. Ready means the page shows `[data-testid="ready"]` (the backend printed its READY line). Do not start a second window while another one holds port 9222. Pass a new port to `launch()` to run side by side. A driver also sets `muted` on every video before it plays one, and makes synthetic clips with a silent track (`anullsrc`); check sound with ffprobe on the file, never by listening.
 
 Models and runtimes: a first import needs the whisper and llama runtimes and models, which the backend looks for under `VST_USER_DATA` (default `%LOCALAPPDATA%\video-subtitle-translator`, with `runtimes/` and `models/` inside). Without them the window shows "whispercpp-large-v3-turbo program not found". On a machine that has no default folder, `export VST_USER_DATA=D:/WebProject/speech-subtitle-ai/.work/p08-ud` before starting a driver (the app passes its environment to the backend). The cached-project route below needs none of this.
 

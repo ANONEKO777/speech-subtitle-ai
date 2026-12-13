@@ -2,7 +2,8 @@
 // node app/e2e/range-burn.mjs <projects-dir> <shots-dir> <out-dir> [port]
 // <projects-dir> holds the two projects `scripts/make_range_seed.py` makes (range-talk.mp4, 4 min, a
 // line every 6 s; range-long.mp4, 2 h, 3000 lines). Set VST_USER_DATA and WEBVIEW2_USER_DATA_FOLDER
-// to disposable folders. Every action on the picker is a CDP mouse or key event. Exit 1 on a failed check.
+// to disposable folders. Every action on the picker is a CDP mouse or key event. The window is muted
+// (`launch()` passes --mute-audio) and both videos are muted before any play. Exit 1 on a failed check.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -105,12 +106,14 @@ async function openPicker(id) {
   await p.click(`[data-testid="lib-play-${id}"]`);
   await p.waitForSelector('[data-testid="cue-list"] li', { timeout: 30000 });
   await p.waitForFunction(() => document.querySelector('[data-testid="video"]')?.readyState >= 1);
+  await p.evaluate(() => (document.querySelector('[data-testid="video"]').muted = true));
 }
 async function openRange() {
   await p.click('[data-testid="export-menu"]');
   await p.click('[data-testid="export-burn-range"]');
   await p.waitForSelector('[data-testid="range-burn"]');
   await p.waitForFunction(() => document.querySelector('[data-testid="rb-video"]')?.readyState >= 2);
+  await p.evaluate(() => (document.querySelector('[data-testid="rb-video"]').muted = true));
   await sleep(400);
 }
 

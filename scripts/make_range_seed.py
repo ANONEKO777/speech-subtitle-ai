@@ -6,7 +6,7 @@
 It makes two invented videos with ffmpeg and runs the pipeline over each with the fake engines the
 API tests use, so no model runs, then writes the subtitle lines itself:
 
-- `OUT/range-talk.mp4`, 4 minutes of a moving test picture with a tone and a line every 6 s
+- `OUT/range-talk.mp4`, 4 minutes of a moving test picture with a silent sound track and a line every 6 s
   (`Line 7` and `第 7 句`), for the export and the subtitle checks.
 - `OUT/range-long.mp4`, 2 hours at a small size with 3000 lines, for the timeline frame times.
 
@@ -38,7 +38,7 @@ def make_video(path: Path, seconds: int, size: str, rate: int) -> None:
         [
             *("ffmpeg", "-y", "-loglevel", "error"),
             *("-f", "lavfi", "-i", f"testsrc=s={size}:r={rate}:d={seconds}"),
-            *("-f", "lavfi", "-i", f"sine=frequency=330:duration={seconds}"),
+            *("-f", "lavfi", "-i", f"anullsrc=r=44100:cl=mono:d={seconds}"),
             *("-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"),
             *("-c:a", "aac", "-shortest", str(path)),
         ],
