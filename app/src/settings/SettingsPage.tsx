@@ -1,4 +1,4 @@
-import { BookMarked, Cpu, FileBadge, HardDrive, Languages, Palette, RefreshCw, Sparkles } from "lucide-react";
+import { BookMarked, Cpu, FileBadge, Globe, HardDrive, Languages, Palette, RefreshCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { Backend } from "../api/client";
 import { useT } from "../i18n/I18nProvider";
@@ -14,10 +14,11 @@ import { HardwareSection } from "./HardwareSection";
 import { LanguageSection } from "./LanguageSection";
 import { LicensesSection } from "./LicensesSection";
 import { LlmSection } from "./LlmSection";
+import { SupportSection } from "./SupportSection";
 import { UpdateSection } from "./UpdateSection";
 import type { Updates } from "./useUpdates";
 
-export type Section = "models" | "hardware" | "llm" | "licenses" | "update" | "language" | "icon" | "terms";
+export type Section = "models" | "hardware" | "llm" | "languages" | "licenses" | "update" | "language" | "icon" | "terms";
 
 type NavItem = { id: Section; icon: typeof Cpu; key: PlainKey };
 
@@ -26,6 +27,7 @@ const SECTIONS: readonly NavItem[] = [
   { id: "models", key: "settings.nav.models", icon: HardDrive },
   { id: "hardware", key: "hw.title", icon: Cpu },
   { id: "llm", key: "llm.title", icon: Sparkles },
+  { id: "languages", key: "langs.nav", icon: Globe },
   { id: "terms", key: "terms.title", icon: BookMarked },
   { id: "licenses", key: "lic.title", icon: FileBadge },
   { id: "update", key: "update.title", icon: RefreshCw },
@@ -79,6 +81,7 @@ export function SettingsPage({ backend, updates, initial = "models", termsEditor
         )}
         {section === "hardware" && <HardwareSection backend={backend} downloads={downloads} onOpenLlm={() => setSection("llm")} />}
         {section === "llm" && <LlmSection backend={backend} />}
+        {section === "languages" && <SupportSection backend={backend} />}
         {section === "terms" && <TermsSection backend={backend} editor={termsEditor} />}
         {section === "licenses" && <LicensesSection backend={backend} />}
         {section === "update" && <UpdateSection updates={updates} />}

@@ -1,4 +1,4 @@
-# Library delete, speech recognition again, summary note, window language, icon color
+# Library delete, speech recognition again, summary note, window language, supported languages, icon color
 
 No `app/e2e` lane drives these yet. The ids and texts below are read from the source (`app/src/deletion`, `app/src/rerun`, `app/src/player/Library.tsx`, `app/src/summary/SummaryView.tsx`, `app/src/settings`), so a driver written from this page still has to prove each one in the real window.
 
@@ -9,12 +9,13 @@ No `app/e2e` lane drives these yet. The ids and texts below are read from the so
 - `rerun-dialog` the action 重新辨識這部影片 (on every card and in the player) opens a question that says what will be made again (`rerun-what`), that edits are replaced (`rerun-facts`), whether a backup exists and will be deleted (`rerun-has-backup`, `rerun-backup-only`), and whether text goes to a cloud address (`rerun-cloud`). The current subtitles stay until the new ones are complete, and the replaced ones become one backup (`backup-line`). `put-back` opens a second question (`put-back-langs`, `put-back-lost`, `put-back-source`) that swaps the backup and the current subtitles. A stopped run offers `rerun-continue`.
 - `summary-ai-note` under the summary the line `summary-ai-note` says the summary is AI-generated and may contain errors (the catalog key `summary.aiNote`).
 - `ui-language` Settings, 語言 (`language-section`): the select `ui-language` offers automatic, 繁體中文, English, 简体中文 and 日本語. The two machine translated ones carry the words 機器翻譯 in their name. A change applies at once (`language-saved`).
+- `supported-languages` Settings, 支援語言 (nav `section-languages`, section `langs-section`): one card per video language (`langs-source-<code>`, `data-ready` true or false) from `GET /api/languages` `sources`. Each card lists its subtitle languages as chips in `langs-supported-<code>` and `langs-experimental-<code>`, its default (`langs-default-<code>`) and what it needs (`langs-needs-<code>`). A video language this computer cannot process now shows `langs-not-ready-<code>` and the reason `langs-reason-<code>` (the same words as the import picker), and its lists are dimmed. With no Qwen3 files in the data folder `ja+en` is not ready (`missing_files`); with them installed and a GPU profile it is ready. `langs-legend` and `langs-limits` follow the cards. The settings page is reachable by keyboard: Tab to the nav button and press Enter.
 - `icon-color` Settings, App 圖示 (`icon-section`): a set of color pairs. Choosing one shows `icon-saved` or `icon-partly` and the note `icon-note`, which says what changes on this platform (Windows: window, taskbar button and shortcuts the installer made; Mac: the Dock while the app is open).
 
 ## How to get to it (user POV)
 
 - Library tab, a card, the bin or the recognition-again action.
-- The gear button, then the language page or the icon page.
+- The gear button, then the language page, the supported languages page or the icon page.
 
 ## Gotchas
 

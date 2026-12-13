@@ -1,0 +1,83 @@
+.langs-card h3 {
+  margin: 0;
+}
+
+.langs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.langs-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.langs-row {
+  display: contents;
+}
+
+.langs-row dt {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: 22px;
+}
+
+.langs-row dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 22px;
+}
+
+.langs-chips,
+.langs-needs,
+.langs-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.langs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.langs-chips .chip-tag {
+  line-height: 20px;
+}
+
+.langs-card[data-ready="false"] .langs-list {
+  opacity: 0.55;
+}
+
+.langs-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.langs-notes > li {
+  padding-left: var(--space-3);
+  position: relative;
+}
+
+.langs-notes > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.7em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}

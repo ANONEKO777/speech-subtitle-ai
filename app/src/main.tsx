@@ -10,6 +10,7 @@ import "./editor/retranslate.css";
 import "./deletion/deletion.css";
 import "./batch/mark.css";
 import "./terms/terms.css";
+import "./settings/support.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");
