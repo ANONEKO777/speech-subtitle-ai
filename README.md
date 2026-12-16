@@ -19,11 +19,11 @@ Pick an English, Japanese, Mandarin Chinese, or mixed Japanese and English talk 
 
 ## Features
 
-- **Two subtitle languages under the video.** Show the original, the translation, or both. The subtitles do not cover the picture and are not written into the video file.
+- **Two subtitle languages under the video.** Show the original, the translation, or both. By default the subtitles do not cover the picture and are not written into the video file.
 - **Everything on your computer.** Import a video and the app recognizes the speech, splits it into lines, translates, and summarizes. If you stop it, it resumes where it stopped.
-- **English, Japanese, Chinese, and mixed Japanese and English.** Choose the video language or let the app detect it.
-- **Fix subtitles in place.** Edit the time and text in the list, or ask the model to translate a line again.
-- **Term lists.** List how names, places, and products should be translated. The model uses your lists, and the app checks the result after it translates.
+- **English, Japanese, Chinese, and mixed Japanese and English.** Choose the video language, or let the app guess it on a PC with a graphics card.
+- **Fix subtitles in place.** Edit the translation and timing in the list, or ask the model to translate a line again.
+- **Term lists.** List how names, places, and products should be translated. The model uses the lists you turn on, and the app checks the result after it translates.
 - **Summary with chapters.** A one-line overview, timed chapters, and key points. Click a time to jump there. AI writes the summary, so it can be wrong.
 - **Library and playlists.** Continue where you stopped, and play talks in the order you choose.
 - **Export.** SRT, ASS, VTT, and a Markdown summary. You can also burn the subtitles into an MP4, the whole video or a range you pick.
@@ -55,7 +55,7 @@ The app recognizes the speech of four kinds of video, and translates each kind i
 
 <!-- languages:end -->
 
-Chinese means Mandarin. Cantonese is not supported, and the language guess can call a Cantonese video Chinese. What each video language needs on your computer, the other limits and how the translations were checked are in the [guide](docs/GUIDE.md#supported-languages).
+Chinese means Mandarin. Cantonese is not supported, and the language guess can call a Cantonese video Chinese. What each video language needs on your computer, the other limits and how the translations of Japanese talks were checked are in the [guide](docs/GUIDE.md#supported-languages).
 
 ## Download and install
 
@@ -95,7 +95,7 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 
 Speech recognition, translation and the summary run on your machine by default. The video and its audio are never uploaded, and the local API listens on `127.0.0.1` only, behind a per-run token.
 
-The app uses the network to download models and to check for new versions. The text of your video goes to a server only if you set up a cloud model, Ollama on another computer, or a server you name. On Windows, the WebView2 and ONNX Runtime system components can also contact Microsoft on their own. The [guide](docs/GUIDE.md#privacy) lists what leaves your PC and when.
+The app uses the network to download models and to check for new versions. The app sends the text of your video to a server only if you set up a cloud model, Ollama on another computer, or a server you name. On Windows, the WebView2 runtime connects to Microsoft on its own, and Windows may send Microsoft diagnostic events written by the bundled ONNX Runtime. The [guide](docs/GUIDE.md#privacy) lists what leaves your PC and when.
 
 ## More documentation
 
