@@ -19,17 +19,16 @@ Pick an English, Japanese, Mandarin Chinese, or mixed Japanese and English talk 
 
 ## Features
 
-- **Bilingual subtitles under the video.** The subtitles sit under the video, not on top of it, and they are separate from the video file. Switch between the original only, the translation only, or both.
-- **The whole pipeline runs locally.** Import a video and the window shows the seven steps as they happen: audio extraction, voice detection, speech recognition, sentence splitting, translation, subtitle output and the summary. Stop it halfway and it resumes at the step it stopped on.
-- **English, Japanese, Chinese and mixed videos.** The "video language" menu says what language the people in the video speak: English, Japanese, Japanese and English mixed, or Chinese. You can pick it yourself, and the app also guesses it once, but the guess can be wrong.
-- **Fix a line right in the list.** Double-click a cue, or press F2 on it, to edit its time and text. To have the model translate a line again, open its editor and press "Translate again".
-- **Term lists.** Names of characters, places, products and other terms come out right when you list them. Every translation made with lists on is checked when it finishes.
-- **A summary with chapters.** The summary tab shows a one-line gist, chapters with timestamps, key points and takeaways. The language model on your PC writes the summary, and it can be wrong, so the app says so under every summary.
-- **A real player with a library.** Every finished talk sits in a library with a thumbnail, its languages and a resume bar. Playlists keep talks together in the order you choose.
-- **Export.** Export SRT (original, translation or bilingual), ASS, VTT, and the summary as Markdown. You can also burn the subtitles into an MP4, for the whole video, for 30 seconds from where you are, or for a part you choose.
-- **Batch queue.** Queue many videos and let them run, overnight if you like, with a target language for each video.
-- **Settings and first-run setup.** A setup wizard detects your GPU, VRAM, driver, RAM and free disk, recommends one of three profiles (24 GB GPU, 8 GB GPU, CPU only) and downloads what the profile needs. The window language is Traditional Chinese, English, Simplified Chinese or Japanese, or it follows the system.
-- **Command line and local API.** Everything the window does is also available from the command line and a token-guarded local API.
+- **Two subtitle languages under the video.** Show the original, the translation, or both. The subtitles do not cover the picture and are not written into the video file.
+- **Everything on your computer.** Import a video and the app recognizes the speech, splits it into lines, translates, and summarizes. If you stop it, it resumes where it stopped.
+- **English, Japanese, Chinese, and mixed Japanese and English.** Choose the video language or let the app detect it.
+- **Fix subtitles in place.** Edit the time and text in the list, or ask the model to translate a line again.
+- **Term lists.** List how names, places, and products should be translated. The model uses your lists, and the app checks the result after it translates.
+- **Summary with chapters.** A one-line overview, timed chapters, and key points. Click a time to jump there. AI writes the summary, so it can be wrong.
+- **Library and playlists.** Continue where you stopped, and play talks in the order you choose.
+- **Export.** SRT, ASS, VTT, and a Markdown summary. You can also burn the subtitles into an MP4, the whole video or a range you pick.
+- **Batch queue.** Queue many videos and let them run, overnight if you like.
+- **Setup wizard.** It recommends a profile for your hardware and downloads the models. The window speaks English, Traditional Chinese, Simplified Chinese, or Japanese.
 
 | Original only | Translation only | Both |
 | --- | --- | --- |
@@ -96,7 +95,7 @@ https://github.com/user-attachments/assets/e2ca30a6-9098-4748-a5a7-86c3687cb118
 
 Speech recognition, translation and the summary run on your machine by default. The video and its audio are never uploaded, and the local API listens on `127.0.0.1` only, behind a per-run token.
 
-The app connects to the network to download models and runtimes and to check for a new version. The text of your video goes to a cloud language model, to Ollama on another machine or to a server you name only if you set one up. On Windows, Microsoft's WebView2 runtime connects to Microsoft on its own, and ONNX Runtime writes start-up events that Windows may send to Microsoft. The [guide](docs/GUIDE.md#privacy) lists what leaves your PC and when.
+The app uses the network to download models and to check for new versions. The text of your video goes to a server only if you set up a cloud model, Ollama on another computer, or a server you name. On Windows, the WebView2 and ONNX Runtime system components can also contact Microsoft on their own. The [guide](docs/GUIDE.md#privacy) lists what leaves your PC and when.
 
 ## More documentation
 
