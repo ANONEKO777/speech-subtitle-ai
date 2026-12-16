@@ -40,6 +40,7 @@ def sentences() -> list[str]:
     found: list[str] = []
     for path in (
         ROOT / "README.zh-TW.md",
+        ROOT / "docs" / "GUIDE.zh-TW.md",
         ROOT / "docs" / "ZH-SOURCE-PLAN.zh-TW.md",
         ROOT / "docs" / "SPEC.md",
     ):

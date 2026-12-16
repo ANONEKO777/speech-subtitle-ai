@@ -1,7 +1,7 @@
 """Correcting with term lists leaves ordinary text alone.
 
 The texts are the verifier's corpus of ordinary lines about game making and anime
-(`fixtures/term_fp`) and the app's own READMEs and interface strings, each checked with a
+(`fixtures/term_fp`) and the app's own READMEs, guides and interface strings, each checked with a
 realistic list of about twenty terms for its language. None of them is a wrong rendering of a
 listed term, so no line may change. A miss with weak evidence may still be offered as a
 suggestion, and the count of those is printed by `python tests/test_term_false_positives.py`.
@@ -136,6 +136,8 @@ TEXTS: dict[str, tuple[str, str, tuple[GlossaryEntry, ...], Callable[[], list[st
             *_lines(CORPUS / "corpus_zh.txt"),
             *_lines(ROOT / "README.zh-TW.md"),
             *_lines(ROOT / "README.zh-CN.md"),
+            *_lines(ROOT / "docs/GUIDE.zh-TW.md"),
+            *_lines(ROOT / "docs/GUIDE.zh-CN.md"),
             *_catalog("zh-TW"),
             *_catalog("zh-CN"),
         ],
@@ -147,6 +149,7 @@ TEXTS: dict[str, tuple[str, str, tuple[GlossaryEntry, ...], Callable[[], list[st
         lambda: [
             *_lines(CORPUS / "corpus_ja.txt"),
             *_lines(ROOT / "README.ja.md"),
+            *_lines(ROOT / "docs/GUIDE.ja.md"),
             *_catalog("ja"),
         ],
     ),
@@ -154,7 +157,12 @@ TEXTS: dict[str, tuple[str, str, tuple[GlossaryEntry, ...], Callable[[], list[st
         "en",
         "ja",
         GAME_AND_ANIME_EN,
-        lambda: [*_lines(CORPUS / "corpus_en.txt"), *_lines(ROOT / "README.md"), *_catalog("en")],
+        lambda: [
+            *_lines(CORPUS / "corpus_en.txt"),
+            *_lines(ROOT / "README.md"),
+            *_lines(ROOT / "docs/GUIDE.md"),
+            *_catalog("en"),
+        ],
     ),
 }
 

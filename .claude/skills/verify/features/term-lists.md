@@ -24,7 +24,7 @@ A person keeps named term lists (專有名詞表) in Settings, turns some on for
 
 ## Gotchas
 
-- The translation is made by a real model, so the exact words vary. The lane finds the lines to plant in by what their talk says, not by the translation. On a busy machine the backend at Idle priority can take over 30 s to say ready; the lane passes `readyMs` to `launch()`. Proving the rule itself (what counts as alike, what is left, that ordinary text never changes) is done by the unit tests of `backend/core/term_miss.py` and `tests/test_term_false_positives.py` (the verifier's corpus, the READMEs and the catalogs, with a model that says yes to everything and one that says no), not by the window.
+- The translation is made by a real model, so the exact words vary. The lane finds the lines to plant in by what their talk says, not by the translation. On a busy machine the backend at Idle priority can take over 30 s to say ready; the lane passes `readyMs` to `launch()`. Proving the rule itself (what counts as alike, what is left, that ordinary text never changes) is done by the unit tests of `backend/core/term_miss.py` and `tests/test_term_false_positives.py` (the verifier's corpus, the READMEs and guides, and the catalogs, with a model that says yes to everything and one that says no), not by the window.
 eadyMs to launch(). Proving the rule itself (what counts as alike, what is left) is done by the unit tests of `backend/core/term_miss.py`, not by the window.
 - `terms-correct` does not run when no list is on, so turn a list on in the picker first.
 - Undo of a fix does nothing to a line the person edited afterwards (`data-state="changed"`).

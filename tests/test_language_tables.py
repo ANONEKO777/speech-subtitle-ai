@@ -1,4 +1,4 @@
-"""The language tables of the four READMEs say what the app's language tables say."""
+"""The language tables of the four READMEs and their guides say what the app's tables say."""
 
 from __future__ import annotations
 
@@ -10,21 +10,22 @@ import pytest
 
 from backend.core.source_langs import SOURCES
 from scripts import language_tables
-from scripts.language_tables import BEGIN, END, WORDS, block, stale, write
+from scripts.language_tables import BEGIN, END, GUIDES, WORDS, block, guide_block, stale, write
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _copy_readmes(tmp_path: Path) -> Path:
-    for readme in WORDS:
-        shutil.copy(ROOT / readme, tmp_path / readme)
+    (tmp_path / "docs").mkdir()
+    for page in [*WORDS, *GUIDES.values()]:
+        shutil.copy(ROOT / page, tmp_path / page)
     return tmp_path
 
 
 def _rows(readme: str) -> dict[str, str]:
-    """The second table of the block: subtitle languages by video language name."""
+    """The table of the README block: subtitle languages by video language name."""
     tables = block(readme).split("\n\n")
-    rows = tables[2].splitlines()[2:]
+    rows = tables[1].splitlines()[2:]
     return {row.split(" | ")[0].strip("| "): row.split(" | ")[1].strip("| ") for row in rows}
 
 
@@ -43,6 +44,16 @@ def test_a_readme_edited_by_hand_is_caught_and_rewritten(tmp_path: Path) -> None
     assert path.read_text(encoding="utf-8") == text
 
 
+def test_a_guide_edited_by_hand_is_caught_and_rewritten(tmp_path: Path) -> None:
+    root = _copy_readmes(tmp_path)
+    path = root / "docs/GUIDE.zh-TW.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("| `th` | 泰文 |\n", "", 1), encoding="utf-8")
+    assert stale(root) == ["docs/GUIDE.zh-TW.md"]
+    assert write(root) == ["docs/GUIDE.zh-TW.md"]
+    assert path.read_text(encoding="utf-8") == text
+
+
 def test_each_video_language_lists_exactly_its_targets() -> None:
     words = WORDS["README.md"]
     rows = _rows("README.md")
@@ -57,7 +68,7 @@ def test_each_video_language_lists_exactly_its_targets() -> None:
 
 
 def test_only_the_mixed_talk_needs_more_than_the_profile() -> None:
-    lines = block("README.md").split("\n\n")[1].splitlines()[2:]
+    lines = guide_block("README.md").split("\n\n")[1].splitlines()[2:]
     needs = {line.split(" | ")[1].strip("`"): line.split(" | ")[3].strip("| ") for line in lines}
     assert set(needs) == set(SOURCES)
     assert "GPU" in needs["ja+en"] and "Qwen3-ASR" in needs["ja+en"]
