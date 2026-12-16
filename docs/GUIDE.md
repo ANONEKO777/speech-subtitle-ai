@@ -221,7 +221,7 @@ The last choice, "Chinese", is for a talk in Mandarin. The app recognizes it as 
 
 **No import takes a language nobody picked or heard.** For a video that has no subtitles yet, from the toolbar on any screen or by dropping it on the window, the app waits for the guess when you did not pick a language (you can cancel, or stop waiting and choose). A clear guess starts the run, and the progress screen names it. When the guess is unsure, fails, takes longer than 25 seconds or cannot run here, or when a mixed talk is heard on a PC that cannot process it, the app asks you for the language. When you did pick one and the video clearly sounds like another, it asks once. A pick holds for one new video. A video that already has subtitles opens at once. The Add dialog follows the same rules for each file, and asks you to choose the language of a folder, whose videos are not checked.
 
-**Limits:** Which subtitle languages each video language can get, which of them are experimental, and what each needs on your computer is in [Supported languages](../README.md#supported-languages). You can pick the video language yourself. The app also guesses it once (see above), but the guess can be wrong, and it cannot choose between audio tracks.
+**Limits:** Which subtitle languages each video language can get, and which of them are experimental, is in [Supported languages](../README.md#supported-languages). What each video language needs on your computer is in [Supported languages](#supported-languages) of this guide. You can pick the video language yourself. The app also guesses it once (see above), but the guess can be wrong, and it cannot choose between audio tracks.
 
 ### More
 
