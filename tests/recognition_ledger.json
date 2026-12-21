@@ -4,5 +4,11 @@
     "digest": "3789abcf926a4662eed02e3af72c12c8",
     "why": "the first recorded state: revision 1 for the first public release",
     "date": "2026-12-08"
+  },
+  {
+    "revision": 1,
+    "digest": "b051de5c02e66e1dd62a23a635a80010",
+    "why": "A model file onnxruntime cannot load now raises a plain-worded error instead of onnxruntime's own. The VAD windows, thresholds and the speech spans it returns are unchanged, so recognition output does not change.",
+    "date": "2026-12-21"
   }
 ]
