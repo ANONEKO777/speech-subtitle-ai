@@ -18,6 +18,8 @@ const mock = process.env.REDO_MOCK === "1";
 const meta = (d) => JSON.parse(readFileSync(join(projects, d, "project.json"), "utf8"));
 const talk = readdirSync(projects).find((d) => meta(d).video_path.includes("range-talk"));
 if (!talk) throw new Error("no range-talk project in the projects folder");
+const portrait = readdirSync(projects).find((d) => meta(d).video_path.includes("range-portrait"));
+if (!portrait) throw new Error("no range-portrait project in the projects folder");
 const HOLE = { startMs: 58_500, endMs: 150_500 };
 
 for (const file of readdirSync(join(projects, talk)).filter((f) => /^subs\..+\.json$/.test(f))) {
@@ -78,7 +80,7 @@ if (mock) {
     const body = first
       ? sse([
           ["progress", { step: "asr", fraction: 0.5, overall: 0.4 }],
-          ["done", { start_ms: HOLE.startMs, end_ms: HOLE.endMs, cues_before: 0, cues_after: 3, summary_stale: true, failed_cues: {} }],
+          ["done", { start_ms: HOLE.startMs, end_ms: HOLE.endMs, cues_before: 0, cues_after: 3, summary_stale: true, failed_cues: { "zh-TW": [3] } }],
         ])
       : sse([["failed", { error: message, error_notices: [{ code: "redo.noSpeech", params: {}, message }] }]]);
     return route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body });
@@ -100,6 +102,9 @@ const state = () =>
       planText: n("rr-plan")?.innerText,
       startDisabled: n("rr-start")?.disabled,
       outcome: n("rr-outcome")?.textContent ?? null,
+      failed: n("rr-failed")?.textContent ?? null,
+      failedFollowsOutcome: n("rr-failed")?.previousElementSibling === n("rr-outcome"),
+      describedBy: n("rr-start")?.getAttribute("aria-describedby") === n("rr-plan")?.id && n("rr-plan")?.id !== "",
       stale: n("rr-stale") !== null,
       undo: n("rr-undo")?.textContent ?? null,
       focus: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
@@ -107,18 +112,18 @@ const state = () =>
   });
 const planSettled = () => p.waitForFunction(() => ["ready", "refused", "error"].includes(document.querySelector('[data-testid="rr-plan"]')?.dataset.state), null, { timeout: 15000 });
 
-async function openPlayer() {
+async function openPlayer(id = talk, at = 100) {
   await p.click(tid("home")).catch(() => undefined);
   await p.waitForSelector(tid("library-list"));
-  await p.click(tid(`lib-play-${talk}`));
+  await p.click(tid(`lib-play-${id}`));
   await p.waitForSelector(`${tid("cue-list")} li`, { timeout: 30000 });
   await p.waitForFunction(() => document.querySelector('[data-testid="video"]')?.readyState >= 1);
-  await p.evaluate(() => {
+  await p.evaluate((to) => {
     const v = document.querySelector('[data-testid="video"]');
     v.muted = true;
     v.pause();
-    v.currentTime = 100;
-  });
+    v.currentTime = to;
+  }, at);
   await sleep(400);
 }
 async function openDialog(how) {
@@ -136,6 +141,40 @@ async function openDialog(how) {
   await planSettled();
 }
 
+const session = await p.context().newCDPSession(p);
+const { windowId } = await session.send("Browser.getWindowForTarget");
+const resize = async (width, height) => {
+  await session.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal", width, height } });
+  await sleep(700);
+};
+let r;
+const reach = async () => {
+  const before = await p.evaluate(() => {
+    const r = document.querySelector('[data-testid="rr-start"]').getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight;
+  });
+  const box = await p.locator('[data-testid="redo-range"] .modal-card').boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + 40);
+  for (let i = 0; i < 20; i++) await p.mouse.wheel(0, 400);
+  await sleep(300);
+  return p.evaluate((visibleBefore) => {
+    const card = document.querySelector('[data-testid="redo-range"] .modal-card');
+    const btn = document.querySelector('[data-testid="rr-start"]');
+    const r = btn.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {
+      viewport: `${innerWidth}x${innerHeight}`,
+      visibleBefore,
+      inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
+      hit: btn.contains(at),
+      cardScrolls: card.scrollHeight > card.clientHeight + 1,
+      cardSideways: card.scrollWidth > card.clientWidth + 1,
+      cardInside: card.getBoundingClientRect().bottom <= innerHeight + 1 && card.getBoundingClientRect().top >= -1,
+      enabled: !btn.disabled,
+    };
+  }, before);
+};
+
 // 1 the export menu opens the dialog on the hole the player was in, with the hole listed as a quick pick
 await openPlayer();
 await openDialog("menu");
@@ -143,6 +182,7 @@ let s = await state();
 await shot("redo-01-opened.png");
 note("1 opens on the hole", s.in === "0:58.500" && s.out === "2:30.500", `player at 100 s, range ${s.in} to ${s.out}`);
 note("1 one hole listed", s.holes.length === 1 && s.holes[0].text.includes("0:59 到 2:31") && s.holes[0].pressed === "true", JSON.stringify(s.holes));
+note("1 start button is described by the plan text", s.describedBy === true, `aria-describedby points at rr-plan: ${s.describedBy}`);
 note("1 plan asked once and said in words", planAsks.length === 1 && s.plan === "ready" && /保持不變/.test(s.planText ?? ""), `${planAsks.length} plan requests ${JSON.stringify(planAsks)}; plan "${s.planText}"`);
 
 // 2 the first Escape in a time field only leaves the field, the second closes the dialog and gives the focus back to the menu
@@ -193,10 +233,20 @@ note("4 progress bar shown while it runs", seen.length > 0, `percents seen on th
 if (mock || s.phase === "done") {
   note("4 result said", s.phase === "done" && /原本有 \d+ 行字幕，現在有 \d+ 行/.test(s.outcome ?? ""), `phase ${s.phase}, outcome "${s.outcome}"`);
   note("4 summary offer and undo", s.stale && s.undo !== null, `summary stale note: ${s.stale}, undo "${s.undo}"`);
+  if (mock) {
+    note("4 failed translation warned after the done line", /^有 1 行新字幕無法翻譯成.+。播放器會照常標示翻譯失敗/.test(s.failed ?? "") && s.failedFollowsOutcome, `warning "${s.failed}", right after the done line: ${s.failedFollowsOutcome}`);
+  }
 } else {
   const same = subsBefore() === before;
   note("4 no speech leaves the subtitles", s.phase === "failed" && same, `phase ${s.phase}, outcome "${s.outcome}", subs file unchanged: ${same}`);
 }
+
+// 4b the longest footer, the result with its warning, the summary offer and undo, still reaches the start button in a 960 by 600 window
+await resize(960, 600);
+r = await reach();
+await shot("redo-02b-result-960x600.png");
+note("4b result footer at 960x600 start reachable", r.inView && r.hit && r.cardInside && !r.cardSideways, `${JSON.stringify(r)}`);
+await resize(1280, 800);
 
 // 5 undo puts the part back
 if (s.undo !== null) {
@@ -217,11 +267,39 @@ if (mock) {
   await shot("redo-04-no-speech.png");
   note("6 no speech said", /語音|No speech/.test(s.outcome ?? "") && subsBefore() === before, `outcome "${s.outcome}"`);
 }
+
+// 7 a small window: the picking state and the portrait video
+await p.click(tid("rr-hole"));
+await planSettled();
+await resize(960, 600);
+r = await reach();
+await shot("redo-05-960x600.png");
+note("7 960x600 start reachable", r.inView && r.hit && r.enabled && r.cardInside && !r.cardSideways, `${JSON.stringify(r)}`);
+await resize(1280, 800);
+r = await reach();
+note("7 1280x800 start reachable", r.inView && r.hit && r.enabled && !r.cardSideways, `${JSON.stringify(r)}`);
+await p.keyboard.press("Escape");
+await p.waitForSelector(tid("redo-range"), { state: "detached" });
+
+// 8 a portrait video (9:16): the preview keeps its box and the start button is as reachable
+await openPlayer(portrait, 10);
+await openDialog("toolbar");
+s = await state();
+note("8 portrait video has no hole to list", s.holes.length === 0 && (await p.locator(tid("rr-no-holes")).count()) === 1, `holes ${s.holes.length}, range ${s.in} to ${s.out}`);
+await resize(960, 600);
+r = await reach();
+await shot("redo-06-portrait-960x600.png");
+const picture = await p.evaluate(() => {
+  const v = document.querySelector('[data-testid="rr-video"]');
+  return { w: v.videoWidth, h: v.videoHeight };
+});
+note("8 portrait 960x600 start reachable", picture.h > picture.w && r.inView && r.hit && r.cardInside && !r.cardSideways, `video ${picture.w}x${picture.h}; ${JSON.stringify(r)}`);
+await resize(1280, 800);
 await p.keyboard.press("Escape");
 await p.waitForSelector(tid("redo-range"), { state: "detached" });
 
 const info = await app.closeWindow();
-note("7 shutdown", info.leftovers.length === 0 && strayProcesses(strays0).length === 0, `leftovers ${JSON.stringify(info.leftovers)}`);
+note("9 shutdown", info.leftovers.length === 0 && strayProcesses(strays0).length === 0, `leftovers ${JSON.stringify(info.leftovers)}`);
 console.log(`backend: ${mock ? "mocked in the page (REDO_MOCK=1)" : "the build's own"}`);
 const failed = results.filter((r) => !r.ok);
 console.log(`${results.length - failed.length}/${results.length} passed`);
