@@ -854,6 +854,7 @@ export function App() {
       onOpen={openItem}
       onAdd={() => setAdding([])}
       onError={(text) => showToast({ text, error: true })}
+      onSettings={() => setScreen({ kind: "settings" })}
     />
   );
 

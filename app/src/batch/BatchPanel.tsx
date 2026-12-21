@@ -61,6 +61,8 @@ interface Props {
   readonly onOpen: (item: BatchItem) => void;
   readonly onAdd: () => void;
   readonly onError: (message: string) => void;
+  /** Opens Settings, for a row that failed because a component is missing. */
+  readonly onSettings?: () => void;
 }
 
 interface Drag {
@@ -72,7 +74,7 @@ interface Drag {
 }
 
 
-export function BatchPanel({ backend, batch, languages, onOpen, onAdd, onError }: Props) {
+export function BatchPanel({ backend, batch, languages, onOpen, onAdd, onError, onSettings }: Props) {
   const { t, plural, locale } = useT();
   const total = overall(batch.items);
   const run = (p: Promise<unknown>) => void p.catch((e: unknown) => onError(word(said(e), locale)));
@@ -223,6 +225,7 @@ export function BatchPanel({ backend, batch, languages, onOpen, onAdd, onError }
                 onAct={(a) => act(item, a)}
                 onDragStart={(e) => startDrag(e, id)}
                 onNudge={(by) => nudge(id, by)}
+                onSettings={onSettings}
               />
             );
           })}
@@ -244,6 +247,7 @@ interface RowProps {
   readonly onAct: (a: ItemAction | "remove") => void;
   readonly onDragStart: (e: PointerEvent<HTMLElement>) => void;
   readonly onNudge: (by: -1 | 1) => void;
+  readonly onSettings: (() => void) | undefined;
 }
 
 const ACTION = {
@@ -254,7 +258,7 @@ const ACTION = {
   remove: { label: "batch.action.remove", icon: Trash2 },
 } as const satisfies Record<string, { label: PlainKey; icon: unknown }>;
 
-function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, onDragStart, onNudge }: RowProps) {
+function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, onDragStart, onNudge, onSettings }: RowProps) {
   const { t, locale } = useT();
   const percent = Math.round(item.progress * 100);
   const stepIndex = item.step ? STEP_ORDER.indexOf(item.step) + 1 : 0;
@@ -355,14 +359,14 @@ function Row({ item, nextTarget, languages, dragging, canDrag, onOpen, onAct, on
           <span>{word(warning, locale)}</span>
         </p>
       ))}
-      {item.error && !made && <ItemError id={item.id} error={item.error} />}
+      {item.error && !made && <ItemError id={item.id} error={item.error} onSettings={onSettings} />}
     </li>
   );
 }
 
-function ItemError({ id, error }: { id: string; error: Said }) {
+function ItemError({ id, error, onSettings }: { id: string; error: Said; onSettings: (() => void) | undefined }) {
   const { t, locale } = useT();
-  const { message, detail } = explain(error, locale);
+  const { message, detail, settings } = explain(error, locale);
   return (
     <div className="batch-error" role="alert" data-testid={`qerror-${id}`}>
       <TriangleAlert className="icon" aria-hidden />
@@ -377,6 +381,11 @@ function ItemError({ id, error }: { id: string; error: Said }) {
               <LinkedText text={detail} />
             </p>
           </details>
+        )}
+        {settings && onSettings && (
+          <button type="button" data-testid={`qerror-settings-${id}`} onClick={onSettings}>
+            {t("errors.openSettings")}
+          </button>
         )}
       </div>
     </div>
