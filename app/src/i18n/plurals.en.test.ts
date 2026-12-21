@@ -76,6 +76,12 @@ const PINS: Record<PluralBase, Pin> = {
   "terms.more": { args: {}, one: "Show 1 more row", other: "Show 2 more rows" },
   "terms.pick.on": { args: {}, one: "1 on", other: "2 on" },
   "redoRange.lines": { args: {}, one: "1 subtitle line in this part is replaced.", other: "2 subtitle lines in this part are replaced." },
+  "redoRange.count": { args: {}, one: "1 line", other: "2 lines" },
+  "redoRange.failed": {
+    args: { langs: "English" },
+    one: "1 new line could not be translated into English. The player marks it as a failed translation, so you can try it again there.",
+    other: "2 new lines could not be translated into English. The player marks them as failed translations, so you can try them again there.",
+  },
   "redoRange.edits": {
     args: {},
     one: "1 line that you edited by hand is in this part and is replaced.",

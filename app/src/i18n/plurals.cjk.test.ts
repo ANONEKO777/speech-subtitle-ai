@@ -5,11 +5,16 @@ import { CATALOGS } from "./catalog";
 type Locale = "zh-CN" | "ja";
 type Pin = Readonly<Record<Locale, string>>;
 
-const ARGS = { size: "1 GB", notInstalled: "X", percent: 50, filesDone: 0, done: "1 MB", total: "2 MB", target: "F:/x", parts: "X", name: "X" };
+const ARGS = { langs: "X", size: "1 GB", notInstalled: "X", percent: 50, filesDone: 0, done: "1 MB", total: "2 MB", target: "F:/x", parts: "X", name: "X" };
 
 /** Every plural at a count of 1, read by a person. The Record type makes tsc fail when a plural key has no pin. */
 const AT_ONE: Record<PluralBase, Pin> = {
   "redoRange.lines": { "zh-CN": "这一段里有 1 行字幕会被替换。", ja: "この部分の字幕 1 行が置き換えられます。" },
+  "redoRange.count": { "zh-CN": "1 行字幕", ja: "1 行" },
+  "redoRange.failed": {
+    "zh-CN": "有 1 行新字幕无法翻译成X。播放器会照常标出翻译失败，可以在那里让模型重新翻译。",
+    ja: "新しい字幕 1 行をXに翻訳できませんでした。プレーヤーでいつもの翻訳失敗の印が付くので、そこでモデルに翻訳し直させられます。",
+  },
   "redoRange.edits": { "zh-CN": "这一段里有 1 行你手动修改过的字幕，会被替换。", ja: "この部分には手動で修正した字幕が 1 行あり、置き換えられます。" },
   "hw.missingTitle": { "zh-CN": "还缺 1 项，共 1 GB：", ja: "1 件が不足しています（合計 1 GB）：" },
   "hw.optionMissing": { "zh-CN": "缺少 1 项，要下载 1 GB", ja: "1 件が不足、1 GB のダウンロードが必要です" },

@@ -130,7 +130,17 @@ describe("recognizing a part again", () => {
     render(dialog());
     expect(screen.getAllByTestId("rr-hole").map((b) => b.textContent)).toEqual([
       "No subtitles from 2:00 to 4:30, 2 min 30 s",
-      "No subtitles from 9:00 to 10:00, 1 min 0 s",
+      "No subtitles from 9:00 to 10:00, 1 min",
+    ]);
+  });
+
+  it("prints a whole number of minutes without the seconds, and a part minute with them", () => {
+    const talk = [cue(1, 0, 5), cue(2, 95, 100), cue(3, 220, 225), cue(4, 300, 310)];
+    render(dialog({ cues: talk, durationMs: 310_000 }));
+    expect(screen.getAllByTestId("rr-hole").map((b) => b.textContent)).toEqual([
+      "No subtitles from 0:05 to 1:35, 1 min 30 s",
+      "No subtitles from 1:40 to 3:40, 2 min",
+      "No subtitles from 3:45 to 5:00, 1 min 15 s",
     ]);
   });
 
@@ -201,13 +211,55 @@ describe("recognizing a part again", () => {
 
     undoState = { start_ms: 120_000, end_ms: 270_000, made_at_ms: 1 };
     act(() => stream.emit("done", { start_ms: 120_000, end_ms: 270_000, cues_before: 0, cues_after: 5, summary_stale: true, overall: 1 }));
-    expect(text("rr-outcome")).toBe("Done. This part had 0 lines and now has 5.");
+    expect(text("rr-outcome")).toBe("Done. This part had 0 lines and now has 5 lines.");
+    expect(screen.queryByTestId("rr-failed")).toBeNull();
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(stream.closed).toBe(true);
     await waitFor(() => expect(screen.getByTestId("rr-undo").textContent).toBe("Undo"));
     fireEvent.click(screen.getByTestId("rr-make-summary"));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onMakeSummary).toHaveBeenCalledTimes(1);
+  });
+
+  it("says one line in the singular when the part had one and has one", async () => {
+    render(dialog());
+    await planned();
+    fireEvent.click(screen.getByTestId("rr-start"));
+    await waitFor(() => expect(Stream.all).toHaveLength(1));
+    act(() => (Stream.all[0] as Stream).emit("done", { start_ms: 120_000, end_ms: 270_000, cues_before: 1, cues_after: 1, summary_stale: false, overall: 1 }));
+    expect(text("rr-outcome")).toBe("Done. This part had 1 line and now has 1 line.");
+  });
+
+  it("warns after the done line which languages could not be translated and how many lines, when the job says so", async () => {
+    render(dialog());
+    await planned();
+    fireEvent.click(screen.getByTestId("rr-start"));
+    await waitFor(() => expect(Stream.all).toHaveLength(1));
+    const failed_cues = { "zh-TW": [7, 9], en: [7] };
+    act(() => (Stream.all[0] as Stream).emit("done", { start_ms: 120_000, end_ms: 270_000, cues_before: 2, cues_after: 4, summary_stale: false, failed_cues, overall: 1 }));
+    expect(text("rr-outcome")).toBe("Done. This part had 2 lines and now has 4 lines.");
+    expect(text("rr-failed")).toBe("3 new lines could not be translated into Traditional Chinese, English. The player marks them as failed translations, so you can try them again there.");
+    expect(screen.getByTestId("rr-failed").getAttribute("data-error")).toBe("true");
+    const statuses = Array.from(screen.getByTestId("rr-status").children).map((el) => el.getAttribute("data-testid"));
+    expect(statuses.indexOf("rr-failed")).toBe(statuses.indexOf("rr-outcome") + 1);
+  });
+
+  it("names the one language and says one line in the singular", async () => {
+    render(dialog());
+    await planned();
+    fireEvent.click(screen.getByTestId("rr-start"));
+    await waitFor(() => expect(Stream.all).toHaveLength(1));
+    act(() => (Stream.all[0] as Stream).emit("done", { start_ms: 120_000, end_ms: 270_000, cues_before: 0, cues_after: 1, summary_stale: false, failed_cues: { en: [3], "zh-TW": [] }, overall: 1 }));
+    expect(text("rr-failed")).toBe("1 new line could not be translated into English. The player marks it as a failed translation, so you can try it again there.");
+  });
+
+  it("describes the start button by the plan text", async () => {
+    render(dialog());
+    await planned();
+    const start = screen.getByTestId("rr-start");
+    const id = start.getAttribute("aria-describedby");
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id as string)).toBe(screen.getByTestId("rr-plan"));
   });
 
   it("puts the last part back with one undo, and says so", async () => {

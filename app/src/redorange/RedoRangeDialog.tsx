@@ -1,5 +1,5 @@
 import { AudioLines, Crosshair, Pause, Play, Undo2, X } from "lucide-react";
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type Backend, cancelJob } from "../api/client";
 import { type RedoPlan, type RedoResult, fetchRedoPlan, parseRedoResult, startRedo, undoRedo } from "../api/redoRange";
 import { useT } from "../i18n/I18nProvider";
@@ -81,6 +81,7 @@ const busyPhase = (p: Phase) => p.kind === "starting" || p.kind === "running" ||
 export function RedoRangeDialog(p: Props) {
   const { t, plural, locale } = useT();
   const root = useRef<HTMLDivElement>(null);
+  const planId = useId();
   const close = useRef<HTMLButtonElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "picking" });
@@ -263,7 +264,8 @@ export function RedoRangeDialog(p: Props) {
   const length = (ms: number) => {
     const seconds = Math.round(ms / 1000);
     const m = Math.floor(seconds / 60);
-    return m > 0 ? t("redoRange.minutes", { m, s: seconds % 60 }) : t("redoRange.seconds", { s: seconds });
+    if (m === 0) return t("redoRange.seconds", { s: seconds });
+    return seconds % 60 === 0 ? t("redoRange.wholeMinutes", { m }) : t("redoRange.minutes", { m, s: seconds % 60 });
   };
 
   const onChanged = useRef(p.onChanged);
@@ -351,7 +353,7 @@ export function RedoRangeDialog(p: Props) {
   const outcome = (() => {
     switch (phase.kind) {
       case "done":
-        return phase.result ? t("redoRange.done", { before: phase.result.cuesBefore, after: phase.result.cuesAfter }) : null;
+        return phase.result ? t("redoRange.done", { before: plural("redoRange.count", phase.result.cuesBefore), after: plural("redoRange.count", phase.result.cuesAfter) }) : null;
       case "failed":
         return word(phase.error, locale);
       case "stopped":
@@ -362,6 +364,8 @@ export function RedoRangeDialog(p: Props) {
         return null;
     }
   })();
+  const failedCues = phase.kind === "done" && phase.result ? Object.entries(phase.result.failedCues) : [];
+  const failedCount = failedCues.reduce((n, [, ids]) => n + ids.length, 0);
   const stale = phase.kind === "done" && phase.result?.summaryStale === true && summaryExists;
 
   const field = (name: Field, label: string, setLabel: string) => (
@@ -493,7 +497,7 @@ export function RedoRangeDialog(p: Props) {
           </span>
         </div>
 
-        <div className="rr-plan" role="status" aria-live="polite" data-testid="rr-plan" data-state={problemText ? "error" : plan.kind}>
+        <div className="rr-plan" id={planId} role="status" aria-live="polite" data-testid="rr-plan" data-state={problemText ? "error" : plan.kind}>
           {problemText ? (
             <p className="rb-note" data-error="true">
               {problemText}
@@ -536,6 +540,11 @@ export function RedoRangeDialog(p: Props) {
                 {outcome}
               </p>
             )}
+            {failedCount > 0 && (
+              <p className="rb-note" data-error="true" role="status" data-testid="rr-failed">
+                {plural("redoRange.failed", failedCount, { langs: failedCues.map(([code]) => languageName(locale, { code })).join(t("common.listSeparator")) })}
+              </p>
+            )}
             {stale && (
               <p className="rb-note rr-stale" data-testid="rr-stale">
                 {t("redoRange.summaryStale")}
@@ -568,7 +577,7 @@ export function RedoRangeDialog(p: Props) {
               </button>
             )}
           </div>
-          <button type="button" className="primary" data-testid="rr-start" disabled={!ready || busy || p.blocked !== null} onClick={() => void start()}>
+          <button type="button" className="primary" data-testid="rr-start" aria-describedby={planId} disabled={!ready || busy || p.blocked !== null} onClick={() => void start()}>
             <AudioLines className="icon" aria-hidden />
             {t("redoRange.start")}
           </button>

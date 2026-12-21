@@ -83,7 +83,14 @@ describe("the redo-range wire", () => {
 
   it("reads the final event of the job", () => {
     const data = { start_ms: 1000, end_ms: 9000, cues_before: 0, cues_after: 4, summary_stale: true, overall: 1 };
-    expect(parseRedoResult(data)).toEqual({ range: { startMs: 1000, endMs: 9000 }, cuesBefore: 0, cuesAfter: 4, summaryStale: true });
+    expect(parseRedoResult(data)).toEqual({ range: { startMs: 1000, endMs: 9000 }, cuesBefore: 0, cuesAfter: 4, summaryStale: true, failedCues: {} });
     expect(parseRedoResult({ report: {} })).toBeNull();
+  });
+
+  it("reads the cues whose translation failed by language, drops empty and malformed entries, and copes with it missing", () => {
+    const base = { start_ms: 1000, end_ms: 9000, cues_before: 0, cues_after: 4, summary_stale: false };
+    expect(parseRedoResult({ ...base, failed_cues: { en: [3, 5], ja: [], ko: "x", de: [1, "2"] } })?.failedCues).toEqual({ en: [3, 5], de: [1] });
+    expect(parseRedoResult({ ...base, failed_cues: null })?.failedCues).toEqual({});
+    expect(parseRedoResult({ ...base, failed_cues: [1] })?.failedCues).toEqual({});
   });
 });

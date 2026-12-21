@@ -19,6 +19,8 @@ export interface RedoResult {
   readonly cuesBefore: number;
   readonly cuesAfter: number;
   readonly summaryStale: boolean;
+  /** By language code, the new cues whose translation failed. Languages that all succeeded are left out. */
+  readonly failedCues: Readonly<Record<string, readonly number[]>>;
 }
 
 const num = (o: Record<string, unknown> | null, key: string): number | null => (typeof o?.[key] === "number" ? o[key] : null);
@@ -55,7 +57,16 @@ export function parseRedoResult(data: unknown): RedoResult | null {
   const cuesBefore = num(o, "cues_before");
   const cuesAfter = num(o, "cues_after");
   if (!range || cuesBefore === null || cuesAfter === null) return null;
-  return { range, cuesBefore, cuesAfter, summaryStale: o?.["summary_stale"] === true };
+  return { range, cuesBefore, cuesAfter, summaryStale: o?.["summary_stale"] === true, failedCues: failedCuesOf(o?.["failed_cues"]) };
+}
+
+function failedCuesOf(value: unknown): Record<string, readonly number[]> {
+  const failed: Record<string, readonly number[]> = {};
+  for (const [lang, ids] of Object.entries(asRecord(value) ?? {})) {
+    const found = Array.isArray(ids) ? ids.filter((id): id is number => typeof id === "number") : [];
+    if (found.length > 0) failed[lang] = found;
+  }
+  return failed;
 }
 
 const query = (r: TimeRange) => `start_ms=${Math.round(r.startMs)}&end_ms=${Math.round(r.endMs)}`;
