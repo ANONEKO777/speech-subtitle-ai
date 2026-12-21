@@ -7,7 +7,7 @@ judge)". Every other number below comes from automatic checks, or from the same 
 quality ranking.
 
 The evidence files named in this document live outside the repository, in
-`C:\Users\abcd1997\.claude\orchestrate\video-subtitle-translator\swarm\P25\` (written here as
+`C:\Users\<user>\.claude\orchestrate\video-subtitle-translator\swarm\P25\` (written here as
 `swarm\P25\`). They hold text from the operator's talks, so they are not committed. The two scripts
 that made them are: `scripts/p25_ja_multilang.py` and `scripts/p25_check.py`.
 

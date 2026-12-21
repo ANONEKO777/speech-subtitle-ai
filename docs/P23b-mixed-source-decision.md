@@ -2,7 +2,7 @@
 
 日期 2026-11-12。範圍：後端。介面是 P24b。這份文件接在 `docs/P22-japanese-asr-decision.md` §6.3 之後：P22 說「未定，先做原型並過驗收測試」，這裡是原型、分數與決定。P22 驗證者要求的修正已套用：每個數字標明是下限還是上限，兩個引擎的錯誤不當成獨立，沒有量過的不寫成結論。
 
-**證據位置。** 路徑相對於 `C:\Users\abcd1997\.claude\orchestrate\video-subtitle-translator\swarm\P23b\`（下稱 `E\`）。重跑指令在最後一節。
+**證據位置。** 路徑相對於 `C:\Users\<你的帳號>\.claude\orchestrate\video-subtitle-translator\swarm\P23b\`（下稱 `E\`）。重跑指令在最後一節。
 
 ## 1. 結論
 
