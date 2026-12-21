@@ -1,0 +1,38 @@
+{
+  "redo.noSpeech": {
+    "text": "No speech was found in this part, so its subtitles were left as they were.",
+    "notices": [
+      {
+        "code": "redo.noSpeech",
+        "params": {},
+        "message": "No speech was found in this part, so its subtitles were left as they were."
+      }
+    ],
+    "zh": "這一段沒有辨識到任何語音，所以字幕維持原狀。"
+  },
+  "redo.rangeBad": {
+    "text": "The part from 12:34 to 12:03 is not a part of this video. Choose a start before the end, inside the video.",
+    "notices": [
+      {
+        "code": "redo.rangeBad",
+        "params": {
+          "start": "12:34",
+          "end": "12:03"
+        },
+        "message": "The part from 12:34 to 12:03 is not a part of this video. Choose a start before the end, inside the video."
+      }
+    ],
+    "zh": "從 12:34 到 12:03 不是這部影片裡的一段。請選擇影片範圍內、開始早於結束的一段。"
+  },
+  "redo.noUndo": {
+    "text": "There is no recognized part to put back for this video. Nothing was changed.",
+    "notices": [
+      {
+        "code": "redo.noUndo",
+        "params": {},
+        "message": "There is no recognized part to put back for this video. Nothing was changed."
+      }
+    ],
+    "zh": "這部影片沒有可以還原的重新辨識片段。什麼都沒有變動。"
+  }
+}
