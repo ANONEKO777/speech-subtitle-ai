@@ -83,19 +83,39 @@ def _shows(char: str) -> _Script | None:
 
 _CLAUSE_END = re.compile(r"[，。！？；：、…,.!?;:\n「」『』（）()《》“”\"]")
 
-# The surnames 范 and 余 are written the same in both scripts, and the converter takes them for
-# 範 and 餘. A title behind them says a person is meant, unless the character before makes a word.
+# Surnames written the same in both scripts that the converter takes for another character (范 for
+# 範, 余 for 餘, 涂 for 塗, 于 for 於, 游 for 遊, 朴 for 樸, 郁 for 鬱). A title behind one, or 姓
+# before it, says a person is meant, unless the character before makes a word. Each value lists
+# the characters that make a word with its surname. After 姓 a surname is kept too, except where 姓
+# ends a noun (百姓, 大姓, 小姓, 异姓, 万姓, 百家姓), for the character after it then starts a word
+# (老百姓游行).
+_BEFORE_WORD = {
+    "范": "模示规規典防师師风風就",
+    "余": "多其剩业業之有无無课課节節残殘空盈宽寬",
+    "涂": "糊",
+    "于": "关對对關由属屬等至终終位用基源鉴鑑处處在过過便出善乐樂低高大小优優利助免忙勇敢易难難限"
+    "忠敏疏疲精趋趨始止归歸介迫苦长長擅致献獻",
+    "游": "旅导導漫周出巡畅暢神遨嬉春夏秋冬郊同重云雲梦夢夜远遠",
+    "朴": "淳质質俭儉简簡纯純古醇敦憨",
+    "郁": "忧憂抑苍蒼馥浓濃葱蔥芬沉阴陰",
+}
+_NOUN_ENDING_IN_XING = "百大小异異万萬"
 _TITLE = "(?=先生|小姐|女士|太太|老师|老師|教授|博士|医生|醫生|同学|同學)"
 _SURNAME = re.compile(
-    f"(?<![模示规規典防师師风風就])范{_TITLE}|(?<![多其剩业業之有无無课課节節残殘空盈宽寬])余{_TITLE}"
+    "|".join(f"(?<![{before}]){surname}{_TITLE}" for surname, before in _BEFORE_WORD.items())
+    + f"|(?<![{_NOUN_ENDING_IN_XING}]姓)(?<!百家姓)(?<=姓)[{''.join(_BEFORE_WORD)}]"
 )
+
+
+def _surnames(whole: str) -> set[int]:
+    return {found.start() for found in _SURNAME.finditer(whole)}
 
 
 def _as_simplified(whole: str) -> str:
     """`whole` read as Simplified writing throughout. Traditional characters in it are turned into
     Simplified first, so that the converter's table of words finds a word written in both."""
     converted = _converter("s2tw").convert(_converter("t2s").convert(whole))
-    surnames = {found.start() for found in _SURNAME.finditer(whole)}
+    surnames = _surnames(whole)
     # `s2tw` writes 臺 for 台, where Taiwan mostly writes 台.
     return "".join(
         before if at in surnames or (before == "台" and after == "臺") else after
@@ -118,7 +138,12 @@ def _nearest(
 
 
 def _rewrite(whole: str) -> str:
-    found = [(at, script) for at, char in enumerate(whole) if (script := _shows(char))]
+    names = _surnames(whole)
+    found = [
+        (at, script)
+        for at, char in enumerate(whole)
+        if at not in names and (script := _shows(char))
+    ]
     signs = [at for at, _ in found]
     shown = [script for _, script in found]
     if _Script.SIMPLIFIED not in shown:
@@ -179,4 +204,4 @@ class Conversion:
     spellings: Callable[[str], tuple[str, ...]]
 
 
-TRADITIONAL = Conversion("opencc-s2tw-where-simplified", traditional, spellings)
+TRADITIONAL = Conversion("opencc-s2tw-where-simplified-names", traditional, spellings)

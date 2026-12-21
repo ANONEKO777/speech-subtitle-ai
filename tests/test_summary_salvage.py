@@ -232,10 +232,12 @@ def final(**changed: object) -> dict[str, object]:
     return {"chapters": chapters_with("說明渡輪預約。"), **changed}
 
 
-def test_a_key_point_or_takeaway_in_the_wrong_language_is_left_out() -> None:
+def test_a_key_point_or_takeaway_in_the_wrong_language_is_left_out_and_the_summary_says_so() -> (
+    None
+):
     model = Spread(final=final(key_points=["預約縮短了排隊時間。", FERRY], takeaways=[FERRY]))
     doc = summarise(model, lines=LONG)
-    assert not doc.result.degraded and len(doc.result.chapters) == 2
+    assert doc.result.degraded and len(doc.result.chapters) == 2
     assert doc.result.key_points == ("預約縮短了排隊時間。",)
     assert doc.result.takeaways == ()
     assert len(model.reduce_users) == ATTEMPTS

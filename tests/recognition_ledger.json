@@ -6,9 +6,21 @@
     "date": "2026-12-08"
   },
   {
+    "revision": 1,
+    "digest": "194f5aeca4611df8b2dfea32ad6177fa",
+    "why": "zh_script keeps the surnames 涂 于 游 朴 郁 before a title or after 姓, except in a noun that ends in 姓 such as 百姓. REVISION is unchanged because the conversion key changed with the rule. When a Chinese project is run again, its words are cut again from the saved words, and its translation, export and summary are also redone.",
+    "date": "2026-12-21"
+  },
+  {
     "revision": 2,
     "digest": "6c2353afed0d4f944149ce8541074218",
     "why": "a word the two chunks of a hard cut timed on either side of the overlap middle is kept now, so a video recognized before can get a lost word back",
+    "date": "2026-12-21"
+  },
+  {
+    "revision": 2,
+    "digest": "71fba19649d301c08d4b8014c6e19ab4",
+    "why": "merged state of the overlap fix (revision 2) and the surname rule; nothing else changed recognition",
     "date": "2026-12-21"
   }
 ]

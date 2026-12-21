@@ -4,7 +4,7 @@
 
 目標：讓日文演講、以及日文與英文混合的演講，都能轉成繁體中文（台灣）字幕。
 
-**證據位置。** 每一條結論後面的路徑都相對於 `C:\Users\abcd1997\.claude\orchestrate\video-subtitle-translator\swarm\P22\`（下稱 `E\`）。這份文件末段的表是 `E\tables\` 與 `E\*.json` 的摘錄。重跑用 `scripts/p22_*.py`，見最後一節。
+**證據位置。** 每一條結論後面的路徑都相對於 `C:\Users\<你的帳號>\.claude\orchestrate\video-subtitle-translator\swarm\P22\`（下稱 `E\`）。這份文件末段的表是 `E\tables\` 與 `E\*.json` 的摘錄。重跑用 `scripts/p22_*.py`，見最後一節。
 
 ## 1. 結論
 

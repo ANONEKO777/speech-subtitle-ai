@@ -137,7 +137,8 @@ class ReduceResult:
     takeaways: tuple[str, ...]
     degraded: bool = False
     """True when the reply broke the language check and was kept anyway, so its text may be in
-    the wrong script or language, or when a line too long to show was left out of it."""
+    the wrong script or language, or when a key point or takeaway was left out of it, because it
+    was too long to show or in the wrong language."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -642,8 +643,9 @@ def _salvaged(
 
 def _mended_reduce(job: ReduceInput, reply: str) -> ReduceResult | None:
     """`reply` without the key points and takeaways that broke the language check, so that they do
-    not cost the summary its chapters. None when the one-line summary, a chapter or every key point
-    broke it, as nothing can stand in their place, and for a talk whose notes are never checked."""
+    not cost the summary its chapters, marked `degraded` when any was left out. None when the
+    one-line summary, a chapter or every key point broke it, as nothing can stand in their place,
+    and for a talk whose notes are never checked."""
     if not job.source.checks_notes:
         return None
     try:
@@ -663,7 +665,8 @@ def _mended_reduce(job: ReduceInput, reply: str) -> ReduceResult | None:
     if not (passes(read.one_liner) and chapters_pass and key_points):
         return None
     takeaways = tuple(text for text in read.takeaways if passes(text))
-    return replace(read, key_points=key_points, takeaways=takeaways, degraded=too_long)
+    left_out = len(key_points) < len(read.key_points) or len(takeaways) < len(read.takeaways)
+    return replace(read, key_points=key_points, takeaways=takeaways, degraded=too_long or left_out)
 
 
 def _snapped_reduce(job: ReduceInput, failure: RepliesRejected) -> ReduceResult | None:
