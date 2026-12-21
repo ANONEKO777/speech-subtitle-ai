@@ -731,6 +731,17 @@ def test_a_word_both_overlapping_chunks_heard_still_appears_once() -> None:
     assert texts(words) == ["alpha", "beta", "gamma"]
 
 
+def test_a_word_the_two_chunks_time_on_either_side_of_the_middle_is_not_lost() -> None:
+    engine = StubEngine(
+        [
+            [w("alpha", 11_400, 11_800), w("beta", 11_850, 12_180)],
+            [w("beta", 70, 400), w("gamma", 500, 800)],
+        ]
+    )
+    words = transcribe_chunks(engine, WAV_15S, [Chunk(0, 12_250), Chunk(11_750, 15_000)])
+    assert texts(words) == ["alpha", "beta", "gamma"]
+
+
 def test_empty_chunks_are_skipped_when_repairing_and_merging() -> None:
     engine = StubEngine([[w("a.", 0, 200)], [], [w("b", 300, 500)]])
     words = transcribe_chunks(

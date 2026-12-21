@@ -5,7 +5,7 @@ cues after it. It is in no cache key, so raising it runs nothing. A change to re
 `tests/test_recognition_revision.py` until `scripts/recognition_ledger.py accept` records which of
 the two it was. Read it as `recognition.REVISION`, so that one value answers everywhere."""
 
-REVISION = 1
+REVISION = 2
 
 
 def is_older(revision: int) -> bool:

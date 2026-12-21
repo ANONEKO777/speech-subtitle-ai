@@ -4,5 +4,11 @@
     "digest": "3789abcf926a4662eed02e3af72c12c8",
     "why": "the first recorded state: revision 1 for the first public release",
     "date": "2026-12-08"
+  },
+  {
+    "revision": 2,
+    "digest": "6c2353afed0d4f944149ce8541074218",
+    "why": "a word the two chunks of a hard cut timed on either side of the overlap middle is kept now, so a video recognized before can get a lost word back",
+    "date": "2026-12-21"
   }
 ]
