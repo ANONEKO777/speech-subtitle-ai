@@ -87,7 +87,7 @@ const state = () =>
       cardScrolls: document.querySelector(".rb-card").scrollHeight > document.querySelector(".rb-card").clientHeight + 1,
       preview: { w: box(n("rb-video")).width, h: box(n("rb-video")).height },
       exportDisabled: n("rb-export").disabled,
-      why: n("rb-export-why")?.textContent ?? null,
+      why: n("rb-note").dataset.error === "true" ? n("rb-note").textContent : null,
       focus: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
     };
   });
@@ -363,7 +363,7 @@ for (const [i, key] of keys.entries()) {
 }
 note("14 keys keep the playhead on screen", off === 0 && margin >= 0, `${keys.length} key presses (arrows, Shift+arrows, , . Home End); presses with the playhead off the timeline: ${off}; least distance to an edge ${margin.toFixed(1)} px; ${shotAt}; the first press moved it to ${first.x.toFixed(0)} px`);
 
-// 15 a wrong typed time blocks the export and says why next to it; a right one frees it
+// 15 a wrong typed time blocks the export and says why in the note, which the button points to; a right one frees it
 await typeInto("rb-out", "abc");
 s = await state();
 await shot("16-wrong-time.png");
@@ -374,7 +374,7 @@ if (s.exportDisabled) {
   await sleep(700);
 }
 const started = (await p.locator('[data-testid="burn-progress"]').count()) > 0;
-note("15 wrong time blocks the export", s.exportDisabled && s.why !== null && !started, `export disabled: ${s.exportDisabled}; reason next to it: "${s.why}"; note "${s.note}"; a click on it started an export: ${started}`);
+note("15 wrong time blocks the export", s.exportDisabled && s.why !== null && !started, `export disabled: ${s.exportDisabled}; reason in the note: "${s.why}"; note "${s.note}"; a click on it started an export: ${started}`);
 await typeInto("rb-out", "1:00");
 s = await state();
 note("15 a right time frees it", !s.exportDisabled && s.why === null, `end typed 1:00 -> range ${s.fields.in} to ${s.fields.out}, export disabled: ${s.exportDisabled}`);
