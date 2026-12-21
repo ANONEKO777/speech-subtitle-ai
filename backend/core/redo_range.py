@@ -2,7 +2,10 @@
 
 The part is widened to whole cues (`expand`). It is cut into fixed chunks with no voice detection,
 since a hole is most often speech that detection never passed on, and every chunk goes to the
-engine and model the project's speech came from. The new words make new cues with the segmenter's
+engine and model the project's speech came from. A ja+en talk is cut as its first recognition cut
+it, at every pause, since the engine writes one language for each piece it hears. Every stretch
+those pieces leave out is cut into short fixed pieces, so detection still decides nothing that is
+heard (`mixed_chunks`). The new words make new cues with the segmenter's
 rules, which take the place of the part's cues in the cues as said and in every translation
 (`Splice`). Each finished translation gets the new cues translated with their neighbours as
 context. Every other cue keeps its text, translation, edits and timing, under the id its place in
@@ -16,8 +19,10 @@ as it is.
 from __future__ import annotations
 
 import json
+import tempfile
 import threading
 import time
+import wave
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -65,6 +70,9 @@ LEAD_MS = 1000
 """Audio heard before and after the part, for context. Its words are not kept."""
 SHORTEST_MS = 1000
 """The shortest part that is recognised again, and the shortest audio sent to the engine."""
+FILL_MS = 8000
+"""In a ja+en talk, the longest piece over a stretch that has no pause piece. The engine writes one
+language for each piece, and a piece this long holds about one sentence."""
 CHUNK_MS = PAUSE_MAX_MS
 OVERLAP_MS = VadParams().max_overlap_ms
 _ASR_SHARE = 0.35
@@ -104,7 +112,13 @@ def chunks_for(span: Span, total_ms: int) -> list[Chunk]:
     end = min(total_ms, span.end_ms + LEAD_MS)
     if end - start < SHORTEST_MS:
         return []
-    count = max(1, -(-(end - start - OVERLAP_MS) // (CHUNK_MS - OVERLAP_MS)))
+    return _even(start, end, CHUNK_MS)
+
+
+def _even(start: int, end: int, longest: int) -> list[Chunk]:
+    """Chunks of equal length, at most `longest` and overlapping by `OVERLAP_MS`, from `start` to
+    `end`."""
+    count = max(1, -(-(end - start - OVERLAP_MS) // (longest - OVERLAP_MS)))
     step = (end - start + (count - 1) * OVERLAP_MS) / count
     chunks: list[Chunk] = []
     for index in range(count):
@@ -112,6 +126,50 @@ def chunks_for(span: Span, total_ms: int) -> list[Chunk]:
         last = end if index == count - 1 else first + round(step)
         chunks.append(Chunk(first, last))
     return chunks
+
+
+def mixed_chunks(window: Chunk, pauses: Sequence[Chunk]) -> list[Chunk]:
+    """The pieces of `window` for a ja+en talk: each piece of `pauses` (the audio cut at its
+    pauses, `vad.split_at_pauses`) inside it, and each stretch between them cut by `_even` into
+    pieces of at most `FILL_MS`, so that every moment of `window` is in a piece. A piece or a
+    stretch under `SHORTEST_MS` goes to the piece before it, or the one after it at the start."""
+    pieces: list[Chunk] = []
+    at = window.start_ms
+
+    def cover(end: int) -> None:
+        nonlocal at
+        if end - at >= SHORTEST_MS:
+            pieces.extend(_even(at, end, FILL_MS))
+        elif end > at and pieces:
+            pieces[-1] = Chunk(pieces[-1].start_ms, end)
+        else:
+            return
+        at = end
+
+    for pause in sorted(pauses, key=lambda c: c.start_ms):
+        start, end = max(pause.start_ms, at), min(pause.end_ms, window.end_ms)
+        if end - start < SHORTEST_MS:
+            continue
+        cover(start)
+        pieces.append(Chunk(at, end))
+        at = end
+    cover(window.end_ms)
+    return pieces
+
+
+def _pause_pieces(split: Callable[[Path], list[Chunk]], audio: Path, window: Chunk) -> list[Chunk]:
+    """`split`, the voice detection of the project's speech, run on the audio of `window` alone,
+    with its pieces timed from the start of `audio`."""
+    with tempfile.TemporaryDirectory(prefix="redo-") as work:
+        part = Path(work) / "part.wav"
+        with wave.open(str(audio), "rb") as reader, wave.open(str(part), "wb") as writer:
+            rate = reader.getframerate()
+            writer.setparams(reader.getparams())
+            reader.setpos(window.start_ms * rate // 1000)
+            writer.writeframes(reader.readframes(window.duration_ms * rate // 1000))
+        found = split(part)
+    shift = window.start_ms
+    return [Chunk(shift + c.start_ms, shift + c.end_ms) for c in found]
 
 
 def words_in(words: Sequence[Word], span: Span) -> list[Word]:
@@ -501,6 +559,9 @@ def run(
         chunks = chunks_for(span, wav_duration_ms(audio))
         if not chunks:
             raise noticed(BadRange, notices.REDO_RANGE_SHORT(**_times(start_ms, end_ms)))
+        if settings.source.mixed:
+            window = Chunk(chunks[0].start_ms, chunks[-1].end_ms)
+            chunks = mixed_chunks(window, _pause_pieces(ports.split_vad, audio, window))
         asr(0.0)
         heard = ports.transcribe(audio, chunks, asr, cancel)
     except Exception as exc:
