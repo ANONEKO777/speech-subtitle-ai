@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -458,9 +458,16 @@ class HeardChunks(Engines):
         super().__init__()
         self.chunks: list[list[Chunk]] = []
 
-    def _transcribe(self, source: str, wav: Path, chunks: Sequence[Chunk], *rest: Any) -> Any:
+    def _transcribe(
+        self,
+        source: str,
+        wav: Path,
+        chunks: Sequence[Chunk],
+        progress: Callable[[float], None],
+        cancel: threading.Event,
+    ) -> list[Word]:
         self.chunks.append(list(chunks))
-        return super()._transcribe(source, wav, chunks, *rest)
+        return super()._transcribe(source, wav, chunks, progress, cancel)
 
 
 def test_the_part_goes_to_the_engine_in_fixed_chunks_with_no_voice_detection(
@@ -479,7 +486,7 @@ def test_the_part_goes_to_the_engine_in_fixed_chunks_with_no_voice_detection(
 
 class MixedTalk(Engines):
     @contextmanager
-    def _open_llm(self, target: str, source: str, cancel: threading.Event) -> Iterator[LlmSession]:
+    def _open_llm(self, target: str, source: str, cancel: threading.Event) -> Generator[LlmSession]:
         from test_mixed import MixedFakes
 
         talk = MixedFakes()
