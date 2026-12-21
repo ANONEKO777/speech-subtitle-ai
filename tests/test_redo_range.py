@@ -4,6 +4,9 @@ translation and edits under its new id, and one undo puts it all back."""
 from __future__ import annotations
 
 import json
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +17,9 @@ from test_pipeline import SETTINGS, talk_words
 
 from backend.core import project_folders, redo_files, redo_range
 from backend.core.model import Cue, Word
+from backend.core.pipeline import LlmSession
 from backend.core.redo_range import Span
+from backend.core.vad import Chunk
 
 HOLE = (2, 3)
 """The sentences the first recognition missed: from 6 s to 10.6 s of the 15 s talk."""
@@ -446,6 +451,61 @@ def test_a_mixed_talk_gets_cues_in_each_language_by_its_own_rules() -> None:
 
     assert {c.lang for c in made} == {"ja", "en"}
     assert all(span.start_ms <= c.start_ms <= c.end_ms <= span.end_ms for c in made)
+
+
+class HeardChunks(Engines):
+    def __init__(self) -> None:
+        super().__init__()
+        self.chunks: list[list[Chunk]] = []
+
+    def _transcribe(self, source: str, wav: Path, chunks: Sequence[Chunk], *rest: Any) -> Any:
+        self.chunks.append(list(chunks))
+        return super()._transcribe(source, wav, chunks, *rest)
+
+
+def test_the_part_goes_to_the_engine_in_fixed_chunks_with_no_voice_detection(
+    tmp_path: Path,
+) -> None:
+    engines = HeardChunks()
+    with studio(tmp_path, engines) as made:
+        a_project_with_a_hole(made)
+        engines.spoken = talk_words(5)
+
+        assert redo_to_end(made, 6000, 9000)[0] == "done"
+
+    assert engines.chunks[-1] == redo_range.chunks_for(Span(6000, 9000), 15_000)
+    assert engines.chunks[-1] == [Chunk(5000, 10_000)]
+
+
+class MixedTalk(Engines):
+    @contextmanager
+    def _open_llm(self, target: str, source: str, cancel: threading.Event) -> Iterator[LlmSession]:
+        from test_mixed import MixedFakes
+
+        talk = MixedFakes()
+        yield LlmSession(talk.translate, talk.summarize)
+
+
+def test_a_mixed_talk_fills_its_hole_through_the_job(tmp_path: Path) -> None:
+    from test_mixed import mixed_words
+
+    words = mixed_words()
+    with studio(tmp_path, MixedTalk()) as made:
+        made.engines.spoken = [w for w in words if not 4500 <= w.start_ms < 9000]
+        made.translate(source_lang="ja+en")
+        before = subs(made.live, "subs.src.json")
+        made.engines.spoken = words
+
+        kind, done = redo_to_end(made, 4600, 8900)
+
+        after = subs(made.live, "subs.src.json")
+        zh = subs(made.live, "subs.zh-TW.json")
+
+    filled = [c for c in after if 4500 <= c["start_ms"] < 9000]
+    assert kind == "done", done
+    assert len(after) == len(before) + done["cues_after"] == len(zh)
+    assert {c.get("lang", "en") for c in filled} == {"ja", "en"}
+    assert all(c["zh"] for c in zh)
 
 
 def test_failed_cues_and_term_fixes_move_to_the_new_ids(tmp_path: Path) -> None:
