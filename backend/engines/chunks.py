@@ -125,8 +125,11 @@ def trim_overlaps(chunks: Sequence[Chunk], per_chunk: Sequence[list[Word]]) -> l
     An engine can time a word past the end of the audio it was given (whisper.cpp pads it to a
     longer window), and `merge_words` would then take the next chunk's first words for repeats of
     that word. So no word reaches into audio that only a later chunk heard. A time that runs into
-    the silence before the next chunk is left alone. Where two chunks share audio, it is cut at
-    its middle."""
+    the silence before the next chunk is left alone. Where two chunks share audio, the earlier
+    chunk keeps the words that sit mostly before its middle, and the later chunk takes over where
+    those words end, or at the middle if they run past it. The two chunks time one word a little
+    differently, so a cut at the middle alone could find it past the middle in one chunk and
+    before it in the other, and drop it from both."""
     kept = [list(words) for words in per_chunk]
     for index in range(len(chunks) - 1):
         left, right = chunks[index], chunks[index + 1]
@@ -137,8 +140,10 @@ def trim_overlaps(chunks: Sequence[Chunk], per_chunk: Sequence[list[Word]]) -> l
         twice_mid = left.end_ms + right.start_ms
         late = [new for old, new in zip(kept[index], bounded, strict=True) if new is not old]
         kept[index] = [w for w in bounded if w.start_ms + w.end_ms < twice_mid]
+        left_end = kept[index][-1].end_ms if kept[index] else right.start_ms
+        twice_handover = min(twice_mid, 2 * left_end)
         heard = kept[index + 1]
-        kept[index + 1] = [w for w in heard if w.start_ms + w.end_ms >= twice_mid]
+        kept[index + 1] = [w for w in heard if w.start_ms + w.end_ms >= twice_handover]
         for word in late:
             if word in kept[index]:
                 kept[index + 1] = _without_version_of(word, heard, kept[index + 1])
