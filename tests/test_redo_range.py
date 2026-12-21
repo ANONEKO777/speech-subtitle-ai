@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from rerun_support import Engines, Studio, codes, contents, studio
+from rerun_support import Engines, Studio, codes, contents, studio, without
 from test_api import events, wait_status
 from test_pipeline import SETTINGS, talk_words
 
@@ -307,6 +307,22 @@ def test_a_later_change_to_the_subtitles_ends_the_undo(tmp_path: Path, later: st
     assert planned["can_undo"] is False and planned["undo"] is None
     assert tried["restored"] is False
     assert files == changed
+
+
+def test_a_summary_made_again_keeps_the_undo(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        a_project_with_a_hole(made)
+        old = contents(made.live)
+        made.engines.spoken = talk_words(5)
+        assert redo_to_end(made, 6000, 9000)[0] == "done"
+
+        made.translate(summary_only=True)
+        undone = undo(made)
+        files = contents(made.live)
+
+    assert undone["restored"] is True
+    summary = ("project.json", "summary.md")
+    assert without(files, *summary) == without(old, *summary)
 
 
 def test_a_second_part_replaces_the_undo_of_the_first(tmp_path: Path) -> None:

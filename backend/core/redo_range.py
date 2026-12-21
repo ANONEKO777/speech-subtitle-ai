@@ -27,7 +27,7 @@ from backend.core import cue_edits, cue_failures, notices, project_folders, redo
 from backend.core import translate as translating
 from backend.core.artifacts import parse_words, render_words
 from backend.core.audio import wav_duration_ms
-from backend.core.languages import Language
+from backend.core.languages import LANGUAGES, Language
 from backend.core.languages import get as get_language
 from backend.core.model import Cue, FormatError, Project, Segment, Step, StepStatus, Word
 from backend.core.notices import noticed
@@ -430,6 +430,13 @@ def _write_lang(
         term_fix.write_report(staging, lang, report)
 
 
+def _every_translation() -> set[str]:
+    """The cue files of every language, so that a translation made after the part ends its undo,
+    which would leave it numbered as the cues it replaced no longer are."""
+    langs = LANGUAGES.values()
+    return {name for lang in langs for name in (lang.files.subs, translate_draft(lang))}
+
+
 def _now_ms() -> int:
     return time.time_ns() // 1_000_000
 
@@ -523,7 +530,7 @@ def run(
             redo_files.settle(live)
             raise
         undo = redo_files.Undo(span.start_ms, span.end_ms, _now_ms())
-        redo_files.commit(live, names, undo, (PROJECT_JSON,))
+        redo_files.commit(live, names, undo, _every_translation())
     failed = {
         code: tuple(sorted(f.cue_id for f in done.failed)) for code, done in translated.items()
     }
