@@ -102,7 +102,7 @@ The check found that Japanese from a 361 s public recording (Wikimedia Commons, 
 - Line breaks rest on a short list of words. In the public clip one word was split over two lines (Qwen3) and one over two cues (whisper).
 - The two-language subtitle file of a Chinese talk in Japanese is named `bilingual.en-ja.ass`: the name follows the target alone, as it does today for a Japanese talk in Korean.
 - An English recording sent as `zh` is not refused by Qwen3. It comes back in English.
-- Text with no character that only Simplified writing uses is left as it is, so a very short Simplified talk can stay Simplified. A surname is protected from the rewrite only for 范, 余, 涂, 于, 游, 朴 and 郁, after 姓 or before a title (先生, 小姐, 老師 and the like). Other surnames may still be changed.
+- Text with no character that only Simplified writing uses is left as it is, so a very short Simplified talk can stay Simplified. A surname is protected from the rewrite only for 范, 余, 涂, 于, 游, 朴 and 郁, after 姓 (but not in a noun that ends in 姓, such as 百姓 or 大姓) or before a title (先生, 小姐, 老師 and the like). Other surnames may still be changed.
 - A queue row of a Chinese job with the switch on cannot be read by the release before this one.
 
 ### For wave Z2
