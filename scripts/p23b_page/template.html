@@ -150,8 +150,12 @@ textarea { width:100%; margin-top:12px; font:inherit; color:var(--text); backgro
     }
   }
 
-  function move(i) {
+  function leaveField() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  function move(i) {
+    leaveField();
     L.goto(state, i);
     save();
     render();
@@ -159,6 +163,7 @@ textarea { width:100%; margin-top:12px; font:inherit; color:var(--text); backgro
 
   function choose(label) {
     if (L.isDone(state)) return;
+    leaveField();
     L.answer(state, label, nowIso());
     var ok = save();
     if (label === "both") {

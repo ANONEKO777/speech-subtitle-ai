@@ -194,3 +194,16 @@ test("page: finishing shows the done card", () => {
   assert.equal(doc.getElementById("answered").textContent, "已答 120");
   assert.ok(path.basename(PAGE));
 });
+
+test("page: after a note and a click on both, the keys 5 and 6 choose the order", () => {
+  const { win, doc } = openPage(null);
+  const note = doc.getElementById("note");
+  note.focus();
+  note.value = "two voices";
+  note.dispatchEvent(new win.Event("input", { bubbles: true }));
+  doc.querySelector("button[data-label=both]").click();
+  const typed = key(win, "5", doc.activeElement || doc.body);
+  assert.equal(typed.defaultPrevented, true);
+  assert.equal(win.__p23b.state.answers[win.__p23b.state.items[0].id].order, "ja_en");
+  assert.match(doc.getElementById("count").textContent, /第 2 題/);
+});
