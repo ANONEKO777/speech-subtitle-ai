@@ -132,6 +132,28 @@ describe("the range picker", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the focus on a control outside the dialog, such as a modal above it, when the dialog renders again", () => {
+    const { rerender } = render(
+      <>
+        {dialog()}
+        <button type="button" data-testid="modal-above">
+          Cancel
+        </button>
+      </>,
+    );
+    const above = screen.getByTestId("modal-above");
+    above.focus();
+    rerender(
+      <>
+        {dialog(true)}
+        <button type="button" data-testid="modal-above">
+          Cancel
+        </button>
+      </>,
+    );
+    expect(document.activeElement).toBe(above);
+  });
+
   it("marks the start and the end at the playhead with I and O", () => {
     const dialog = open();
     key(dialog, "ArrowRight", { shiftKey: true });
