@@ -283,6 +283,27 @@ def test_undo_puts_every_file_back_once(tmp_path: Path) -> None:
     assert after["can_undo"] is False
 
 
+@pytest.mark.parametrize("later", ["edit", "new language"])
+def test_a_later_change_to_the_subtitles_ends_the_undo(tmp_path: Path, later: str) -> None:
+    with studio(tmp_path) as made:
+        a_project_with_a_hole(made)
+        made.engines.spoken = talk_words(5)
+        assert redo_to_end(made, 6000, 9000)[0] == "done"
+        if later == "edit":
+            made.edit_first_cue("後來改的")
+        else:
+            made.translate(target_lang="ja")
+        changed = contents(made.live)
+
+        planned = plan(made, 0, 1000).json()
+        tried = undo(made)
+        files = contents(made.live)
+
+    assert planned["can_undo"] is False and planned["undo"] is None
+    assert tried["restored"] is False
+    assert files == changed
+
+
 def test_a_second_part_replaces_the_undo_of_the_first(tmp_path: Path) -> None:
     with studio(tmp_path) as made:
         a_project_with_a_hole(made)

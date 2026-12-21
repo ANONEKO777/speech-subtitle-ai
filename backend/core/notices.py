@@ -920,7 +920,8 @@ REDO_RANGE_BAD = _template(
 )
 REDO_NO_UNDO = _template(
     "redo.noUndo",
-    "There is no recognized part to put back for this video. Nothing was changed.",
+    "There is no recognized part to put back for this video, or the subtitles were changed after "
+    "it. Nothing was changed.",
 )
 RERUN_SWAP_NO_SPACE = _template(
     "rerun.swapNoSpace",

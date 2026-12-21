@@ -25,14 +25,14 @@
     "zh": "從 12:34 到 12:03 不是這部影片裡的一段。請選擇影片範圍內、開始早於結束的一段。"
   },
   "redo.noUndo": {
-    "text": "There is no recognized part to put back for this video. Nothing was changed.",
+    "text": "There is no recognized part to put back for this video, or the subtitles were changed after it. Nothing was changed.",
     "notices": [
       {
         "code": "redo.noUndo",
         "params": {},
-        "message": "There is no recognized part to put back for this video. Nothing was changed."
+        "message": "There is no recognized part to put back for this video, or the subtitles were changed after it. Nothing was changed."
       }
     ],
-    "zh": "這部影片沒有可以還原的重新辨識片段。什麼都沒有變動。"
+    "zh": "這部影片沒有可以還原的重新辨識片段，或字幕在那之後又改過了。什麼都沒有變動。"
   }
 }

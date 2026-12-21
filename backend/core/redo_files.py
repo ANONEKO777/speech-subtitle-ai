@@ -12,12 +12,15 @@ along and leaves the other's alone.
 - `redo.restore`: that set on its way back in. Renaming `redo.previous` to it decides an undo.
 
 A name the change removes, or one that was not there before it, is listed in `redo.json` and has no
-file, so applying a set also removes what it lacks. `settle` finishes or drops whatever a stopped
-call left, from which folders exist, and a second call changes nothing.
+file, so applying a set also removes what it lacks. `redo.json` of `redo.previous` also holds a
+digest of each file the change left, and of the files it was told to watch, so an undo is
+offered only while the project is as the change left it. `settle` finishes or drops whatever a
+stopped call left, from which folders exist, and a second call changes nothing.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -124,10 +127,20 @@ def stage(live: Path, names: Collection[str]) -> Path:
     return staging
 
 
-def commit(live: Path, names: Collection[str], undo: Undo) -> None:
+def _digest(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def _digests(live: Path, names: Collection[str]) -> dict[str, str | None]:
+    return {name: _digest(live / name) for name in sorted(names)}
+
+
+def commit(live: Path, names: Collection[str], undo: Undo, watched: Collection[str] = ()) -> None:
     """Make the files of `names` in the live project what `redo.next` holds, and keep the ones
-    they replace as the set an undo puts back, in place of the last one."""
+    they replace as the set an undo puts back, in place of the last one. The undo lasts while
+    `names` and `watched` stay as this change leaves them."""
     staging, keep = live / NEXT, live / UNDO_NEXT
+    left = {**_digests(live, watched), **_digests(staging, names)}
     _remove(keep)
     keep.mkdir()
     for name in names:
@@ -136,7 +149,12 @@ def commit(live: Path, names: Collection[str], undo: Undo) -> None:
     _write_set(
         keep,
         names,
-        {"start_ms": undo.start_ms, "end_ms": undo.end_ms, "made_at_ms": undo.made_at_ms},
+        {
+            "start_ms": undo.start_ms,
+            "end_ms": undo.end_ms,
+            "made_at_ms": undo.made_at_ms,
+            "left": left,
+        },
     )
     _write_set(staging, names, {})
     rename_with_retry(staging, live / APPLY)
@@ -170,11 +188,22 @@ def settle(live: Path) -> None:
             _remove(live / name)
 
 
+def _unchanged(live: Path, left: object) -> bool:
+    if not isinstance(left, dict):
+        return False
+    digests = cast("dict[object, object]", left)
+    return all(
+        isinstance(name, str) and name == Path(name).name and _digest(live / name) == digest
+        for name, digest in digests.items()
+    )
+
+
 def last(live: Path) -> Undo | None:
-    """The change an undo would take back, or None."""
+    """The change an undo would take back, or None, also once the files it changed or watched
+    were changed again."""
     marker = _read_marker(live / PREVIOUS)
     values = [marker.get(key) for key in ("start_ms", "end_ms", "made_at_ms")]
-    if not all(type(v) is int for v in values):
+    if not all(type(v) is int for v in values) or not _unchanged(live, marker.get("left")):
         return None
     start, end, made = cast("list[int]", values)
     return Undo(start, end, made)

@@ -523,7 +523,7 @@ def run(
             redo_files.settle(live)
             raise
         undo = redo_files.Undo(span.start_ms, span.end_ms, _now_ms())
-        redo_files.commit(live, names, undo)
+        redo_files.commit(live, names, undo, (PROJECT_JSON,))
     failed = {
         code: tuple(sorted(f.cue_id for f in done.failed)) for code, done in translated.items()
     }

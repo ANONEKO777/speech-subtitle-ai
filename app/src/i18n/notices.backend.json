@@ -1161,7 +1161,7 @@
     "params": {}
   },
   "redo.noUndo": {
-    "english": "There is no recognized part to put back for this video. Nothing was changed.",
+    "english": "There is no recognized part to put back for this video, or the subtitles were changed after it. Nothing was changed.",
     "params": {}
   },
   "redo.rangeBad": {
