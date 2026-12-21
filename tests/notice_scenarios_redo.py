@@ -25,5 +25,6 @@ def collect(tmp: Path) -> dict[str, Entry]:
     return {
         "redo.noSpeech": _raised(no_speech, tmp),
         "redo.rangeBad": _raised(lambda: redo_range.check_range(754_000, 723_000, None), tmp),
+        "redo.rangeShort": _raised(lambda: redo_range.part_of([], 6000, 6400), tmp),
         "redo.noUndo": _raised(nothing_to_undo, tmp),
     }

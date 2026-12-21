@@ -282,6 +282,7 @@ const ADDED_BY_UF: Readonly<Record<string, string>> = {
 const ADDED_BY_REDO_BE: Readonly<Record<string, string>> = {
   "notice.redo.noSpeech": "REDO: new, the part had no speech, so nothing changed",
   "notice.redo.rangeBad": "REDO: new, a part that is not one of the video",
+  "notice.redo.rangeShort": "REDO: new, a part under a second, too short to recognize again",
   "notice.redo.noUndo": "REDO: new, an undo with nothing to put back",
 };
 

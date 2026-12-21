@@ -63,6 +63,8 @@ from backend.llm.client import Message
 
 LEAD_MS = 1000
 """Audio heard before and after the part, for context. Its words are not kept."""
+SHORTEST_MS = 1000
+"""The shortest part that is recognised again, and the shortest audio sent to the engine."""
 CHUNK_MS = PAUSE_MAX_MS
 OVERLAP_MS = VadParams().max_overlap_ms
 _ASR_SHARE = 0.35
@@ -100,7 +102,7 @@ def chunks_for(span: Span, total_ms: int) -> list[Chunk]:
     and `LEAD_MS` on each side of it, inside the audio."""
     start = max(0, span.start_ms - LEAD_MS)
     end = min(total_ms, span.end_ms + LEAD_MS)
-    if end <= start:
+    if end - start < SHORTEST_MS:
         return []
     count = max(1, -(-(end - start - OVERLAP_MS) // (CHUNK_MS - OVERLAP_MS)))
     step = (end - start + (count - 1) * OVERLAP_MS) / count
@@ -213,10 +215,18 @@ def _source_cues(project: Project, folder: Path) -> list[Cue]:
     return parse_subs(read_text_file(path))
 
 
-def _clock(ms: int) -> str:
-    seconds = max(0, ms) // 1000
+def _clock(ms: int, exact: bool) -> str:
+    seconds, milli = divmod(max(0, ms), 1000)
     hours, rest = divmod(seconds, 3600)
-    return f"{hours}:{rest // 60:02d}:{rest % 60:02d}" if hours else f"{rest // 60}:{rest % 60:02d}"
+    said = f"{hours}:{rest // 60:02d}:{rest % 60:02d}" if hours else f"{rest // 60}:{rest % 60:02d}"
+    return f"{said}.{milli:03d}" if exact else said
+
+
+def _times(start_ms: int, end_ms: int) -> dict[str, str]:
+    """The start and end as a person reads them, to the millisecond when either is not on a whole
+    second, so that two times in one second never read the same."""
+    exact = start_ms % 1000 != 0 or end_ms % 1000 != 0
+    return {"start": _clock(start_ms, exact), "end": _clock(end_ms, exact)}
 
 
 def check_range(start_ms: int, end_ms: int, length_ms: int | None) -> tuple[int, int]:
@@ -224,9 +234,17 @@ def check_range(start_ms: int, end_ms: int, length_ms: int | None) -> tuple[int,
     if length_ms:
         end_ms = min(end_ms, length_ms)
     if start_ms < 0 or end_ms <= start_ms:
-        said = notices.REDO_RANGE_BAD(start=_clock(start_ms), end=_clock(end_ms))
-        raise noticed(BadRange, said)
+        raise noticed(BadRange, notices.REDO_RANGE_BAD(**_times(start_ms, end_ms)))
     return start_ms, end_ms
+
+
+def part_of(cues: Sequence[Cue], start_ms: int, end_ms: int) -> Span:
+    """The part `expand` makes of `start_ms` to `end_ms`. Raises `BadRange` when it is shorter
+    than `SHORTEST_MS`, too short to hold a word the engine can tell."""
+    span = expand(cues, start_ms, end_ms)
+    if span.end_ms - span.start_ms < SHORTEST_MS:
+        raise noticed(BadRange, notices.REDO_RANGE_SHORT(**_times(start_ms, end_ms)))
+    return span
 
 
 def target_langs(project: Project, folder: Path) -> list[Language]:
@@ -260,7 +278,7 @@ def plan(project: Project, folder: Path, start_ms: int, end_ms: int, length_ms: 
     start_ms, end_ms = check_range(start_ms, end_ms, length_ms)
     project_folders.settle_redo(folder)
     cues = _source_cues(project, folder)
-    span = expand(cues, start_ms, end_ms)
+    span = part_of(cues, start_ms, end_ms)
     replaced = {cue.id for cue in cues if span.overlaps(cue)}
     edits = sum(
         1
@@ -462,9 +480,13 @@ def run(
     Raises `PipelineError` from `NoSpeechError` when the part has no words, and `Cancelled` once
     `cancel` is set before the swap."""
     settings, ports = speech
+    project_folders.claim(live)
     project = parse_project(read_text_file(live / PROJECT_JSON))
     cues = _source_cues(project, live)
-    span = expand(cues, start_ms, end_ms)
+    try:
+        span = part_of(cues, start_ms, end_ms)
+    except BadRange as exc:
+        raise PipelineError(Step.ASR, str(exc)) from exc
     source = get_source(project.source_lang)
 
     def asr(fraction: float) -> None:
@@ -477,8 +499,10 @@ def run(
     try:
         ports.extract_audio(video, audio, cancel)
         chunks = chunks_for(span, wav_duration_ms(audio))
+        if not chunks:
+            raise noticed(BadRange, notices.REDO_RANGE_SHORT(**_times(start_ms, end_ms)))
         asr(0.0)
-        heard = ports.transcribe(audio, chunks, asr, cancel) if chunks else []
+        heard = ports.transcribe(audio, chunks, asr, cancel)
     except Exception as exc:
         if cancel.is_set() or isinstance(exc, Cancelled):
             raise Cancelled("recognition was cancelled") from exc

@@ -918,6 +918,13 @@ REDO_RANGE_BAD = _template(
     start="text",
     end="text",
 )
+REDO_RANGE_SHORT = _template(
+    "redo.rangeShort",
+    "The part from {start} to {end} is too short to recognize again. Choose a part of at least "
+    "1 second.",
+    start="text",
+    end="text",
+)
 REDO_NO_UNDO = _template(
     "redo.noUndo",
     "There is no recognized part to put back for this video, or the subtitles were changed after "

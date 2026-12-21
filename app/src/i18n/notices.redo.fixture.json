@@ -34,5 +34,19 @@
       }
     ],
     "zh": "這部影片沒有可以還原的重新辨識片段，或字幕在那之後又改過了。什麼都沒有變動。"
+  },
+  "redo.rangeShort": {
+    "text": "The part from 0:06.000 to 0:06.400 is too short to recognize again. Choose a part of at least 1 second.",
+    "notices": [
+      {
+        "code": "redo.rangeShort",
+        "params": {
+          "start": "0:06.000",
+          "end": "0:06.400"
+        },
+        "message": "The part from 0:06.000 to 0:06.400 is too short to recognize again. Choose a part of at least 1 second."
+      }
+    ],
+    "zh": "從 0:06.000 到 0:06.400 這一段太短，無法重新辨識。請選擇至少 1 秒的一段。"
   }
 }

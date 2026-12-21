@@ -1171,6 +1171,13 @@
       "end": "text"
     }
   },
+  "redo.rangeShort": {
+    "english": "The part from {start} to {end} is too short to recognize again. Choose a part of at least 1 second.",
+    "params": {
+      "start": "text",
+      "end": "text"
+    }
+  },
   "refuse.keyForOtherAddress": {
     "english": "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key for this address again in Settings",
     "params": {
