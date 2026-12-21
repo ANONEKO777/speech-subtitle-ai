@@ -22,7 +22,7 @@ Pick an English, Japanese, Mandarin Chinese, or mixed Japanese and English talk 
 - **Two subtitle languages under the video.** Show the original, the translation, or both. By default the subtitles do not cover the picture and are not written into the video file.
 - **Everything on your computer.** Import a video and the app recognizes the speech, splits it into lines, translates, and summarizes. If you stop it, it resumes where it stopped.
 - **English, Japanese, Chinese, and mixed Japanese and English.** Choose the video language, or let the app guess it (not on a CPU-only setup).
-- **Fix subtitles in place.** Edit the translation and timing in the list, or ask the model to translate a line again.
+- **Fix subtitles in place.** Edit the translation and timing in the list, ask the model to translate a line again, or use "Recognize a part again" where speech recognition missed a stretch.
 - **Term lists.** List how names, places, and products should be translated. The model uses the lists you turn on, and the app checks the result after it translates.
 - **Summary with chapters.** A one-line overview, timed chapters, and key points. Click a time to jump there. AI writes the summary, so it can be wrong.
 - **Library and playlists.** Continue where you stopped, and play talks in the order you choose.

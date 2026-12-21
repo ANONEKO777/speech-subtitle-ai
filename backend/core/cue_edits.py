@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -152,6 +152,12 @@ def record(folder: Path, lang: Language, current: Sequence[Cue], proposed: Seque
         else:
             kept.pop(cue.id, None)
             del origin[cue.id]
+    _write(folder, lang, kept, origin)
+
+
+def _write(
+    folder: Path, lang: Language, kept: Mapping[int, Cue], origin: Mapping[int, Cue]
+) -> None:
     doc = {
         "schema_version": EDITS_SCHEMA_VERSION,
         "edited": json.loads(render_subs(kept[i] for i in sorted(kept))),
@@ -159,6 +165,20 @@ def record(folder: Path, lang: Language, current: Sequence[Cue], proposed: Seque
     }
     text = json.dumps(doc, ensure_ascii=False, indent=2)
     write_text_file(folder / edits_file(lang), text + "\n")
+
+
+def renumber(folder: Path, lang: Language, ids: Mapping[int, int]) -> None:
+    """Move each edit to the id `ids` gives its cue now, and drop the edit of a cue that has none
+    there. The file goes when no edit stays."""
+    kept, origin = _load(folder, lang)
+    if not kept:
+        return
+    moved = {ids[i]: replace(cue, id=ids[i]) for i, cue in kept.items() if i in ids}
+    if not moved:
+        (folder / edits_file(lang)).unlink(missing_ok=True)
+        return
+    made = {ids[i]: replace(cue, id=ids[i]) for i, cue in origin.items() if i in ids}
+    _write(folder, lang, moved, made)
 
 
 @dataclass(frozen=True, slots=True)

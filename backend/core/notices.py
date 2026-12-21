@@ -907,6 +907,29 @@ RERUN_BACKUP_CHANGED = _template(
     "The earlier subtitles are not the ones that were shown, for example because they were already "
     "put back. Nothing was changed. Open the video again to see what it has now.",
 )
+REDO_NO_SPEECH = _template(
+    "redo.noSpeech",
+    "No speech was found in this part, so its subtitles were left as they were.",
+)
+REDO_RANGE_BAD = _template(
+    "redo.rangeBad",
+    "The part from {start} to {end} is not a part of this video. Choose a start before the end, "
+    "inside the video.",
+    start="text",
+    end="text",
+)
+REDO_RANGE_SHORT = _template(
+    "redo.rangeShort",
+    "The part from {start} to {end} is too short to recognize again. Choose a part of at least "
+    "1 second.",
+    start="text",
+    end="text",
+)
+REDO_NO_UNDO = _template(
+    "redo.noUndo",
+    "There is no recognized part to put back for this video, or the subtitles were changed after "
+    "it. Nothing was changed.",
+)
 RERUN_SWAP_NO_SPACE = _template(
     "rerun.swapNoSpace",
     "The disk that holds your projects is full, so the change was not made and the current "

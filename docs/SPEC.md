@@ -315,6 +315,9 @@ GET  /api/projects/{id}/subtitles?lang=en|zh|bilingual&format=srt|vtt|ass|json&t
 PUT  /api/projects/{id}/subtitles?target_lang=<代碼>   # 使用者手動校對後存回該語言
 POST /api/projects/{id}/retranslate   # body: {target_lang, ids}；請模型把指定的字幕重新翻譯，排進同一個工作佇列（一次只跑一個模型）。每一則單獨送出，提示、詞彙表、前後句與檢查都和翻譯步驟相同，但每次要求用新的 seed；沒通過檢查的維持原樣，不走退讓。結果像手動校對一樣存檔（edits、匯出），取消則不存；模型中途失敗時，已經做完的存檔，其餘回報 `not_done`，第一則就失敗則整個工作失敗。done 事件帶 `lines:[{id, result: changed|same|kept|not_done, error?}]`。未知語言或字幕編號（`ids` 只收整數，不收布林值）回 422，未知專案回 404，該語言沒有翻譯或專案忙碌回 409
 GET  /api/projects/{id}/summary?lang=<代碼>|en          # 預設為最近處理的語言
+GET  /api/projects/{id}/redo-range/plan?start_ms=&end_ms=   # 「重新辨識一段」會換掉什麼，不啟動也不改動任何東西。範圍先往外擴到涵蓋所有碰到的字幕，不把一則字幕切成兩半，落在空白段落裡就照選的範圍。回 `{start_ms, end_ms, cues_replaced, edits_replaced, languages, summary_exists, can_undo, undo}`，`start_ms`、`end_ms` 是擴大後的範圍，`languages` 是已完成翻譯的語言，`edits_replaced` 是各語言範圍內手動修改的總數，`undo` 是 `{start_ms, end_ms, made_at_ms}` 或 null。範圍不在影片內回 422（`redo.rangeBad`），擴大後仍不到 1 秒回 422（`redo.rangeShort`），兩者的時間在不是整秒時寫到毫秒，影片檔不見回 422（`video.gone`），還沒有字幕（`cues.noSubtitles`）或專案忙碌（`cues.jobUsing`）回 409，未知專案回 404
+POST /api/projects/{id}/redo-range        # body: {start_ms, end_ms}（只收整數）。拒絕條件與 plan 相同，回 202 與 job（kind `redo_range`），進度走同一個 SSE。這一段不經過 VAD，切成最長 28 秒、彼此重疊 500 毫秒的固定區塊，前後各多聽 1 秒當上下文（中點在範圍外的字詞丟掉），送進專案記錄的語音引擎（`segments.json` 的 engine，不能用時改用該影片語言的預設引擎）與影片語言。日英混合（ja+en）不用 28 秒區塊，因為引擎以 `-l auto` 對每一塊只寫一種語言，日文和英文口譯在同一塊裡會只剩一種。做法是先把範圍（含前後各 1 秒）的音訊單獨切出，用整部影片處理時同一個停頓切法（resolver 的 `split_vad`，即 `vad.split_at_pauses`）切塊；停頓塊之間、以及範圍頭尾沒有停頓塊的地方，切成最長 8 秒、彼此重疊 500 毫秒的固定塊，所以 VAD 判為沒有語音的地方仍會送進引擎；不到 1 秒的空隙併進前一塊，不到 1 秒的停頓塊併進空隙。這些塊照整部影片的流程送進 `transcribe_mixed`（`-l auto`、`-l ja` 補救、尾段補聽、逐字標語言），重疊處依區塊重疊的規則各留一份。其他影片語言照上面的固定區塊，不經過 VAD。不到 1 秒的音訊不會送進引擎。新字詞用斷句規則做成新字幕，取代範圍內的字幕，再翻成每個已完成的語言（前後句當上下文，啟用的專有名詞表也套用）。範圍外的字幕、翻譯、手動修改與時間都不變，只依時間順序重新編號 1..N，edits、failures、名詞修正報告與匯出跟著改號。摘要不動。done 事件帶 `{start_ms, end_ms, cues_before, cues_after, summary_stale, failed_cues}`，`cues_before`、`cues_after` 是範圍內原本與新的字幕數，`failed_cues` 依語言列出翻譯失敗的新字幕。新字詞一個都沒有時失敗並附 `redo.noSpeech`；引擎失敗、取消或服務中斷時專案完全不變。工作開始時和其他工作一樣先 claim 專案
+POST /api/projects/{id}/redo-range/undo   # 還原上一次「重新辨識一段」換掉的檔案，只有一層，不需要模型也不需要影片。回 `{restored: true, start_ms, end_ms}`。沒有可還原的、已經還原過，或之後字幕又改過（校對、新增語言）時回 `{restored: false, start_ms: null, end_ms: null, notices}`（`redo.noUndo`），什麼都不動。專案忙碌回 409
 ```
 ### 9.1 工作佇列（批次處理）
 
@@ -445,8 +448,11 @@ segments.json       # ASR 原始結果（含字詞時間戳）
 subs.en.json / subs.zh-TW.json   # 內部字幕表示（其他語言 subs.<代碼>.json）；日文影片的原文是 subs.ja.json，日英混合是 subs.src.json
 en.srt / zh-TW.srt / bilingual.ass / bilingual.vtt   # 其他語言 <代碼>.srt、bilingual.en-<代碼>.ass/.vtt
 summary.md                       # 其他語言 summary.<代碼>.md；英文版 summary.en.md
+redo.previous/                   # 上一次「重新辨識一段」換掉的檔案，加上 redo.json（範圍、時間、檔名，以及換上去的檔案與各語言字幕檔的 SHA-256），供一層還原；任一檔案之後再變動就不再提供還原
 ```
 `project.json` 要有 `schema_version`，之後升級可遷移。
+
+`redo.next`、`redo.undo-next`、`redo.apply`、`redo.restore` 是「重新辨識一段」換檔途中的資料夾。新檔案在 `redo.next` 做好，改名為 `redo.apply` 的那一步決定換檔；服務中斷後，下次啟動或下次動到這個專案時會完成已決定的換檔、丟棄還沒決定的。換檔時某個檔案被其他程式鎖住（例如防毒掃描）寫不進去，會再試一次，仍失敗就把 `redo.undo-next` 的舊檔放回、丟棄這次變更，工作回報失敗，各語言字幕都維持舊的；已經和目標相同的檔案不重寫，所以被鎖住但還沒換的檔案不會擋住放回。連放回都失敗時 `redo.apply` 留著，GET subtitles、讀字幕的其他路徑與 plan 讀檔前都會先完成換檔（仍失敗回檔案使用中的錯誤），讀者不會看到新舊混在一起的字幕。這些資料夾都在專案資料夾裡，刪除專案時一起刪掉；整部影片重新辨識時跟著舊專案進入 `<id>.previous`，不會套用到新字幕。
 
 ## 12. 打包與發佈
 
@@ -513,3 +519,10 @@ summary.md                       # 其他語言 summary.<代碼>.md；英文版 
 2. 技術棧：**Tauri 2 + Python**（FastAPI 後端以 sidecar 啟動）。
 3. 硬體設定：預設以 **24 GB 顯存（RTX 4090）** 為準。程式內另外提供兩組設定：8 GB 顯卡，以及只有 CPU 加內顯。
 4. 授權：**AGPL-3.0-or-later**，本專案開源。GPLv3 程式碼可依兩份授權的第 13 條結合：被複製的部分仍屬 GPLv3，整體只多適用 AGPLv3 第 13 條，且須保留原版權聲明與 GPLv3 授權聲明。複製前要逐一查證來源專案的確切授權：GPLv2-only 不相容，有額外條款或例外者不得複製，GPLv3-only 可以。
+
+操作者於 2026-12 決定（重新辨識一段）：
+
+1. 辨識有時會漏掉一分鐘以上的整段話。單獨用 Whisper 處理同一部影片時聽得到那段話，所以原因多半是 VAD 沒有把那段送進辨識。「重新辨識一段」因此不讓 VAD 決定哪些聲音送進辨識，把範圍切成固定區塊直接送進專案原本的引擎。日英混合的影片例外地先用停頓切塊，讓每塊只有一種語言，再把停頓塊之外的每一段切成短塊補上，範圍內沒有任何一段被略過。整部影片的處理流程不受影響。
+2. 範圍以整則字幕為單位往外擴。範圍內的手動修改會被取代，對話框事先說明數量；範圍外的一切保持原狀。
+3. 新辨識沒有任何字詞時什麼都不改，引擎失敗或取消時也一樣。所有變更先在暫存資料夾做好，再一次換上。
+4. 只保留一層還原，和整部影片的 `<id>.previous` 備份分開。字幕之後又改過時就不再提供還原，免得還原後新舊編號對不上。摘要不自動重做，視窗提供重新產生摘要的動作。

@@ -17,7 +17,7 @@ from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 from typing import Literal, cast
 
-from backend.core import cue_edits, notices, project_folders
+from backend.core import cue_edits, notices, project_folders, redo_files
 from backend.core.cue_edits import CueProblem
 from backend.core.damaged import ProblemLog, set_aside
 from backend.core.jsontext import parse_json
@@ -207,6 +207,7 @@ class ProjectStore:
         """The cues translated into `target` (the active language by default) once translation
         has finished, else the English ones."""
         info = self.info(pid)
+        project_folders.settle_redo(info.folder)
         lang = get(target or info.project.active_lang)
         if self._done(info, Step.TRANSLATE, lang.code):
             return parse_subs(read_text_file(info.folder / lang.files.subs))
@@ -297,12 +298,14 @@ class ProjectStore:
         only while a job of this service works on it, and a run ends in `done`, `failed` or
         `pending`, so only a killed process leaves one behind. The step keeps its key, so the next
         run takes it up from its files, and a person who opens the project is offered the same
-        way on as for a step that has not run."""
+        way on as for a step that has not run. A part recognised again that a stopped service
+        left half swapped in is finished, and one that was not yet decided is dropped."""
         settled: list[str] = []
         for pid in self.ids():
             with project_folders.LOCK:
                 try:
                     project = self.info(pid).project
+                    redo_files.settle(self.folder(pid))
                     idle = project.without_running()
                     if idle != project:
                         write_text_file(self.folder(pid) / PROJECT_JSON, render_project(idle))

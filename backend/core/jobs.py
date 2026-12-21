@@ -20,7 +20,7 @@ from enum import StrEnum
 from functools import partial
 from pathlib import Path
 
-from backend.core import project_folders, retranslate
+from backend.core import project_folders, redo_range, retranslate
 from backend.core.model import DEFAULT_SOURCE, Step
 from backend.core.notices import Notice, from_json, notices_of, to_json
 from backend.core.pipeline import (
@@ -75,6 +75,8 @@ class JobKind(StrEnum):
     """Correct a finished translation with the term lists that are on (`term_fix`)."""
     RETRANSLATE = "retranslate"
     """Lines of a finished translation that a person asked the model for again."""
+    REDO_RANGE = "redo_range"
+    """One part of the video recognised again (`redo_range`)."""
 
 
 class EventKind(StrEnum):
@@ -178,7 +180,8 @@ class ProjectBusy(Exception):
 
 Resolver = Callable[[JobOptions, Path], tuple[Settings, Ports]]
 Admit = Callable[[], object]
-Body = Callable[["Job"], RunReport | retranslate.Outcome]
+Result = RunReport | retranslate.Outcome | redo_range.Result
+Body = Callable[["Job"], Result]
 
 
 def _now_ms() -> int:
@@ -211,7 +214,20 @@ def _lines_json(outcome: retranslate.Outcome) -> list[dict[str, object]]:
     ]
 
 
-def _done_json(result: RunReport | retranslate.Outcome) -> dict[str, object]:
+def _redo_json(result: redo_range.Result) -> dict[str, object]:
+    return {
+        "start_ms": result.span.start_ms,
+        "end_ms": result.span.end_ms,
+        "cues_before": result.cues_before,
+        "cues_after": result.cues_after,
+        "summary_stale": result.summary_stale,
+        "failed_cues": {lang: list(ids) for lang, ids in result.failed.items()},
+    }
+
+
+def _done_json(result: Result) -> dict[str, object]:
+    if isinstance(result, redo_range.Result):
+        return _redo_json(result)
     if isinstance(result, retranslate.Outcome):
         return {"lines": _lines_json(result)}
     return {"report": _report_json(result)}
