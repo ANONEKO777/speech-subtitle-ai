@@ -265,6 +265,13 @@ const ADDED_BY_V4C: Readonly<Record<string, string>> = Object.fromEntries(
     .map((key) => [key, "V4C: new, burning subtitles into a part of the video picked on a timeline"]),
 );
 
+/** Recognizing a chosen part of the video again, picked on the range picker's timeline. */
+const ADDED_BY_REDO: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.keys(CATALOGS.en)
+    .filter((key) => key.startsWith("redoRange."))
+    .map((key) => [key, "REDO: new, recognizing a chosen part of the video again"]),
+);
+
 /** The settings section that lists the supported video and subtitle languages. */
 const ADDED_BY_V4L: Readonly<Record<string, string>> = Object.fromEntries(
   Object.keys(CATALOGS.en)
@@ -298,6 +305,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V4C,
     ...ADDED_BY_V4L,
     ...ADDED_BY_UF,
+    ...ADDED_BY_REDO,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
@@ -345,6 +353,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V4C,
     ...ADDED_BY_V4L,
     ...ADDED_BY_UF,
+    ...ADDED_BY_REDO,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,

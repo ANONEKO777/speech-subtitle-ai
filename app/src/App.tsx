@@ -1,4 +1,4 @@
-import { AudioLines, Captions, Cpu, Film, Home, Languages, Layers, ListPlus, LoaderCircle, Settings, X } from "lucide-react";
+import { AudioLines, AudioWaveform, Captions, Cpu, Film, Home, Languages, Layers, ListPlus, LoaderCircle, Settings, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isDetection, judge, sureLanguage } from "./api/detect";
@@ -293,6 +293,7 @@ export function App() {
   gateRef.current = gate;
   const [adding, setAdding] = useState<readonly Draft[] | null>(null);
   const [batchRequest, setBatchRequest] = useState(0);
+  const [redoRequest, setRedoRequest] = useState(0);
   const { toast, show: showToast, hide: hideToast } = useToast(9000);
   const [firstRun, setFirstRun] = useState<"checking" | "wizard" | "done">("checking");
   /** What the active profile still lacks, or null while that is not known. Not known is not ready. */
@@ -731,6 +732,10 @@ export function App() {
   const rerunBlocked = (projectId: string): string | null =>
     termsBusy(projectId) ?? (running && running.projectId !== projectId ? t("rerun.busyElsewhere") : replaceBlocked(projectId));
 
+  /** A part is recognized again with the same video and models, so whatever holds the whole rerun holds it too, and a missing video. */
+  const redoBlocked = (projectId: string): string | null =>
+    library.find((i) => i.id === projectId)?.exists === false ? t("redoRange.missing") : rerunBlocked(projectId);
+
   const startedRerun = (asked: Asking, jobId: string) => {
     follow(asked.projectId, asked.videoPath, jobId);
     setAsking(null);
@@ -1115,6 +1120,17 @@ export function App() {
                 >
                   <AudioLines className="icon" aria-hidden />
                 </button>
+                <button
+                  type="button"
+                  className="ghost icon-button"
+                  data-testid="redo-range-open"
+                  title={redoBlocked(screen.projectId) ?? t("redoRange.action")}
+                  aria-label={t("redoRange.action")}
+                  disabled={redoBlocked(screen.projectId) !== null}
+                  onClick={() => setRedoRequest((n) => n + 1)}
+                >
+                  <AudioWaveform className="icon" aria-hidden />
+                </button>
                 <TermTools
                   backend={backend}
                   library={termLibrary}
@@ -1139,6 +1155,11 @@ export function App() {
             batch={batchView}
             batchBadge={badge}
             batchRequest={batchRequest}
+            redoRange={{
+              blocked: redoBlocked(screen.projectId),
+              request: redoRequest,
+              onChanged: () => void reload(backend, screen.videoPath, screen.projectId, null),
+            }}
           />
         )}
       </main>

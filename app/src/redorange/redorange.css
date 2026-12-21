@@ -1,0 +1,76 @@
+/* Recognizing a part of the video again (`RedoRangeDialog.tsx`). The timeline, the fields and the footer use the range picker's rules in `rangeburn.css`. */
+
+.rr-top {
+  display: flex;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.rb-preview.rr-preview {
+  flex: 1 1 auto;
+  aspect-ratio: 16 / 9;
+  height: clamp(140px, calc(96vh - 560px), 360px);
+}
+
+.rr-holes {
+  flex: 0 1 340px;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+}
+
+.rr-holes h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.rr-holes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  max-height: clamp(110px, calc(96vh - 600px), 330px);
+}
+
+.rr-holes button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: var(--text-sm);
+}
+
+.rr-holes button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+  color: var(--on-accent-light);
+}
+
+.rr-plan {
+  display: grid;
+  gap: 2px;
+}
+
+.rr-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.rr-progress .bar {
+  flex: 1;
+}
+
+.rr-stale {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rr-undo {
+  justify-self: start;
+}

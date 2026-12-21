@@ -35,9 +35,9 @@ export interface ProjectView {
   readonly failedCues: Readonly<Record<string, CueFailures>>;
 }
 
-export type JobKind = "run" | "summary" | "rerecognize" | "retranslate" | "term_fix";
+export type JobKind = "run" | "summary" | "rerecognize" | "retranslate" | "term_fix" | "redo_range";
 
-const JOB_KINDS: readonly JobKind[] = ["run", "summary", "rerecognize", "retranslate", "term_fix"];
+const JOB_KINDS: readonly JobKind[] = ["run", "summary", "rerecognize", "retranslate", "term_fix", "redo_range"];
 
 const jobKind = (value: unknown): JobKind | null => JOB_KINDS.find((kind) => kind === value) ?? null;
 

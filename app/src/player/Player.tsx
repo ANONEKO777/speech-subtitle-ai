@@ -26,6 +26,7 @@ import { useActiveCue } from "./useActiveCue";
 import { CLIP_S, clipSpan } from "./clip";
 import { useBurn } from "./useBurn";
 import { RangeBurnDialog } from "../rangeburn/RangeBurnDialog";
+import { RedoRangeDialog } from "../redorange/RedoRangeDialog";
 import { useIdle } from "./useIdle";
 import { useOffset } from "./useOffset";
 import { useToast } from "./useToast";
@@ -80,6 +81,8 @@ interface Props {
   readonly batchBadge: string | null;
   /** Counts up each time something outside asks to show the queue tab. */
   readonly batchRequest: number;
+  /** Recognizing a part of the video again: why it cannot start now, a count that opens the dialog each time it goes up, and what follows a change of the subtitles on disk. */
+  readonly redoRange?: { readonly blocked: string | null; readonly request: number; readonly onChanged: () => void };
 }
 
 function extension(path: string): string {
@@ -237,6 +240,19 @@ export function Player(props: Props) {
     if (!toast?.burn) hideToast();
     setRangeFrom((v?.currentTime ?? 0) * 1000);
   };
+  const [redoFrom, setRedoFrom] = useState<number | null>(null);
+  const openRedo = useCallback(() => {
+    const v = video.current;
+    v?.pause();
+    setRedoFrom((v?.currentTime ?? 0) * 1000);
+  }, []);
+  const redoRequest = props.redoRange?.request ?? 0;
+  const seenRedoRequest = useRef(redoRequest);
+  useEffect(() => {
+    if (redoRequest === seenRedoRequest.current) return;
+    seenRedoRequest.current = redoRequest;
+    openRedo();
+  }, [redoRequest, openRedo]);
   const burnStatus = (
     <>
       <BurnCard view={burn.view} error={burn.error} onCancel={burn.cancel} />
@@ -479,6 +495,9 @@ export function Player(props: Props) {
           { id: "burn-full", label: translate("player.burn.full"), run: () => startBurn(false), disabled: burn.view?.state === "running" },
           { id: "burn-clip", label: translate("player.burn.clip", { seconds: CLIP_S }), run: () => startBurn(true), disabled: burn.view?.state === "running" },
           { id: "burn-range", label: translate("rangeBurn.menu"), run: openRange, disabled: !(t.duration > 0) },
+          ...(props.redoRange
+            ? [{ id: "redo-range", label: translate("redoRange.action"), run: openRedo, disabled: !(t.duration > 0) || props.redoRange.blocked !== null }]
+            : []),
         ]}
         status={status ?? locked}
         onStatus={setStatus}
@@ -510,6 +529,21 @@ export function Player(props: Props) {
           status={burnStatus}
           onExport={(range) => burn.start(projectId, { lang, dir: settings.outputDir, look: look(), startS: range.startMs / 1000, endS: range.endMs / 1000 })}
           onClose={() => setRangeFrom(null)}
+        />
+      )}
+      {redoFrom !== null && props.redoRange && t.duration > 0 && (
+        <RedoRangeDialog
+          backend={backend}
+          projectId={projectId}
+          src={convertFileSrc(videoPath)}
+          durationMs={t.duration * 1000}
+          positionMs={redoFrom}
+          cues={cues}
+          blocked={props.redoRange.blocked}
+          summaryBlocked={props.summaryBlocked}
+          onChanged={props.redoRange.onChanged}
+          onMakeSummary={props.onMakeSummary}
+          onClose={() => setRedoFrom(null)}
         />
       )}
     </div>
