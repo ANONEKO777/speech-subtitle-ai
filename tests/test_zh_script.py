@@ -20,6 +20,9 @@ TRADITIONAL = (
     "考試時間請勿干擾旁邊的同學",
     "老師從來不干涉我們的社團",
     "范老師和余太太約在圖書館見面",
+    "涂老師和于醫生約在圖書館見面",
+    "游小姐和朴教授一起去看展覽",
+    "我姓郁，他姓涂",
     "游泳課改到星期三下午進行",
     "爸爸把鬧鐘裡的電池換掉了",
     "這裏的公園晚上很安靜",
@@ -105,6 +108,28 @@ def test_a_traditional_sentence_stays_as_it_was_beside_simplified_ones(
     ],
 )
 def test_a_sentence_written_in_both_scripts_ends_in_one(said: str, written: str) -> None:
+    assert convert(said) == written
+
+
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("涂先生说我们的老师来了", "涂先生說我們的老師來了"),
+        ("我姓涂，我们都很高兴", "我姓涂，我們都很高興"),
+        ("游小姐请我们吃饭", "游小姐請我們吃飯"),
+        ("于医生说我们可以回家了", "于醫生說我們可以回家了"),
+        ("朴教授来了，我们都很开心", "朴教授來了，我們都很開心"),
+        ("郁博士说我们要小心", "郁博士說我們要小心"),
+        ("这里涂了颜色，那里关于他的事我们不说", "這裡塗了顏色，那裡關於他的事我們不說"),
+        ("糊涂老师说我们错了", "糊塗老師說我們錯了"),
+        ("导游小姐带我们去旅游", "導遊小姐帶我們去旅遊"),
+        ("忧郁先生说我们太吵", "憂鬱先生說我們太吵"),
+        ("关于先生的事我们不知道", "關於先生的事我們不知道"),
+    ],
+)
+def test_a_surname_before_a_title_keeps_its_character_and_the_same_words_are_converted(
+    said: str, written: str
+) -> None:
     assert convert(said) == written
 
 
