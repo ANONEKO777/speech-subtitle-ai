@@ -278,6 +278,17 @@ for (const [name, at] of [["start", 0.5], ["gap", 2.5], ["end", length - 0.5]]) 
 }
 note("9 subtitle in the frames", frames.start > 4 * frames.gap && frames.end > 4 * frames.gap, `subtitle band against the plain source: start ${frames.start.toFixed(2)}, gap ${frames.gap.toFixed(2)}, end ${frames.end.toFixed(2)} (11-frame-*.png show 第 11 句 and 第 15 句)`);
 
+// 9 the toast's folder button unmounts with the toast; the focus must stay in the dialog, and Escape must still work from there
+const folderLog = join(shots, "open-folder.log");
+await p.click('[data-testid="range-burn"] [data-testid="toast-action"]');
+await sleep(300);
+const afterAction = await p.evaluate(() => ({ inside: document.querySelector('[data-testid="range-burn"]').contains(document.activeElement), tag: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName, toast: !!document.querySelector('[data-testid="toast"]') }));
+const opened = existsSync(folderLog) ? readFileSync(folderLog, "utf8") : "";
+await p.keyboard.press("Escape");
+const closed = await p.waitForSelector('[data-testid="range-burn"]', { state: "detached", timeout: 3000 }).then(() => true, () => false);
+note("9 focus after Open folder", afterAction.inside && !afterAction.toast && opened.includes(out) && closed, `focus on ${afterAction.tag}, inside the dialog: ${afterAction.inside}, toast gone: ${!afterAction.toast}, Escape closed it: ${closed}; the seam logged "${opened.trim()}"`);
+if (closed) await openRange();
+
 // 10 the dialog at 960 px
 await resize(960, 720);
 s = await state();
@@ -379,7 +390,13 @@ await typeInto("rb-out", "1:00");
 s = await state();
 note("15 a right time frees it", !s.exportDisabled && s.why === null, `end typed 1:00 -> range ${s.fields.in} to ${s.fields.out}, export disabled: ${s.exportDisabled}`);
 
-// 16 closing the picker returns the focus to the export button
+// 16 closing the picker returns the focus to the export button; with the focus in a time field the first Escape only leaves the field
+const inField = await p.evaluate(() => document.activeElement?.dataset?.testid);
+await p.keyboard.press("Escape");
+await sleep(150);
+const stayed = await p.locator('[data-testid="range-burn"]').count();
+const focusLeft = await state_player_focus();
+note("16 first Escape leaves the field", inField === "rb-out" && stayed === 1 && focusLeft !== "rb-out", `focus was ${inField}, after Escape the dialog is ${stayed ? "still open" : "closed"} and the focus is ${focusLeft}`);
 const focusAfter = [];
 for (const how of ["Escape", "close"]) {
   if (how === "close") await openRange();
