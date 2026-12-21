@@ -4,5 +4,11 @@
     "digest": "3789abcf926a4662eed02e3af72c12c8",
     "why": "the first recorded state: revision 1 for the first public release",
     "date": "2026-12-08"
+  },
+  {
+    "revision": 1,
+    "digest": "95d89dd3dedef9b6c3047c36997dd12b",
+    "why": "zh_script keeps the surnames 涂 于 游 朴 郁 before a title or after 姓. REVISION is unchanged because the conversion key changed with the rule, so a Chinese talk is cut again from its saved words on the next run.",
+    "date": "2026-12-21"
   }
 ]

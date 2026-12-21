@@ -201,4 +201,4 @@ class Conversion:
     spellings: Callable[[str], tuple[str, ...]]
 
 
-TRADITIONAL = Conversion("opencc-s2tw-where-simplified", traditional, spellings)
+TRADITIONAL = Conversion("opencc-s2tw-where-simplified-names", traditional, spellings)
