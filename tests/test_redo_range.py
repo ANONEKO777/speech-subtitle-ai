@@ -7,6 +7,7 @@ import json
 import threading
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,8 +17,10 @@ from test_api import events, wait_status
 from test_pipeline import SETTINGS, talk_words
 
 from backend.core import project_folders, redo_files, redo_range
+from backend.core.audio import wav_duration_ms
+from backend.core.jobs import JobOptions
 from backend.core.model import Cue, Word
-from backend.core.pipeline import LlmSession
+from backend.core.pipeline import LlmSession, Ports, Settings
 from backend.core.redo_range import Span
 from backend.core.vad import Chunk
 
@@ -556,3 +559,112 @@ def test_failed_cues_and_term_fixes_move_to_the_new_ids(tmp_path: Path) -> None:
     assert kind == "done"
     assert project["failed_cues"]["zh-TW"] == {"failed": [1, moved], "english": []}
     assert [f["id"] for f in report["fixes"]] == [moved]
+
+
+def test_a_mixed_part_goes_in_pause_pieces_and_every_stretch_between_them_in_short_ones() -> None:
+    pauses = [Chunk(2000, 5000), Chunk(5600, 9000), Chunk(25_000, 31_000)]
+
+    chunks = redo_range.mixed_chunks(Chunk(0, 30_000), pauses)
+    alone = redo_range.mixed_chunks(Chunk(1000, 21_000), [])
+
+    assert chunks[:3] == [Chunk(0, 2000), Chunk(2000, 5600), Chunk(5600, 9000)]
+    assert chunks[-1] == Chunk(25_000, 30_000)
+    filled = chunks[3:-1]
+    assert filled[0].start_ms == 9000 and filled[-1].end_ms == 25_000
+    for found in (chunks, alone):
+        assert all(b.start_ms <= a.end_ms for a, b in zip(found, found[1:], strict=False))
+    assert all(c.duration_ms <= redo_range.FILL_MS for c in [*filled, *alone])
+    assert (alone[0].start_ms, alone[-1].end_ms) == (1000, 21_000)
+
+
+class MixedPauses(MixedTalk):
+    """A ja+en talk whose voice detection finds one stretch of speech, 1 s to 3 s into the audio
+    it is given."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.chunks: list[list[Chunk]] = []
+        self.split_lengths: list[int] = []
+
+    def resolve(self, options: JobOptions, folder: Path) -> tuple[Settings, Ports]:
+        settings, ports = super().resolve(options, folder)
+        return settings, replace(ports, split_vad=self._pauses)
+
+    def _pauses(self, wav: Path) -> list[Chunk]:
+        self.split_lengths.append(wav_duration_ms(wav))
+        return [Chunk(1000, 3000)]
+
+    def _transcribe(
+        self,
+        source: str,
+        wav: Path,
+        chunks: Sequence[Chunk],
+        progress: Callable[[float], None],
+        cancel: threading.Event,
+    ) -> list[Word]:
+        self.chunks.append(list(chunks))
+        return super()._transcribe(source, wav, chunks, progress, cancel)
+
+
+def test_a_mixed_part_reaches_the_engine_cut_at_its_pauses_with_nothing_left_out(
+    tmp_path: Path,
+) -> None:
+    from test_mixed import mixed_words
+
+    words = mixed_words()
+    engines = MixedPauses()
+    with studio(tmp_path, engines) as made:
+        made.engines.spoken = [w for w in words if not 4500 <= w.start_ms < 9000]
+        made.translate(source_lang="ja+en")
+        engines.split_lengths.clear()
+        made.engines.spoken = words
+
+        kind, done = redo_to_end(made, 4600, 8900)
+
+    sent = engines.chunks[-1]
+    start, end = sent[0].start_ms, sent[-1].end_ms
+    assert kind == "done", done
+    assert (start, end) == (done["start_ms"] - 1000, done["end_ms"] + 1000)
+    assert engines.split_lengths == [end - start]
+    assert Chunk(start + 1000, start + 3000) in sent
+    assert all(b.start_ms <= a.end_ms for a, b in zip(sent, sent[1:], strict=False))
+    assert all(c.duration_ms <= redo_range.FILL_MS for c in sent)
+
+
+def test_a_part_under_a_second_is_refused_as_too_short(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        a_project_with_a_hole(made)
+        made.engines.transcribed = 0
+
+        short = plan(made, 6000, 6400)
+        tried = made.client.post(
+            f"/api/projects/{made.pid}/redo-range", json={"start_ms": 6000, "end_ms": 6400}
+        )
+
+    assert (short.status_code, codes(short)) == (422, ["redo.rangeShort"])
+    assert "0:06.000" in short.json()["detail"] and "0:06.400" in short.json()["detail"]
+    assert tried.status_code == 422
+    assert made.engines.transcribed == 0
+
+
+def test_a_backwards_part_under_a_second_shows_its_milliseconds() -> None:
+    with pytest.raises(redo_range.BadRange) as raised:
+        redo_range.check_range(5200, 5000, None)
+
+    assert "0:05.200" in str(raised.value) and "0:05.000" in str(raised.value)
+
+
+def test_a_part_claims_the_project_like_every_other_job(tmp_path: Path) -> None:
+    with studio(tmp_path) as made:
+        a_project_with_a_hole(made)
+        made.engines.spoken = talk_words(5)
+        restoring = made.beside("restore")
+        restoring.mkdir()
+        (restoring / "project.json").write_text("{}", encoding="utf-8")
+
+        kind, _ = redo_to_end(made, 6000, 9000)
+
+        backup = made.beside("previous")
+
+    assert kind == "done"
+    assert backup.is_dir() and not restoring.exists()
