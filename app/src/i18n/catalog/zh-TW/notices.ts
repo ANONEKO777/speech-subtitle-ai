@@ -109,6 +109,7 @@ export const notices = {
   "notice.resolve.modelMissing": "找不到 {engine} 的模型：{path}",
   "notice.resolve.programMissing": "找不到 {engine} 的程式：{path}",
   "notice.resolve.serverMissing": "找不到 llama-server 程式：{path}",
+  "notice.resolve.vadDamaged": "無法載入 VAD 模型 {path}，檔案可能已損壞：{error}",
   "notice.resolve.vadMissing": "找不到 VAD 模型：{path}",
   "notice.resolve.vadMissingHint": "找不到 VAD 模型：{path}",
   "notice.runtime.foundElsewhere": "{program} 是在 {where} 找到的，不在 App 的執行檔資料夾（{folder}）裡，所以 App 沒有刪它。要移除請自己處理（用 Homebrew 裝的就用 brew uninstall）。",

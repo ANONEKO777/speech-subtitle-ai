@@ -9,9 +9,10 @@ import type { Said } from "./said";
 
 type Rule =
   | { readonly kind: "file"; readonly key: "errors.fileUnopenable" | "errors.mediaUnreadable" | "errors.audioUnextracted" | "errors.noSound"; readonly param: "path" | "video" }
-  | { readonly kind: "components" };
+  | { readonly kind: "components"; readonly key: "errors.componentsMissing" | "errors.componentsDamaged" };
 
-const COMPONENTS: Rule = { kind: "components" };
+const COMPONENTS: Rule = { kind: "components", key: "errors.componentsMissing" };
+const DAMAGED: Rule = { kind: "components", key: "errors.componentsDamaged" };
 const AUDIO: Rule = { kind: "file", key: "errors.audioUnextracted", param: "video" };
 
 /** By the code of the outermost notice only: a notice that wraps one of these says more than it does. */
@@ -24,6 +25,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   "resolve.programMissing": COMPONENTS,
   "resolve.modelMissing": COMPONENTS,
   "resolve.alignerMissing": COMPONENTS,
+  "resolve.vadDamaged": DAMAGED,
   "resolve.vadMissing": COMPONENTS,
   "resolve.vadMissingHint": COMPONENTS,
   "resolve.serverMissing": COMPONENTS,
@@ -58,7 +60,7 @@ export function explain(said: Said, locale: Locale): Explained {
   const notice = said.notices[0];
   const rule = notice && Object.hasOwn(RULES, notice.code) ? RULES[notice.code] : undefined;
   if (!notice || !rule) return asItCame;
-  if (rule.kind === "components") return { message: t(locale, "errors.componentsMissing"), detail: whole, settings: true };
+  if (rule.kind === "components") return { message: t(locale, rule.key), detail: whole, settings: true };
   const file = notice.params[rule.param];
   return typeof file === "string" ? { message: t(locale, rule.key, { file }), detail: whole, settings: false } : asItCame;
 }

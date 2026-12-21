@@ -272,6 +272,12 @@ const ADDED_BY_V4L: Readonly<Record<string, string>> = Object.fromEntries(
     .map((key) => [key, "V4L: the supported languages section"]),
 );
 
+/** A damaged VAD model is said in plain words, with the way to put it right. */
+const ADDED_BY_UF: Readonly<Record<string, string>> = {
+  "errors.componentsDamaged": "UF: new, a component that cannot be loaded is damaged, and Settings repairs it",
+  "notice.resolve.vadDamaged": "UF: new, the VAD model file that onnxruntime cannot load",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...CHANGED_BY_V3L,
@@ -283,6 +289,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3Z2,
     ...ADDED_BY_V4C,
     ...ADDED_BY_V4L,
+    ...ADDED_BY_UF,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,
@@ -328,6 +335,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_V3Z2,
     ...ADDED_BY_V4C,
     ...ADDED_BY_V4L,
+    ...ADDED_BY_UF,
     ...ADDED_BY_PL4,
     ...ADDED_BY_PL3,
     ...ADDED_BY_DEL,

@@ -1262,6 +1262,13 @@
       "path": "text"
     }
   },
+  "resolve.vadDamaged": {
+    "english": "the VAD model {path} could not be loaded, so it may be damaged: {error}",
+    "params": {
+      "path": "text",
+      "error": "text"
+    }
+  },
   "resolve.vadMissing": {
     "english": "VAD model not found: {path}",
     "params": {

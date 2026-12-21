@@ -110,6 +110,7 @@ export const notices = {
   "notice.resolve.modelMissing": "{engine} のモデルが見つかりません：{path}",
   "notice.resolve.programMissing": "{engine} のプログラムが見つかりません：{path}",
   "notice.resolve.serverMissing": "llama-server のプログラム（--llama-server を参照）が見つかりません：{path}",
+  "notice.resolve.vadDamaged": "VAD モデル {path} を読み込めませんでした。ファイルが壊れている可能性があります：{error}",
   "notice.resolve.vadMissing": "VAD モデルが見つかりません：{path}",
   "notice.resolve.vadMissingHint": "VAD モデル（--vad-model を参照）が見つかりません：{path}",
   "notice.runtime.foundElsewhere": "{program} は {where} で見つかりました。アプリの実行ファイル用フォルダー（{folder}）内ではないため、アプリは削除していません。削除する場合はご自身で行ってください（Homebrew でインストールした場合は brew uninstall を使います）。",
