@@ -23,7 +23,6 @@ export const rangeBurn = {
   "rangeBurn.setStartLabel": "把开始设为当前位置 (I)",
   "rangeBurn.setEndLabel": "把结束设为当前位置 (O)",
   "rangeBurn.export": "导出这段",
-  "rangeBurn.exportBlocked": "先改好时间才能导出：{reason}",
   "rangeBurn.estimate": "时长 {length}，大约 {size}",
   "rangeBurn.mb": "{n} MB",
   "rangeBurn.gb": "{n} GB",

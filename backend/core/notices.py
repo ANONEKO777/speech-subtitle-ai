@@ -937,6 +937,12 @@ def _engine_file_not_found(code: str, what: str) -> Template:
 ASR_PROGRAM_NOT_FOUND = _engine_file_not_found("programMissing", "program")
 ASR_MODEL_NOT_FOUND = _engine_file_not_found("modelMissing", "model")
 ASR_ALIGNER_NOT_FOUND = _engine_file_not_found("alignerMissing", "aligner model")
+VAD_DAMAGED = _template(
+    "resolve.vadDamaged",
+    "the VAD model {path} could not be loaded, so it may be damaged: {error}",
+    path="text",
+    error="text",
+)
 VAD_NOT_FOUND = _not_found("vadMissing", "VAD model")
 VAD_NOT_FOUND_HINT = _not_found("vadMissingHint", "VAD model (see --vad-model)")
 LLAMA_SERVER_NOT_FOUND = _not_found("serverMissing", "llama-server program (see --llama-server)")

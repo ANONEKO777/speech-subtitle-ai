@@ -12,7 +12,9 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from backend.core import notices
 from backend.core.audio import SAMPLE_RATE, wav_duration_ms
+from backend.core.notices import noticed
 
 WINDOW_SAMPLES = 512
 CONTEXT_SAMPLES = 64
@@ -65,6 +67,10 @@ class VadParams:
             raise ValueError("durations must not be negative")
 
 
+class VadModelError(Exception):
+    """The VAD model file is there but onnxruntime cannot load it."""
+
+
 def _require_model(model: Path) -> None:
     if not model.is_file():
         raise FileNotFoundError(
@@ -91,9 +97,13 @@ def _open_session(model: Path) -> Any:
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
-    return ort.InferenceSession(
-        str(model), sess_options=options, providers=["CPUExecutionProvider"]
-    )
+    try:
+        return ort.InferenceSession(
+            str(model), sess_options=options, providers=["CPUExecutionProvider"]
+        )
+    except Exception as exc:  # onnxruntime's own error types all derive from Exception
+        damaged = notices.VAD_DAMAGED(path=str(model), error=str(exc))
+        raise noticed(VadModelError, damaged) from exc
 
 
 def _frame_probs(session: Any, wav: Path) -> Probs:

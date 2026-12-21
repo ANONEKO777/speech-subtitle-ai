@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cue } from "../player/cues";
 import { RangeBurnDialog } from "./RangeBurnDialog";
@@ -14,8 +15,8 @@ const behind = vi.fn();
 const onClose = vi.fn();
 const onExport = vi.fn((_range: TimeRange) => Promise.resolve());
 
-function open(busy = false) {
-  render(
+function dialog(busy = false, status: ReactNode = null) {
+  return (
     <RangeBurnDialog
       backend={{ port: 1, token: "t" }}
       projectId="p"
@@ -31,12 +32,28 @@ function open(busy = false) {
       failed={new Map()}
       look={() => ({ mode: "both", zhFirst: true, sizeRatio: 0.05, color: "#ffffff" })}
       busy={busy}
-      status={null}
+      status={status}
       onExport={onExport}
       onClose={onClose}
-    />,
+    />
   );
+}
+
+function open(busy = false) {
+  render(dialog(busy));
   return screen.getByTestId("range-burn");
+}
+
+function WithMessage() {
+  const [shown, setShown] = useState(true);
+  return dialog(
+    false,
+    shown ? (
+      <button type="button" data-testid="toast-action" onClick={() => setShown(false)}>
+        Open folder
+      </button>
+    ) : null,
+  );
 }
 
 const value = (id: string) => (screen.getByTestId(id) as HTMLInputElement).value;
@@ -85,6 +102,33 @@ describe("the range picker", () => {
     key(dialog, " ");
     expect(behind).not.toHaveBeenCalled();
     key(dialog, "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a time field on Escape, dropping what was typed, and only the next Escape closes the dialog", () => {
+    const dialog = open();
+    const end = screen.getByTestId("rb-out");
+    end.focus();
+    fireEvent.change(end, { target: { value: "1:10" } });
+    key(end, "Escape");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(value("rb-out")).toBe("1:53.000");
+    expect(handleAt("out")).toBe(113_000);
+    expect(screen.getByTestId("rb-note").getAttribute("data-error")).toBe("false");
+    expect(document.activeElement).toBe(dialog);
+    key(dialog, "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the focus in the dialog when the message button under it goes away, so Escape still closes", () => {
+    render(<WithMessage />);
+    const root = screen.getByTestId("range-burn");
+    const action = screen.getByTestId("toast-action");
+    action.focus();
+    fireEvent.click(action);
+    expect(screen.queryByTestId("toast-action")).toBeNull();
+    expect(root.contains(document.activeElement)).toBe(true);
+    key(document.activeElement as Element, "Escape");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -169,22 +213,23 @@ describe("the range picker", () => {
     expect(shown().left).toBe(0);
   });
 
-  it("does not export while a typed time is wrong, says why next to the button, and exports again once it is right", async () => {
+  it("does not export while a typed time is wrong, says why once, and exports again once it is right", async () => {
     open();
     const end = screen.getByTestId("rb-out");
     fireEvent.change(end, { target: { value: "1:10" } });
     fireEvent.blur(end);
     const button = screen.getByTestId("rb-export") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(screen.getByTestId("rb-export-why").textContent).toBe("先改好時間才能匯出：結束要在開始之後");
-    expect(button.getAttribute("aria-describedby")).toBe("rb-export-why");
+    expect(screen.getByTestId("range-burn").textContent?.split("結束要在開始之後")).toHaveLength(2);
+    expect(screen.queryByTestId("rb-export-why")).toBeNull();
+    expect(button.getAttribute("aria-describedby")).toBe("rb-note");
     fireEvent.click(button);
     await act(() => Promise.resolve());
     expect(onExport).not.toHaveBeenCalled();
     fireEvent.change(end, { target: { value: "2:00" } });
     key(end, "Enter");
     expect(button.disabled).toBe(false);
-    expect(screen.queryByTestId("rb-export-why")).toBeNull();
+    expect(button.getAttribute("aria-describedby")).toBeNull();
     fireEvent.click(button);
     await act(() => Promise.resolve());
     expect(onExport).toHaveBeenCalledWith({ startMs: 83_000, endMs: 120_000 });

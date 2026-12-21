@@ -20,7 +20,6 @@ export const rangeBurn = {
   "rangeBurn.setStartLabel": "Set the start to the playhead (I)",
   "rangeBurn.setEndLabel": "Set the end to the playhead (O)",
   "rangeBurn.export": "Export this part",
-  "rangeBurn.exportBlocked": "Fix the time to export. {reason}",
   "rangeBurn.estimate": "{length}, about {size}",
   "rangeBurn.mb": "{n} MB",
   "rangeBurn.gb": "{n} GB",

@@ -7,6 +7,7 @@ export const errors = {
   "errors.mediaUnreadable": "{file} could not be read as a video or audio file. It may be damaged or incomplete, or not a video at all.",
   "errors.audioUnextracted": "The sound could not be taken out of {file}. The file may be damaged, or the computer may be short of memory or disk space.",
   "errors.componentsMissing": "Some components this needs are not installed. They may be missing or still downloading. Open Settings to check and download them.",
+  "errors.componentsDamaged": "A component this needs is damaged and could not be loaded. Open Settings, then use Repair or Download again on it.",
   "errors.noSound": "{file} has no sound, so there is nothing to make subtitles from. Choose a video or audio file that has sound.",
   "errors.hostUnreachable": "cannot reach {host}",
   "errors.details": "Technical details",

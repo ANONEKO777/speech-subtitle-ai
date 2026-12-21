@@ -22,7 +22,6 @@ export const rangeBurn = {
   "rangeBurn.setStartLabel": "把開始設為目前位置 (I)",
   "rangeBurn.setEndLabel": "把結束設為目前位置 (O)",
   "rangeBurn.export": "匯出這段",
-  "rangeBurn.exportBlocked": "先改好時間才能匯出：{reason}",
   "rangeBurn.estimate": "長度 {length}，大約 {size}",
   "rangeBurn.mb": "{n} MB",
   "rangeBurn.gb": "{n} GB",

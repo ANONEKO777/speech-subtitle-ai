@@ -9,6 +9,7 @@ export const errors = {
   "errors.mediaUnreadable": "無法把 {file} 當成影片或音訊檔讀取。檔案可能已損壞或不完整，或者根本不是影片。",
   "errors.audioUnextracted": "無法從 {file} 取出聲音。檔案可能已損壞，或電腦的記憶體或磁碟空間不足。",
   "errors.componentsMissing": "需要的元件尚未安裝，可能缺少或仍在下載中。請到「設定」查看並下載。",
+  "errors.componentsDamaged": "需要的元件已損壞，無法載入。請到「設定」，對該元件使用「修復」或「重新下載」。",
   "errors.noSound": "{file} 裡沒有聲音，所以做不出字幕。請改用有聲音的影片或音訊檔。",
   "errors.hostUnreachable": "連不上 {host}",
   "errors.details": "技術細節",

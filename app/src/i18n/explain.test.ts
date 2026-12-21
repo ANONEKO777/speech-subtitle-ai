@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { explain } from "./explain";
+import { t } from "./index";
 import type { Locale } from "./locale";
 
 const LOCALES: readonly Locale[] = ["en", "zh-TW", "zh-CN", "ja"];
@@ -13,6 +14,7 @@ const TECHNICAL: readonly (readonly [string, Record<string, string>])[] = [
   ["resolve.programMissing", { engine: "TECH", path: "TECH" }],
   ["resolve.modelMissing", { engine: "TECH", path: "TECH" }],
   ["resolve.alignerMissing", { engine: "TECH", path: "TECH" }],
+  ["resolve.vadDamaged", { path: "TECH", error: "TECH" }],
   ["resolve.vadMissing", { path: "TECH" }],
   ["resolve.vadMissingHint", { path: "TECH" }],
   ["resolve.serverMissing", { path: "TECH" }],
@@ -28,6 +30,16 @@ describe.each(LOCALES)("a technical failure in %s", (locale) => {
 
     expect(shown.message).not.toMatch(/TECH|RAW|\{/);
     expect(shown.detail).not.toBeNull();
+  });
+});
+
+describe("a damaged component", () => {
+  it.each(LOCALES)("sends the person to Settings to repair or download it again in %s", (locale) => {
+    const shown = explain(one("resolve.vadDamaged", { path: "C:/m/silero_vad.onnx", error: "Protobuf parsing failed" }), locale);
+
+    expect(shown.settings).toBe(true);
+    expect(shown.message).toBe(t(locale, "errors.componentsDamaged"));
+    expect(shown.message).not.toBe(t(locale, "errors.componentsMissing"));
   });
 });
 

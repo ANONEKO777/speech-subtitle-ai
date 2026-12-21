@@ -264,12 +264,6 @@
   box-shadow: none;
 }
 
-.rb-why {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--text-sm);
-}
-
 .rb-footer button.primary {
   flex: none;
 }

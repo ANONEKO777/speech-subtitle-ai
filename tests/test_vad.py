@@ -6,11 +6,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from backend.core import vad
+from backend.core import notices, vad
 from backend.core.audio import SAMPLE_RATE, AudioError
 from backend.core.vad import (
     FRAME_MS,
     Chunk,
+    VadModelError,
     VadParams,
     frame_probs,
     plan_chunks,
@@ -307,3 +308,19 @@ def test_speech_seconds_counts_the_speech_of_each_wav_and_not_tones_or_noise(
     found = speech_seconds([FIXTURE, chord_wav, hiss_wav], silero_model)
     assert found[0] > 8
     assert found[1:] == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("content", [b"", b"this is not an onnx model"])
+def test_a_model_file_onnxruntime_cannot_load_says_it_may_be_damaged(
+    tmp_path: Path, content: bytes
+) -> None:
+    model = tmp_path / "silero_vad.onnx"
+    model.write_bytes(content)
+    wav = tmp_path / "talk.wav"
+    write_wav(wav, np.zeros(SAMPLE_RATE))
+
+    with pytest.raises(VadModelError) as raised:
+        frame_probs(wav, model)
+
+    assert [n.code for n in notices.notices_of(raised.value)] == ["resolve.vadDamaged"]
+    assert str(model) in str(raised.value)

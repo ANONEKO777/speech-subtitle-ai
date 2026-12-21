@@ -112,6 +112,7 @@ export const notices = {
   "notice.resolve.modelMissing": "{engine} model not found: {path}",
   "notice.resolve.programMissing": "{engine} program not found: {path}",
   "notice.resolve.serverMissing": "llama-server program (see --llama-server) not found: {path}",
+  "notice.resolve.vadDamaged": "the VAD model {path} could not be loaded, so it may be damaged: {error}",
   "notice.resolve.vadMissing": "VAD model not found: {path}",
   "notice.resolve.vadMissingHint": "VAD model (see --vad-model) not found: {path}",
   "notice.runtime.foundElsewhere": "The app didn't delete {program}: it was found in {where}, not in the app's runtimes folder ({folder}). To remove it, do that yourself (if you installed it with Homebrew, use brew uninstall).",

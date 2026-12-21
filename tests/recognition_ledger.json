@@ -22,5 +22,11 @@
     "digest": "71fba19649d301c08d4b8014c6e19ab4",
     "why": "merged state of the overlap fix (revision 2) and the surname rule; nothing else changed recognition",
     "date": "2026-12-21"
+  },
+  {
+    "revision": 2,
+    "digest": "76b64017a0fefb6c1f37af5d0173fcf9",
+    "why": "a model file onnxruntime cannot load now raises a plain-worded error; VAD output is unchanged",
+    "date": "2026-12-21"
   }
 ]

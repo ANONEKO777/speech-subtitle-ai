@@ -5,6 +5,8 @@ export interface ToastData {
   readonly action?: { readonly label: string; readonly run: () => void };
   /** Marks a failure so the toast looks like one. */
   readonly error?: boolean;
+  /** Tells how a burn ended, so it stays when the range picker opens, whose status area shows it. */
+  readonly burn?: boolean;
 }
 
 /** One message at a time, gone after `ms`. A new message replaces the old one. */

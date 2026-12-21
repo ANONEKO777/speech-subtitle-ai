@@ -1,5 +1,5 @@
 /**
- * The sentences of the pre-release fixes (`tests/notice_scenarios_f1.py`, `_f2.py`, `_z2.py`, `_rr1.py`, `_rr3.py`, `_pl2.py`, `_del.py`, `_lx.py`, `_terms.py`, `_v3p.py` and `_v4c.py`): the English the
+ * The sentences of the pre-release fixes (`tests/notice_scenarios_f1.py`, `_f2.py`, `_z2.py`, `_rr1.py`, `_rr3.py`, `_pl2.py`, `_del.py`, `_lx.py`, `_terms.py`, `_v3p.py`, `_v4c.py` and `_uf.py`): the English the
  * backend sends, which an English window shows unchanged, and what the other windows show in its place.
  */
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,7 @@ import linux from "./notices.lx.fixture.json";
 import terms from "./notices.terms.fixture.json";
 import playlists from "./notices.v3p.fixture.json";
 import rangeBurn from "./notices.v4c.fixture.json";
+import damagedVad from "./notices.uf.fixture.json";
 
 interface Entry {
   readonly text: string;
@@ -23,7 +24,7 @@ interface Entry {
   readonly zh: string;
 }
 
-const fixture = { ...blockers, ...followUps, ...chinese, ...pin, ...rerun, ...polish, ...deletion, ...linux, ...terms, ...playlists, ...rangeBurn };
+const fixture = { ...blockers, ...followUps, ...chinese, ...pin, ...rerun, ...polish, ...deletion, ...linux, ...terms, ...playlists, ...rangeBurn, ...damagedVad };
 const SCENARIOS = Object.entries(fixture as unknown as Record<string, Entry>);
 const sent = (entry: Entry): Said => ({ text: entry.text, notices: parseNotices(entry.notices) });
 
