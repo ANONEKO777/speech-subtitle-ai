@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cue } from "../player/cues";
 import { RangeBurnDialog } from "./RangeBurnDialog";
@@ -14,8 +15,8 @@ const behind = vi.fn();
 const onClose = vi.fn();
 const onExport = vi.fn((_range: TimeRange) => Promise.resolve());
 
-function open(busy = false) {
-  render(
+function dialog(busy = false, status: ReactNode = null) {
+  return (
     <RangeBurnDialog
       backend={{ port: 1, token: "t" }}
       projectId="p"
@@ -31,12 +32,28 @@ function open(busy = false) {
       failed={new Map()}
       look={() => ({ mode: "both", zhFirst: true, sizeRatio: 0.05, color: "#ffffff" })}
       busy={busy}
-      status={null}
+      status={status}
       onExport={onExport}
       onClose={onClose}
-    />,
+    />
   );
+}
+
+function open(busy = false) {
+  render(dialog(busy));
   return screen.getByTestId("range-burn");
+}
+
+function WithMessage() {
+  const [shown, setShown] = useState(true);
+  return dialog(
+    false,
+    shown ? (
+      <button type="button" data-testid="toast-action" onClick={() => setShown(false)}>
+        Open folder
+      </button>
+    ) : null,
+  );
 }
 
 const value = (id: string) => (screen.getByTestId(id) as HTMLInputElement).value;
@@ -100,6 +117,18 @@ describe("the range picker", () => {
     expect(screen.getByTestId("rb-note").getAttribute("data-error")).toBe("false");
     expect(document.activeElement).toBe(dialog);
     key(dialog, "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the focus in the dialog when the message button under it goes away, so Escape still closes", () => {
+    render(<WithMessage />);
+    const root = screen.getByTestId("range-burn");
+    const action = screen.getByTestId("toast-action");
+    action.focus();
+    fireEvent.click(action);
+    expect(screen.queryByTestId("toast-action")).toBeNull();
+    expect(root.contains(document.activeElement)).toBe(true);
+    key(document.activeElement as Element, "Escape");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

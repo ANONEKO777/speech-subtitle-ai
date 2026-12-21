@@ -77,6 +77,10 @@ export function RangeBurnDialog(p: Props) {
   const close = useRef<HTMLButtonElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const modal = useModalKeys({ root, first: close, busy: false, onClose: p.onClose });
+  // a message in the status area, such as the Open folder button, can leave with the focus on it; Escape needs the focus inside the dialog
+  useEffect(() => {
+    if (!root.current?.contains(document.activeElement)) root.current?.focus();
+  });
   const [frameMs, setFrameMs] = useState(FALLBACK_FRAME_MS);
   const [sizeBytes, setSizeBytes] = useState<number | null>(null);
   const media: Media = { durationMs: p.durationMs, frameMs };
