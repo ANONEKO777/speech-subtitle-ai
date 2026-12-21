@@ -75,6 +75,12 @@ const PINS: Record<PluralBase, Pin> = {
   "terms.imported": { args: { name: "X" }, one: "Imported \"X\" with 1 term.", other: "Imported \"X\" with 2 terms." },
   "terms.more": { args: {}, one: "Show 1 more row", other: "Show 2 more rows" },
   "terms.pick.on": { args: {}, one: "1 on", other: "2 on" },
+  "redoRange.lines": { args: {}, one: "1 subtitle line in this part is replaced.", other: "2 subtitle lines in this part are replaced." },
+  "redoRange.edits": {
+    args: {},
+    one: "1 line that you edited by hand is in this part and is replaced.",
+    other: "2 lines that you edited by hand are in this part and are replaced.",
+  },
   "retranslate.changed": { args: {}, one: "1 line translated again", other: "2 lines translated again" },
   "retranslate.same": { args: {}, one: "1 line came back the same", other: "2 lines came back the same" },
   "retranslate.kept": {
