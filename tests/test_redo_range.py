@@ -419,7 +419,7 @@ def test_a_change_that_stops_after_it_is_decided_is_finished_and_can_be_undone(
     def killed(live: Path) -> None:
         raise OSError("the service was stopped")
 
-    monkeypatch.setattr(redo_files, "_finish_apply", killed)
+    monkeypatch.setattr(redo_files, "_apply_or_put_back", killed)
     with pytest.raises(OSError):
         redo_files.commit(live, ["a.json", "b.json", "c.json"], redo_files.Undo(1, 2, 3))
     monkeypatch.undo()

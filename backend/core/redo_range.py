@@ -19,6 +19,7 @@ import json
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
@@ -257,6 +258,7 @@ def plan(project: Project, folder: Path, start_ms: int, end_ms: int, length_ms: 
     """What recognising the part from `start_ms` to `end_ms` again would replace. Raises
     `BadRange` for a part that is not one of the video and `NotReady` without subtitles."""
     start_ms, end_ms = check_range(start_ms, end_ms, length_ms)
+    project_folders.settle_redo(folder)
     cues = _source_cues(project, folder)
     span = expand(cues, start_ms, end_ms)
     replaced = {cue.id for cue in cues if span.overlaps(cue)}
@@ -526,11 +528,12 @@ def run(
                 write_text_file(staging / File.WORDS, render_words(engine, spoken))
             for lang in langs:
                 _write_lang(staging, lang, source, cut, translated.get(lang.code))
+            undo = redo_files.Undo(span.start_ms, span.end_ms, _now_ms())
+            redo_files.commit(live, names, undo, _every_translation())
         except BaseException:
-            redo_files.settle(live)
+            with suppress(OSError):
+                redo_files.settle(live)
             raise
-        undo = redo_files.Undo(span.start_ms, span.end_ms, _now_ms())
-        redo_files.commit(live, names, undo, _every_translation())
     failed = {
         code: tuple(sorted(f.cue_id for f in done.failed)) for code, done in translated.items()
     }

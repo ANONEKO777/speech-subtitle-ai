@@ -346,12 +346,20 @@ def claim(live: Path) -> None:
     with LOCK:
         if (live / PROJECT_JSON).is_file():
             hold_back(live)
-            try:
-                redo_files.settle(live)
-            except OSError as exc:
-                raise _in_use(live, exc) from exc
+            settle_redo(live)
         else:
             settle(live)
+
+
+def settle_redo(live: Path) -> None:
+    """Finish or drop a part recognised again that stopped (`redo_files`), so that the subtitles of
+    every language are from one set before anything reads them. Raises `FilesInUse` when a file
+    stays locked."""
+    with LOCK:
+        try:
+            redo_files.settle(live)
+        except OSError as exc:
+            raise _in_use(live, exc) from exc
 
 
 @cache

@@ -207,6 +207,7 @@ class ProjectStore:
         """The cues translated into `target` (the active language by default) once translation
         has finished, else the English ones."""
         info = self.info(pid)
+        project_folders.settle_redo(info.folder)
         lang = get(target or info.project.active_lang)
         if self._done(info, Step.TRANSLATE, lang.code):
             return parse_subs(read_text_file(info.folder / lang.files.subs))

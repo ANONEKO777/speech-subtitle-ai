@@ -7,7 +7,9 @@ along and leaves the other's alone.
 - `redo.next`: the new files being built. Nothing reads them, and a later call removes them.
 - `redo.undo-next`: the live files the new ones are to replace, copied while the new set is built.
 - `redo.apply`: the new set once it is whole. Renaming `redo.next` to it is the one step that
-  decides the change happens: from then on every call finishes it.
+  decides the change happens: from then on every call finishes it. Only when a file of the
+  project stays locked, so that the new set cannot be written in, are the files of
+  `redo.undo-next` put back and the change dropped.
 - `redo.previous`: the files the last change replaced, and `redo.json`, what that change was.
 - `redo.restore`: that set on its way back in. Renaming `redo.previous` to it decides an undo.
 
@@ -99,13 +101,18 @@ def _write_set(folder: Path, names: Collection[str], about: Mapping[str, Any]) -
 
 def _copy_in(set_folder: Path, live: Path) -> None:
     """Make the named files of `live` what `set_folder` holds: copied when it has one, removed when
-    it has none. Running it again gives the same files."""
+    it has none. A file that already holds it is not written, so a file another program keeps
+    open stops a second call only when it has to change. Running it again gives the same files."""
     for name in _names(_read_marker(set_folder)):
         held = set_folder / name
-        if held.is_file():
-            write_bytes_file(live / name, held.read_bytes())
-        else:
+        if not held.is_file():
             (live / name).unlink(missing_ok=True)
+        elif (data := held.read_bytes()) != _bytes_or_none(live / name):
+            write_bytes_file(live / name, data)
+
+
+def _bytes_or_none(path: Path) -> bytes | None:
+    return path.read_bytes() if path.is_file() else None
 
 
 def begin(live: Path) -> Path:
@@ -158,7 +165,38 @@ def commit(live: Path, names: Collection[str], undo: Undo, watched: Collection[s
     )
     _write_set(staging, names, {})
     rename_with_retry(staging, live / APPLY)
-    _finish_apply(live)
+    if (refused := _apply_or_put_back(live)) is not None:
+        raise refused
+
+
+def _apply_or_put_back(live: Path) -> OSError | None:
+    """Finish the decided change, trying twice. When its files still cannot be written, put back
+    the ones it replaced and drop it, and return why. Either way every file is from one set. Raises
+    `OSError` when the files can be neither written nor put back, and `redo.apply` stays for the
+    next call."""
+    try:
+        _finish_apply(live)
+        return None
+    except OSError:
+        pass
+    try:
+        _finish_apply(live)
+        return None
+    except OSError as exc:
+        if not (live / UNDO_NEXT).is_dir():
+            raise
+        refused = exc
+    _copy_in(live / UNDO_NEXT, live)
+    _remove(live / NEXT)
+    rename_with_retry(live / APPLY, live / NEXT)
+    _drop_undecided(live)
+    return refused
+
+
+def _drop_undecided(live: Path) -> None:
+    for name in (NEXT, UNDO_NEXT):
+        with suppress(OSError):
+            _remove(live / name)
 
 
 def _finish_apply(live: Path) -> None:
@@ -178,14 +216,13 @@ def _finish_restore(live: Path) -> None:
 
 
 def settle(live: Path) -> None:
-    """Finish a change or an undo that was decided, and drop one that was not."""
+    """Finish a change or an undo that was decided, and drop one that was not. A change whose
+    files cannot be written is put back instead. Raises `OSError` when neither can be done."""
     if (live / APPLY).is_dir():
-        _finish_apply(live)
+        _apply_or_put_back(live)
     if (live / RESTORE).is_dir():
         _finish_restore(live)
-    for name in (NEXT, UNDO_NEXT):
-        with suppress(OSError):
-            _remove(live / name)
+    _drop_undecided(live)
 
 
 def _unchanged(live: Path, left: object) -> bool:
