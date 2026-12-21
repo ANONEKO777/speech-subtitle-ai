@@ -133,6 +133,54 @@ def test_a_surname_before_a_title_keeps_its_character_and_the_same_words_are_con
     assert convert(said) == written
 
 
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("我们看到老百姓游行", "我們看到老百姓遊行"),
+        ("我们看到老百姓于是走了", "我們看到老百姓於是走了"),
+        ("我们看到老百姓郁闷", "我們看到老百姓鬱悶"),
+        ("我们看到大姓朴素", "我們看到大姓樸素"),
+        ("我们看到小姓于是走了", "我們看到小姓於是走了"),
+        ("我们看到异姓游行", "我們看到異姓遊行"),
+        ("我们看到万姓于是走了", "我們看到萬姓於是走了"),
+        ("我们玩百家姓游戏", "我們玩百家姓遊戲"),
+        ("我们问您贵姓，我姓游", "我們問您貴姓，我姓游"),
+        ("我们问免贵姓郁", "我們問免貴姓郁"),
+        ("敝姓于，请多关照我们", "敝姓于，請多關照我們"),
+        ("你贵姓范吗，我们想知道", "你貴姓范嗎，我們想知道"),
+        ("他姓游，我们都认识", "他姓游，我們都認識"),
+        ("我和他同姓余，我们很熟", "我和他同姓余，我們很熟"),
+        ("她改姓于了，我们都知道", "她改姓于了，我們都知道"),
+        ("我家姓余，我们都很高兴", "我家姓余，我們都很高興"),
+        ("她随母姓游，我们都认识", "她隨母姓游，我們都認識"),
+        ("他姓涂的我们都认识", "他姓涂的我們都認識"),
+        ("她复姓欧阳，我们都认识", "她複姓歐陽，我們都認識"),
+    ],
+)
+def test_xing_keeps_a_surname_after_it_unless_it_only_ends_a_noun(said: str, written: str) -> None:
+    assert convert(said) == written
+
+
+@pytest.mark.parametrize(
+    ("said", "written"),
+    [
+        ("春游同学们都很开心", "春遊同學們都很開心"),
+        ("郊游老师说我们可以走了", "郊遊老師說我們可以走了"),
+        ("秋游同学们都很开心", "秋遊同學們都很開心"),
+        ("冬游同学们都很开心", "冬遊同學們都很開心"),
+        ("同游同学们都很开心", "同遊同學們都很開心"),
+        ("云游先生说我们可以走了", "雲遊先生說我們可以走了"),
+        ("梦游老师说我们可以走了", "夢遊老師說我們可以走了"),
+        ("远游同学们都很开心", "遠遊同學們都很開心"),
+        ("水游老师说我们可以走了", "水游老師說我們可以走了"),
+    ],
+)
+def test_a_trip_word_before_a_title_is_converted_and_a_surname_is_kept(
+    said: str, written: str
+) -> None:
+    assert convert(said) == written
+
+
 def test_converting_twice_changes_nothing_more() -> None:
     for talk in talks(11, 600):
         once = convert(talk)

@@ -86,21 +86,24 @@ _CLAUSE_END = re.compile(r"[，。！？；：、…,.!?;:\n「」『』（）()
 # Surnames written the same in both scripts that the converter takes for another character (范 for
 # 範, 余 for 餘, 涂 for 塗, 于 for 於, 游 for 遊, 朴 for 樸, 郁 for 鬱). A title behind one, or 姓
 # before it, says a person is meant, unless the character before makes a word. Each value lists
-# the characters that make a word with its surname.
+# the characters that make a word with its surname. After 姓 a surname is kept too, except where 姓
+# ends a noun (百姓, 大姓, 小姓, 异姓, 万姓, 百家姓), for the character after it then starts a word
+# (老百姓游行).
 _BEFORE_WORD = {
     "范": "模示规規典防师師风風就",
     "余": "多其剩业業之有无無课課节節残殘空盈宽寬",
     "涂": "糊",
     "于": "关對对關由属屬等至终終位用基源鉴鑑处處在过過便出善乐樂低高大小优優利助免忙勇敢易难難限"
     "忠敏疏疲精趋趨始止归歸介迫苦长長擅致献獻",
-    "游": "旅导導漫周出巡畅暢神遨嬉",
+    "游": "旅导導漫周出巡畅暢神遨嬉春夏秋冬郊同重云雲梦夢夜远遠",
     "朴": "淳质質俭儉简簡纯純古醇敦憨",
     "郁": "忧憂抑苍蒼馥浓濃葱蔥芬沉阴陰",
 }
+_NOUN_ENDING_IN_XING = "百大小异異万萬"
 _TITLE = "(?=先生|小姐|女士|太太|老师|老師|教授|博士|医生|醫生|同学|同學)"
 _SURNAME = re.compile(
     "|".join(f"(?<![{before}]){surname}{_TITLE}" for surname, before in _BEFORE_WORD.items())
-    + f"|(?<=姓)[{''.join(_BEFORE_WORD)}]"
+    + f"|(?<![{_NOUN_ENDING_IN_XING}]姓)(?<!百家姓)(?<=姓)[{''.join(_BEFORE_WORD)}]"
 )
 
 
