@@ -283,7 +283,7 @@ describe("recognizing a part again", () => {
     await waitFor(() => expect(Stream.all).toHaveLength(1));
     const message = "no speech was found in this part, so nothing was changed";
     act(() => (Stream.all[0] as Stream).emit("failed", { error: message, error_notices: [{ code: "redo.noSpeech", params: {}, message }] }));
-    expect(text("rr-outcome")).toBe(message);
+    expect(text("rr-outcome")).toBe("No speech was found in this part, so its subtitles were left as they were.");
     expect(screen.getByTestId("rr-outcome").getAttribute("role")).toBe("alert");
     expect(onChanged).not.toHaveBeenCalled();
     expect((screen.getByTestId("rr-close") as HTMLButtonElement).disabled).toBe(false);
