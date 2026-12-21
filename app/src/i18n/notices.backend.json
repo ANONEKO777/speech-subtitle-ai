@@ -1156,6 +1156,21 @@
       "error": "text"
     }
   },
+  "redo.noSpeech": {
+    "english": "No speech was found in this part, so its subtitles were left as they were.",
+    "params": {}
+  },
+  "redo.noUndo": {
+    "english": "There is no recognized part to put back for this video. Nothing was changed.",
+    "params": {}
+  },
+  "redo.rangeBad": {
+    "english": "The part from {start} to {end} is not a part of this video. Choose a start before the end, inside the video.",
+    "params": {
+      "start": "text",
+      "end": "text"
+    }
+  },
   "refuse.keyForOtherAddress": {
     "english": "the saved cloud API key was not entered for {url}, so it is not sent there; enter the key for this address again in Settings",
     "params": {

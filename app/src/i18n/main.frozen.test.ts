@@ -278,6 +278,13 @@ const ADDED_BY_UF: Readonly<Record<string, string>> = {
   "notice.resolve.vadDamaged": "UF: new, the VAD model file that onnxruntime cannot load",
 };
 
+/** One part of a video recognised again (redo-range, backend half). */
+const ADDED_BY_REDO_BE: Readonly<Record<string, string>> = {
+  "notice.redo.noSpeech": "REDO: new, the part had no speech, so nothing changed",
+  "notice.redo.rangeBad": "REDO: new, a part that is not one of the video",
+  "notice.redo.noUndo": "REDO: new, an undo with nothing to put back",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...CHANGED_BY_V3L,
@@ -307,6 +314,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_RR1,
     ...ADDED_BY_RR3,
     ...ADDED_BY_RR4,
+    ...ADDED_BY_REDO_BE,
     ...ADDED,
     ...ADDED_BY_F2,
     ...ADDED_BY_R3B,
@@ -359,6 +367,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_RR1,
     ...ADDED_BY_RR3,
     ...ADDED_BY_RR4,
+    ...ADDED_BY_REDO_BE,
     "notice.download.readOnly": "H1: new, for a read-only file that was called locked by another program",
     "noticeWord.apple-cpu": "P67: a profile reads as its name (as profile.name.*), not as its id",
     "noticeWord.cpu": "P67: a profile reads as its name, not as its id",
