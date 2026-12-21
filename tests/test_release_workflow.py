@@ -423,7 +423,7 @@ def test_the_release_notes_name_the_mac_files_the_release_holds() -> None:
 @pytest.mark.parametrize(
     "page",
     [
-        "README.zh-TW.md",
+        "docs/GUIDE.zh-TW.md",
         "installer/release-notes.md",
         "docs/MAC-CHECK.zh-TW.md",
         "docs/RELEASE-PLAN.zh-TW.md",

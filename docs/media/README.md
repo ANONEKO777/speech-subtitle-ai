@@ -1,6 +1,6 @@
 # Promo media
 
-The screenshots, `demo.mp4` and `poster.png` that the root READMEs use. Everything here was captured from the real window with real speech recognition and translation, on an RTX 4090. The wizard and the settings page ran on a scratch user-data folder.
+The screenshots, `demo.mp4` and `poster.png` that the root READMEs and the guides in `docs/` use. Everything here was captured from the real window with real speech recognition and translation, on an RTX 4090. The wizard and the settings page ran on a scratch user-data folder.
 
 ## Source clip
 
@@ -42,6 +42,6 @@ Run from the repository root with a built app (`cd app && npx tauri build --no-b
 6. `node docs/media/tools/record-setup.mjs <projects-copy> <out>/setup <empty-user-data> <mirror-cache> <models-dir>` records the settings page and the wizard.
 7. `node docs/media/tools/build-demo.mjs <out> <work> <dest> <hero.png>` builds the captioned video and the poster.
 8. `python docs/media/tools/optimize-png.py <src> <dest> --palette --size 1600x900` optimizes the PNGs.
-9. `node docs/media/tools/check-readmes.mjs` checks the four READMEs.
+9. `node docs/media/tools/check-readmes.mjs` checks the four READMEs and the four guides in `docs/`.
 
 `.gitignore` lets `docs/media/*.mp4` through, so `git add docs/media/demo.mp4` is enough.

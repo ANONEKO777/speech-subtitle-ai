@@ -1,13 +1,14 @@
-"""The language tables of the four READMEs, written from the app's own language tables.
+"""The language tables of the four READMEs and their guides, written from the app's own tables.
 
-    uv run python scripts/language_tables.py           check: exit 1 naming each README that differs
-    uv run python scripts/language_tables.py --write   rewrite the block in each README
+    uv run python scripts/language_tables.py           check: exit 1 naming each page that differs
+    uv run python scripts/language_tables.py --write   rewrite the block in each page
 
-Each README holds one block between `BEGIN` and `END`. The block is made from `SOURCES` (the video
-languages, what each can be translated into, which pairs are experimental and what each needs) and
-`LANGUAGES` (the codes), so the READMEs cannot say something the app does not do. Only the words
-are here, one set per README language. A language or an engine with no words here stops the script
-with the name of what is missing.
+Each README and each guide (`GUIDES`) holds one block between `BEGIN` and `END`. The README block
+lists what each video language can be translated into and which pairs are experimental. The guide
+block lists what each video language needs and the code of each subtitle language. Both are made
+from `SOURCES` and `LANGUAGES`, so the pages cannot say something the app does not do. Only the
+words are here, one set per README language. A language or an engine with no words here stops the
+script with the name of what is missing.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ class Words:
     head_targets: tuple[str, str]
     head_codes: tuple[str, str]
     legend: str
+    legend_needs: str
 
 
 QWEN3 = "crispasr-qwen3-asr-1.7b"
@@ -91,9 +93,9 @@ WORDS: Mapping[str, Words] = {
             "translation quality has not been rated yet: a sentence may fail and be left blank or "
             "shown in English, and the window labels them “experimental”. A subtitle language "
             "that is not listed for a "
-            "video language is not available for it. “Nothing extra” means the speech model your "
-            "profile installs is enough."
+            "video language is not available for it."
         ),
+        legend_needs="“Nothing extra” means the speech model your profile installs is enough.",
     ),
     "README.zh-TW.md": Words(
         sources={
@@ -132,8 +134,8 @@ WORDS: Mapping[str, Words] = {
         legend=(
             "**支援**是一般的選項。**實驗性**可以用，但翻譯品質還沒有評分，有些句子可能翻不出來，"
             "會留空或改用英文顯示，視窗會標上「實驗性」。沒有列在某個影片語言後面的字幕語言，就是這種影片還不能輸出。"
-            "「不需要額外的東西」是指設定檔安裝的語音模型就夠了。"
         ),
+        legend_needs="「不需要額外的東西」是指設定檔安裝的語音模型就夠了。",
     ),
     "README.zh-CN.md": Words(
         sources={
@@ -172,8 +174,8 @@ WORDS: Mapping[str, Words] = {
         legend=(
             "**支持**是普通的选项。**实验性**可以用，但翻译质量还没有评分，有些句子可能翻译不出来，"
             "会留空或改用英文显示，窗口会标上“实验性”。没有列在某个视频语言后面的字幕语言，就是这种视频还不能输出。"
-            "“不需要额外的东西”是指配置方案安装的语音模型就够了。"
         ),
+        legend_needs="“不需要额外的东西”是指配置方案安装的语音模型就够了。",
     ),
     "README.ja.md": Words(
         sources={
@@ -215,6 +217,8 @@ WORDS: Mapping[str, Words] = {
             "**対応**は通常の選択肢です。**試験的**は使えますが、翻訳品質はまだ評価されていません。"
             "翻訳できない文は空白になるか英語で表示されることがあり、ウィンドウには「試験的」と表示します。"
             "ある動画の言語の行にない字幕の言語は、その動画では使えません。"
+        ),
+        legend_needs=(
             "「追加で必要なものはありません」は、プロファイルがインストールする音声モデルだけで動くという意味です。"
         ),
     ),
@@ -249,105 +253,121 @@ def _row(cells: tuple[str, ...]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def _table(head: tuple[str, ...], rows: list[tuple[str, ...]]) -> list[str]:
-    return [_row(head), _row(tuple("---" for _ in head)), *(_row(row) for row in rows)]
+def _table(head: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
+    return "\n".join([_row(head), _row(tuple("---" for _ in head)), *(_row(row) for row in rows)])
+
+
+def _source_name(source: SourceLanguage, readme: str) -> str:
+    return _word(WORDS[readme].sources, source.code, "video language", readme)
+
+
+def _target_name(code: str, readme: str) -> str:
+    return _word(WORDS[readme].targets, code, "subtitle language", readme)
+
+
+def _between_markers(*parts: str) -> str:
+    return "\n\n".join([BEGIN, *parts, END])
 
 
 def block(readme: str) -> str:
-    """The text between the markers of `readme`, markers included."""
+    """The block of `readme`, markers included: what each video language can be translated into."""
     words = WORDS[readme]
-
-    def source_name(source: SourceLanguage) -> str:
-        return _word(words.sources, source.code, "video language", readme)
-
-    def target_name(code: str) -> str:
-        return _word(words.targets, code, "subtitle language", readme)
-
-    needs = [
-        (
-            source_name(source),
-            f"`{source.code}`",
-            target_name(source.home),
-            _needs(source, words, readme),
-        )
-        for source in SOURCES.values()
-    ]
     targets: list[tuple[str, ...]] = []
     for source in SOURCES.values():
         stable = [t.code for t in source.supported_targets() if not source.experimental(t)]
         trial = [t.code for t in source.supported_targets() if source.experimental(t)]
         parts = [
-            f"**{label}**{words.colon}{words.joiner.join(target_name(c) for c in codes)}"
+            f"**{label}**{words.colon}{words.joiner.join(_target_name(c, readme) for c in codes)}"
             for label, codes in ((words.supported, stable), (words.experimental, trial))
             if codes
         ]
-        targets.append((source_name(source), "<br>".join(parts)))
-    codes = [(f"`{code}`", target_name(code)) for code in LANGUAGES]
-    lines = [
-        BEGIN,
-        "",
-        *_table(words.head_needs, needs),
-        "",
-        *_table(words.head_targets, targets),
-        "",
-        words.legend,
-        "",
-        *_table(words.head_codes, codes),
-        "",
-        END,
+        targets.append((_source_name(source, readme), "<br>".join(parts)))
+    return _between_markers(_table(words.head_targets, targets), words.legend)
+
+
+def guide_block(readme: str) -> str:
+    """The block of the guide of `readme`, markers included: what each video language needs, and
+    the code of each subtitle language."""
+    words = WORDS[readme]
+    needs = [
+        (
+            _source_name(source, readme),
+            f"`{source.code}`",
+            _target_name(source.home, readme),
+            _needs(source, words, readme),
+        )
+        for source in SOURCES.values()
     ]
-    return "\n".join(lines)
+    codes = [(f"`{code}`", _target_name(code, readme)) for code in LANGUAGES]
+    return _between_markers(
+        _table(words.head_needs, needs), words.legend_needs, _table(words.head_codes, codes)
+    )
 
 
-def _span(text: str, readme: str) -> tuple[int, int]:
+GUIDES: Mapping[str, str] = {
+    readme: "docs/GUIDE" + readme.removeprefix("README") for readme in WORDS
+}
+
+
+def _pages() -> list[tuple[str, str]]:
+    """Every page that holds a block, with the block it must hold."""
+    return [
+        page
+        for readme in WORDS
+        for page in ((readme, block(readme)), (GUIDES[readme], guide_block(readme)))
+    ]
+
+
+def _span(text: str, page: str) -> tuple[int, int]:
     start = text.find(BEGIN)
     end = text.find(END)
     if start < 0 or end < start or text.count(BEGIN) != 1 or text.count(END) != 1:
-        raise ValueError(f"{readme} must hold the language block markers exactly once")
+        raise ValueError(f"{page} must hold the language block markers exactly once")
     return start, end + len(END)
 
 
 def stale(root: Path = ROOT) -> list[str]:
-    """The READMEs whose block differs from what the language tables give."""
+    """The pages whose block differs from what the language tables give."""
     out: list[str] = []
-    for readme in WORDS:
-        text = (root / readme).read_text(encoding="utf-8").replace("\r\n", "\n")
-        start, end = _span(text, readme)
-        if text[start:end] != block(readme):
-            out.append(readme)
+    for page, want in _pages():
+        text = (root / page).read_text(encoding="utf-8").replace("\r\n", "\n")
+        start, end = _span(text, page)
+        if text[start:end] != want:
+            out.append(page)
     return out
 
 
 def write(root: Path = ROOT) -> list[str]:
-    """Rewrite the block of each README that differs, and return their names."""
+    """Rewrite the block of each page that differs, and return their names."""
     changed = stale(root)
-    for readme in changed:
-        path = root / readme
-        text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-        start, end = _span(text, readme)
-        path.write_text(text[:start] + block(readme) + text[end:], encoding="utf-8", newline="\n")
+    for page, want in _pages():
+        if page in changed:
+            path = root / page
+            text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+            start, end = _span(text, page)
+            path.write_text(text[:start] + want + text[end:], encoding="utf-8", newline="\n")
     return changed
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Check or rewrite the language tables of the READMEs."
+        description="Check or rewrite the language tables of the READMEs and guides."
     )
     parser.add_argument("--write", action="store_true", help="rewrite the blocks that differ")
     args = parser.parse_args(argv)
     if args.write:
-        for readme in write():
-            print(f"rewrote the language tables of {readme}")
+        for page in write():
+            print(f"rewrote the language tables of {page}")
         return 0
     if found := stale():
-        for readme in found:
+        for page in found:
             print(
-                f"{readme}: the language tables differ from the app's; run "
+                f"{page}: the language tables differ from the app's; run "
                 "`uv run python scripts/language_tables.py --write`",
                 file=sys.stderr,
             )
         return 1
-    print("the language tables of every README match the app's")
+    print("the language tables of every README and guide match the app's")
     return 0
 
 
