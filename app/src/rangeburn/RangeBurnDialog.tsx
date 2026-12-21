@@ -93,6 +93,7 @@ export function RangeBurnDialog(p: Props) {
   const [starting, setStarting] = useState(false);
   const [pictureH, setPictureH] = useState(0);
   const [shape, setShape] = useState(16 / 9);
+  const leaving = useRef(false);
   const panKey = useRef(false);
   const panned = useRef(false);
   const hours = p.durationMs >= 3_600_000;
@@ -322,11 +323,21 @@ export function RangeBurnDialog(p: Props) {
         value={shown(name)}
         aria-invalid={problem !== null && drafts[name] !== undefined}
         onChange={(e) => setDrafts((d) => ({ ...d, [name]: e.target.value }))}
-        onBlur={() => commit(name)}
+        onBlur={() => {
+          if (leaving.current) leaving.current = false;
+          else commit(name);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
             commit(name);
+          } else if (e.key === "Escape") {
+            // Escape leaves the field and drops what was typed; the dialog closes on the next one
+            e.preventDefault();
+            leaving.current = true;
+            setDrafts({});
+            setProblem(null);
+            root.current?.focus();
           }
         }}
       />
@@ -441,7 +452,7 @@ export function RangeBurnDialog(p: Props) {
           {field("out", t("rangeBurn.end"), { edge: "out", label: t("rangeBurn.setEndLabel") })}
           {field("length", t("rangeBurn.length"))}
         </div>
-        <p className="rb-note" data-testid="rb-note" role={problemText ? "alert" : undefined} data-error={problemText !== null}>
+        <p className="rb-note" id="rb-note" data-testid="rb-note" role={problemText ? "alert" : undefined} data-error={problemText !== null}>
           {problemText ?? (estimate ? t("rangeBurn.estimate", { length: clock(length, 3, hours), size: estimate }) : clock(length, 3, hours))}
         </p>
 
@@ -466,11 +477,6 @@ export function RangeBurnDialog(p: Props) {
 
         <div className="rb-footer">
           <div className="rb-status">
-            {problemText && (
-              <p className="rb-why" id="rb-export-why" data-testid="rb-export-why">
-                {t("rangeBurn.exportBlocked", { reason: problemText })}
-              </p>
-            )}
             {p.status}
           </div>
           <button
@@ -478,7 +484,7 @@ export function RangeBurnDialog(p: Props) {
             className="primary"
             data-testid="rb-export"
             disabled={p.busy || starting || problem !== null}
-            aria-describedby={problemText ? "rb-export-why" : undefined}
+            aria-describedby={problemText ? "rb-note" : undefined}
             onClick={() => void exportIt()}
           >
             <Film className="icon" aria-hidden />

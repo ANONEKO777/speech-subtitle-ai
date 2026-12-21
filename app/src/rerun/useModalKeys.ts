@@ -25,7 +25,7 @@ interface Modal {
 
 /**
  * The keyboard of a modal: it takes the focus and gives it back where it was, Tab stays inside,
- * Escape leaves, and no key reaches the screen behind. Spread the result on the modal's root.
+ * Escape leaves unless something inside already took it, and no key reaches the screen behind. Spread the result on the modal's root.
  */
 export function useModalKeys({ root, first, busy, onClose }: Modal) {
   useEffect(() => {
@@ -37,7 +37,7 @@ export function useModalKeys({ root, first, busy, onClose }: Modal) {
   }, [first]);
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
-    if (e.key === "Escape" && !busy) {
+    if (e.key === "Escape" && !busy && !e.defaultPrevented) {
       e.preventDefault();
       onClose();
     }

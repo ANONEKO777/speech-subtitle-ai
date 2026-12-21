@@ -88,6 +88,21 @@ describe("the range picker", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves a time field on Escape, dropping what was typed, and only the next Escape closes the dialog", () => {
+    const dialog = open();
+    const end = screen.getByTestId("rb-out");
+    end.focus();
+    fireEvent.change(end, { target: { value: "1:10" } });
+    key(end, "Escape");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(value("rb-out")).toBe("1:53.000");
+    expect(handleAt("out")).toBe(113_000);
+    expect(screen.getByTestId("rb-note").getAttribute("data-error")).toBe("false");
+    expect(document.activeElement).toBe(dialog);
+    key(dialog, "Escape");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("marks the start and the end at the playhead with I and O", () => {
     const dialog = open();
     key(dialog, "ArrowRight", { shiftKey: true });
@@ -169,22 +184,23 @@ describe("the range picker", () => {
     expect(shown().left).toBe(0);
   });
 
-  it("does not export while a typed time is wrong, says why next to the button, and exports again once it is right", async () => {
+  it("does not export while a typed time is wrong, says why once, and exports again once it is right", async () => {
     open();
     const end = screen.getByTestId("rb-out");
     fireEvent.change(end, { target: { value: "1:10" } });
     fireEvent.blur(end);
     const button = screen.getByTestId("rb-export") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(screen.getByTestId("rb-export-why").textContent).toBe("先改好時間才能匯出：結束要在開始之後");
-    expect(button.getAttribute("aria-describedby")).toBe("rb-export-why");
+    expect(screen.getByTestId("range-burn").textContent?.split("結束要在開始之後")).toHaveLength(2);
+    expect(screen.queryByTestId("rb-export-why")).toBeNull();
+    expect(button.getAttribute("aria-describedby")).toBe("rb-note");
     fireEvent.click(button);
     await act(() => Promise.resolve());
     expect(onExport).not.toHaveBeenCalled();
     fireEvent.change(end, { target: { value: "2:00" } });
     key(end, "Enter");
     expect(button.disabled).toBe(false);
-    expect(screen.queryByTestId("rb-export-why")).toBeNull();
+    expect(button.getAttribute("aria-describedby")).toBeNull();
     fireEvent.click(button);
     await act(() => Promise.resolve());
     expect(onExport).toHaveBeenCalledWith({ startMs: 83_000, endMs: 120_000 });
