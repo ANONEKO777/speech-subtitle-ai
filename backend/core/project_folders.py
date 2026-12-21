@@ -41,7 +41,7 @@ from dataclasses import astuple, dataclass
 from functools import cache
 from pathlib import Path
 
-from backend.core import cue_edits, cue_failures, notices, term_fix, term_lists
+from backend.core import cue_edits, cue_failures, notices, redo_files, term_fix, term_lists
 from backend.core.audio import partial_name
 from backend.core.languages import LANGUAGES
 from backend.core.notices import noticed
@@ -342,10 +342,14 @@ def hold_back(live: Path) -> None:
 def claim(live: Path) -> None:
     """Make the live folder safe to change. When there is no live project, finish the swap that
     stopped, so that no run starts an empty project in its place. Else hold back a swap that did
-    not happen."""
+    not happen, and finish or drop a part recognised again that stopped (`redo_files`)."""
     with LOCK:
         if (live / PROJECT_JSON).is_file():
             hold_back(live)
+            try:
+                redo_files.settle(live)
+            except OSError as exc:
+                raise _in_use(live, exc) from exc
         else:
             settle(live)
 
@@ -409,9 +413,15 @@ def _is_the_video(path: Path, video: Video) -> bool:
         return False
 
 
+def _is_redo_folder(path: Path) -> bool:
+    return path.name in redo_files.FOLDERS and path.is_dir() and not is_link(path)
+
+
 def _goes_with_the_project(path: Path, video: Video) -> bool:
     """Whether a deletion removes `path`: a file or link under a name the app writes, that is not
-    the video of the project."""
+    the video of the project, or a folder of a part recognised again."""
+    if _is_redo_folder(path):
+        return True
     if not _is_app_name(path.name) or (path.is_dir() and not is_link(path)):
         return False
     return not _is_the_video(path, video)
@@ -479,7 +489,9 @@ def _remove_app_files(folder: Path, video: Video) -> None:
     if not folder.is_dir():
         return
     for path in _entries(folder):
-        if _goes_with_the_project(path, video):
+        if _is_redo_folder(path):
+            _remove_tree(path)
+        elif _goes_with_the_project(path, video):
             _remove_file(path)
     if not _entries(folder):
         _remove_folder(folder)
