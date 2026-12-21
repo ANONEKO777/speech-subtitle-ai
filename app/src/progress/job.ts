@@ -53,7 +53,8 @@ interface Warned {
 export type JobView =
   | ({ readonly kind: "waiting" } & Warned)
   | ({ readonly kind: "running"; readonly step: Step | null; readonly stepFraction: number; readonly overall: number; readonly part?: Part } & Warned)
-  | { readonly kind: "done"; readonly edits: EditsReport }
+  /** `outcome` is the event's whole data, for a job whose result is not a run's report. */
+  | { readonly kind: "done"; readonly edits: EditsReport; readonly outcome?: Readonly<Record<string, unknown>> }
   /** `disconnected` is set when the event stream dropped: the window says so in its own language. */
   | { readonly kind: "failed"; readonly error: Said; readonly disconnected?: true }
   | { readonly kind: "cancelled" };
@@ -87,7 +88,7 @@ export function reduceJob(view: JobView, event: string, data: unknown): JobView 
     case "done": {
       const report = asRecord(o?.["report"]);
       const count = (key: string) => (typeof report?.[key] === "number" ? report[key] : 0);
-      return { kind: "done", edits: { kept: count("edits_kept"), unmatched: count("edits_unmatched") } };
+      return { kind: "done", edits: { kept: count("edits_kept"), unmatched: count("edits_unmatched") }, outcome: o ?? {} };
     }
     case "failed":
       return { kind: "failed", error: typeof o?.["error"] === "string" ? saidField(o, "error") : plainText("unknown error") };

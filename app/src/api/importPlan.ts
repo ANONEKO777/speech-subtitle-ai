@@ -21,8 +21,9 @@ export function planImport(project: ProjectView, chosen: ProjectSource | null, w
   const has = project.translatedLangs;
   const source = has.length > 0 ? project.source : (chosen ?? project.source);
   const target = wanted === null ? null : targetFor(known, source.lang, wanted);
-  /* the current subtitles stay whole while recognition runs again, lines are translated again or term lists correct them, so they are played */
-  if ((project.activeJobKind === "rerecognize" || project.activeJobKind === "retranslate" || project.activeJobKind === "term_fix") && has.length > 0) return { kind: "play", prefer: target };
+  /* the current subtitles stay whole while recognition runs again, on all or a part, lines are translated again or term lists correct them, so they are played */
+  const keepsSubtitles: readonly (string | null)[] = ["rerecognize", "retranslate", "term_fix", "redo_range"];
+  if (keepsSubtitles.includes(project.activeJobKind) && has.length > 0) return { kind: "play", prefer: target };
   if (project.translated && project.activeJob === null && (target === null || has.includes(target))) {
     return { kind: "play", prefer: target };
   }
