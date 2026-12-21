@@ -89,6 +89,7 @@ def test_every_code_has_a_scenario_so_the_window_proves_its_chinese() -> None:
                     "v3p",
                     "v4c",
                     "uf",
+                    "redo",
                 )
             ),
         )
