@@ -183,7 +183,7 @@ export function Player(props: Props) {
   }, [settings.mode, settings.zhFirst, settings.fontSize, settings.color]);
 
   const fail = useCallback(
-    (what: (reason: string) => string, reason: Said) => showToast({ text: what(word(reason, locale)), error: true }),
+    (what: (reason: string) => string, reason: Said, burn = false) => showToast({ text: what(word(reason, locale)), error: true, burn }),
     [showToast, locale],
   );
 
@@ -215,13 +215,14 @@ export function Player(props: Props) {
     if (view.state === "done") {
       showToast({
         text: translate("player.burn.done", { path: view.output }),
+        burn: true,
         action: {
           label: translate("player.openFolder"),
           run: () => void openFolder(view.output).catch((e: unknown) => fail((reason) => translate("player.err.openFolder", { reason }), said(e))),
         },
       });
-    } else if (view.state === "failed") fail((reason) => translate("player.err.export", { reason }), view.error ?? plainText(""));
-    else showToast({ text: translate("player.burn.cancelled") });
+    } else if (view.state === "failed") fail((reason) => translate("player.err.export", { reason }), view.error ?? plainText(""), true);
+    else showToast({ text: translate("player.burn.cancelled"), burn: true });
   });
   const startBurn = (clip: boolean) => {
     const v = video.current;
@@ -233,7 +234,7 @@ export function Player(props: Props) {
     const v = video.current;
     v?.pause();
     // a message of the player, such as where it resumed, is not for the picker, whose status area shows only the burn's
-    hideToast();
+    if (!toast?.burn) hideToast();
     setRangeFrom((v?.currentTime ?? 0) * 1000);
   };
   const burnStatus = (

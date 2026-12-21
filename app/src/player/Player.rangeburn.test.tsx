@@ -7,6 +7,7 @@ import { DEFAULTS } from "../settings/settings";
 import { Player } from "./Player";
 
 const burns = vi.hoisted(() => [] as { startS: number; endS: number | null }[]);
+const burnNow = vi.hoisted(() => ({ state: "running" as "running" | "done" }));
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("../api/backend", () => ({ openFolder: () => Promise.resolve(), pickFolder: () => Promise.resolve(null), saveExport: () => Promise.resolve(null) }));
@@ -20,7 +21,7 @@ vi.mock("../api/library", async (orig) => ({
     burns.push(req);
     return Promise.resolve({ id: "b1", state: "running", percent: 1, output: "", error: null });
   },
-  fetchBurn: () => Promise.resolve({ id: "b1", state: "running", percent: 1, output: "", error: null }),
+  fetchBurn: () => Promise.resolve({ id: "b1", state: burnNow.state, percent: 100, output: "C:/out/talk.mp4", error: null }),
 }));
 vi.mock("../summary/useSummary", () => ({ useSummary: () => null }));
 
@@ -84,6 +85,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   burns.length = 0;
+  burnNow.state = "running";
 });
 
 describe("the range picker opened from the player", () => {
@@ -95,6 +97,18 @@ describe("the range picker opened from the player", () => {
     click("export-burn-range");
     await screen.findByTestId("range-burn");
     expect(screen.queryByTestId("toast")).toBeNull();
+  });
+
+  it("keeps the toast of a finished burn, with its open-folder button, when the picker opens", async () => {
+    await playerAt(10);
+    burnNow.state = "done";
+    click("export-menu");
+    click("export-burn-clip");
+    expect((await screen.findByTestId("toast-text")).textContent).toContain("C:/out/talk.mp4");
+    click("export-menu");
+    click("export-burn-range");
+    await screen.findByTestId("range-burn");
+    expect(screen.getByTestId("toast-action")).toBeTruthy();
   });
 
   it("gives the focus back to the export button when it closes, by Escape or by its close button", async () => {
