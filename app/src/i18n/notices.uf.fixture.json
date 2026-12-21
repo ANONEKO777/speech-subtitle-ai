@@ -1,0 +1,16 @@
+{
+  "resolve.vadDamaged": {
+    "text": "the VAD model <tmp>/silero_vad.onnx could not be loaded, so it may be damaged: Protobuf parsing failed.",
+    "notices": [
+      {
+        "code": "resolve.vadDamaged",
+        "params": {
+          "path": "<tmp>/silero_vad.onnx",
+          "error": "Protobuf parsing failed."
+        },
+        "message": "the VAD model <tmp>/silero_vad.onnx could not be loaded, so it may be damaged: Protobuf parsing failed."
+      }
+    ],
+    "zh": "無法載入 VAD 模型 <tmp>/silero_vad.onnx，檔案可能已損壞：Protobuf parsing failed."
+  }
+}
