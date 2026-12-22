@@ -14,6 +14,7 @@ import { CueList } from "./CueList";
 import type { Cue, SubtitleMode } from "./cues";
 import { type FailedKind, failureSummary } from "./failures";
 import { languageName } from "../i18n/languageName";
+import { RedoOpenButton, type RedoEntry } from "../redorange/entries";
 
 export type Tab = "cues" | "summary" | "library" | "queue";
 
@@ -62,6 +63,8 @@ interface Props {
   readonly onStatus: (message: string) => void;
   readonly onSeekCue: (cue: Cue) => void;
   readonly onSeekSeconds: (seconds: number) => void;
+  /** Recognizing a part again: a row at each long stretch without subtitles and a button under the list. Absent where it cannot be done. */
+  readonly redo?: RedoEntry;
 }
 
 
@@ -219,6 +222,7 @@ export function SidePanel(p: Props) {
           })}
           onSeek={p.onSeekCue}
           onEdit={editing.begin}
+          redo={p.redo ?? null}
         />
       ) : (
         <div className="side-body">
@@ -238,8 +242,11 @@ export function SidePanel(p: Props) {
           )}
         </div>
       )}
-      <div className="side-foot" role="status" data-testid="side-status" data-has-note={note !== null}>
-        {note ?? (edited.size > 0 ? plural("player.foot.edited", edited.size) : t("player.foot.hint"))}
+      <div className="side-foot" data-has-note={note !== null}>
+        <span role="status" data-testid="side-status">
+          {note ?? (edited.size > 0 ? plural("player.foot.edited", edited.size) : t("player.foot.hint"))}
+        </span>
+        {p.tab === "cues" && p.redo && <RedoOpenButton redo={p.redo} />}
       </div>
     </aside>
   );

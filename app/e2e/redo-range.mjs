@@ -1,4 +1,4 @@
-// Live check: recognize a chosen part of the video again, picked from the holes in the subtitles.
+// Live check: recognize a chosen part of the video again, opened from the row of a hole in the subtitle list or the button under it.
 // node app/e2e/redo-range.mjs <projects-dir> <shots-dir> [port]
 // <projects-dir> is a disposable copy of the projects `scripts/make_range_seed.py` makes. The lane
 // removes lines 11 to 25 of range-talk.mp4 (a line every 6 s, silent sound track) in every subs file
@@ -127,12 +127,7 @@ async function openPlayer(id = talk, at = 100) {
   await sleep(400);
 }
 async function openDialog(how) {
-  if (how === "menu") {
-    await p.click(tid("export-menu"));
-    await p.click(tid("export-redo-range"));
-  } else {
-    await p.click(tid("redo-range-open"));
-  }
+  await p.click(tid(how === "row" ? "cue-hole-redo" : "redo-range-open"));
   await p.waitForSelector(tid("redo-range"));
   await p.evaluate(() => {
     const v = document.querySelector('[data-testid="rr-video"]');
@@ -175,17 +170,61 @@ const reach = async () => {
   }, before);
 };
 
-// 1 the export menu opens the dialog on the hole the player was in, with the hole listed as a quick pick
+const panel = () =>
+  p.evaluate(() => {
+    const n = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const inside = (el) => {
+      const box = n("side-panel").getBoundingClientRect();
+      const r = el?.getBoundingClientRect();
+      return !!r && r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1;
+    };
+    const rows = [...document.querySelectorAll('[data-testid="cue-list"] > li')].map((li) => li.dataset.testid);
+    const hole = n("cue-hole");
+    const foot = n("redo-range-open");
+    return {
+      rows: rows.filter((id) => id === "cue-hole").length,
+      after: rows[rows.indexOf("cue-hole") - 1],
+      before: rows[rows.indexOf("cue-hole") + 1],
+      text: hole?.querySelector("span")?.textContent ?? null,
+      button: n("cue-hole-redo")?.textContent ?? null,
+      holeInside: inside(hole) && inside(n("cue-hole-redo")),
+      foot: foot?.textContent ?? null,
+      footInside: inside(foot) && foot.getBoundingClientRect().bottom <= innerHeight,
+      hint: n("side-status")?.textContent ?? null,
+    };
+  });
+
+// 0 the subtitle list says where the hole is, with a button for it, and the export menu no longer has the item
 await openPlayer();
-await openDialog("menu");
+let list = await panel();
+await shot("redo-00-list.png");
+note("0 one hole row, between lines 10 and 11", list.rows === 1 && list.after === "cue-10" && list.before === "cue-11", JSON.stringify(list));
+note("0 hole row in words", list.text === "0:59 到 2:31 沒有字幕，共 1 分 32 秒" && list.button === "重新辨識這一段" && list.holeInside, `"${list.text}" / "${list.button}", inside the panel ${list.holeInside}`);
+note("0 button under the list beside the hint", list.foot === "字幕漏掉或有錯？重新辨識一段" && list.footInside && list.hint === "按兩下字幕可以編輯", `"${list.foot}" beside "${list.hint}", inside ${list.footInside}`);
+await p.click(tid("export-menu"));
+const menu = await p.evaluate(() => ({ redo: document.querySelector('[data-testid="export-redo-range"]') !== null, range: document.querySelector('[data-testid="export-burn-range"]') !== null }));
+await shot("redo-00b-export-menu.png");
+note("0 export menu has no redo item", !menu.redo && menu.range, JSON.stringify(menu));
+await p.keyboard.press("Escape");
+await sleep(200);
+await resize(960, 600);
+list = await panel();
+await shot("redo-00c-list-960x600.png");
+note("0 hole row and button readable at 960x600", list.rows === 1 && list.holeInside && list.footInside, JSON.stringify(list));
+await resize(1280, 720);
+await shot("redo-00d-list-1280x720.png");
+
+// 1 the row of the hole opens the dialog on exactly that hole, listed as a quick pick
+await p.evaluate(() => (document.querySelector('[data-testid="video"]').currentTime = 10));
+await openDialog("row");
 let s = await state();
 await shot("redo-01-opened.png");
-note("1 opens on the hole", s.in === "0:58.500" && s.out === "2:30.500", `player at 100 s, range ${s.in} to ${s.out}`);
+note("1 opens on the hole", s.in === "0:58.500" && s.out === "2:30.500", `player at 10 s, range ${s.in} to ${s.out}`);
 note("1 one hole listed", s.holes.length === 1 && s.holes[0].text.includes("0:59 到 2:31") && s.holes[0].pressed === "true", JSON.stringify(s.holes));
 note("1 start button is described by the plan text", s.describedBy === true, `aria-describedby points at rr-plan: ${s.describedBy}`);
 note("1 plan asked once and said in words", planAsks.length === 1 && s.plan === "ready" && /保持不變/.test(s.planText ?? ""), `${planAsks.length} plan requests ${JSON.stringify(planAsks)}; plan "${s.planText}"`);
 
-// 2 the first Escape in a time field only leaves the field, the second closes the dialog and gives the focus back to the menu
+// 2 the first Escape in a time field only leaves the field, the second closes the dialog and gives the focus back to the row
 await p.click(tid("rr-in"));
 await p.keyboard.type("9");
 await p.keyboard.press("Escape");
@@ -195,10 +234,12 @@ note("2 first Escape leaves the field", s.open && s.focus === "redo-range" && s.
 await p.keyboard.press("Escape");
 await p.waitForSelector(tid("redo-range"), { state: "detached" });
 const focusAfter = await p.evaluate(() => document.activeElement?.dataset?.testid ?? document.activeElement?.tagName);
-note("2 second Escape closes it", focusAfter === "export-menu", `focus after close ${focusAfter}`);
+note("2 second Escape closes it", focusAfter === "cue-hole-redo", `focus after close ${focusAfter}`);
 
-// 3 the toolbar button opens it too; two quick edge marks ask the backend once
-await openDialog("toolbar");
+// 3 the button under the list opens it too; two quick edge marks ask the backend once
+await openDialog("foot");
+s = await state();
+note("3 opens on 30 s from the player, outside the hole", s.in === "0:10.000" && s.out === "0:40.000", `player at 10 s, range ${s.in} to ${s.out}`);
 const asked = planAsks.length;
 await p.keyboard.press("ArrowRight");
 await p.keyboard.press("i");
@@ -283,7 +324,7 @@ await p.waitForSelector(tid("redo-range"), { state: "detached" });
 
 // 8 a portrait video (9:16): the preview keeps its box and the start button is as reachable
 await openPlayer(portrait, 10);
-await openDialog("toolbar");
+await openDialog("foot");
 s = await state();
 note("8 portrait video has no hole to list", s.holes.length === 0 && (await p.locator(tid("rr-no-holes")).count()) === 1, `holes ${s.holes.length}, range ${s.in} to ${s.out}`);
 await resize(960, 600);

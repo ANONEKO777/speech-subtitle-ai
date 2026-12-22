@@ -163,6 +163,14 @@ describe("recognizing a part again", () => {
     expect([value("rr-in"), value("rr-out")]).toEqual(["0:30.000", "1:00.000"]);
   });
 
+  it("opens on the part it was opened for, such as a row of the subtitle list, wherever the player is", async () => {
+    render(dialog({ positionMs: 30_000, initialRange: { startMs: 540_000, endMs: 600_000 } }));
+    expect([value("rr-in"), value("rr-out")]).toEqual(["9:00.000", "10:00.000"]);
+    expect(screen.getAllByTestId("rr-hole")[1]?.getAttribute("aria-pressed")).toBe("true");
+    await planned();
+    expect(plans().map((r) => r.path)).toEqual(["/api/projects/p1/redo-range/plan?start_ms=540000&end_ms=600000"]);
+  });
+
   it("selects a hole with one click and plans it", async () => {
     render(dialog({ positionMs: 30_000 }));
     fireEvent.click(screen.getAllByTestId("rr-hole")[1] as HTMLElement);

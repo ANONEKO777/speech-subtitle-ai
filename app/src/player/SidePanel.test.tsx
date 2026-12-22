@@ -5,6 +5,7 @@ import type { CueEditing } from "../editor/useCueEditing";
 import { fresh } from "../editor/state";
 import type { Cue } from "./cues";
 import type { FailedKind } from "./failures";
+import type { RedoEntry } from "../redorange/entries";
 import { SidePanel } from "./SidePanel";
 
 const cues: readonly Cue[] = [
@@ -207,5 +208,74 @@ describe("asking the model to translate lines again", () => {
     const row = within(screen.getByTestId("cue-2")).getByTestId("retranslate-row") as HTMLButtonElement;
     expect([row.disabled, row.title]).toEqual([true, why]);
     expect(screen.queryByTestId("retranslate-status")).toBeNull();
+  });
+});
+
+describe("recognizing a part again from the subtitle list", () => {
+  const talk: readonly Cue[] = [
+    { id: 1, startMs: 0, endMs: 59_000, src: "はじめに。", lang: "ja", zh: "開場。" },
+    { id: 2, startMs: 151_000, endMs: 155_000, src: "つぎに。", lang: "ja", zh: "接著。" },
+    { id: 3, startMs: 170_000, endMs: 175_000, src: "おわり。", lang: "ja", zh: "結束。" },
+  ];
+  const holed = { ...editing, state: fresh(talk, []) } as CueEditing;
+  const redo = (over: Partial<RedoEntry> = {}): RedoEntry => ({ blocked: null, durationMs: 175_000, onOpen: vi.fn(), ...over });
+  const order = () => [...screen.getByTestId("cue-list").children].map((row) => row.getAttribute("data-testid"));
+
+  it("puts a row where 92 s have no subtitles, in time order, saying so in the words of the dialog, and leaves a 15 s gap alone", () => {
+    panel({ editing: holed, failed: new Map(), redo: redo() });
+    expect(order()).toEqual(["cue-1", "cue-hole", "cue-2", "cue-3"]);
+    const row = screen.getByTestId("cue-hole");
+    expect(row.textContent).toBe("0:59 到 2:31 沒有字幕，共 1 分 32 秒重新辨識這一段");
+    expect(within(row).getByTestId("cue-hole-redo").textContent).toBe("重新辨識這一段");
+  });
+
+  it("opens the dialog on exactly that stretch", () => {
+    const onOpen = vi.fn();
+    panel({ editing: holed, failed: new Map(), redo: redo({ onOpen }) });
+    fireEvent.click(screen.getByTestId("cue-hole-redo"));
+    expect(onOpen).toHaveBeenCalledWith({ startMs: 59_000, endMs: 151_000 });
+  });
+
+  it("counts the stretch after the last line up to the end of the video", () => {
+    panel({ editing: holed, failed: new Map(), redo: redo({ durationMs: 200_000 }) });
+    expect(order()).toEqual(["cue-1", "cue-hole", "cue-2", "cue-3", "cue-hole"]);
+    expect(screen.getAllByTestId("cue-hole")[1]?.textContent).toContain("2:55 到 3:20 沒有字幕，共 25 秒");
+  });
+
+  it("shows no row while the length of the video is not known, nor where the project cannot do it", () => {
+    panel({ editing: holed, failed: new Map(), redo: redo({ durationMs: 0 }) });
+    expect(screen.queryByTestId("cue-hole")).toBeNull();
+    cleanup();
+    panel({ editing: holed, failed: new Map() });
+    expect(screen.queryByTestId("cue-hole")).toBeNull();
+    expect(screen.queryByTestId("redo-range-open")).toBeNull();
+  });
+
+  it("hides the rows while only the failed lines are shown", () => {
+    panel({ editing: holed, failed: new Map<number, FailedKind>([[2, "empty"]]), redo: redo() });
+    expect(screen.getByTestId("cue-hole")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("failed-filter"));
+    expect(order()).toEqual(["cue-2"]);
+    fireEvent.click(screen.getByTestId("failed-filter"));
+    expect(order()).toEqual(["cue-1", "cue-hole", "cue-2", "cue-3"]);
+  });
+
+  it("offers a button under the list, next to the hint, that opens the dialog where the player is", () => {
+    const onOpen = vi.fn();
+    panel({ editing: holed, failed: new Map(), redo: redo({ onOpen }) });
+    const open = screen.getByTestId("redo-range-open") as HTMLButtonElement;
+    expect(open.textContent).toBe("字幕漏掉或有錯？重新辨識一段");
+    expect(screen.getByTestId("side-status").textContent).toBe("按兩下字幕可以編輯");
+    fireEvent.click(open);
+    expect(onOpen).toHaveBeenCalledWith(null);
+  });
+
+  it("disables both ways in, with the reason as the title, while something holds the video", () => {
+    const why = "找不到影片檔，所以無法重新辨識。";
+    panel({ editing: holed, failed: new Map(), redo: redo({ blocked: why }) });
+    for (const id of ["cue-hole-redo", "redo-range-open"]) {
+      const button = screen.getByTestId(id) as HTMLButtonElement;
+      expect([button.disabled, button.title]).toEqual([true, why]);
+    }
   });
 });

@@ -1,7 +1,9 @@
 import { Pencil, RefreshCw, TriangleAlert } from "lucide-react";
-import { type KeyboardEvent, memo, useContext, useEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, memo, useContext, useEffect, useMemo, useRef } from "react";
 import { useT } from "../i18n/I18nProvider";
 import { CueEditor, type EditorHooks } from "../editor/CueEditor";
+import { HoleRow, type RedoEntry } from "../redorange/entries";
+import { findHoles } from "../redorange/holes";
 import { type Cue, type SubtitleMode } from "./cues";
 import { type FailedKind, failureTitle, translationLang } from "./failures";
 import { LangMark } from "./LangMark";
@@ -133,10 +135,15 @@ interface Props {
   readonly onSeek: (cue: Cue) => void;
   readonly onEdit: (id: number) => void;
   readonly onRetranslate: (id: number) => void;
+  /** Recognizing a part again, which puts a row at each long stretch without subtitles. Null where it cannot be done. */
+  readonly redo: RedoEntry | null;
 }
 
-export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed, target, targetLang, editingId, editor, asked, retranslateBlocked, onSeek, onEdit, onRetranslate }: Props) {
+export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed, target, targetLang, editingId, editor, asked, retranslateBlocked, onSeek, onEdit, onRetranslate, redo }: Props) {
   const list = useRef<HTMLOListElement>(null);
+  const showHoles = redo !== null && !onlyFailed;
+  const durationMs = redo?.durationMs ?? 0;
+  const holes = useMemo(() => (showHoles ? findHoles(cues, durationMs) : []), [showHoles, cues, durationMs]);
 
   useEffect(() => {
     const box = list.current;
@@ -148,30 +155,40 @@ export function CueList({ cues, active, mode, marks, edited, failed, onlyFailed,
     else if (row.bottom > edge.bottom) box.scrollTop += row.bottom - edge.bottom;
   }, [active]);
 
+  const rows: ReactNode[] = [];
+  let next = 0;
+  const holesUpTo = (ms: number) => {
+    for (let hole = holes[next]; redo && hole && hole.endMs <= ms; hole = holes[++next]) rows.push(<HoleRow key={`hole-${hole.startMs}`} hole={hole} redo={redo} />);
+  };
+  cues.forEach((cue, i) => {
+    holesUpTo(cue.startMs);
+    if (onlyFailed && !failed.has(cue.id)) return;
+    rows.push(
+      <Row
+        key={cue.id}
+        cue={cue}
+        n={i + 1}
+        active={i === active}
+        mode={mode}
+        marks={marks}
+        edited={edited.has(cue.id)}
+        failed={failed.get(cue.id)}
+        target={target}
+        targetLang={targetLang}
+        editor={cue.id === editingId ? editor(cue) : null}
+        asked={asked.has(cue.id)}
+        retranslateBlocked={retranslateBlocked}
+        onSeek={onSeek}
+        onEdit={onEdit}
+        onRetranslate={onRetranslate}
+      />,
+    );
+  });
+  holesUpTo(Infinity);
+
   return (
     <ol className="cues" ref={list} data-testid="cue-list">
-      {cues.map((cue, i) =>
-        onlyFailed && !failed.has(cue.id) ? null : (
-        <Row
-          key={cue.id}
-          cue={cue}
-          n={i + 1}
-          active={i === active}
-          mode={mode}
-          marks={marks}
-          edited={edited.has(cue.id)}
-          failed={failed.get(cue.id)}
-          target={target}
-          targetLang={targetLang}
-          editor={cue.id === editingId ? editor(cue) : null}
-          asked={asked.has(cue.id)}
-          retranslateBlocked={retranslateBlocked}
-          onSeek={onSeek}
-          onEdit={onEdit}
-          onRetranslate={onRetranslate}
-        />
-        ),
-      )}
+      {rows}
     </ol>
   );
 }
