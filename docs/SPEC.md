@@ -355,7 +355,7 @@ GET    /api/queue/settings                 # PUT 設定 {on_done: notify|sleep|s
 POST   /api/queue/power/cancel             # 取消睡眠或關機倒數
 GET    /api/queue/events                   # SSE，不會結束；item、removed、order、queue、done、countdown、countdown_cancelled、power
 ```
-- 資料夾依副檔名（`.mp4 .mkv .mov .avi .webm .m4v .flv .wmv .ts .mpg .mpeg`）掃描。同一支影片同一語言在未結束前不能重複加入，會列在 `skipped`。壞檔照常入列，執行時只讓自己失敗。
+- 資料夾依副檔名掃描，收 `backend/core/media.py` 的 25 種影片與音訊副檔名。視窗能開啟、檔案對話框會列出的檔案也是這 25 種（`app/media-extensions.json`，殼層與前端都讀這一份，`tests/test_media.py` 檢查兩邊相同），所以佇列做得完的檔案，視窗都開得了。同一支影片同一語言在未結束前不能重複加入，會列在 `skipped`。壞檔照常入列，執行時只讓自己失敗。
 - ETA 用最近 10 次實際執行過的步驟的「每秒音訊花幾秒」估算，加上影片長度（ffprobe）。第一個項目完成前沒有 ETA（`null`）。翻譯速度因語言而異，所以只是估計。
 - 全部完成時一律送 `done` 事件（UI 負責通知）。`on_done` 為 `sleep` 或 `shutdown` 必須同時 `allow_power: true`，否則 422。完成後先送 `countdown`（60 秒，可用 `power/cancel` 取消，或加入新項目也會取消），倒數結束才送 `power` 並呼叫系統。倒數期間任何讓佇列不再閒置的變動（加入、重試、恢復項目、取消暫停）或任何設定變更（含撤回 `allow_power`）都會取消倒數；手動啟動任何工作（`POST /api/projects/{pid}/jobs`）也會取消倒數。「閒置」指沒有排隊或執行中的佇列項目，且沒有進行中的工作。呼叫系統前還會在與 `power/cancel`、設定變更相同的鎖內再檢查一次閒置（含手動工作）且 `on_done` 與 `allow_power` 仍然成立，否則不執行；檢查通過的同一步就決定執行，之後取消不再生效，且呼叫系統時不持有該鎖。佇列、CLI 與 `POST /api/projects` 共用同一份媒體副檔名清單（影片 mp4 mkv mov avi webm m4v flv wmv ts mpg mpeg 3gp mts m2ts ogv，音訊 wav mp3 m4a flac ogg aac opus wma aiff aif）；CLI 與 `POST /api/projects` 拒絕其他副檔名時，訊息會列出全部可接受的副檔名。倒數只在佇列閒置且沒有任何進行中的工作時才開始：最後一個項目結束時若手動工作仍在跑，不送 `done` 也不開始倒數，等最後一個工作結束後才送 `done` 並開始倒數。後端預設 `notify`。
 - 抽音訊預先處理下一個項目沒有做：抽 38 分鐘音訊只要數秒，相對整個項目幾分鐘到十幾分鐘，不值得多一條並行路徑。

@@ -317,7 +317,7 @@ cd app; npx tauri build --no-bundle; cd ..   # 產生 app/src-tauri/target/relea
 4. 在字幕上按兩下就能修改。開啟摘要分頁、點章節時間可以跳轉，用匯出選單存檔。按 `?` 會列出所有鍵盤快捷鍵。
 5. 齒輪按鈕會開啟設定頁，管理模型、硬體設定檔與語言模型。
 
-視窗能播放系統的網頁檢視元件解得開的格式（Windows 上是 WebView2，Mac 上是 WebKit），最保險的是 MP4 裝 H.264 與 AAC。影片播不出來時，視窗會說明，並請你提供 H.264/AAC 的 MP4 副本。
+視窗能播放系統的網頁檢視元件解得開的格式（Windows 上是 WebView2，Mac 上是 WebKit），最保險的是 MP4 裝 H.264 與 AAC。影片播不出來，或只有聲音沒有畫面時，視窗會說明，並請你提供 H.264/AAC 的 MP4 副本。
 
 ### 在命令列
 

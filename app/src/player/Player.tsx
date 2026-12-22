@@ -5,7 +5,7 @@ import type { Backend, CueFailures, LanguageInfo } from "../api/client";
 import { MIXED, type ProjectSource, sourceHtmlLang } from "../api/sourceLang";
 import { SpokenLang } from "./spokenLang";
 import type { Target } from "../api/targets";
-import { type Look, type Playback, takeStill } from "../api/library";
+import { type Look, type Playback, fetchFrameRate, takeStill } from "../api/library";
 import { type CueEditing, type Loaded, useCueEditing } from "../editor/useCueEditing";
 import { active as retranslating } from "../editor/retranslate";
 import { useRetranslate } from "../editor/useRetranslate";
@@ -108,7 +108,23 @@ export function Player(props: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [unplayable, setUnplayable] = useState(false);
-  useLayoutEffect(() => setUnplayable(false), [videoPath]);
+  const [soundOnly, setSoundOnly] = useState(false);
+  useLayoutEffect(() => {
+    setUnplayable(false);
+    setSoundOnly(false);
+  }, [videoPath]);
+  // the web view plays the sound of a file whose picture it cannot decode, with no error
+  useEffect(() => {
+    if (!soundOnly) return;
+    let current = true;
+    fetchFrameRate(backend, projectId).then(
+      (pictureRate) => current && pictureRate !== null && setUnplayable(true),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [soundOnly, backend, projectId]);
   const [tab, setTab] = useState<Tab>(props.openTab);
   const seenBatchRequest = useRef(props.batchRequest);
   useEffect(() => {
@@ -403,6 +419,7 @@ export function Player(props: Props) {
             data-testid="video"
             src={convertFileSrc(videoPath)}
             onError={() => setUnplayable(true)}
+            onLoadedData={(e) => setSoundOnly(e.currentTarget.videoWidth === 0)}
             onClick={() => t.togglePlay()}
             onDoubleClick={toggleFullscreen}
             {...t.videoProps}

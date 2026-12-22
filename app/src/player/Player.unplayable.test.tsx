@@ -6,12 +6,14 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { DEFAULTS } from "../settings/settings";
 import { Player } from "./Player";
 
+let pictureRate: number | null = null;
+
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("../api/backend", () => ({ openFolder: () => Promise.resolve(), pickFolder: () => Promise.resolve(null), saveExport: () => Promise.resolve(null) }));
 vi.mock("../api/library", async (orig) => ({
   ...(await orig<typeof import("../api/library")>()),
   putPlayback: () => Promise.resolve({ positionS: 0, durationS: 0, offsetMs: 0 }),
-  fetchFrameRate: () => Promise.resolve(null),
+  fetchFrameRate: () => Promise.resolve(pictureRate),
   fetchThumbnail: () => Promise.resolve(null),
 }));
 vi.mock("../summary/useSummary", () => ({ useSummary: () => null }));
@@ -79,5 +81,21 @@ describe("the notice that a file cannot be played", () => {
     expect(screen.queryByTestId("unplayable")).toBeNull();
     cannotPlay();
     expect(screen.getByTestId("unplayable").textContent).toContain("This WMV file cannot be played");
+  });
+
+  it("is shown when only the sound of a video plays, and not for a file that has no picture", async () => {
+    const loads = async () => {
+      fireEvent.loadedData(screen.getByTestId("video"));
+      await act(() => Promise.resolve());
+    };
+    pictureRate = 25;
+    const view = render(playing("p1", "C:/invented/theora.ogv"));
+    await loads();
+    expect(screen.getByTestId("unplayable").textContent).toContain("This OGV file cannot be played");
+
+    pictureRate = null;
+    view.rerender(playing("p2", "C:/invented/talk.flac"));
+    await loads();
+    expect(screen.queryByTestId("unplayable")).toBeNull();
   });
 });

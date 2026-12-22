@@ -317,7 +317,7 @@ Files land in `%LOCALAPPDATA%\video-subtitle-translator` (set `VST_USER_DATA` to
 4. Double-click a subtitle to edit it. Open the summary tab and click a chapter time to jump, and save files from the export menu. Press `?` for every keyboard shortcut.
 5. The gear button opens the settings page, for models, the hardware profile and the language model.
 
-The window plays what the system's web view can decode (WebView2 on Windows, WebKit on a Mac). H.264 with AAC in MP4 is the safe choice. If a video does not play, the window says so and asks for an H.264/AAC MP4 copy.
+The window plays what the system's web view can decode (WebView2 on Windows, WebKit on a Mac). H.264 with AAC in MP4 is the safe choice. If a video does not play, or only its sound plays, the window says so and asks for an H.264/AAC MP4 copy.
 
 ### From the command line
 
