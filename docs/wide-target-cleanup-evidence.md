@@ -135,3 +135,22 @@ output saved before the change, 8 by the sound at the start and 1 by the particl
 
 The mixed note counts 4 of 204 Thai cues with a particle. Reading them, 1 holds one (in the middle
 of the cue) and the other 3 hold คะแนน (score), which starts with the same letters.
+
+## Korean speech level
+
+The Korean prompt had two instructions. The language table, which an English talk uses too, says
+"Use the polite 합니다/해요 style and keep one style throughout". The Japanese and Mandarin routes say
+"Use the polite 합니다 endings only, never the 해요 endings".
+
+**First variant.** The route drops the sentence of the language table and also names the plain style
+as forbidden ("never the 해요 endings or the plain 한다 and 해 endings"). After three of the four
+samples 25 of 260 cues have a plain ending, against 19 of 258 before (9.6 percent against 7.4,
+measured). The `ja` sample had none before, so it cannot bring the rate back down: this variant
+fails G3 and is not used.
+
+**Second and last variant, fixed here before its run.** The first variant changed two things. Naming
+한다 and 해 may put them in the model's mind (a guess). The second variant changes one: the route
+drops the sentence of the language table and keeps its own instruction as it was. The same gates
+G1 to G3 decide on all four samples together. If it fails, the Korean prompt stays as it is on
+`main`. No third wording is tried on these samples, because picking the best of many wordings on 388
+cues would pick noise.
