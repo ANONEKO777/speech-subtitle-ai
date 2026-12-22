@@ -475,13 +475,13 @@ def _clean(
     `greeting` is False for a cue of a multi-cue unit, which already had the rule once on the whole
     unit, and for a unit that is only part of a sentence (`Unit.whole`): the greeting rule reads
     the words after it, which such a text does not hold."""
-    zh = guarded(
-        zh,
-        glossary,
-        lambda text: source.clean(
-            lang.clean(lang.terms_from(source.code, text, greeting=greeting), en)
-        ),
-    )
+
+    def rewrite(text: str) -> str:
+        text = lang.terms_from(source.code, text, greeting=greeting)
+        text = source.clean(lang.clean(text, en))
+        return source.clean_from_source(text, en) if source.clean_from_source else text
+
+    zh = guarded(zh, glossary, rewrite)
     if fix := source.fix_from_source:
         own = {entry.term for entry in glossary}
         zh = guarded(zh, glossary, lambda text: fix(text, sentence or en, own))

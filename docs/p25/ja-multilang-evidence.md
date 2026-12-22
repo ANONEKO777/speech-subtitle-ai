@@ -266,6 +266,8 @@ Examples are invented to show the pattern. Evidence for each: `swarm\P25\checks\
   `via-en`, 0.330 for `via-zh`, all inside two standard errors). Dice cannot compare Thai with the
   other languages, so Thai's low value is no reason by itself; the reasons are the invented phrase,
   the garbled names and that nobody read it.
+- **Later.** What the app does about the Korean speech level and the Thai particles now, with counts,
+  is in `docs/wide-target-cleanup-evidence.md`.
 - **Vietnamese.** No cue lacked diacritics in `direct`; `via-zh` lost them in 1 cue. The audience is
   addressed as "bạn" (11 `direct` cues) and a formal address appears on 1. A loanword was written with a
   wrong ending ("shellb"). Tokenisation is a non-issue here because Vietnamese is space-separated.

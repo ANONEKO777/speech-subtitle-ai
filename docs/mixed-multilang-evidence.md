@@ -160,6 +160,8 @@ a pattern that is a guess):
 - **Thai polite particles.** The prompt says not to write ครับ or ค่ะ; 4 of 204 Thai cues have one.
 - **Korean speech level.** The prompt asks for the polite 합니다 style. Of 204 Korean cues, 122 end
   in that style, 1 in the 해요 style and 7 in a plain ending; the rest end mid-sentence.
+- **Later.** What was done about these three is in `docs/wide-target-cleanup-evidence.md`. Of the 4 Thai cues counted
+  above only 1 holds a particle: the other 3 hold คะแนน (score), which the pattern also matched.
 - **Names in Latin letters.** A product or person the recogniser wrote in katakana should come back
   in its Latin spelling. The checks refuse kana, so a name cannot stay in kana, but nothing checks
   that the Latin spelling is the right one.

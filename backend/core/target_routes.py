@@ -88,5 +88,8 @@ class TargetRoute:
     kept_note: Callable[[str], str | None] | None = None
     """What is wrong with a note that broke `problem`, when no reply passed. A note it accepts is
     kept as written. Any other is left out, as every one is when None."""
+    clean_from_source: Callable[[str, str], str] | None = None
+    """The clean-up of a cue that only its source text allows, given both. It runs after `clean`,
+    and not on the summary, whose lines have no source text."""
     screen: Screen | None = None
     """None leaves each cue as one block of text, wrapped as the file format does."""

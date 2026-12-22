@@ -160,6 +160,11 @@ def _middle_dot(text: str) -> str:
     return text.replace(_KATAKANA_MIDDLE_DOT, "·")
 
 
+_HESITATES = re.compile(r"\W*(?:え[えー]*っ?と(?!て)|えー|うーん|んー|あのー|あの[、…])")
+"""A Japanese cue that starts with a hesitation sound. ええ is yes, and あの with no mark after it is
+"that", so neither counts, and ええとても is "yes, very"."""
+
+
 def _unchanged(text: str) -> str:
     return text
 
@@ -360,6 +365,7 @@ def _wide_route(row: _Wide) -> TargetRoute:
         problem=_without_kana(target.problem),
         needs_script=_needs_script,
         clean=_middle_dot,
+        clean_from_source=target.clean_from_source(_HESITATES),
         terms=_product_terms(row.branch, row.workflow),
         notes=SummaryNotes(
             _ENGLISH_NOTES.file,
@@ -518,6 +524,7 @@ ROUTES = MappingProxyType(
             problem=_without_kana(_KO.problem),
             needs_script=_needs_script,
             clean=_middle_dot,
+            clean_from_source=_KO.clean_from_source(_HESITATES),
             terms=KO_TERMS,
             notes=_KO_NOTES,
             on_failure=OnFailure.ENGLISH_PIVOT,

@@ -124,6 +124,9 @@ written for this note, so they are approximate (measured, with a pattern that is
 
 None of these is a reason to hold a language back on the rule above, and the app checks none of them.
 
+This is what the runs of this note showed. A later clean-up takes most of these sounds out.
+Why the particles stay, and a count of the Korean endings: `docs/wide-target-cleanup-evidence.md`.
+
 ## Limits
 
 - No person read any output. The table counts refusals and lengths, not quality. A reply in the
