@@ -4,7 +4,7 @@ Status as of 2026-12-22: waves W0 to W5 are built, merged and released. What is 
 
 **Built** (read from `git log`, the tags and the code, 2026-12-22):
 
-- W0 on 2026-11-25, W1 on 2026-11-26 (P51, P52), W1b, W2 (P54), W3a (P55) and W3b (P56) on 2026-11-26, W4a (P60) and W4b part 1 (P61) on 2026-11-28, W4b part 2 (P62) on 2026-12-03, W5 (P64) on 2026-12-04. Per-wave notes are in `docs/i18n-notes/`. `git tag --contains` lists `v0.2.0` (tagged 2026-12-10), `v0.3.0` and `v0.4.0` for the W5 merge, so the four languages shipped with 0.2.0.
+- W0 finished on 2026-11-25 and merged at 00:07 on 2026-11-26 (+0800), W1 on 2026-11-26 (P51, P52), W1b, W2 (P54), W3a (P55) and W3b (P56) on 2026-11-26, W4a (P60) and W4b part 1 (P61) on 2026-11-28, W4b part 2 (P62) on 2026-12-03, W5 (P64) on 2026-12-04. Per-wave notes are in `docs/i18n-notes/`. `git tag --contains` lists `v0.2.0` (tagged 2026-12-10), `v0.3.0` and `v0.4.0` for the W5 merge, so the four languages shipped with 0.2.0.
 - `RELEASED_LOCALES` in `app/src/i18n/locale.ts` holds `zh-TW`, `en`, `zh-CN` and `ja`. `DEFAULT_UI_LANGUAGE` is `auto` there and in `backend/manager/settings.py`, so a fresh install follows the system language and falls back to English. A settings file written by a build before W5 keeps its saved `ui_language` (`docs/i18n-notes/w5.md`).
 - The Windows installer has four NSIS language files: `lang-English.nsh`, `lang-TradChinese.nsh`, `lang-SimpChinese.nsh` and `lang-Japanese.nsh` in `installer/`.
 - The string guard has nothing left to count: the `files` list in `app/i18n-baseline.json` is empty (the `initial` number, 660, stays fixed by design).
