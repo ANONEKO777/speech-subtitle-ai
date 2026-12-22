@@ -101,6 +101,11 @@ const ADDED_BY_Z2: Readonly<Record<string, string>> = {
 };
 
 /** F4 replaced a refusal that most of its causes no longer reach with one that says what to do. */
+/** A mixed Japanese and English talk reaches more subtitle languages than Traditional Chinese. */
+const CHANGED_BY_MX: Readonly<Record<string, string>> = {
+  "source.note.mixed": "MX: the mixed talk is no longer Traditional Chinese only; its other languages are experimental",
+};
+
 const CHANGED_BY_F4: Readonly<Record<string, string>> = {
   "notice.engine.nonAsciiPath": "F4: removed, a data folder in any script now works",
   "notice.engine.unopenablePath": "F4: a file of the person's own whose name cannot be given to an engine",
@@ -330,6 +335,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F5,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
+    ...CHANGED_BY_MX,
     "player.lib.queueAll": "P67: names the play queue (播放佇列), not the processing batch (佇列)",
     "player.osd.loopA": "P67: restores the dropped word, so it says that point A was set",
     "player.osd.offset": "P67: restores the dropped word, so it says that the subtitle timing moved",
@@ -372,6 +378,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     ...ADDED_BY_F5,
     ...ADDED_BY_FU3,
     ...CHANGED_BY_F4,
+    ...CHANGED_BY_MX,
     ...ADDED_BY_PL2,
     ...ADDED_BY_Z2,
     ...ADDED_BY_RR1,

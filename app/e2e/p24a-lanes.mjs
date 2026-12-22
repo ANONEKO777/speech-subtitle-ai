@@ -171,7 +171,7 @@ async function targetOptions(p, i) {
 }
 
 const HOME_BOX_MIXED = { 1280: 624, 960: 468 };
-const MIXED_NOTE = "日英混合影片目前只輸出繁體中文字幕，需要 Qwen3 模型檔（24 GB 的模型組會安裝）。";
+const MIXED_NOTE = "日英混合影片預設輸出繁體中文字幕，其他字幕語言都是實驗性。需要 Qwen3 模型檔（24 GB 的模型組會安裝）。";
 
 const folderOf = (needle) => {
   for (const d of readdirSync(projects)) {
@@ -785,7 +785,7 @@ try {
     const targets = [await targetOptions(p, 0), await targetOptions(p, 1)];
     const noteText = await p.textContent(tid("add-source-note"));
     const optionTexts = await p.locator(`${tid("add-row-source")} >> nth=0`).evaluate((e) => [...e.options].map((o) => o.textContent));
-    note("add dialog offers the mixed choice per item", sources.join() === "ja+en,en" && targets[0].join() === "zh-TW" && targets[1].length > 3 && noteText.includes("24 GB") && optionTexts.length === 3, `sources ${sources.join()}; row 1 targets ${targets[0].join()}; row 2 has ${targets[1].length}; note "${noteText}"; options ${optionTexts.join()}`);
+    note("add dialog offers the mixed choice per item", sources.join() === "ja+en,en" && targets[0][0] === "zh-TW" && !targets[0].includes("ja") && targets[0].length > 3 && targets[1].length > 3 && noteText.includes("24 GB") && optionTexts.length === 3, `sources ${sources.join()}; row 1 targets ${targets[0].join()}; row 2 has ${targets[1].length}; note "${noteText}"; options ${optionTexts.join()}`);
     await review("queue-add-dialog-mixed", "佇列：加入對話框，一項選日文與英文混合");
     const sent = [];
     p.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/queue/items")) sent.push(r.postData()); });
