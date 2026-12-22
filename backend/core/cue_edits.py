@@ -199,15 +199,12 @@ def reapply(folder: Path, lang: Language) -> Reapplied:
     fresh = parse_subs(read_text_file(path))
     by_id = {c.id: c for c in fresh}
     matched = applied(folder, lang)
-    ids = {e.id for e in matched}
-    with_times = {**by_id, **{e.id: e for e in matched}}
-    if timing_problems(list(with_times.values()), ids):
-        with_times = {
-            **by_id,
-            **{
-                e.id: Cue(e.id, by_id[e.id].start_ms, by_id[e.id].end_ms, e.src, e.zh)
-                for e in matched
-            },
-        }
-    write_text_file(path, render_subs(with_times[c.id] for c in fresh))
+    texts = {**by_id, **{e.id: replace(by_id[e.id], zh=e.zh) for e in matched}}
+    with_times = {
+        **texts,
+        **{e.id: replace(texts[e.id], start_ms=e.start_ms, end_ms=e.end_ms) for e in matched},
+    }
+    collide = timing_problems(list(with_times.values()), {e.id for e in matched})
+    corrected = texts if collide else with_times
+    write_text_file(path, render_subs(corrected[c.id] for c in fresh))
     return Reapplied(len(matched), len(edits) - len(matched))

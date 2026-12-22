@@ -61,6 +61,11 @@ def test_shift_drops_what_ends_before_zero_and_clamps_the_start() -> None:
     assert [c.id for c in shift_cues(CUES, -3000)] == [1]
 
 
+def test_shifted_cues_keep_the_spoken_language_of_each_line() -> None:
+    talk = [Cue(1, 0, 1000, "こんにちは", "你好", lang="ja"), Cue(2, 1000, 2000, "Hi", "嗨")]
+    assert [c.lang for c in shift_cues(talk, 500)] == ["ja", "en"]
+
+
 def test_playback_file_survives_damage_and_range(tmp_path: Path) -> None:
     assert read_playback(tmp_path) == Playback()
     write_playback(tmp_path, Playback(12.5, 100, -250, 7))
