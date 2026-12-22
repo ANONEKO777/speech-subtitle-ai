@@ -1,6 +1,21 @@
 # Plan: a multi-language user interface
 
-Status: plan only, nothing is implemented. Written 2026-11-25.
+Status as of 2026-12-22: waves W0 to W5 are built, merged and released. What is left is the native review of `zh-CN` and `ja` and some checks on other computers, listed below. The plan was written 2026-11-25. The text from "Goal" to "What I need from you" keeps the plan as written, so "plan only", "will" and "W5 flips" there describe 2026-11-25, not now. The "W0 as built" and "W1 as built" sections describe those waves when they merged: where they say `RELEASED_LOCALES` is `zh-TW` and `en` or the default is `zh-TW`, W5 changed it.
+
+**Built** (read from `git log`, the tags and the code, 2026-12-22):
+
+- W0 finished on 2026-11-25 and merged at 00:07 on 2026-11-26 (+0800), W1 on 2026-11-26 (P51, P52), W1b, W2 (P54), W3a (P55) and W3b (P56) on 2026-11-26, W4a (P60) and W4b part 1 (P61) on 2026-11-28, W4b part 2 (P62) on 2026-12-03, W5 (P64) on 2026-12-04. Per-wave notes are in `docs/i18n-notes/`. `git tag --contains` lists `v0.2.0` (tagged 2026-12-10), `v0.3.0` and `v0.4.0` for the W5 merge, so the four languages shipped with 0.2.0.
+- `RELEASED_LOCALES` in `app/src/i18n/locale.ts` holds `zh-TW`, `en`, `zh-CN` and `ja`. `DEFAULT_UI_LANGUAGE` is `auto` there and in `backend/manager/settings.py`, so a fresh install follows the system language and falls back to English. A settings file written by a build before W5 keeps its saved `ui_language` (`docs/i18n-notes/w5.md`).
+- The Windows installer has four NSIS language files: `lang-English.nsh`, `lang-TradChinese.nsh`, `lang-SimpChinese.nsh` and `lang-Japanese.nsh` in `installer/`.
+- The string guard has nothing left to count: the `files` list in `app/i18n-baseline.json` is empty (the `initial` number, 660, stays fixed by design).
+- Chinese as a video language shipped with 0.2.0 (`docs/ZH-SOURCE-PLAN.md`), so the Goal's "Japanese or English in" is out of date.
+
+**Not done, or not known:**
+
+- No native speaker has read the `zh-CN` or `ja` text. `MACHINE_TRANSLATED` in `locale.ts` still lists both, the picker says "machine translated", and the 0.4.0 release notes and `docs/GUIDE.md` say the same. The two review passes after the first translation (W5 and T1) were not native-speaker reviews: both notes say no native speaker has read either catalog (`docs/i18n-notes/w5.md`, `t1.md`).
+- `docs/i18n-notes/w5.md` says the default language was not checked on a Japanese or Chinese Windows, nor on a Mac, and that no built installer was run on any system language. I found no later record of any of these (inferred from searching `docs/` and `README.md`, not a proof that nobody did them).
+- The layout checks used a headless browser with a stubbed Tauri shell and backend, at 960 and 1280 px, not the Tauri window (`w5.md`). The 0.4.0 notes repeat that the new screens were seen only at 1280x720 and 960x600.
+- No language beyond the four exists.
 
 ## Goal
 
