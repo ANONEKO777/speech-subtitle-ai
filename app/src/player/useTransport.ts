@@ -20,6 +20,8 @@ interface Options {
   /** Called when a video starts where it was left. */
   readonly onResumed: (at: number) => void;
   readonly onEnded: () => void;
+  /** The web view cannot play the file, or cannot play on. */
+  readonly onFailed: () => void;
 }
 
 /** The state and the actions of the video element: play, seek, volume, speed, frame step, A-B loop, and remembering where the person stopped. Each action returns the line the on-screen display shows. */
@@ -41,6 +43,8 @@ export function useTransport(video: RefObject<HTMLVideoElement | null>, o: Optio
   const position = useRef({ s: 0, d: 0 });
   const onEnded = useRef(o.onEnded);
   onEnded.current = o.onEnded;
+  const onFailed = useRef(o.onFailed);
+  onFailed.current = o.onFailed;
   const onResumed = useRef(o.onResumed);
   onResumed.current = o.onResumed;
   const { backend, projectId, savedPosition } = o;
@@ -122,6 +126,14 @@ export function useTransport(video: RefObject<HTMLVideoElement | null>, o: Optio
         }
       },
       onDurationChange: (e: { currentTarget: HTMLVideoElement }) => setDuration(e.currentTarget.duration || 0),
+      onError: (e: { currentTarget: HTMLVideoElement }) => {
+        // the web view may guess the length of a file it cannot decode: 292 s for a .ts of 15 s
+        if (e.currentTarget.videoWidth === 0) {
+          setDuration(0);
+          position.current.d = 0;
+        }
+        onFailed.current();
+      },
       onVolumeChange: (e: { currentTarget: HTMLVideoElement }) => {
         const el = e.currentTarget;
         setVolume(el.volume);

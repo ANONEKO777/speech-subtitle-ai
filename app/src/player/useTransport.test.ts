@@ -63,7 +63,7 @@ describe("frame step at the last frame", () => {
   it("goes to the frame before the last one after a no-op step forward", async () => {
     const fake = fakeVideo();
     const { result } = renderHook(() =>
-      useTransport({ current: fake.video }, { backend, projectId: "p", savedPosition: 0, onResumed: () => undefined, onEnded: () => undefined }),
+      useTransport({ current: fake.video }, { backend, projectId: "p", savedPosition: 0, onResumed: () => undefined, onEnded: () => undefined, onFailed: () => undefined }),
     );
     fake.bind(result.current.videoProps);
     act(() => fake.showLastFrame());

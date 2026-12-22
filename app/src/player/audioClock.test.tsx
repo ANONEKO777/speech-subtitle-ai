@@ -116,7 +116,7 @@ describe("the A-B loop of a file with no picture", () => {
   it("jumps back to A when playback reaches B", () => {
     const m = fakeMedia(0);
     const { result } = renderHook(() =>
-      useTransport({ current: m.el }, { backend, projectId: "p", savedPosition: 0, onResumed: () => undefined, onEnded: () => undefined }),
+      useTransport({ current: m.el }, { backend, projectId: "p", savedPosition: 0, onResumed: () => undefined, onEnded: () => undefined, onFailed: () => undefined }),
     );
     m.raw.currentTime = 1;
     act(() => void result.current.cycleLoop());

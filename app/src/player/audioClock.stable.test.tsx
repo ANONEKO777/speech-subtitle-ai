@@ -75,7 +75,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const opts = { backend, projectId: "p", savedPosition: 0, onResumed: () => undefined, onEnded: () => undefined };
+const opts = { backend, projectId: "p", savedPosition: 0, onResumed: () => undefined, onEnded: () => undefined, onFailed: () => undefined };
 
 describe("the clock of a file with no picture, with a stable ref", () => {
   it("useActiveCue leaves no rAF loop after unmount", () => {
