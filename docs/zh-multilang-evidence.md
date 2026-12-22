@@ -1,7 +1,7 @@
 # Evidence for translating a Mandarin talk into ten more languages
 
 Status: automatic checks only. No human, and no native reader of any of the ten languages, has
-judged any output. No model graded the output either, so there is no quality score here: every
+judged any output. No model graded the output either (the author, a language model, only skimmed 3 lines per language, see Limits), so there is no quality score here: every
 number below counts what the app's own checks refused or what the route wrote, not whether a
 translation is good. Each number is labelled **measured** (counted from the run files),
 **inferred** (computed from measured numbers by a rule stated here) or **guess**.
