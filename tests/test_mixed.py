@@ -497,7 +497,7 @@ class TestTable:
         assert source.of("en") is ENGLISH_SOURCE and source.of("ja") is JAPANESE_SOURCE
         assert JAPANESE_SOURCE.of("ja") is JAPANESE_SOURCE and not JAPANESE_SOURCE.mixed
         assert source.files.subs == "subs.src.json" and source.files.srt == "src.srt"
-        assert source.targets == frozenset({"zh-TW"})
+        assert source.targets == JAPANESE_SOURCE.targets
 
     def test_the_engine_id_in_the_table_is_the_real_one(self) -> None:
         from backend.engines.crispasr import ENGINE_ID
@@ -629,7 +629,7 @@ class TestMixedOverTheApi:
             assert item["source_lang"] == "ja+en"
             refused = client.post(
                 "/api/queue/items",
-                json={"items": [{"path": str(clip), "source_lang": "ja+en", "target_lang": "ko"}]},
+                json={"items": [{"path": str(clip), "source_lang": "ja+en", "target_lang": "ja"}]},
             )
             assert refused.status_code == 422 and "zh-TW" in refused.text
 

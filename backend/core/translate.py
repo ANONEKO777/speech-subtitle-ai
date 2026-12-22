@@ -860,6 +860,16 @@ class _Run:
             self.on_progress(Progress(done, len(self.cues), len(batch), elapsed, attempts))
 
 
+def said_in_target(cues: Sequence[Cue], lang: Language, source: SourceLanguage) -> list[Cue]:
+    """A cue of a talk in two languages that was spoken in `lang` is its own translation: the
+    interpreter's English stays as said in the English translation of a Japanese and English
+    talk."""
+    return [
+        replace(cue, zh=cue.src) if not cue.zh and source.of(cue.lang).code == lang.code else cue
+        for cue in cues
+    ]
+
+
 def run(
     cues: Sequence[Cue],
     chat: ChatFn,
@@ -892,7 +902,7 @@ def run(
     """
     routed = source.toward(lang)
     job = _Run(
-        cues,
+        said_in_target(cues, lang, routed),
         chat,
         glossary,
         context=context,

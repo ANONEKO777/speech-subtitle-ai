@@ -112,8 +112,8 @@ class TestTable:
             "en",
         ]
 
-    def test_a_mixed_talk_still_has_traditional_chinese_only(self) -> None:
-        assert MIXED_SOURCE.allowed_targets() == "zh-TW"
+    def test_a_mixed_talk_reaches_the_targets_of_a_japanese_talk(self) -> None:
+        assert MIXED_SOURCE.allowed_targets() == JAPANESE_SOURCE.allowed_targets()
 
     def test_english_speech_has_every_language_but_english(self) -> None:
         assert not ENGLISH_SOURCE.supports(EN)
@@ -131,7 +131,7 @@ class TestTable:
     def test_the_first_target_is_the_source_itself(self) -> None:
         assert JAPANESE_SOURCE.toward(ZH_TW) is JAPANESE_SOURCE
         assert ENGLISH_SOURCE.toward(KO) is ENGLISH_SOURCE
-        assert MIXED_SOURCE.toward(EN) is MIXED_SOURCE
+        assert MIXED_SOURCE.toward(ZH_TW) is MIXED_SOURCE
 
     def test_a_routed_source_keeps_its_files_cue_rules_and_sentence_ends(self) -> None:
         for code in NEW_TARGETS:
@@ -1044,7 +1044,7 @@ class TestApi:
         assert ", ".join(ja) == "zh-TW, zh-CN, en, ko, es, fr, de, pt, it, ru, vi, th, id"
         assert [c for c, t in ja.items() if not t["experimental"]] == ["zh-TW", "zh-CN", "en"]
         assert ja["en"]["name"] == "English" and ja["ko"]["native_name"] == "한국어"
-        assert [t["code"] for t in by_code["ja+en"]] == ["zh-TW"]
+        assert [t["code"] for t in by_code["ja+en"]] == list(ja)
         en = {t["code"]: t for t in by_code["en"]}
         assert "en" not in en and en["ko"]["experimental"] and en["th"]["experimental"]
         assert not en["es"]["experimental"]

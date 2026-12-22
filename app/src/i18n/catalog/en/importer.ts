@@ -35,7 +35,7 @@ export const importer = {
   "source.tag.zh": "Chinese video",
   "source.tag.unknown": "{code} video",
   "source.note.ja": "A Japanese video can have several subtitle languages. Adding another one later only re-translates; speech recognition is not run again.",
-  "source.note.mixed": "Mixed Japanese and English videos currently get Traditional Chinese subtitles only, and need the Qwen3 model files (installed with the 24 GB model set).",
+  "source.note.mixed": "Mixed Japanese and English videos get Traditional Chinese subtitles by default. Their other subtitle languages are experimental. They need the Qwen3 model files (installed with the 24 GB model set).",
   "source.note.zh": "Chinese videos are recognized as Mandarin. The Chinese subtitles are converted to Traditional characters unless “Keep the characters as recognized” is on. The conversion changes only the character forms, never the wording.",
   "source.keepScript": "Keep the characters as recognized",
   "source.keepScriptTitle": "Off: the Chinese line is converted to Traditional characters. On: it keeps the characters speech recognition wrote, which may be Simplified.",

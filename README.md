@@ -48,14 +48,14 @@ The app recognizes the speech of four kinds of video, and translates each kind i
 | --- | --- |
 | English | **Supported**: Traditional Chinese (Taiwan), Simplified Chinese, Japanese, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Indonesian<br>**Experimental**: Korean, Thai |
 | Japanese | **Supported**: Traditional Chinese (Taiwan), Simplified Chinese, English<br>**Experimental**: Korean, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Thai, Indonesian |
-| Japanese and English mixed | **Supported**: Traditional Chinese (Taiwan) |
+| Japanese and English mixed | **Supported**: Traditional Chinese (Taiwan)<br>**Experimental**: Simplified Chinese, English, Korean, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Thai, Indonesian |
 | Chinese (Mandarin) | **Supported**: English<br>**Experimental**: Japanese, Korean, Spanish, French, German, Portuguese (Brazil), Italian, Russian, Vietnamese, Thai, Indonesian |
 
 **Supported** pairs are regular choices. **Experimental** pairs work, but their translation quality has not been rated yet: a sentence may fail and be left blank or shown in English, and the window labels them “experimental”. A subtitle language that is not listed for a video language is not available for it.
 
 <!-- languages:end -->
 
-Chinese means Mandarin. Cantonese is not supported, and the language guess can call a Cantonese video Chinese. What each video language needs on your computer, the other limits and how the translations of Japanese and Chinese talks were checked are in the [guide](docs/GUIDE.md#supported-languages).
+Chinese means Mandarin. Cantonese is not supported, and the language guess can call a Cantonese video Chinese. What each video language needs on your computer, the other limits and how the translations of Japanese, Chinese and mixed talks were checked are in the [guide](docs/GUIDE.md#supported-languages).
 
 ## Download and install
 

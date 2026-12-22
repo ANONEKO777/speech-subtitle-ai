@@ -128,8 +128,8 @@ try {
     const en = await optionsOf(tid("target-lang"));
     note("English speech offers its list without English", en.length > 8 && !en.some((o) => o.startsWith("en:")) && en.some((o) => o.startsWith("ko:") && o.includes("實驗性")), `${en.length} options: ${en.map((o) => o.split(":")[0]).join(",")}`);
     await p.selectOption(tid("source-lang"), "ja+en").catch(() => undefined);
-    const mixed = await p.$eval(tid("target-lang"), (e) => ({ tag: e.tagName, text: e.textContent, selects: e.querySelectorAll("select").length }));
-    note("mixed Japanese and English offers Traditional Chinese only, as plain text with nothing to pick", mixed.tag === "SPAN" && mixed.selects === 0 && mixed.text.includes("繁體中文"), JSON.stringify(mixed));
+    const mixed = await optionsOf(tid("target-lang"));
+    note("mixed Japanese and English offers Traditional Chinese first and twelve experimental languages, never Japanese", mixed.length === 13 && mixed[0] === "zh-TW:繁體中文" && !mixed.some((o) => o.startsWith("ja:")) && mixed.slice(1).every((o) => o.includes("實驗性")), mixed.join("|"));
     await p.selectOption(tid("source-lang"), "ja");
     await shot("home-ja-1280", "Home, Japanese video: the subtitle language picker beside the video language picker, the note about adding languages");
     await p.selectOption(tid("target-lang"), "ko");
