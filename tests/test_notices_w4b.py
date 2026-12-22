@@ -37,6 +37,25 @@ REWORDED = {
     "updates.item.runtimeCheckFailed": "told a runtime row to verify, which has no Verify button",
     "updates.item.localBuild": "sent a local build to buttons its row lacks",
     "updates.item.localBuildElsewhere": "sent a local build to buttons its row lacks",
+    **{
+        f"why.{name}": "named the order of the stages and the context for some profiles only"
+        for name in (
+            "vramFits24",
+            "noGpuLowRam",
+            "vramUnknown",
+            "vramTooSmall",
+            "driverTooOld",
+            "memoryFits",
+            "memoryUnknown",
+            "memoryTooSmall",
+            "fallbackBlocked",
+            "chosen.gpu-24gb",
+            "chosen.cpu",
+            "chosen.metal-32gb",
+            "chosen.metal-32gb-parallel",
+            "chosen.apple-cpu",
+        )
+    },
 }
 """Scenarios whose English changed on purpose, and why."""
 

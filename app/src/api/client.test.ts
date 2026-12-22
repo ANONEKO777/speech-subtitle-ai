@@ -9,11 +9,8 @@ const answer = (body: unknown) => vi.fn(() => Promise.resolve(new Response(JSON.
 afterEach(() => vi.unstubAllGlobals());
 
 describe("fetchCues", () => {
-  it("reads src and lang of a Japanese cue and ignores the temporary en alias", async () => {
-    vi.stubGlobal(
-      "fetch",
-      answer({ cues: [{ id: 0, start_ms: 0, end_ms: 900, src: "こんにちは", lang: "ja", zh: "你好", en: "ALIAS" }] }),
-    );
+  it("reads src and lang of a Japanese cue", async () => {
+    vi.stubGlobal("fetch", answer({ cues: [{ id: 0, start_ms: 0, end_ms: 900, src: "こんにちは", lang: "ja", zh: "你好" }] }));
     expect(await fetchCues(backend, "p", "zh-TW")).toEqual([
       { id: 0, startMs: 0, endMs: 900, src: "こんにちは", lang: "ja", zh: "你好" },
     ]);
@@ -29,11 +26,6 @@ describe("fetchCues", () => {
   it("refuses a Japanese cue that has src but no lang", async () => {
     vi.stubGlobal("fetch", answer({ cues: [{ id: 0, start_ms: 0, end_ms: 9, src: "あ", zh: "啊" }] }));
     await expect(fetchCues(backend, "p", "zh-TW")).rejects.toThrow("unexpected cue");
-  });
-
-  it("does not need the alias: a Japanese cue without en still reads", async () => {
-    vi.stubGlobal("fetch", answer({ cues: [{ id: 0, start_ms: 0, end_ms: 9, src: "あ", lang: "ja", zh: "啊" }] }));
-    expect((await fetchCues(backend, "p", "zh-TW"))[0]?.src).toBe("あ");
   });
 });
 

@@ -136,3 +136,37 @@ def test_an_edit_whose_english_line_changed_is_kept_but_not_listed_as_applied(
     write_text_file(folder / LANG.files.subs, render_subs(moved))
     assert [c.id for c in cue_edits.edited(folder, LANG)] == [2, 3]
     assert [c.id for c in cue_edits.applied(folder, LANG)] == [3]
+
+
+def test_a_kept_edit_whose_times_collide_after_a_rerun_keeps_the_spoken_language_of_its_line(
+    tmp_path: Path,
+) -> None:
+    made = [
+        Cue(0, 0, 2000, "こんにちは", "你好", lang="ja"),
+        Cue(1, 3000, 4000, "Thank you", "謝謝"),
+    ]
+    path = tmp_path / LANG.files.subs
+    write_text_file(path, render_subs(made))
+    cue_edits.record(tmp_path, LANG, made, [replace(made[0], end_ms=2900, zh="大家好"), made[1]])
+    write_text_file(path, render_subs([made[0], replace(made[1], start_ms=2500)]))
+
+    cue_edits.reapply(tmp_path, LANG)
+
+    assert parse_subs(read_text_file(path)) == [
+        Cue(0, 0, 2000, "こんにちは", "大家好", lang="ja"),
+        Cue(1, 2500, 4000, "Thank you", "謝謝"),
+    ]
+
+
+def test_an_edit_saved_with_the_wrong_language_does_not_carry_it_into_a_rerun(
+    tmp_path: Path,
+) -> None:
+    made = Cue(0, 0, 2000, "こんにちは", "你好", lang="ja")
+    path = tmp_path / LANG.files.subs
+    lost = replace(made, lang="en")
+    cue_edits.record(tmp_path, LANG, [lost], [replace(lost, end_ms=2100, zh="大家好")])
+    write_text_file(path, render_subs([made]))
+
+    cue_edits.reapply(tmp_path, LANG)
+
+    assert parse_subs(read_text_file(path)) == [replace(made, end_ms=2100, zh="大家好")]

@@ -561,13 +561,12 @@ def render_subs(cues: Iterable[Cue]) -> str:
 def render_api_subs(
     cues: Iterable[Cue], wrap: Wrap = Wrap.CJK, screen: Screen | None = None
 ) -> str:
-    """The cue JSON the HTTP API answers with. A cue of another language than English also carries
-    its source text under `en`, because the UI reads that key. Temporary alias: P24 moves the UI to
-    `src` and deletes it. The files on disk never have it. With a `screen`, each cue also lists the
-    screens its translation goes on, as `window_screens` makes them for the player."""
+    """The cue JSON the HTTP API answers with: the cues as in the file. With a `screen`, each cue
+    also lists the screens its translation goes on, as `window_screens` makes them for the
+    player."""
     entries: list[dict[str, object]] = []
     for cue in _check_unique_ids(list(cues)):
-        entry = {**_cue_json(cue), "en": cue.src}
+        entry = _cue_json(cue)
         if screen:
             parts = window_screens(cue, wrap, screen.line_columns)
             entry["screens"] = [

@@ -147,7 +147,7 @@ export const notices2 = {
   "noticeWord.gpu-8gb": "8 GB GPU",
   "noticeWord.metal-16gb": "Apple silicon, 16 GB",
   "noticeWord.metal-32gb": "Apple silicon, 32 GB or more",
-  "noticeWord.metal-32gb-parallel": "Apple silicon, 32 GB or more (parallel)",
+  "noticeWord.metal-32gb-parallel": "Apple silicon, 32 GB or more (same as the default)",
   "noticeWord.none": "nothing to do",
   "noticeWord.ollama_url": "ollama_url",
   "noticeWord.paused": "paused",

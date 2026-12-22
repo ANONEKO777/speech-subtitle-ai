@@ -130,12 +130,11 @@ def test_the_windows_description_has_no_chip_line() -> None:
     assert "Chip" not in Hardware(None, None, None, 1, 1).describe()
 
 
-def test_a_36_gb_mac_gets_the_conservative_default_one_model_stage_at_a_time() -> None:
+def test_a_36_gb_mac_gets_the_large_profile_on_metal() -> None:
     selection = select(mac(36), MAC)
 
     assert selection.profile.id is ProfileId.METAL_32GB
     assert selection.reason is Cause.MEMORY_FITS
-    assert selection.profile.concurrent_stages is False
     assert selection.profile.asr.device is Device.METAL
     assert selection.asr_fallback == selection.profile.asr_fallback
     assert selection.low_ram is None
@@ -148,14 +147,16 @@ def test_the_reason_for_a_memory_choice_says_it_went_by_size_and_not_by_a_measur
     assert "enough" not in text
 
 
-def test_the_other_choice_is_a_profile_the_operator_can_pick_and_it_runs_both_at_once() -> None:
+def test_only_a_person_picks_the_parallel_profile_and_it_says_it_runs_like_the_default() -> None:
     chosen = selection_for(ProfileId.METAL_32GB_PARALLEL, mac(36), MAC)
 
-    assert chosen.profile.concurrent_stages is True
     assert chosen.reason is Cause.USER_CHOICE
     assert chosen.profile.auto is False
     default = ALL_PROFILES[ProfileId.METAL_32GB]
     assert (chosen.profile.asr, chosen.profile.llm) == (default.asr, default.llm)
+    text = describe(chosen, MAC)
+    assert "one model at a time, same as the default" in text
+    assert "both models at once" not in text
 
 
 def test_no_memory_size_ever_selects_the_parallel_profile_by_itself() -> None:
@@ -191,12 +192,8 @@ def test_the_boundaries_sit_just_under_the_published_sizes() -> None:
     assert select(just_under_16, MAC).profile.id is ProfileId.APPLE_CPU
 
 
-def test_a_16_gb_mac_runs_one_stage_at_a_time_with_a_short_context_and_no_second_asr() -> None:
-    profile = select(mac(16), MAC).profile
-
-    assert profile.concurrent_stages is False
-    assert profile.llm_ctx == 8192
-    assert profile.asr_fallback is None
+def test_a_16_gb_mac_gets_no_second_asr() -> None:
+    assert select(mac(16), MAC).profile.asr_fallback is None
 
 
 def test_an_8_gb_mac_gets_the_cpu_profile_with_the_cloud_advice_and_a_low_memory_warning() -> None:
@@ -264,7 +261,7 @@ def test_the_description_says_unified_memory_and_makes_no_speed_claim() -> None:
     assert "metal" in text
     assert "unified memory" in text
     assert "run one after the other" in text
-    assert not any(word in text.lower() for word in ("fast", "faster", "tokens", "x realtime"))
+    assert not any(word in text.lower() for word in ("fast", "faster", "tokens per", "x realtime"))
 
 
 def test_the_listing_of_profiles_is_by_platform() -> None:

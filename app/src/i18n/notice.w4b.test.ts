@@ -78,6 +78,20 @@ const REWORDED: Readonly<Record<string, string>> = {
   "updates.item.localBuildElsewhere": "found on your PATH or in a Homebrew folder, not built by the app, so the app does not track its version",
 };
 
+/**
+ * What a profile's reasons said, with the two lines every profile now has: the order of the stages and the
+ * context of the model, which only some profiles named although all run the same way. One profile also said
+ * that it runs both models at once, which the app never does.
+ */
+const onEveryProfile = (before: string): string => {
+  const stages = "Stages:        run one after the other; the ASR exits before the LLM loads";
+  const context = "LLM context:   capped at 8192 tokens";
+  const lines = before.replace("both models at once", "one model at a time, same as the default").split("\n");
+  const kept = lines.filter((line) => line !== stages && line !== context);
+  const llm = kept.findIndex((line) => line.startsWith("Local LLM:"));
+  return llm < 0 ? before : kept.toSpliced(llm + 1, 0, stages, context).join("\n");
+};
+
 /** Two English words in a row, which a name alone is not and a sentence always is. */
 const ENGLISH_RUN = /[A-Za-z]{2,}[,;:]? [A-Za-z]{2,}/;
 
@@ -87,7 +101,7 @@ describe("every W4b scenario", () => {
   });
 
   it.each(SCENARIOS)("%s: English is what the backend sent before the codes", (name, entry) => {
-    expect(word(sent(entry), "en")).toBe(named(REWORDED[name] ?? entry.before, "en"));
+    expect(word(sent(entry), "en")).toBe(named(REWORDED[name] ?? onEveryProfile(entry.before), "en"));
   });
 
   it.each(SCENARIOS)("%s: Traditional Chinese is the reviewed wording, with no English sentence left", (_name, entry) => {

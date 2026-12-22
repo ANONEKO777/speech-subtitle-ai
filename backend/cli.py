@@ -137,8 +137,9 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="DIR",
         help="folder where downloaded runtimes and models live "
-        "(default: $VST_USER_DATA, else %%LOCALAPPDATA%%/video-subtitle-translator on Windows "
-        "or ~/Library/Application Support/video-subtitle-translator on a Mac)",
+        "(default: $VST_USER_DATA, else %%LOCALAPPDATA%%/video-subtitle-translator on Windows, "
+        "~/Library/Application Support/video-subtitle-translator on a Mac "
+        "or ~/.local/share/video-subtitle-translator on Linux)",
     )
     parser.add_argument("--asr-bin", type=Path, metavar="FILE", help="ASR program to use instead")
     parser.add_argument("--asr-model", type=Path, metavar="FILE", help="ASR model file to use")

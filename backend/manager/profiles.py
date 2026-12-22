@@ -44,8 +44,6 @@ class Profile:
     asr_fallback: Stage | None
     llm: Stage
     recommend_cloud: bool
-    concurrent_stages: bool
-    llm_ctx: int | None
     min_ram_mib: int | None
     platform: str = WIN_X64
     min_unified_mib: int | None = None
@@ -70,7 +68,8 @@ LLAMA_RUNTIME = "llama.cpp-b12068-win-cuda12.4"
 WHISPER_CPU_RUNTIME = "whispercpp-b5454-win-cpu"
 LLAMA_CPU_RUNTIME = "llama.cpp-b12068-win-cpu"
 VAD_MODEL = "silero-vad-onnx-v6.2.3"
-LLM_CTX_8GB = 8192
+LLM_CONTEXT = 8192
+"""The tokens the local model's context holds, on every profile."""
 CPU_MIN_RAM_MIB = 15_000
 
 MAC_WHISPER_RUNTIME = "whispercpp-b5454-macos-metal"
@@ -149,8 +148,6 @@ def _discrete_gpu_profiles(platform: str, gpu: Device) -> tuple[Profile, ...]:
             fallback_first=frozenset({"zh"}),
             llm=Stage(QWEN3_8B, runtimes.llama, gpu),
             recommend_cloud=False,
-            concurrent_stages=True,
-            llm_ctx=None,
             min_ram_mib=None,
             platform=platform,
         ),
@@ -162,8 +159,6 @@ def _discrete_gpu_profiles(platform: str, gpu: Device) -> tuple[Profile, ...]:
             asr_fallback=None,
             llm=Stage(QWEN3_8B, runtimes.llama, gpu),
             recommend_cloud=False,
-            concurrent_stages=False,
-            llm_ctx=LLM_CTX_8GB,
             min_ram_mib=None,
             platform=platform,
         ),
@@ -175,8 +170,6 @@ def _discrete_gpu_profiles(platform: str, gpu: Device) -> tuple[Profile, ...]:
             asr_fallback=None,
             llm=Stage(QWEN3_8B, runtimes.llama_cpu, Device.CPU),
             recommend_cloud=True,
-            concurrent_stages=True,
-            llm_ctx=None,
             min_ram_mib=CPU_MIN_RAM_MIB,
             platform=platform,
         ),
@@ -201,8 +194,6 @@ _APPLE_PROFILES = (
         asr_fallback=Stage(QWEN3_ASR, MAC_CRISPASR_RUNTIME, Device.METAL),
         llm=Stage(QWEN3_8B, MAC_LLAMA_RUNTIME, Device.METAL),
         recommend_cloud=False,
-        concurrent_stages=False,
-        llm_ctx=None,
         min_ram_mib=None,
         platform=MACOS_ARM64,
         min_unified_mib=METAL_LARGE_MIN_MIB,
@@ -215,8 +206,6 @@ _APPLE_PROFILES = (
         asr_fallback=Stage(QWEN3_ASR, MAC_CRISPASR_RUNTIME, Device.METAL),
         llm=Stage(QWEN3_8B, MAC_LLAMA_RUNTIME, Device.METAL),
         recommend_cloud=False,
-        concurrent_stages=True,
-        llm_ctx=None,
         min_ram_mib=None,
         platform=MACOS_ARM64,
         min_unified_mib=METAL_LARGE_MIN_MIB,
@@ -230,8 +219,6 @@ _APPLE_PROFILES = (
         asr_fallback=None,
         llm=Stage(QWEN3_8B, MAC_LLAMA_RUNTIME, Device.METAL),
         recommend_cloud=False,
-        concurrent_stages=False,
-        llm_ctx=LLM_CTX_8GB,
         min_ram_mib=None,
         platform=MACOS_ARM64,
         min_unified_mib=METAL_SMALL_MIN_MIB,
@@ -244,8 +231,6 @@ _APPLE_PROFILES = (
         asr_fallback=None,
         llm=Stage(QWEN3_8B, MAC_LLAMA_RUNTIME, Device.CPU),
         recommend_cloud=True,
-        concurrent_stages=True,
-        llm_ctx=None,
         min_ram_mib=CPU_MIN_RAM_MIB,
         platform=MACOS_ARM64,
     ),
@@ -506,10 +491,8 @@ def explain(selection: Selection, registry: Registry) -> Explanation:
             notices.ASR_FALLBACK_BLOCKED(installed=blocked.installed, required=blocked.required)
         )
     lines.append(_stage_line(notices.LLM_LINE, profile.llm, registry))
-    if not profile.concurrent_stages:
-        lines.append(notices.ONE_STAGE_AT_A_TIME())
-    if profile.llm_ctx:
-        lines.append(notices.LLM_CONTEXT_CAPPED(tokens=str(profile.llm_ctx)))
+    lines.append(notices.ONE_STAGE_AT_A_TIME())
+    lines.append(notices.LLM_CONTEXT_CAPPED(tokens=str(LLM_CONTEXT)))
     if selection.low_ram:
         ram = selection.low_ram
         lines.append(

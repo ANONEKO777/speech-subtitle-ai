@@ -23,10 +23,10 @@ installs nothing else. Homebrew, CMake and the rest are needed only to run from 
   ask for more. Nothing has been run on macOS 14 itself, and the macOS version of the owner's Mac is not recorded here.
 - The default profile for a Mac with 32 GB or more of memory is `metal-32gb`: the speech model
   and the translation model run **one after the other**, never together. A second profile,
-  `metal-32gb-parallel`, runs both at once. Nothing selects it for you; choose it on the profile
-  page (or in `settings.json`) after you have measured that your Mac holds both.
-- A 16 GB Mac gets `metal-16gb` (one at a time, translation context 8192, no second speech
-  engine). A Mac below 16 GB gets `apple-cpu`, which recommends a cloud model.
+  `metal-32gb-parallel`, does the same today. It was meant to run both models at once, and the app
+  does not do that, so there is no reason to choose it.
+- A 16 GB Mac gets `metal-16gb` (the same order and the same translation context of 8192
+  tokens, but no second speech engine). A Mac below 16 GB gets `apple-cpu`, which recommends a cloud model.
 - Japanese talks use CrispASR with the Qwen3-ASR model, as on Windows.
 
 Not available yet:

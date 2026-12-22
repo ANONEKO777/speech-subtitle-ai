@@ -233,7 +233,10 @@ PROFILE_LABELS: Mapping[str, Template] = MappingProxyType(
             ("gpu-8gb", "8 GB VRAM"),
             ("cpu", "CPU only, no GPU acceleration"),
             ("metal-32gb", "Apple silicon, 32 GB or more, one model at a time"),
-            ("metal-32gb-parallel", "Apple silicon, 32 GB or more, both models at once"),
+            (
+                "metal-32gb-parallel",
+                "Apple silicon, 32 GB or more, one model at a time, same as the default",
+            ),
             ("metal-16gb", "Apple silicon, 16 GB"),
             ("apple-cpu", "Apple silicon, CPU only, no GPU acceleration"),
         )

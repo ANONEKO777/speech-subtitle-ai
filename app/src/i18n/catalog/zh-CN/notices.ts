@@ -79,7 +79,7 @@ export const notices = {
   "notice.profile.label.gpu-8gb": "8 GB 显存",
   "notice.profile.label.metal-16gb": "Apple 芯片，16 GB",
   "notice.profile.label.metal-32gb": "Apple 芯片，32 GB 以上，一次运行一个模型",
-  "notice.profile.label.metal-32gb-parallel": "Apple 芯片，32 GB 以上，两个模型同时运行",
+  "notice.profile.label.metal-32gb-parallel": "Apple 芯片，32 GB 以上，一次运行一个模型，与默认相同",
   "notice.profile.line": "配置方案：{profile}（{label}）",
   "notice.profile.llm": "本机 LLM：{model}，使用 {engine}（{runtime}），在 {device} 上运行",
   "notice.profile.llmContext": "LLM 上下文长度：最多 {tokens} 个 token",

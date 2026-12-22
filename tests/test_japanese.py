@@ -826,7 +826,7 @@ def client_shape_ok(cue: object) -> bool:
         number("id")
         and number("start_ms")
         and number("end_ms")
-        and isinstance(fields.get("en"), str)
+        and isinstance(fields.get("src", fields.get("en")), str)
         and isinstance(fields.get("zh"), str)
     )
 
@@ -859,8 +859,11 @@ class TestCueJsonForTheUi:
             "cues"
         ]
         assert cues and all(client_shape_ok(c) for c in cues)
-        assert all(c["en"] == c["src"] and c["lang"] == "ja" for c in cues)
-        sent = [{k: c[k] for k in ("id", "start_ms", "end_ms", "en", "zh")} for c in cues]
+        assert all(set(c) == {"id", "start_ms", "end_ms", "src", "zh", "lang"} for c in cues)
+        assert {c["lang"] for c in cues} == {"ja"}
+        sent = [
+            {**{k: c[k] for k in ("id", "start_ms", "end_ms", "zh")}, "en": c["src"]} for c in cues
+        ]
         assert client.put(f"/api/projects/{pid}/subtitles", json={"cues": sent}).status_code == 200
 
     def test_editing_the_japanese_line_is_refused_with_the_code_the_ui_maps(
@@ -870,7 +873,9 @@ class TestCueJsonForTheUi:
         cues = client.get(f"/api/projects/{pid}/subtitles?lang=bilingual&format=json").json()[
             "cues"
         ]
-        sent = [{k: c[k] for k in ("id", "start_ms", "end_ms", "en", "zh")} for c in cues]
+        sent = [
+            {**{k: c[k] for k in ("id", "start_ms", "end_ms", "zh")}, "en": c["src"]} for c in cues
+        ]
         sent[0]["en"] = sent[0]["en"] + "あ"
         res = client.put(f"/api/projects/{pid}/subtitles", json={"cues": sent})
         assert res.status_code == 422
@@ -882,12 +887,6 @@ class TestCueJsonForTheUi:
             client, pid = self.japanese_client(tmp_path / source, source)
             (item,) = client.get("/api/projects").json()["projects"]
             assert item["id"] == pid and item["source_lang"] == source
-
-    def test_the_files_on_disk_do_not_carry_the_alias(self, tmp_path: Path) -> None:
-        client, pid = self.japanese_client(tmp_path, "ja")
-        folder = Path(client.get(f"/api/projects/{pid}").json()["folder"])
-        on_disk = json.loads((folder / "subs.zh-TW.json").read_text(encoding="utf-8"))
-        assert all("en" not in c and "src" in c for c in on_disk["cues"])
 
     def test_an_english_project_cue_json_is_what_it_was(self, tmp_path: Path) -> None:
         client, pid = self.japanese_client(tmp_path, "en")

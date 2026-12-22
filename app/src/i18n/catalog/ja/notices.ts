@@ -79,7 +79,7 @@ export const notices = {
   "notice.profile.label.gpu-8gb": "VRAM 8 GB",
   "notice.profile.label.metal-16gb": "Apple シリコン、16 GB",
   "notice.profile.label.metal-32gb": "Apple シリコン、32 GB 以上、モデルを 1 つずつ実行",
-  "notice.profile.label.metal-32gb-parallel": "Apple シリコン、32 GB 以上、2 つのモデルを同時に実行",
+  "notice.profile.label.metal-32gb-parallel": "Apple シリコン、32 GB 以上、モデルを 1 つずつ実行、既定と同じ",
   "notice.profile.line": "プロファイル：{profile}（{label}）",
   "notice.profile.llm": "ローカル LLM：{model}（{engine}、{runtime}）を {device} で実行",
   "notice.profile.llmContext": "LLM のコンテキスト長：最大 {tokens} トークン",

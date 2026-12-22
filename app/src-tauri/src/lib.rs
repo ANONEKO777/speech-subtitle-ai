@@ -18,7 +18,7 @@ use notice::Said;
 use sidecar::{Backend, BackendState};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use tauri::{AppHandle, DragDropEvent, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
@@ -38,7 +38,10 @@ fn backend_ended(state: tauri::State<'_, BackendState>) -> bool {
     state.ended()
 }
 
-const MEDIA: [&str; 9] = ["mp4", "mkv", "mov", "webm", "m4v", "avi", "mp3", "wav", "m4a"];
+/// The extensions the backend takes as media (`tests/test_media.py` keeps the two equal). They also
+/// bound which files the page may have served, so only media belongs in the list.
+static MEDIA: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../media-extensions.json")).expect("media-extensions.json is a list of extensions"));
 
 /// Paths the user chose in the native dialog, which this process opened itself.
 #[derive(Default)]
@@ -258,6 +261,25 @@ mod tests {
 
         // Looking it up would have failed too, as unreadable.
         assert_eq!(refused.notices[0].code, "shell.file.networkNotPicked");
+    }
+
+    #[test]
+    fn a_file_the_batch_can_finish_can_be_opened_and_a_file_that_is_not_media_is_refused() {
+        let dir = std::env::temp_dir().join(format!("vst-media-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let folders = Folders::new(dir.join("data"));
+        let opens = |name: &str| {
+            let file = dir.join(name);
+            std::fs::write(&file, b"x").unwrap();
+            check_media(&folders, &file).map_err(|said| said.notices[0].code.clone())
+        };
+
+        let media = ["a.mp4", "a.mp3", "a.flac", "a.ts", "a.wmv", "a.ogg", "a.WMV"].map(&opens);
+        let other = ["a.txt", "a.json", "a.html", "a.exe", "a.mp4.txt", "id_rsa"].map(&opens);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert!(media.iter().all(Result::is_ok), "{media:?}");
+        assert!(other.iter().all(|r| r.as_ref().is_err_and(|code| code == "shell.file.notMedia")), "{other:?}");
     }
 
     #[test]

@@ -14,19 +14,19 @@
  "wizard: the profile step on a PC": [
   {
    "recommended": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
    },
    "cpu picked, with the cloud advice": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。CPU 設定檔沒有 GPU 加速，本機內建的 LLM 會慢很多。建議改用雲端 LLM：翻譯快、品質好，差別是影片的逐字稿與字幕內容會傳送到雲端服務，離開這台電腦。內建與 Ollama 全程在本機，不會外傳。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cpu執行檔8.58 MB—共 1.50 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。CPU 設定檔沒有 GPU 加速，本機內建的 LLM 會慢很多。建議改用雲端 LLM：翻譯快、品質好，差別是影片的逐字稿與字幕內容會傳送到雲端服務，離開這台電腦。內建與 Ollama 全程在本機，不會外傳。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cpu執行檔8.58 MB—共 1.50 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
    },
    "8 GB picked": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
@@ -36,7 +36,7 @@
  "wizard: a PC that is short of everything": [
   {
    "no vc runtime, tight disk, unknown memory": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090記憶體 — · 磁碟可用 0.98 GB這台電腦缺少 Microsoft Visual C++ 可轉散發套件（x64），語音辨識和翻譯程式無法啟動。請先到 Microsoft 下載並安裝 vc_redist.x64.exe，裝好後再按「下載並開始」。建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。這台電腦可能不夠用8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 0.98 GB磁碟空間可能不夠，下載可能會失敗。共 1.95 GB，磁碟可用 0.98 GB下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090記憶體 — · 磁碟可用 0.98 GB這台電腦缺少 Microsoft Visual C++ 可轉散發套件（x64），語音辨識和翻譯程式無法啟動。請先到 Microsoft 下載並安裝 vc_redist.x64.exe，裝好後再按「下載並開始」。建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。這台電腦可能不夠用8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-win-cuda執行檔458 MBMITwhispercpp-b5454-win-cpu執行檔，GPU 失敗時改用 CPU 的備援8.58 MB—共 1.95 GB，磁碟可用 0.98 GB磁碟空間可能不夠，下載可能會失敗。共 1.95 GB，磁碟可用 0.98 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
@@ -46,7 +46,7 @@
  "wizard: a PC that has everything": [
   {
    "nothing missing, disk unknown": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 —建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目這個設定檔需要的項目都已安裝，直接做自檢。共 0 B開始自檢略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 —建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目這個設定檔需要的項目都已安裝，直接做自檢。共 0 B開始自檢略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
@@ -56,19 +56,19 @@
  "wizard: the profile step on a Mac": [
   {
    "recommended": {
-    "text": "第一次使用準備好翻譯需要的模型Apple M3統一記憶體 36.0 GB · 磁碟可用 488 GB建議使用 Apple 晶片 32 GB 以上 設定檔。你也可以改選下面另外三個。Apple 晶片 32 GB 以上建議適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片 32 GB 以上（同時執行）適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯同時使用 GPU（Metal），較吃記憶體。需要自己確認這台 Mac 撐得住再選。Apple 晶片 16 GB適合 16 GB 的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal），LLM 的內容長度較短。Apple 晶片只用處理器記憶體不足 16 GB 時使用，全部用處理器，速度慢很多。要下載或自行建置的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-macos-metal執行檔，在這台 Mac 上自行建置（scripts/mac/build_whisper_cli.sh，步驟見 docs/MACOS.md）—MITllama-b8000-macos-metal執行檔38.1 MB—共 1.53 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型Apple M3統一記憶體 36.0 GB · 磁碟可用 488 GB建議使用 Apple 晶片 32 GB 以上 設定檔。你也可以改選下面另外三個。Apple 晶片 32 GB 以上建議適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片 32 GB 以上（與預設相同）和這類 Mac 的預設設定檔「Apple 晶片 32 GB 以上」完全相同。語音辨識與翻譯輪流使用 GPU（Metal），App 不會同時執行兩者。Apple 晶片 16 GB適合 16 GB 的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片只用處理器記憶體不足 16 GB 時使用，全部用處理器，速度慢很多。要下載或自行建置的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-macos-metal執行檔，在這台 Mac 上自行建置（scripts/mac/build_whisper_cli.sh，步驟見 docs/MACOS.md）—MITllama-b8000-macos-metal執行檔38.1 MB—共 1.53 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
    },
    "processor only picked": {
-    "text": "第一次使用準備好翻譯需要的模型Apple M3統一記憶體 36.0 GB · 磁碟可用 488 GB建議使用 Apple 晶片 32 GB 以上 設定檔。你也可以改選下面另外三個。Apple 晶片 32 GB 以上建議適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片 32 GB 以上（同時執行）適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯同時使用 GPU（Metal），較吃記憶體。需要自己確認這台 Mac 撐得住再選。Apple 晶片 16 GB適合 16 GB 的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal），LLM 的內容長度較短。Apple 晶片只用處理器記憶體不足 16 GB 時使用，全部用處理器，速度慢很多。這個設定檔只用處理器，不用 GPU（Metal），本機內建的 LLM 會慢很多。建議改用雲端 LLM：翻譯快、品質好，差別是影片的逐字稿與字幕內容會傳送到雲端服務，離開這台電腦。內建與 Ollama 全程在本機，不會外傳。要下載或自行建置的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-macos-metal執行檔，在這台 Mac 上自行建置（scripts/mac/build_whisper_cli.sh，步驟見 docs/MACOS.md）—MITllama-b8000-macos-metal執行檔38.1 MB—共 1.53 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型Apple M3統一記憶體 36.0 GB · 磁碟可用 488 GB建議使用 Apple 晶片 32 GB 以上 設定檔。你也可以改選下面另外三個。Apple 晶片 32 GB 以上建議適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片 32 GB 以上（與預設相同）和這類 Mac 的預設設定檔「Apple 晶片 32 GB 以上」完全相同。語音辨識與翻譯輪流使用 GPU（Metal），App 不會同時執行兩者。Apple 晶片 16 GB適合 16 GB 的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片只用處理器記憶體不足 16 GB 時使用，全部用處理器，速度慢很多。這個設定檔只用處理器，不用 GPU（Metal），本機內建的 LLM 會慢很多。建議改用雲端 LLM：翻譯快、品質好，差別是影片的逐字稿與字幕內容會傳送到雲端服務，離開這台電腦。內建與 Ollama 全程在本機，不會外傳。要下載或自行建置的項目項目大小授權whisper-large-v3-turbo模型1.49 GBMITwhispercpp-b5454-macos-metal執行檔，在這台 Mac 上自行建置（scripts/mac/build_whisper_cli.sh，步驟見 docs/MACOS.md）—MITllama-b8000-macos-metal執行檔38.1 MB—共 1.53 GB，磁碟可用 488 GB下載並開始略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
    },
    "only the local build is missing": {
-    "text": "第一次使用準備好翻譯需要的模型Apple M3統一記憶體 36.0 GB · 磁碟可用 488 GB建議使用 Apple 晶片 32 GB 以上 設定檔。你也可以改選下面另外三個。Apple 晶片 32 GB 以上建議適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片 32 GB 以上（同時執行）適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯同時使用 GPU（Metal），較吃記憶體。需要自己確認這台 Mac 撐得住再選。Apple 晶片 16 GB適合 16 GB 的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal），LLM 的內容長度較短。Apple 晶片只用處理器記憶體不足 16 GB 時使用，全部用處理器，速度慢很多。要自行建置的項目項目大小授權whispercpp-b5454-macos-metal執行檔，在這台 Mac 上自行建置（scripts/mac/build_whisper_cli.sh，步驟見 docs/MACOS.md）—MIT沒有要下載的項目，磁碟可用 488 GB開始自檢略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型Apple M3統一記憶體 36.0 GB · 磁碟可用 488 GB建議使用 Apple 晶片 32 GB 以上 設定檔。你也可以改選下面另外三個。Apple 晶片 32 GB 以上建議適合 32 GB 以上的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片 32 GB 以上（與預設相同）和這類 Mac 的預設設定檔「Apple 晶片 32 GB 以上」完全相同。語音辨識與翻譯輪流使用 GPU（Metal），App 不會同時執行兩者。Apple 晶片 16 GB適合 16 GB 的 Apple 晶片 Mac，語音辨識與翻譯輪流使用 GPU（Metal）。Apple 晶片只用處理器記憶體不足 16 GB 時使用，全部用處理器，速度慢很多。要自行建置的項目項目大小授權whispercpp-b5454-macos-metal執行檔，在這台 Mac 上自行建置（scripts/mac/build_whisper_cli.sh，步驟見 docs/MACOS.md）—MIT沒有要下載的項目，磁碟可用 488 GB開始自檢略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]
@@ -130,7 +130,7 @@
     "attrs": []
    },
    "back to the profiles": {
-    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU，LLM 的內容長度較短。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目這個設定檔需要的項目都已安裝，直接做自檢。共 0 B，磁碟可用 488 GB開始自檢略過，之後在設定裡處理",
+    "text": "第一次使用準備好翻譯需要的模型RTX 4090 · 顯示記憶體 24.0 GB · 驅動 596.36記憶體 64.0 GB · 磁碟可用 488 GB建議使用 24 GB 顯示卡 設定檔。你也可以改選下面另外兩個。24 GB 顯示卡建議適合 RTX 4090 這類 24 GB 顯示卡，語音辨識與翻譯都用 GPU。8 GB 顯示卡適合 8 GB 顯示卡，語音辨識與翻譯輪流用 GPU。只用 CPU沒有可用的 NVIDIA 顯示卡時使用，全部用處理器，速度慢很多。會下載的項目這個設定檔需要的項目都已安裝，直接做自檢。共 0 B，磁碟可用 488 GB開始自檢略過，之後在設定裡處理",
     "attrs": [
      "aria-label=設定檔"
     ]

@@ -149,7 +149,7 @@ export const notices2 = {
   "noticeWord.gpu-8gb": "8 GB の GPU",
   "noticeWord.metal-16gb": "Apple シリコン 16 GB",
   "noticeWord.metal-32gb": "Apple シリコン 32 GB 以上",
-  "noticeWord.metal-32gb-parallel": "Apple シリコン 32 GB 以上（同時実行）",
+  "noticeWord.metal-32gb-parallel": "Apple シリコン 32 GB 以上（既定と同じ）",
   "noticeWord.none": "対応不要",
   "noticeWord.ollama_url": "Ollama の URL",
   "noticeWord.paused": "一時停止中",
