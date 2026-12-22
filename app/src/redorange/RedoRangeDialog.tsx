@@ -30,6 +30,7 @@ import {
 import { RerunFollower } from "../rerun/RerunFollower";
 import { useModalKeys } from "../rerun/useModalKeys";
 import { findHoles, holeAt } from "./holes";
+import { holeWords } from "./words";
 import "../rangeburn/rangeburn.css";
 import "./redorange.css";
 
@@ -41,6 +42,8 @@ interface Props {
   readonly durationMs: number;
   /** Where the player was when the dialog opened. */
   readonly positionMs: number;
+  /** The part to open on, such as the stretch without subtitles it was opened from. Without it, the hole at `positionMs`, else 30 s from there. */
+  readonly initialRange?: TimeRange;
   readonly cues: readonly Cue[];
   /** Why no part can be recognized again now, such as a rerun of the whole video, or null. */
   readonly blocked: string | null;
@@ -96,7 +99,7 @@ export function RedoRangeDialog(p: Props) {
 
   const media: Media = useMemo(() => ({ durationMs: p.durationMs, frameMs: FRAME_MS }), [p.durationMs]);
   const holes = useMemo(() => findHoles(p.cues, p.durationMs), [p.cues, p.durationMs]);
-  const [range, setRange] = useState<TimeRange>(() => holeAt(holes, p.positionMs) ?? firstRange(p.positionMs, media));
+  const [range, setRange] = useState<TimeRange>(() => p.initialRange ?? holeAt(holes, p.positionMs) ?? firstRange(p.positionMs, media));
   const [view, setView] = useState<View | null>(null);
   const [playheadMs, setPlayheadMs] = useState(range.startMs);
   const [guideMs, setGuideMs] = useState<number | null>(null);
@@ -260,13 +263,6 @@ export function RedoRangeDialog(p: Props) {
         return t("rangeBurn.err.past", { length: clock(problem.durationMs, 3, hours) });
     }
   })();
-
-  const length = (ms: number) => {
-    const seconds = Math.round(ms / 1000);
-    const m = Math.floor(seconds / 60);
-    if (m === 0) return t("redoRange.seconds", { s: seconds });
-    return seconds % 60 === 0 ? t("redoRange.wholeMinutes", { m }) : t("redoRange.minutes", { m, s: seconds % 60 });
-  };
 
   const onChanged = useRef(p.onChanged);
   onChanged.current = p.onChanged;
@@ -452,7 +448,7 @@ export function RedoRangeDialog(p: Props) {
                       disabled={busy}
                       onClick={() => pickHole(hole)}
                     >
-                      {t("redoRange.hole", { start: at(hole.startMs), end: at(hole.endMs), length: length(hole.endMs - hole.startMs) })}
+                      {holeWords(hole, p.durationMs, t)}
                     </button>
                   </li>
                 ))}
