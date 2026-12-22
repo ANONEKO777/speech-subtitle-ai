@@ -29,7 +29,8 @@ Written before the Korean runs.
 - **G4, the clean-up of hesitation sounds and Thai particles.** On the saved outputs of the three
   features, the clean-up empties no cue, and it changes no cue beyond a hesitation sound or
   particle at the start or end, the marks and spaces next to it, and the case of the first letter
-  after a sound it took from the start of the cue.
+  after a sound it took from the start of the cue. (The particles are no longer touched, see "Thai
+  polite particles".)
 
 ## How the Korean endings are counted
 
@@ -119,24 +120,23 @@ pairs that are not a Japanese, Mandarin or mixed talk into one of the ten langua
 
 ## Thai polite particles
 
-Taking out a particle that ends a cue is safe only in part, so only that part is done. ครับ and ค่ะ
-carry politeness and no meaning, so the sentence before one stays whole. Three cases are left alone:
+The app does not take them out. The prompt already forbids them, and 8 of the 406 saved cues hold
+one (measured). 6 of the 8 are from the J9 runs, made before the prompt said so.
 
-- **คะ, everywhere.** Words and names end in the same letters: โยคะ (yoga), ราคะ (lust), ฮารุคะ
-  (Haruka). The first version of this clean-up took คะ out too and cut โยคะ to โย. The independent
-  check found it with an invented sentence. No saved cue ends in คะ, so G4 could not show it, and
-  leaving คะ alone changes none of the counts here.
-- **After นะ.** Without ครับ, นะ alone is familiar, which is a worse register than the polite one.
-  นะครับ as a whole cannot be taken out without a dictionary: ชนะ (win) and สถานะ (status) end in the
-  same letters.
-- **After ว่า** (says that), where the particle may be what somebody said.
+Two rules were written and dropped. Both took a particle off the end of a cue, with exceptions for
+นะ and ว่า. Each time an independent check found, with an invented sentence, a word that ends in the
+same letters and was cut:
 
-Of the 8 saved cues with a particle (of 406), 3 lose it, 2 end in นะครับ and 3 have it in the middle
-of the cue (measured). 6 of the 8 are from the J9 runs, made before the prompt forbade particles.
+| Rule | Cut |
+| --- | --- |
+| ครับ, ค่ะ and คะ go | โยคะ (yoga) became โย, and the name ฮารุคะ (Haruka) became ฮารุ |
+| ครับ and ค่ะ go | ภาครับ (the receiving stage of a circuit) became ภา |
 
-**Real run.** The same 153 Mandarin cues into Thai with the changed route: 9 cues differ from the
-output saved before the change, 8 by the sound at the start and 1 by the particle at the end
-(measured).
+That these are words is the knowledge of a language model, not of a native reader. No saved cue has
+such a word, so G4 passed both times: it counts what the samples hold and not what a talk can say.
+Without a dictionary of Thai, no list of exceptions is known to be complete. The best rule took a
+particle out of 3 of the 406 cues. A particle that stays is only more polite than asked for, and a
+cut word is a wrong subtitle with nothing to mark it.
 
 The mixed note counts 4 of 204 Thai cues with a particle. Reading them, 1 holds one (in the middle
 of the cue) and the other 3 hold คะแนน (score), which starts with the same letters.

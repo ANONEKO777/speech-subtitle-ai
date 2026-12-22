@@ -161,11 +161,16 @@ class TestHesitations:
             ("fr", "Euh… ? Qu'avez-vous dit ?"),
             ("fr", "Eh… ! Le plan est prêt."),
             ("de", "Äh : der Plan ist fertig."),
+            ("de", "Äh ; der Plan ist fertig."),
             ("de", "Äh -"),
         ],
     )
     def test_a_mark_that_needs_the_sound_never_opens_the_cue(self, code: str, reply: str) -> None:
         assert zh(code, reply, "嗯？你說什麼？") == reply
+
+    def test_a_full_width_mark_after_a_sound_keeps_it_too(self) -> None:
+        reply = "Äh ？ Was haben Sie gesagt?"
+        assert read(JAPANESE_SOURCE, "ja", "de", "えーと？何と言いましたか。", reply) == reply
 
     def test_a_dash_after_a_sound_goes_with_it_and_a_minus_sign_stays(self) -> None:
         assert zh("de", "Äh - der Plan ist fertig.") == "Der Plan ist fertig."
@@ -213,55 +218,21 @@ class TestHesitations:
             assert read(source, "en", code, said, reply) == reply
 
 
-class TestThaiParticles:
+class TestThaiEndings:
     @pytest.mark.parametrize(("source", "spoken", "uh", "clear"), TALKS)
-    @pytest.mark.parametrize(
-        ("reply", "wanted"),
-        [
-            ("แผนของวันนี้พร้อมแล้วครับ", "แผนของวันนี้พร้อมแล้ว"),
-            ("แผนของวันนี้พร้อมแล้วค่ะ", "แผนของวันนี้พร้อมแล้ว"),
-            ("แผนของวันนี้พร้อมแล้ว ค่ะ", "แผนของวันนี้พร้อมแล้ว"),
-            ("แผนของวันนี้พร้อมไหมครับ?", "แผนของวันนี้พร้อมไหม?"),
-        ],
-    )
-    def test_a_particle_at_the_end_of_a_cue_is_taken_out(
-        self,
-        source: SourceLanguage,
-        spoken: str,
-        uh: str,
-        clear: str,
-        reply: str,
-        wanted: str,
-    ) -> None:
-        assert read(source, spoken, "th", clear, reply) == wanted
-
     @pytest.mark.parametrize(
         "reply",
         [
-            "ทีมของเราเป็นผู้ชนะครับ",
-            "กรุณาตรวจสอบแผนด้วยนะครับ",
-            "กรุณาตรวจสอบแผนด้วยนะค่ะ",
-            "กรุณาตรวจสอบแผนด้วยนะ  ครับ",
-            "นี่คือหน้าสถานะ ครับ",
-            "ทีมของเราตอบว่าครับ",
-            "ทีมของเราตอบว่า ครับ",
-            "ทีมของเราได้คะแนน",
             "วันนี้เราจะมาพูดถึงโยคะ",
-            "โยคะ",
-            "คำสอนบอกให้ละราคะ",
             "ผู้พูดคนต่อไปคือคุณฮารุคะ",
-            "แผนของวันนี้พร้อมไหมคะ?",
-            "พร้อมแล้วครับ เราเริ่มกันเลย",
+            "วันนี้เราจะมาดูวงจรภาครับ",
+            "ทีมของเราเป็นผู้ชนะครับ",
+            "แผนของวันนี้พร้อมแล้วครับ",
+            "แผนของวันนี้พร้อมแล้ว ค่ะ",
         ],
     )
-    def test_a_particle_that_may_be_part_of_the_sentence_stays(self, reply: str) -> None:
-        assert zh("th", reply, ZH_CLEAR) == reply
-
-    def test_a_cue_that_is_only_a_particle_keeps_it(self) -> None:
-        assert zh("th", "ครับ", "對。") == "ครับ"
-        assert zh("th", "เอ่อ ครับ", "呃，對。") == "ครับ"
-
-    def test_an_english_talk_keeps_the_particle(self) -> None:
-        said = "The plan for today is ready."
-        for source in (ENGLISH_SOURCE, MIXED_SOURCE):
-            assert read(source, "en", "th", said, "แผนพร้อมแล้วครับ") == "แผนพร้อมแล้วครับ"
+    def test_the_end_of_a_thai_cue_stays_because_words_end_like_the_particles(
+        self, source: SourceLanguage, spoken: str, uh: str, clear: str, reply: str
+    ) -> None:
+        assert read(source, spoken, "th", clear, reply) == reply
+        assert read(source, spoken, "th", uh, f"เอ่อ {reply}") == reply

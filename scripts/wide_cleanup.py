@@ -7,11 +7,9 @@ BEFORE and AFTER each hold one `<sample>.json` (cues) and `<sample>.log.json` (t
 or fell back to English) per Korean sample. A cue that has no Korean of the model's own is left out.
 SWARM is the evidence folder that holds the runs of the three features. `saved` sends each cue
 through `translate.clean_line`, as the app does, and exits with 1 if a cue is emptied or loses
-anything but what `_TAKEN` and `_PARTICLE` name, patterns of its own and not the lists of the code.
-In a worktree, set PYTHONPATH to it: the virtual environment of the main checkout imports the
-backend of that checkout, and then every count is of the wrong code.
-It also lists the cues that still start with a sound of the wider `_SOUND`, and the Thai cues that
-still hold a polite particle.
+anything but what `_TAKEN` names, patterns of its own and not the lists of the code. It also lists
+the cues that still start with a sound of the wider `_SOUND`, and the Thai cues with a polite
+particle, which stay. In a worktree without its own virtual environment, set PYTHONPATH to it.
 """
 
 from __future__ import annotations
@@ -142,15 +140,11 @@ def _saved(swarm: Path, code: str) -> Iterator[tuple[str, SourceLanguage, Cue]]:
                 yield name, source, cue
 
 
-_PARTICLE = re.compile(r"\s*(?:ครับ|ค่ะ)[\s.…!?]*\Z")
 _POLITE_THAI = re.compile("ครับ|ค่ะ|คะ(?!แนน)")
 
 
 def _only_taken(code: str, before: str, after: str) -> bool:
-    """Whether `after` is `before` with a sound off its start and at most a new first capital, or a
-    Thai cue with a particle off its end."""
-    if code == "th" and _PARTICLE.sub("", before) == after:
-        return True
+    """Whether `after` is `before` with a sound off its start and at most a new first capital."""
     lost = len(before) - len(after)
     return (
         re.fullmatch(rf"(?:{_MARKS}(?:{_TAKEN[code]}){_MARKS})+", before[:lost], re.I) is not None
@@ -183,13 +177,12 @@ def saved(swarm: Path) -> int:
             if starts.match(after):
                 left.append(f"{name} {cue.id}")
             if code == "th" and _POLITE_THAI.search(before):
-                state = "still in" if _POLITE_THAI.search(after) else "taken out of"
-                print(f"particle {state} {name} {cue.id}")
+                print(f"particle in {name} {cue.id}")
         print(
             f"{code}: cues {dict(cues)}, {began} start with a sound, "
             f"cleaned {dict(cleaned)}, still start with one {left}"
         )
-    print(f"{wrong} cues emptied or changed beyond a sound or a particle")
+    print(f"{wrong} cues emptied or changed beyond a sound")
     return 1 if wrong else 0
 
 
@@ -201,6 +194,9 @@ def main() -> None:
     korean.add_argument("after", type=Path, nargs="?")
     commands.add_parser("saved").add_argument("swarm", type=Path)
     args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    if not Path(translate.__file__).resolve().is_relative_to(root):
+        parser.error(f"this counts the code of {translate.__file__}: set PYTHONPATH to {root}")
     if args.command == "saved":
         raise SystemExit(saved(args.swarm))
     endings(args.before, args.after)
