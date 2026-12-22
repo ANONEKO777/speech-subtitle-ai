@@ -298,10 +298,21 @@ const ADDED_BY_REDO_BE: Readonly<Record<string, string>> = {
   "notice.redo.noUndo": "REDO: new, an undo with nothing to put back",
 };
 
+/** The profiles said that the app runs both models at once, and that some profiles have a shorter context. It does neither. */
+const CHANGED_BY_D4: Readonly<Record<string, string>> = {
+  "profile.name.metal-32gb-parallel": "D4: this profile runs like the default one, so its name says so",
+  "noticeWord.metal-32gb-parallel": "D4: the same name",
+  "notice.profile.label.metal-32gb-parallel": "D4: the same, in the reasons of a profile",
+  "profile.blurb.metal-32gb-parallel": "D4: the two models take turns on this profile too",
+  "profile.blurb.gpu-8gb": "D4: the context is the same on every profile",
+  "profile.blurb.metal-16gb": "D4: the context is the same on every profile",
+};
+
 const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>> = {
   "zh-TW": {
     ...CHANGED_BY_V3L,
     ...ADDED_BY_V3G,
+    ...CHANGED_BY_D4,
     "lic.ffmpeg.b": "PL4: a space between the licence name and the Chinese after it",
     ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
@@ -352,6 +363,7 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
   en: {
     ...CHANGED_BY_V3L,
     ...ADDED_BY_V3G,
+    ...CHANGED_BY_D4,
     ...ADDED_BY_V3P,
     ...ADDED_BY_V3B,
     ...ADDED_BY_V3Z,
@@ -392,7 +404,6 @@ const CATALOG_ALLOWANCE: Record<"zh-TW" | "en", Readonly<Record<string, string>>
     "noticeWord.gpu-8gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.metal-16gb": "P67: a profile reads as its name, not as its id",
     "noticeWord.metal-32gb": "P67: a profile reads as its name, not as its id",
-    "noticeWord.metal-32gb-parallel": "P67: a profile reads as its name, not as its id",
     "notice.switch.lowMemory": "P68: the profile's name is in quotes, as in the other three languages",
     "notice.switch.lowVram": "P68: the profile's name is in quotes",
     "notice.switch.noGpu": "P68: the profile's name is in quotes",

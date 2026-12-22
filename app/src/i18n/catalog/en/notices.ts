@@ -81,7 +81,7 @@ export const notices = {
   "notice.profile.label.gpu-8gb": "8 GB VRAM",
   "notice.profile.label.metal-16gb": "Apple silicon, 16 GB",
   "notice.profile.label.metal-32gb": "Apple silicon, 32 GB or more, one model at a time",
-  "notice.profile.label.metal-32gb-parallel": "Apple silicon, 32 GB or more, both models at once",
+  "notice.profile.label.metal-32gb-parallel": "Apple silicon, 32 GB or more, one model at a time, same as the default",
   "notice.profile.line": "Profile:       {profile} ({label})",
   "notice.profile.llm": "Local LLM:     {model} via {engine} ({runtime}) on {device}",
   "notice.profile.llmContext": "LLM context:   capped at {tokens} tokens",

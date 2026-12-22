@@ -149,7 +149,7 @@ export const notices2 = {
   "noticeWord.gpu-8gb": "8 GB 显卡",
   "noticeWord.metal-16gb": "Apple 芯片 16 GB",
   "noticeWord.metal-32gb": "Apple 芯片 32 GB 以上",
-  "noticeWord.metal-32gb-parallel": "Apple 芯片 32 GB 以上（同时运行）",
+  "noticeWord.metal-32gb-parallel": "Apple 芯片 32 GB 以上（与默认相同）",
   "noticeWord.none": "无需操作",
   "noticeWord.ollama_url": "Ollama 网址",
   "noticeWord.paused": "已暂停",

@@ -1001,7 +1001,7 @@
     "params": {}
   },
   "profile.label.metal-32gb-parallel": {
-    "english": "Apple silicon, 32 GB or more, both models at once",
+    "english": "Apple silicon, 32 GB or more, one model at a time, same as the default",
     "params": {}
   },
   "profile.line": {

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from backend.llm.local_server import HOST, LlamaServer, ServerError
-from backend.manager.resolve import LLM_CONTEXT
+from backend.manager.profiles import LLM_CONTEXT
 
 FAKE = Path(__file__).parent / "fixtures" / "fake_llama_server.py"
 

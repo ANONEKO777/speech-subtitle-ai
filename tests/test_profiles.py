@@ -9,14 +9,18 @@ import pytest
 
 from backend.manager import profiles, registry
 from backend.manager.hardware import Hardware
+from backend.manager.platforms import MACOS_ARM64
 from backend.manager.profiles import (
+    PLATFORM_PROFILES,
     PROFILES,
     VAD_MODEL,
     Device,
     ProfileId,
     Stage,
     describe,
+    profiles_for,
     select,
+    selection_for,
 )
 from backend.manager.registry import ModelKind, RegistryError
 
@@ -151,23 +155,22 @@ def test_a_registry_that_is_not_json_is_refused(tmp_path: Path) -> None:
         registry.load(broken)
 
 
-def test_the_8gb_profile_runs_asr_then_llm_with_a_capped_context() -> None:
-    small = PROFILES[ProfileId.GPU_8GB]
+@pytest.mark.parametrize(
+    ("platform", "profile_id"),
+    [(platform, p.id) for platform in PLATFORM_PROFILES for p in profiles_for(platform)],
+)
+def test_every_profile_says_the_stages_take_turns_and_names_the_context_the_model_gets(
+    platform: str, profile_id: ProfileId
+) -> None:
+    mac = platform == MACOS_ARM64
+    machine = Hardware("GPU", 24564, "596.36", 65536, 1, platform, "Apple M3" if mac else None)
+    on_disk = registry.load(platform=platform)
 
-    assert small.concurrent_stages is False
-    assert small.llm_ctx == 8192
-    assert all(p.concurrent_stages for p in PROFILES.values() if p is not small)
-    assert all(p.llm_ctx is None for p in PROFILES.values() if p is not small)
+    text = describe(selection_for(profile_id, machine, on_disk), on_disk)
 
-
-def test_describing_the_8gb_profile_says_the_stages_are_sequential_and_the_context_capped() -> None:
-    text = describe(select(Hardware("GPU", 8192, "596.36", 32768, 1), REGISTRY), REGISTRY)
-
-    assert "run one after the other" in text
+    assert "run one after the other; the ASR exits before the LLM loads" in text
     assert "capped at 8192 tokens" in text
-    assert "run one after the other" not in describe(
-        select(Hardware("GPU", 24564, "596.36", 32768, 1), REGISTRY), REGISTRY
-    )
+    assert "at once" not in text
 
 
 def test_licenses_list_what_each_archive_bundles() -> None:

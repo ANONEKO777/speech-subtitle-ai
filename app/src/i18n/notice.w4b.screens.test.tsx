@@ -85,7 +85,7 @@ describe("why a profile was chosen", () => {
       return found;
     });
 
-    bothLanguages(() => box.textContent, named(WHY.zh, "zh-TW"), named(WHY.before, "en"));
+    bothLanguages(() => box.textContent, named(WHY.zh, "zh-TW"), named(WHY.text, "en"));
   });
 });
 

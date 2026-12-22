@@ -41,7 +41,14 @@ from backend.llm.local_server import ALL_LAYERS, NO_THINK, LlamaServer
 from backend.manager import registry as registry_module
 from backend.manager.active import resolve_active
 from backend.manager.hardware import Hardware, detect
-from backend.manager.profiles import ALL_PROFILES, QWEN3_8B, VAD_MODEL, Device, runtime_set
+from backend.manager.profiles import (
+    ALL_PROFILES,
+    LLM_CONTEXT,
+    QWEN3_8B,
+    VAD_MODEL,
+    Device,
+    runtime_set,
+)
 from backend.manager.registry import Model, Registry, Runtime
 from backend.manager.runtimes import local_build_notice, recover_runtimes
 from backend.manager.settings import load_settings
@@ -49,7 +56,6 @@ from backend.manager.storage import Storage, default_user_data
 
 ENGINE_ALIASES = {"whispercpp": WHISPERCPP_ID, "crispasr": CRISPASR_ID}
 DEFAULT_KEY_ENV = "VST_LLM_API_KEY"
-LLM_CONTEXT = 8192
 
 
 class SettingsError(ValueError):
