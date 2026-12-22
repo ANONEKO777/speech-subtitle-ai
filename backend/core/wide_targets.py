@@ -37,11 +37,11 @@ _MIN_PLAIN_WORDS = 5
 
 _MARKS = "[,，、.。…—–]+"
 _ALONE = rf"(?:{_MARKS}|-)(?:\s+|\Z)"
-_NOT_ASKED = "(?![?!:;？！：；])"
+_NOT_ASKED = "(?![?!:;？！：；ๆ])"
 """A sound with one of these after it says something ("Euh ?" is "what?"), and without the sound the
-mark would open the cue."""
-_AFTER_A_SOUND = rf"(?>(?:{_MARKS}\s*|\s+)(?:{_ALONE})?){_NOT_ASKED}"
-_AFTER_A_WORD = rf"(?>{_MARKS}\s*|\s+{_ALONE}){_NOT_ASKED}"
+mark would open the cue. ๆ repeats the Thai word before it."""
+_AFTER_A_MARK = rf"(?>{_MARKS}\s*|\s+{_ALONE}){_NOT_ASKED}"
+_AFTER_A_SPACE = rf"(?>(?:{_MARKS}\s*|\s+)(?:{_ALONE})?){_NOT_ASKED}"
 _FIRST_WORD = re.compile(r"[\"'«“‘¿¡(\[]*([^\W\d_]+)")
 _NOTHING_SAID = re.compile(r"[\s,，、.。…—–\-?!？！\"'»”’)]*")
 
@@ -91,14 +91,11 @@ def _korean_problem(text: str) -> str | None:
 
 
 @cache
-def _opening(hesitations: tuple[str, ...]) -> re.Pattern[str]:
-    """One or more of the sounds at the start of a text, with the marks and spaces after them."""
-    sounds = "|".join(
-        re.escape(sound.removesuffix(","))
-        + (_AFTER_A_WORD if sound.endswith(",") else _AFTER_A_SOUND)
-        for sound in hesitations
-    )
-    return re.compile(rf"\s*(?:{sounds})+", re.IGNORECASE)
+def _opening(hesitations: tuple[str, ...], after: str) -> re.Pattern[str]:
+    """One or more of the sounds at the start of a text, each with what comes `after` it. A sound in
+    capitals is a short form (ЭМ, electromagnetic; EH Bildu, a party) and does not count."""
+    sounds = "|".join(form for sound in hesitations for form in (sound, sound.capitalize()))
+    return re.compile(rf"\s*(?:(?:{sounds}){after})+")
 
 
 def _opened(text: str) -> str:
@@ -118,8 +115,9 @@ class WideTarget:
     `script` names the target's own script, or is empty for Latin letters. `problem` is what is
     wrong with a text of this language whatever it was translated from. `called` is the name of
     the language in the rule about its wording, when it is not the language table's.
-    `hesitations` are the sounds of the language for "uh", in lower case. One that is also a word
-    of the language, or part of a phrase, is written with a comma and counts only before a mark."""
+    `hesitations` are the sounds of the language for "uh", in lower case. One counts only before a
+    mark, because it may also be a word or the start of a name (Eh bien, Эм Джей). `no_commas` is
+    for a language that writes a space where others write a comma, so there a space is enough."""
 
     code: str
     style: str
@@ -132,6 +130,7 @@ class WideTarget:
     topic_limit: str = "12 words"
     called: str = ""
     hesitations: tuple[str, ...] = ()
+    no_commas: bool = False
 
     @property
     def name(self) -> str:
@@ -146,7 +145,8 @@ class WideTarget:
 
     def without_hesitation(self, text: str) -> str:
         """`text` without the hesitation sounds it starts with, unless it holds nothing else."""
-        sounds = _opening(self.hesitations).match(text)
+        after = _AFTER_A_SPACE if self.no_commas else _AFTER_A_MARK
+        sounds = _opening(self.hesitations, after).match(text)
         if sounds is None:
             return text
         said = text[sounds.end() :]
@@ -185,7 +185,7 @@ WIDE_TARGETS: Mapping[str, WideTarget] = MappingProxyType(
                 script="Hangul",
                 point_limit="60 Korean characters",
                 topic_limit="20 Korean characters",
-                hesitations=("음,", "아,"),
+                hesitations=("음", "아"),
             ),
             WideTarget(
                 "es",
@@ -206,7 +206,7 @@ WIDE_TARGETS: Mapping[str, WideTarget] = MappingProxyType(
                     "J'ai soumis 2 000 PR.",
                 ),
                 _latin_problem("fr"),
-                hesitations=("euh", "heu", "eh,"),
+                hesitations=("euh", "heu", "eh"),
             ),
             WideTarget(
                 "de",
@@ -226,7 +226,7 @@ WIDE_TARGETS: Mapping[str, WideTarget] = MappingProxyType(
                 ("[[7]]No mês passado, eu fiz uma coisa meio [[8]]absurda.", "Enviei 2.000 PRs."),
                 _latin_problem("pt"),
                 called="Brazilian Portuguese",
-                hesitations=("hum,", "eh,"),
+                hesitations=("hum", "eh"),
             ),
             WideTarget(
                 "it",
@@ -237,7 +237,7 @@ WIDE_TARGETS: Mapping[str, WideTarget] = MappingProxyType(
                     "Ho inviato 2.000 PR.",
                 ),
                 _latin_problem("it"),
-                hesitations=("ehm", "eh,"),
+                hesitations=("ehm", "eh"),
             ),
             WideTarget(
                 "ru",
@@ -258,7 +258,7 @@ WIDE_TARGETS: Mapping[str, WideTarget] = MappingProxyType(
                 ("[[7]]Tháng trước, tôi đã làm một việc hơi [[8]]khó tin.", "Tôi đã gửi 2.000 PR."),
                 _vietnamese_problem,
                 fonts=("Arial", "Segoe UI", "Tahoma"),
-                hesitations=("ừm", "à,"),
+                hesitations=("ừm", "à"),
             ),
             WideTarget(
                 "th",
@@ -273,6 +273,7 @@ WIDE_TARGETS: Mapping[str, WideTarget] = MappingProxyType(
                 point_limit="90 Thai characters",
                 topic_limit="30 Thai characters",
                 hesitations=("เอ่อ", "อืม", "อ๋อ"),
+                no_commas=True,
             ),
             WideTarget(
                 "id",

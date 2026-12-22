@@ -72,9 +72,12 @@ Mandarin and mixed routes share the row. A sound is taken out only when all of t
 - The cue of the talk itself starts with a hesitation (呃, 嗯 or 那呃 in Chinese; えーと, えー, うーん,
   んー, あのー or あの、 in Japanese). A translation that starts with a real word that looks like a
   sound is then safe, because the speaker did not hesitate there.
-- The translation starts with the sound as a whole word. A sound that is also a word or part of a
-  phrase (Korean 음, "note"; French "eh" in "eh bien"; Vietnamese "à" in "à ra vậy") counts only
-  before a mark.
+- The translation starts with the sound as a whole word, before a mark, because each may also be a
+  word or the start of a name (Korean 음, "note"; French "eh bien"; Vietnamese "à ra vậy"; Эм Джей,
+  the name MJ). Thai writes a space where the others write a comma, so there a space is enough.
+- The sound is not in capitals, which are a short form: ЭМ (electromagnetic), EH Bildu (a party).
+  Until an independent check found it, a space was enough for some sounds in any letter case, and
+  "ЭМ поле" (the electromagnetic field) became "Поле". No saved cue has such a start.
 - No `?`, `!`, `:` or `;` follows the sound. "Euh ?" asks "what?", and without the sound the mark
   would open the cue. A dash with spaces around it goes with the sound.
 - Something is left. A cue that is only a sound keeps it.
@@ -84,16 +87,16 @@ so a finished project is not translated again.
 
 | Language | Sounds taken out | Cues that start with a sound | Cleaned | Left |
 | --- | --- | --- | --- | --- |
-| Korean | 음, 아 (before a mark) | 12 | 11 | 1 |
-| Spanish | eh | 4 | 4 | 0 |
-| French | euh, heu, eh (before a mark) | 11 | 10 | 1 |
-| German | äh, ähm | 8 | 8 | 0 |
-| Portuguese (Brazil) | hum, eh (before a mark) | 1 | 1 | 0 |
-| Italian | ehm, eh (before a mark) | 9 | 8 | 1 |
+| Korean | 음, 아 | 12 | 11 | 1 |
+| Spanish | eh | 4 | 3 | 1 |
+| French | euh, heu, eh | 11 | 10 | 1 |
+| German | äh, ähm | 8 | 7 | 1 |
+| Portuguese (Brazil) | hum, eh | 1 | 1 | 0 |
+| Italian | ehm, eh | 9 | 8 | 1 |
 | Russian | эм, эмм | 5 | 5 | 0 |
-| Vietnamese | ừm, à (before a mark) | 10 | 8 | 2 |
+| Vietnamese | ừm, à | 10 | 8 | 2 |
 | Thai | เอ่อ, อืม, อ๋อ | 8 | 8 | 0 |
-| Indonesian | eh | 6 | 6 | 0 |
+| Indonesian | eh | 6 | 5 | 1 |
 
 Measured with `scripts/wide_cleanup.py saved`, on the saved outputs of the three features: 185
 Mandarin, 83 Japanese cues of the mixed talk and 139 Japanese cues a language, less the cues with no
@@ -103,11 +106,14 @@ rule is untested (its tests use invented sentences).
 
 What is left is left on purpose:
 
-- One cue in Korean, French and Italian has the sound with no mark after it, where it cannot be told
-  from a word or a phrase.
+- One cue in Korean, Spanish, French, German, Italian and Indonesian has the sound with no mark
+  after it, where it cannot be told from a word or a phrase.
 - Two Vietnamese cues start with "Ừ,", which is also "yes".
 - Words a speaker opens with (Bueno, Pues, Nun, Ну, Beh, Nah) are words and stay.
 - A sound in the middle or at the end of a cue stays. This clean-up is about the start of a cue.
+- A word can still be lost when three things meet: the speaker hesitates, the model leaves that out,
+  and the translation starts with a word that is spelled like a sound and has a mark after it. A
+  Korean list that starts "음, 양" (yin, yang) is an example. No saved cue has one.
 - The summary is not cleaned, because its lines have no source text to check against.
 
 **Real run.** The 153 cues of the Mandarin talk were translated into French again with the changed

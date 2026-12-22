@@ -1,5 +1,5 @@
 """The clean-up of what the model leaves in a translation into the experimental wide targets: the
-hesitation sounds it carries over from the speech, and the Thai polite particles.
+hesitation sounds it carries over from the speech. The end of a Thai cue stays as it is.
 
 Every sentence below is invented.
 """
@@ -56,12 +56,12 @@ SOUNDS = [
     ("ko", "음, 오늘 계획이 준비되었습니다.", "오늘 계획이 준비되었습니다."),
     ("ko", "아, 오늘 계획이 준비되었습니다.", "오늘 계획이 준비되었습니다."),
     ("es", "Eh, el plan de hoy está listo.", "El plan de hoy está listo."),
-    ("es", "eh el plan de hoy está listo.", "el plan de hoy está listo."),
+    ("es", "eh, el plan de hoy está listo.", "el plan de hoy está listo."),
     ("fr", "Euh, le plan est prêt.", "Le plan est prêt."),
     ("fr", "Heu… c'est prêt pour aujourd'hui.", "C'est prêt pour aujourd'hui."),
     ("fr", "Eh, le plan est prêt.", "Le plan est prêt."),
     ("de", "Äh, der Plan ist fertig.", "Der Plan ist fertig."),
-    ("de", "ähm der Plan ist fertig.", "der Plan ist fertig."),
+    ("de", "ähm … der Plan ist fertig.", "der Plan ist fertig."),
     ("pt", "Hum, o plano está pronto.", "O plano está pronto."),
     ("pt", "Eh, o plano está pronto.", "O plano está pronto."),
     ("it", "Ehm, il piano è pronto.", "Il piano è pronto."),
@@ -85,6 +85,9 @@ WORDS = [
     ("es", "Este plan de hoy está listo."),
     ("es", "Este, el plan de hoy, está listo."),
     ("es", "Ehrlich está listo con el plan."),
+    ("es", "EH Bildu ganó las elecciones de hoy."),
+    ("es", "Eh Bildu ganó las elecciones de hoy."),
+    ("fr", "HEU, c'est le plan d'aujourd'hui."),
     ("fr", "Eh bien, le plan est prêt."),
     ("fr", "Heureusement, le plan est prêt."),
     ("de", "Ähnlich ist der Plan von heute."),
@@ -96,9 +99,13 @@ WORDS = [
     ("it", "È il piano di oggi che è pronto."),
     ("ru", "Эмоции сегодня готовы к работе."),
     ("ru", "Это план на сегодня."),
+    ("ru", "ЭМ поле сегодня очень сильное."),
+    ("ru", "ЭМ, то есть электромагнитное поле."),
+    ("ru", "Эм Джей сегодня готов к работе."),
     ("vi", "À ra vậy, kế hoạch đã xong."),
     ("vi", "Ừ, kế hoạch hôm nay đã xong."),
     ("th", "อืมมมแผนของวันนี้พร้อมแล้ว"),
+    ("th", "อืม ๆ แผนของวันนี้พร้อมแล้ว"),
     ("id", "Ehsan sudah siap dengan rencana."),
 ]
 
@@ -168,14 +175,15 @@ class TestHesitations:
     def test_a_mark_that_needs_the_sound_never_opens_the_cue(self, code: str, reply: str) -> None:
         assert zh(code, reply, "嗯？你說什麼？") == reply
 
-    def test_a_full_width_mark_after_a_sound_keeps_it_too(self) -> None:
-        reply = "Äh ？ Was haben Sie gesagt?"
+    @pytest.mark.parametrize("mark", "？！：；")
+    def test_a_full_width_mark_after_a_sound_keeps_it_too(self, mark: str) -> None:
+        reply = f"Äh… {mark} Was haben Sie gesagt?"
         assert read(JAPANESE_SOURCE, "ja", "de", "えーと？何と言いましたか。", reply) == reply
 
     def test_a_dash_after_a_sound_goes_with_it_and_a_minus_sign_stays(self) -> None:
         assert zh("de", "Äh - der Plan ist fertig.") == "Der Plan ist fertig."
         assert zh("it", "Eh - il piano è pronto.") == "Il piano è pronto."
-        assert zh("de", "Äh -5 Grad sind es heute.") == "-5 Grad sind es heute."
+        assert zh("de", "Äh, -5 Grad sind es heute.") == "-5 Grad sind es heute."
 
     def test_a_sound_said_twice_goes_whole(self) -> None:
         assert zh("id", "Eh, eh, rencananya sudah siap.") == "Rencananya sudah siap."
@@ -184,7 +192,8 @@ class TestHesitations:
         assert zh("es", "Eh, ¿empezamos con el plan?") == "¿Empezamos con el plan?"
         assert zh("fr", "Euh, iPhone est prêt.") == "iPhone est prêt."
         assert zh("fr", "Euh, 3 plans sont prêts.") == "3 plans sont prêts."
-        assert zh("de", "Äh .NET ist fertig für heute.") == ".NET ist fertig für heute."
+        assert zh("de", "Äh, .NET ist fertig für heute.") == ".NET ist fertig für heute."
+        assert zh("ru", "Эм, ЭМ поле очень сильное.") == "ЭМ поле очень сильное."
 
     def test_a_translation_from_a_term_list_is_kept_as_it_is(self) -> None:
         listed = (GlossaryEntry("計畫", "plan", listed=True),)
