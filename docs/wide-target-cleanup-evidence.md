@@ -114,3 +114,24 @@ only by the sound at its start (measured). The other 143 are identical.
 **Nothing else changed.** A dump of every route on `main` and on this branch (prompt, limits, terms,
 checks, notes, and the clean-up of 24 texts against each source sentence) is identical for all 21
 pairs that are not a Japanese, Mandarin or mixed talk into one of the ten languages (measured).
+
+## Thai polite particles
+
+Taking out a particle that ends a cue is safe only in part, so only that part is done. ครับ, ค่ะ and
+คะ carry politeness and no meaning, so the sentence before one stays whole. Two cases are left
+alone:
+
+- **After นะ.** Without ครับ, นะ alone is familiar, which is a worse register than the polite one.
+  นะครับ as a whole cannot be taken out without a dictionary: ชนะ (win) and สถานะ (status) end in the
+  same letters.
+- **After ว่า** (says that), where the particle may be what somebody said.
+
+Of the 8 saved cues with a particle (of 406), 3 lose it, 2 end in นะครับ and 3 have it in the middle
+of the cue (measured). 6 of the 8 are from the J9 runs, made before the prompt forbade particles.
+
+**Real run.** The same 153 Mandarin cues into Thai with the changed route: 9 cues differ from the
+output saved before the change, 8 by the sound at the start and 1 by the particle at the end
+(measured).
+
+The mixed note counts 4 of 204 Thai cues with a particle. Reading them, 1 holds one (in the middle
+of the cue) and the other 3 hold คะแนน (score), which starts with the same letters.

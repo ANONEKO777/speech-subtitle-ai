@@ -1,5 +1,5 @@
 """The clean-up of what the model leaves in a translation into the experimental wide targets: the
-hesitation sounds it carries over from the speech.
+hesitation sounds it carries over from the speech, and the Thai polite particles.
 
 Every sentence below is invented.
 """
@@ -193,3 +193,50 @@ class TestHesitations:
         said = "Er, the plan for today is ready."
         for source in (ENGLISH_SOURCE, MIXED_SOURCE):
             assert read(source, "en", code, said, reply) == reply
+
+
+class TestThaiParticles:
+    @pytest.mark.parametrize(("source", "spoken", "uh", "clear"), TALKS)
+    @pytest.mark.parametrize(
+        ("reply", "wanted"),
+        [
+            ("แผนของวันนี้พร้อมแล้วครับ", "แผนของวันนี้พร้อมแล้ว"),
+            ("แผนของวันนี้พร้อมแล้วค่ะ", "แผนของวันนี้พร้อมแล้ว"),
+            ("แผนของวันนี้พร้อมแล้ว ค่ะ", "แผนของวันนี้พร้อมแล้ว"),
+            ("แผนของวันนี้พร้อมไหมคะ?", "แผนของวันนี้พร้อมไหม?"),
+        ],
+    )
+    def test_a_particle_at_the_end_of_a_cue_is_taken_out(
+        self,
+        source: SourceLanguage,
+        spoken: str,
+        uh: str,
+        clear: str,
+        reply: str,
+        wanted: str,
+    ) -> None:
+        assert read(source, spoken, "th", clear, reply) == wanted
+
+    @pytest.mark.parametrize(
+        "reply",
+        [
+            "ทีมของเราเป็นผู้ชนะครับ",
+            "กรุณาตรวจสอบแผนด้วยนะครับ",
+            "กรุณาตรวจสอบแผนด้วยนะคะ",
+            "นี่คือหน้าสถานะ ครับ",
+            "ทีมของเราตอบว่าครับ",
+            "ทีมของเราได้คะแนน",
+            "พร้อมแล้วครับ เราเริ่มกันเลย",
+        ],
+    )
+    def test_a_particle_that_may_be_part_of_the_sentence_stays(self, reply: str) -> None:
+        assert zh("th", reply, ZH_CLEAR) == reply
+
+    def test_a_cue_that_is_only_a_particle_keeps_it(self) -> None:
+        assert zh("th", "ครับ", "對。") == "ครับ"
+        assert zh("th", "เอ่อ ครับ", "呃，對。") == "ครับ"
+
+    def test_an_english_talk_keeps_the_particle(self) -> None:
+        said = "The plan for today is ready."
+        for source in (ENGLISH_SOURCE, MIXED_SOURCE):
+            assert read(source, "en", "th", said, "แผนพร้อมแล้วครับ") == "แผนพร้อมแล้วครับ"

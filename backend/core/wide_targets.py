@@ -38,6 +38,10 @@ _MIN_PLAIN_WORDS = 5
 _MARKS = "[,，、.。…—–]+"
 _AFTER_A_SOUND = rf"(?:{_MARKS}\s*|\s+(?:{_MARKS}(?:\s+|\Z))?)"
 _AFTER_A_WORD = rf"(?:{_MARKS}\s*|\s+{_MARKS}(?:\s+|\Z))"
+_THAI_PARTICLE = re.compile(r"(?<!นะ)(?<!นะ\s)(?<!ว่า)(?<!ว่า\s)\s*(?:ครับ|ค่ะ|คะ)(?=[\s.…!?]*\Z)")
+"""A polite particle that ends a cue. After ว่า (says that) it is what somebody said. After นะ it
+stays too: นะ alone is familiar, and without a dictionary นะครับ cannot be told from a word that ends
+in นะ, such as ชนะ (win) or สถานะ (status)."""
 _FIRST_WORD = re.compile(r"[\"'«“‘¿¡(\[]*([^\W\d_]+)")
 _NOTHING_SAID = re.compile(r"[\s,，、.。…—–?!？！\"'»”’)]*")
 
@@ -115,7 +119,8 @@ class WideTarget:
     wrong with a text of this language whatever it was translated from. `called` is the name of
     the language in the rule about its wording, when it is not the language table's.
     `hesitations` are the sounds of the language for "uh", in lower case. One that is also a word
-    of the language, or part of a phrase, is written with a comma and counts only before a mark."""
+    of the language, or part of a phrase, is written with a comma and counts only before a mark.
+    `particle` is a politeness the style rules out, found at the end of a cue."""
 
     code: str
     style: str
@@ -128,6 +133,7 @@ class WideTarget:
     topic_limit: str = "12 words"
     called: str = ""
     hesitations: tuple[str, ...] = ()
+    particle: re.Pattern[str] | None = None
 
     @property
     def name(self) -> str:
@@ -150,12 +156,19 @@ class WideTarget:
             return text
         return _opened(said) if sounds.group().lstrip()[0].isupper() else said
 
+    def without_particle(self, text: str) -> str:
+        """`text` without the polite particle it ends with, unless it holds nothing else."""
+        said = self.particle.sub("", text) if self.particle else text
+        return text if _NOTHING_SAID.fullmatch(said) else said
+
     def clean_from_source(self, hesitates: re.Pattern[str]) -> Callable[[str, str], str]:
         """The clean-up of a route whose source `hesitates` at the start of a cue. A sound goes only
-        when the speaker made one there, so a word that looks like one stays."""
+        when the speaker made one there, so a word that looks like one stays. A polite particle goes
+        whatever the source says."""
 
         def clean(text: str, said: str) -> str:
-            return self.without_hesitation(text) if hesitates.match(said) else text
+            text = self.without_hesitation(text) if hesitates.match(said) else text
+            return self.without_particle(text)
 
         return clean
 
@@ -269,6 +282,7 @@ WIDE_TARGETS: Mapping[str, WideTarget] = MappingProxyType(
                 point_limit="90 Thai characters",
                 topic_limit="30 Thai characters",
                 hesitations=("เอ่อ", "อืม", "อ๋อ"),
+                particle=_THAI_PARTICLE,
             ),
             WideTarget(
                 "id",
