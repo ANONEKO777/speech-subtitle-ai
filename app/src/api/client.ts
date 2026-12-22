@@ -282,8 +282,7 @@ const targetQuery = (lang: string) => `target_lang=${encodeURIComponent(lang)}`;
 
 /**
  * A cue of a Japanese project has `src` and `lang`. A cue of an English project keeps the first
- * release's layout, with the source text under `en` and no `lang`. The `en` that the backend adds
- * to a Japanese cue as a temporary alias is never read.
+ * release's layout, with the source text under `en` and no `lang`.
  */
 function parseCues(body: unknown): Cue[] {
   const list = asRecord(body)?.["cues"];
