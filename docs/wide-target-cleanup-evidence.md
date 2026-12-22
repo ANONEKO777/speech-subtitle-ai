@@ -62,3 +62,55 @@ Before the change (measured):
 | all | 407 | 19 (4.7%) | 254 | 19 of 388 (4.9%) |
 
 Of the 208 sentences that end in these cues, 155 are formal, 34 polite and 19 plain.
+
+## Hesitation sounds
+
+Each row of `WIDE_TARGETS` lists the sounds of its language (`hesitations`), and the Japanese,
+Mandarin and mixed routes share the row. A sound is taken out only when all of these hold:
+
+- The cue of the talk itself starts with a hesitation (呃, 嗯 or 那呃 in Chinese; えーと, えー, うーん,
+  んー, あのー or あの、 in Japanese). A translation that starts with a real word that looks like a
+  sound is then safe, because the speaker did not hesitate there.
+- The translation starts with the sound as a whole word. A sound that is also a word or part of a
+  phrase (Korean 음, "note"; French "eh" in "eh bien"; Vietnamese "à" in "à ra vậy") counts only
+  before a mark.
+- Something is left. A cue that is only a sound keeps it.
+
+The next word takes the capital, unless it has its own (iPhone). The clean-up changes no prompt,
+so a finished project is not translated again.
+
+| Language | Sounds taken out | Cues that start with a sound | Cleaned | Left |
+| --- | --- | --- | --- | --- |
+| Korean | 음, 아 (before a mark) | 12 | 11 | 1 |
+| Spanish | eh | 4 | 4 | 0 |
+| French | euh, heu, eh (before a mark) | 11 | 10 | 1 |
+| German | äh, ähm | 8 | 8 | 0 |
+| Portuguese (Brazil) | hum, eh (before a mark) | 1 | 1 | 0 |
+| Italian | ehm, eh (before a mark) | 9 | 8 | 1 |
+| Russian | эм, эмм | 5 | 5 | 0 |
+| Vietnamese | ừm, à (before a mark) | 10 | 8 | 2 |
+| Thai | เอ่อ, อืม, อ๋อ | 8 | 8 | 0 |
+| Indonesian | eh | 6 | 6 | 0 |
+
+Measured with `scripts/wide_cleanup.py saved`, on the saved outputs of the three features: 185
+Mandarin, 83 Japanese cues of the mixed talk and 139 Japanese cues a language, less the cues with no
+translation. "Starts with a sound" uses a pattern in the script that is wider than the lists. All
+74 are in the Mandarin samples: the two Japanese talks have none, so on real speech the Japanese
+rule is untested (its tests use invented sentences).
+
+What is left is left on purpose:
+
+- One cue in Korean, French and Italian has the sound with no mark after it, where it cannot be told
+  from a word or a phrase.
+- Two Vietnamese cues start with "Ừ,", which is also "yes".
+- Words a speaker opens with (Bueno, Pues, Nun, Ну, Beh, Nah) are words and stay.
+- A sound in the middle or at the end of a cue stays. This clean-up is about the start of a cue.
+- The summary is not cleaned, because its lines have no source text to check against.
+
+**Real run.** The 153 cues of the Mandarin talk were translated into French again with the changed
+route and the real model. 10 cues differ from the output saved before the change, and each differs
+only by the sound at its start (measured). The other 143 are identical.
+
+**Nothing else changed.** A dump of every route on `main` and on this branch (prompt, limits, terms,
+checks, notes, and the clean-up of 24 texts against each source sentence) is identical for all 21
+pairs that are not a Japanese, Mandarin or mixed talk into one of the ten languages (measured).

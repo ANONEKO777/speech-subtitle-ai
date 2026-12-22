@@ -141,6 +141,8 @@ class SourceLanguage:
     translation into it."""
     against_source: Callable[[str, str], str | None] | None = None
     """What is wrong with a translation that only its source text shows, given both."""
+    clean_from_source: Callable[[str, str], str] | None = None
+    """The clean-up of a translated cue that only its source text allows, given both."""
     kept_note: Callable[[str], str | None] | None = None
     """What is wrong with a note that broke `problem`, when no reply passed. A note it accepts is
     kept as written. Any other is left out, as every one is when None."""
@@ -230,6 +232,7 @@ class SourceLanguage:
             summary_marks=MappingProxyType(route.notes.marks),
             on_failure=route.on_failure,
             against_source=route.against_source,
+            clean_from_source=route.clean_from_source,
             kept_note=route.kept_note,
             screen=route.screen,
             members=tuple(member.toward(LANGUAGES[target]) for member in self.members),

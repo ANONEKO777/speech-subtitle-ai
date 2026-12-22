@@ -357,6 +357,8 @@ _JA_NOTES = SummaryNotes(
     "20 Japanese characters",
 )
 
+_HESITATES = re.compile(r"\W*那?\W*[嗯呃]")
+"""A Chinese cue that starts with a hesitation sound, or with 那 and one (那呃)."""
 _LETTERS_PER_HAN = 2
 
 
@@ -390,6 +392,7 @@ def _wide_route(target: WideTarget, most_per_zh_char: float, on_failure: OnFailu
         problem=problem,
         needs_script=_needs_script,
         clean=_western_marks,
+        clean_from_source=target.clean_from_source(_HESITATES),
         terms=_EN_NAMES,
         notes=SummaryNotes(_NOTES_FILE, _notes_rule(name), target.point_limit, target.topic_limit),
         on_failure=on_failure,

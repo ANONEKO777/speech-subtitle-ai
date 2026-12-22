@@ -1,9 +1,14 @@
 """Counts for the clean-up of the wide targets (`docs/wide-target-cleanup-evidence.md`).
 
     python scripts/wide_cleanup.py endings BEFORE [AFTER]  # Korean speech level, cue by cue
+    python scripts/wide_cleanup.py saved SWARM             # the clean-up on the saved outputs
 
 BEFORE and AFTER each hold one `<sample>.json` (cues) and `<sample>.log.json` (the ids that failed
 or fell back to English) per Korean sample. A cue that has no Korean of the model's own is left out.
+SWARM is the evidence folder that holds the runs of the three features. `saved` sends each cue
+through `translate.clean_line`, as the app does, and exits with 1 if a cue is emptied or loses
+anything but what `_TAKEN` names, a pattern of its own and not the lists of the code. It also
+counts the cues that still start with a sound of the wider `_SOUND`.
 """
 
 from __future__ import annotations
@@ -13,7 +18,14 @@ import json
 import math
 import re
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
+
+from backend.core import translate
+from backend.core.languages import LANGUAGES
+from backend.core.model import Cue
+from backend.core.source_langs import CHINESE_SOURCE, JAPANESE_SOURCE, SourceLanguage
+from backend.core.subtitle_io import parse_subs, read_text_file
 
 KOREAN_SAMPLES = ("zh-talk", "zh-anime", "ja", "mixed")
 _SENTENCE = re.compile(r"(?<=[.?!…])\s+")
@@ -82,13 +94,102 @@ def endings(before: Path, after: Path | None) -> None:
     print(f"plain cues {p:.2%} -> {q:.2%}, drop {p - q:+.2%}, two standard errors {2 * error:.2%}")
 
 
+_MARKS = r"[\s,，、.。…—–]*"
+_TAKEN = {
+    "ko": "[음아]",
+    "es": "eh",
+    "fr": "euh|heu|eh",
+    "de": "ähm?",
+    "pt": "hum|eh",
+    "it": "ehm|eh",
+    "ru": "эмм?",
+    "vi": "ừm|à",
+    "th": "เอ่อ|อืม|อ๋อ",
+    "id": "eh",
+}
+_SOUND = {
+    "ko": "[음아어흠]|으음",
+    "es": "e[hm]+|mm+|ah",
+    "fr": "euh+|heu|eh|hum|ah",
+    "de": "ä+h*m*|eh|hm+|öhm?|ah",
+    "pt": "eh+|hum+|ah|ã+h?",
+    "it": "e+h+m*|uhm|mm+|ah",
+    "ru": "э+м*|хм+|м+",
+    "vi": "ừm*|ờm?|à|hừm",
+    "th": "เอ่อ|อืม+|อ๋อ|เออ|อ่า",
+    "id": "e+h*m*|hm+|ah",
+}
+
+
+def _saved(swarm: Path, code: str) -> Iterator[tuple[str, SourceLanguage, Cue]]:
+    """Each saved cue with a translation: the feature it is from and the source it was said in."""
+    mandarin = swarm / "ZH/multilang/runs"
+    japanese = json.loads((swarm / "P25/units.json").read_text("utf-8"))["full"]
+    asked = {cue_id for unit in japanese for cue_id in unit["ids"]}
+    files = (
+        ("zh", CHINESE_SOURCE, mandarin / f"talk.{code}.json"),
+        ("zh", CHINESE_SOURCE, mandarin / f"anime.{code}.json"),
+        ("mixed", JAPANESE_SOURCE, swarm / f"MIXED/multilang/runs/{code}.json"),
+        ("ja", JAPANESE_SOURCE, swarm / f"P25/runs/full/direct.{code}.json"),
+    )
+    for name, source, path in files:
+        for cue in parse_subs(read_text_file(path)):
+            other = name == "mixed" and cue.lang != "ja"
+            if cue.zh not in ("", cue.src) and not other and (name != "ja" or cue.id in asked):
+                yield name, source, cue
+
+
+def _only_taken(code: str, before: str, after: str) -> bool:
+    """Whether `after` is `before` with a sound off its start and at most a new first capital."""
+    lost = len(before) - len(after)
+    return (
+        re.fullmatch(rf"(?:{_MARKS}(?:{_TAKEN[code]}){_MARKS})+", before[:lost], re.I) is not None
+        and before[lost:].casefold() == after.casefold()
+        and sum(a != b for a, b in zip(before[lost:], after, strict=True)) <= 1
+    )
+
+
+def saved(swarm: Path) -> int:
+    wrong = 0
+    for code in _TAKEN:
+        lang = LANGUAGES[code]
+        cues = Counter[str]()
+        cleaned = Counter[str]()
+        left: list[str] = []
+        began = 0
+        starts = re.compile(rf"\W*(?:{_SOUND[code]})(?=[\s,，、.。…—–]|\Z)", re.IGNORECASE)
+        for name, source, cue in _saved(swarm, code):
+            route = source.toward(lang)
+            glossary = translate.glossary_for(source.code, ())
+            before = cue.zh
+            after = translate.clean_line(lang, before, cue.src, route, glossary)
+            cues[name] += 1
+            began += starts.match(before) is not None
+            if after != before:
+                cleaned[name] += 1
+                if not after or not _only_taken(code, before, after):
+                    wrong += 1
+                    print(f"WRONG {code} {name} {cue.id}: {before!r} -> {after!r}")
+            if starts.match(after):
+                left.append(f"{name} {cue.id}")
+        print(
+            f"{code}: cues {dict(cues)}, {began} start with a sound, "
+            f"cleaned {dict(cleaned)}, still start with one {left}"
+        )
+    print(f"{wrong} cues emptied or changed beyond a sound")
+    return 1 if wrong else 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     commands = parser.add_subparsers(dest="command", required=True)
     korean = commands.add_parser("endings")
     korean.add_argument("before", type=Path)
     korean.add_argument("after", type=Path, nargs="?")
+    commands.add_parser("saved").add_argument("swarm", type=Path)
     args = parser.parse_args()
+    if args.command == "saved":
+        raise SystemExit(saved(args.swarm))
     endings(args.before, args.after)
 
 
