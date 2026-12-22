@@ -104,14 +104,14 @@ class TestRows:
         for code in NINE:
             lang = get_language(code)
             assert JAPANESE_SOURCE.supports(lang) and JAPANESE_SOURCE.experimental(lang), code
-            assert not MIXED_SOURCE.supports(lang), code
+            assert MIXED_SOURCE.supports(lang) and MIXED_SOURCE.experimental(lang), code
             assert ROUTES[code].on_failure is OnFailure.LEAVE_EMPTY, code
 
     def test_only_the_nine_cut_their_subtitles_into_screens(self) -> None:
         cut = {c for c, lang in LANGUAGES.items() if JAPANESE_SOURCE.toward(lang).screen}
         assert cut == set(NINE)
         assert not any(ENGLISH_SOURCE.toward(lang).screen for lang in LANGUAGES.values())
-        assert not any(MIXED_SOURCE.toward(lang).screen for lang in LANGUAGES.values())
+        assert {c for c, lang in LANGUAGES.items() if MIXED_SOURCE.toward(lang).screen} == set(NINE)
 
     def test_the_length_limit_of_each_is_the_one_p25_proposed(self) -> None:
         limits = {code: ROUTES[code].density.max_per_en_char for code in NINE}

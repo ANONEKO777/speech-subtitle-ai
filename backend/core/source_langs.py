@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from types import MappingProxyType
 
-from backend.core import unspaced, zh_routes
+from backend.core import mixed_routes, unspaced, zh_routes
 from backend.core.ja_routes import HOME_RULES, ROUTES
 from backend.core.ja_terms import JA_TERMS, JaTerm, fix_from_source
 from backend.core.kana import romanize_katakana
@@ -112,7 +112,8 @@ class SourceLanguage:
     belongs to was put in the cue before it."""
     members: tuple[SourceLanguage, ...] = ()
     """For a talk in more than one language, the language of each cue. Every other field is then the
-    talk's as a whole: the files, the summary notes and the checks of the Chinese it is written in."""
+    talk's as a whole: the files, the summary notes and the checks of the notes. A route applies to
+    each member as well, so a cue is translated by the route of the language it was spoken in."""
     asr_engine: str | None = None
     """The one speech recognition engine that can do this source, when it is not the default."""
     terms: tuple[JaTerm, ...] = ()
@@ -204,7 +205,8 @@ class SourceLanguage:
         return self if route is None else self.under(target.code, route)
 
     def under(self, target: str, route: TargetRoute) -> SourceLanguage:
-        """This language with the fields of `route`, its translation into `target`."""
+        """This language with the fields of `route`, its translation into `target`. Each member of a
+        talk in more than one language is taken to `target` by its own route."""
         prompt = SourcePrompt(
             self.prompt.name,
             self.prompt.key,
@@ -230,6 +232,7 @@ class SourceLanguage:
             against_source=route.against_source,
             kept_note=route.kept_note,
             screen=route.screen,
+            members=tuple(member.toward(LANGUAGES[target]) for member in self.members),
         )
 
     def example(self, target: Language) -> str:
@@ -433,8 +436,8 @@ MIXED_SOURCE = replace(
     summary_map="summarize_map_ja_en.md",
     members=(JAPANESE_SOURCE, ENGLISH_SOURCE),
     asr_engine="crispasr-qwen3-asr-1.7b",
-    targets=frozenset({"zh-TW"}),
-    routes=MappingProxyType({}),
+    targets=frozenset({"zh-TW", *mixed_routes.ROUTES}),
+    routes=mixed_routes.ROUTES,
 )
 
 SOURCES: Mapping[str, SourceLanguage] = MappingProxyType(
