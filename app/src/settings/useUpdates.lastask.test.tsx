@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // @ts-expect-error the app compiles without Node's types, and vitest runs this file in Node
 import { createServer } from "node:net";
+// @ts-expect-error as above
+import { transferableAbortController } from "node:util";
 import { invoke } from "@tauri-apps/api/core";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UpdateBanner } from "./UpdateBanner";
 import * as update from "./update";
 import { type AskBackend, useUpdates } from "./useUpdates";
@@ -18,6 +20,13 @@ vi.mock("./update", async (orig) => ({
   updateInstall: vi.fn(),
 }));
 
+// fetch here is Node's and the page's AbortSignal is jsdom's. Node 24 refuses that signal before it
+// connects, so no ask would reach the server below. A browser has one AbortSignal for both.
+vi.stubGlobal("AbortSignal", transferableAbortController().signal.constructor);
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
 const UNSURE = "無法確認後端是否還有工作在進行，所以這次沒有安裝。請再按一次，會重新確認。";
 
 type Mode = "idle" | "reset" | "silent";
@@ -30,6 +39,7 @@ interface Socket {
 
 async function localBackend() {
   let mode: Mode = "idle";
+  let answered = 0;
   const open = new Set<Socket>();
   const server = createServer((socket: Socket) => {
     open.add(socket);
@@ -37,7 +47,10 @@ async function localBackend() {
     socket.on("error", () => {});
     socket.on("data", () => {
       const body = '{"work":[]}';
-      if (mode === "idle") socket.end(`HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n${body}`);
+      if (mode === "idle") {
+        socket.end(`HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n${body}`);
+        answered += 1;
+      }
       if (mode === "reset") socket.resetAndDestroy();
     });
   });
@@ -53,6 +66,7 @@ async function localBackend() {
   return {
     port,
     stop,
+    answered: () => answered,
     async answer(next: Mode | "refused") {
       if (next === "refused") return stop();
       mode = next;
@@ -90,12 +104,16 @@ const settle = async () => {
 };
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));
 
-async function renderThenInstallWhile(failure: "refused" | "reset" | "silent") {
+type Failure = "refused" | "reset" | "silent";
+const untilAskFails = (failure: Failure) => (failure === "silent" ? wait(3400) : settle());
+
+async function renderThenInstallWhile(failure: Failure) {
   render(<Window ask={askServer} />);
+  await waitFor(() => expect(backend.answered(), "asks that reached the server").toBeGreaterThan(0));
   await settle();
   await backend.answer(failure);
   click("update-banner-install");
-  await (failure === "silent" ? wait(3400) : settle());
+  await untilAskFails(failure);
 }
 
 describe.each(["refused", "reset", "silent"] as const)("a last ask that is %s", (failure) => {
@@ -103,11 +121,14 @@ describe.each(["refused", "reset", "silent"] as const)("a last ask that is %s", 
     await renderThenInstallWhile(failure);
     expect(update.updateInstall).not.toHaveBeenCalled();
     expect(screen.getByTestId("update-banner-blocked").textContent).toBe(UNSURE);
+    click("update-banner-install-now");
+    await untilAskFails(failure);
+    expect(update.updateInstall).not.toHaveBeenCalled();
     await backend.answer("idle");
     click("update-banner-install-now");
     await settle();
     expect(update.updateInstall).toHaveBeenCalledTimes(1);
-  }, 10000);
+  }, 15000);
 
   it("installs once the shell says the backend process has ended", async () => {
     shellSaysEnded = () => Promise.resolve(true);
