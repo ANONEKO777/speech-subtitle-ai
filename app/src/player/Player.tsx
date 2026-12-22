@@ -107,18 +107,21 @@ export function Player(props: Props) {
   const { backend, projectId, videoPath, source, settings, onSettings, languages, lang, onLang, loaded, notice, playback } = props;
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const [unplayable, setUnplayable] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
   const [soundOnly, setSoundOnly] = useState(false);
+  const [noPicture, setNoPicture] = useState(false);
+  const unplayable = mediaFailed || noPicture;
   useLayoutEffect(() => {
-    setUnplayable(false);
+    setMediaFailed(false);
     setSoundOnly(false);
+    setNoPicture(false);
   }, [videoPath]);
   // the web view plays the sound of a file whose picture it cannot decode, with no error
   useEffect(() => {
     if (!soundOnly) return;
     let current = true;
     fetchFrameRate(backend, projectId).then(
-      (pictureRate) => current && pictureRate !== null && setUnplayable(true),
+      (pictureRate) => current && pictureRate !== null && setNoPicture(true),
       () => undefined,
     );
     return () => {
@@ -173,6 +176,8 @@ export function Player(props: Props) {
       if (props.hasNextVideo) props.onStep(1);
     },
   });
+  // the web view may guess a length for a file it cannot decode: 292 s for a .ts of 15 s
+  const durationS = mediaFailed ? 0 : t.duration;
 
   // a message about the lines of one language, such as "press Ctrl+Z", does not follow the switch to another
   useEffect(() => {
@@ -418,7 +423,7 @@ export function Player(props: Props) {
             ref={video}
             data-testid="video"
             src={convertFileSrc(videoPath)}
-            onError={() => setUnplayable(true)}
+            onError={() => setMediaFailed(true)}
             onLoadedData={(e) => setSoundOnly(e.currentTarget.videoWidth === 0)}
             onClick={() => t.togglePlay()}
             onDoubleClick={toggleFullscreen}
@@ -433,7 +438,7 @@ export function Player(props: Props) {
           <Controls
             paused={t.paused}
             time={t.time}
-            duration={t.duration}
+            duration={durationS}
             volume={t.volume}
             muted={t.muted}
             rate={t.rate}
@@ -506,9 +511,9 @@ export function Player(props: Props) {
         actions={[
           { id: "burn-full", label: translate("player.burn.full"), run: () => startBurn(false), disabled: burn.view?.state === "running" },
           { id: "burn-clip", label: translate("player.burn.clip", { seconds: CLIP_S }), run: () => startBurn(true), disabled: burn.view?.state === "running" },
-          { id: "burn-range", label: translate("rangeBurn.menu"), run: openRange, disabled: !(t.duration > 0) },
+          { id: "burn-range", label: translate("rangeBurn.menu"), run: openRange, disabled: !(durationS > 0) },
         ]}
-        redo={props.redoRange && { blocked: props.redoRange.blocked, durationMs: t.duration * 1000, onOpen: openRedo }}
+        redo={props.redoRange && { blocked: props.redoRange.blocked, durationMs: durationS * 1000, onOpen: openRedo }}
         status={status ?? locked}
         onStatus={setStatus}
         notices={props.notices}
@@ -525,7 +530,7 @@ export function Player(props: Props) {
           backend={backend}
           projectId={projectId}
           src={convertFileSrc(videoPath)}
-          durationMs={t.duration * 1000}
+          durationMs={durationS * 1000}
           positionMs={rangeFrom}
           cues={cues}
           offsetMs={offsetMs}
@@ -541,12 +546,12 @@ export function Player(props: Props) {
           onClose={() => setRangeFrom(null)}
         />
       )}
-      {redoAt !== null && props.redoRange && t.duration > 0 && (
+      {redoAt !== null && props.redoRange && durationS > 0 && (
         <RedoRangeDialog
           backend={backend}
           projectId={projectId}
           src={convertFileSrc(videoPath)}
-          durationMs={t.duration * 1000}
+          durationMs={durationS * 1000}
           positionMs={redoAt.positionMs}
           initialRange={redoAt.part ?? undefined}
           cues={cues}

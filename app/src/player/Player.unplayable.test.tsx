@@ -46,9 +46,9 @@ const props: Omit<ComponentProps<typeof Player>, "projectId" | "videoPath"> = {
   batchRequest: 0,
 };
 
-const playing = (projectId: string, videoPath: string) => (
+const playing = (projectId: string, videoPath: string, more: Partial<ComponentProps<typeof Player>> = {}) => (
   <I18nProvider initial="en">
-    <Player {...props} projectId={projectId} videoPath={videoPath} />
+    <Player {...props} {...more} projectId={projectId} videoPath={videoPath} />
   </I18nProvider>
 );
 const cannotPlay = () => fireEvent.error(screen.getByTestId("video"));
@@ -81,6 +81,25 @@ describe("the notice that a file cannot be played", () => {
     expect(screen.queryByTestId("unplayable")).toBeNull();
     cannotPlay();
     expect(screen.getByTestId("unplayable").textContent).toContain("This WMV file cannot be played");
+  });
+
+  it("comes with no offer to recognize a part that the file does not have", async () => {
+    const redoRange = { blocked: null, onChanged: () => undefined };
+    const loads = (seconds: number) => {
+      const video = screen.getByTestId("video");
+      Object.defineProperty(video, "duration", { configurable: true, value: seconds });
+      fireEvent.loadedMetadata(video);
+    };
+    const view = render(playing("p1", "C:/invented/broadcast.ts", { redoRange }));
+    await act(() => Promise.resolve());
+    loads(292);
+    expect(screen.getByTestId("cue-hole").textContent).toContain("No subtitles from 0:04 to 4:52");
+    cannotPlay();
+    expect(screen.queryByTestId("cue-hole")).toBeNull();
+
+    view.rerender(playing("p2", "C:/invented/talk.mp4", { redoRange }));
+    loads(60);
+    expect(screen.getByTestId("cue-hole").textContent).toContain("No subtitles from 0:04 to 1:00");
   });
 
   it("is shown when only the sound of a video plays, and not for a file that has no picture", async () => {
