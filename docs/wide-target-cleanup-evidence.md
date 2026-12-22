@@ -74,6 +74,8 @@ Mandarin and mixed routes share the row. A sound is taken out only when all of t
 - The translation starts with the sound as a whole word. A sound that is also a word or part of a
   phrase (Korean 음, "note"; French "eh" in "eh bien"; Vietnamese "à" in "à ra vậy") counts only
   before a mark.
+- No `?`, `!`, `:` or `;` follows the sound. "Euh ?" asks "what?", and without the sound the mark
+  would open the cue. A dash with spaces around it goes with the sound.
 - Something is left. A cue that is only a sound keeps it.
 
 The next word takes the capital, unless it has its own (iPhone). The clean-up changes no prompt,
@@ -117,10 +119,13 @@ pairs that are not a Japanese, Mandarin or mixed talk into one of the ten langua
 
 ## Thai polite particles
 
-Taking out a particle that ends a cue is safe only in part, so only that part is done. ครับ, ค่ะ and
-คะ carry politeness and no meaning, so the sentence before one stays whole. Two cases are left
-alone:
+Taking out a particle that ends a cue is safe only in part, so only that part is done. ครับ and ค่ะ
+carry politeness and no meaning, so the sentence before one stays whole. Three cases are left alone:
 
+- **คะ, everywhere.** Words and names end in the same letters: โยคะ (yoga), ราคะ (lust), ฮารุคะ
+  (Haruka). The first version of this clean-up took คะ out too and cut โยคะ to โย. The independent
+  check found it with an invented sentence. No saved cue ends in คะ, so G4 could not show it, and
+  leaving คะ alone changes none of the counts here.
 - **After นะ.** Without ครับ, นะ alone is familiar, which is a worse register than the polite one.
   นะครับ as a whole cannot be taken out without a dictionary: ชนะ (win) and สถานะ (status) end in the
   same letters.

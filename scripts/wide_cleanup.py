@@ -8,6 +8,8 @@ or fell back to English) per Korean sample. A cue that has no Korean of the mode
 SWARM is the evidence folder that holds the runs of the three features. `saved` sends each cue
 through `translate.clean_line`, as the app does, and exits with 1 if a cue is emptied or loses
 anything but what `_TAKEN` and `_PARTICLE` name, patterns of its own and not the lists of the code.
+In a worktree, set PYTHONPATH to it: the virtual environment of the main checkout imports the
+backend of that checkout, and then every count is of the wrong code.
 It also lists the cues that still start with a sound of the wider `_SOUND`, and the Thai cues that
 still hold a polite particle.
 """
@@ -95,7 +97,7 @@ def endings(before: Path, after: Path | None) -> None:
     print(f"plain cues {p:.2%} -> {q:.2%}, drop {p - q:+.2%}, two standard errors {2 * error:.2%}")
 
 
-_MARKS = r"[\s,，、.。…—–]*"
+_MARKS = r"[\s,，、.。…—–\-]*"
 _TAKEN = {
     "ko": "[음아]",
     "es": "eh",
@@ -140,7 +142,7 @@ def _saved(swarm: Path, code: str) -> Iterator[tuple[str, SourceLanguage, Cue]]:
                 yield name, source, cue
 
 
-_PARTICLE = re.compile(r"\s*(?:ครับ|ค่ะ|คะ)[\s.…!?]*\Z")
+_PARTICLE = re.compile(r"\s*(?:ครับ|ค่ะ)[\s.…!?]*\Z")
 _POLITE_THAI = re.compile("ครับ|ค่ะ|คะ(?!แนน)")
 
 

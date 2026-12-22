@@ -36,14 +36,19 @@ _VIETNAMESE_MARKS = re.compile(
 _MIN_PLAIN_WORDS = 5
 
 _MARKS = "[,，、.。…—–]+"
-_AFTER_A_SOUND = rf"(?:{_MARKS}\s*|\s+(?:{_MARKS}(?:\s+|\Z))?)"
-_AFTER_A_WORD = rf"(?:{_MARKS}\s*|\s+{_MARKS}(?:\s+|\Z))"
-_THAI_PARTICLE = re.compile(r"(?<!นะ)(?<!นะ\s)(?<!ว่า)(?<!ว่า\s)\s*(?:ครับ|ค่ะ|คะ)(?=[\s.…!?]*\Z)")
-"""A polite particle that ends a cue. After ว่า (says that) it is what somebody said. After นะ it
-stays too: นะ alone is familiar, and without a dictionary นะครับ cannot be told from a word that ends
-in นะ, such as ชนะ (win) or สถานะ (status)."""
+_ALONE = rf"(?:{_MARKS}|-)(?:\s+|\Z)"
+_NOT_ASKED = "(?![?!:;？！：；])"
+"""A sound with one of these after it says something ("Euh ?" is "what?"), and without the sound the
+mark would open the cue."""
+_AFTER_A_SOUND = rf"(?>(?:{_MARKS}\s*|\s+)(?:{_ALONE})?){_NOT_ASKED}"
+_AFTER_A_WORD = rf"(?>{_MARKS}\s*|\s+{_ALONE}){_NOT_ASKED}"
+_THAI_PARTICLE = re.compile(r"(?<!\s)(?<!นะ)(?<!ว่า)\s*(?:ครับ|ค่ะ)(?=[\s.…!?]*\Z)")
+"""A polite particle that ends a cue. คะ is not one of them, because without a dictionary it cannot
+be told from the end of a word such as โยคะ (yoga) or of a name such as ฮารุคะ (Haruka). After ว่า
+(says that) a particle is what somebody said. After นะ it stays too: นะ alone is familiar, and นะครับ
+cannot be told from a word that ends in นะ, such as ชนะ (win) or สถานะ (status)."""
 _FIRST_WORD = re.compile(r"[\"'«“‘¿¡(\[]*([^\W\d_]+)")
-_NOTHING_SAID = re.compile(r"[\s,，、.。…—–?!？！\"'»”’)]*")
+_NOTHING_SAID = re.compile(r"[\s,，、.。…—–\-?!？！\"'»”’)]*")
 
 Problem = Callable[[str], str | None]
 

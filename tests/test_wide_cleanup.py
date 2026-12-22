@@ -154,6 +154,24 @@ class TestHesitations:
     def test_a_cue_that_is_only_a_sound_keeps_it(self, code: str, reply: str) -> None:
         assert zh(code, reply, "呃。") == reply
 
+    @pytest.mark.parametrize(
+        ("code", "reply"),
+        [
+            ("fr", "Euh ? Qu'avez-vous dit ?"),
+            ("fr", "Euh… ? Qu'avez-vous dit ?"),
+            ("fr", "Eh… ! Le plan est prêt."),
+            ("de", "Äh : der Plan ist fertig."),
+            ("de", "Äh -"),
+        ],
+    )
+    def test_a_mark_that_needs_the_sound_never_opens_the_cue(self, code: str, reply: str) -> None:
+        assert zh(code, reply, "嗯？你說什麼？") == reply
+
+    def test_a_dash_after_a_sound_goes_with_it_and_a_minus_sign_stays(self) -> None:
+        assert zh("de", "Äh - der Plan ist fertig.") == "Der Plan ist fertig."
+        assert zh("it", "Eh - il piano è pronto.") == "Il piano è pronto."
+        assert zh("de", "Äh -5 Grad sind es heute.") == "-5 Grad sind es heute."
+
     def test_a_sound_said_twice_goes_whole(self) -> None:
         assert zh("id", "Eh, eh, rencananya sudah siap.") == "Rencananya sudah siap."
 
@@ -203,7 +221,7 @@ class TestThaiParticles:
             ("แผนของวันนี้พร้อมแล้วครับ", "แผนของวันนี้พร้อมแล้ว"),
             ("แผนของวันนี้พร้อมแล้วค่ะ", "แผนของวันนี้พร้อมแล้ว"),
             ("แผนของวันนี้พร้อมแล้ว ค่ะ", "แผนของวันนี้พร้อมแล้ว"),
-            ("แผนของวันนี้พร้อมไหมคะ?", "แผนของวันนี้พร้อมไหม?"),
+            ("แผนของวันนี้พร้อมไหมครับ?", "แผนของวันนี้พร้อมไหม?"),
         ],
     )
     def test_a_particle_at_the_end_of_a_cue_is_taken_out(
@@ -222,10 +240,17 @@ class TestThaiParticles:
         [
             "ทีมของเราเป็นผู้ชนะครับ",
             "กรุณาตรวจสอบแผนด้วยนะครับ",
-            "กรุณาตรวจสอบแผนด้วยนะคะ",
+            "กรุณาตรวจสอบแผนด้วยนะค่ะ",
+            "กรุณาตรวจสอบแผนด้วยนะ  ครับ",
             "นี่คือหน้าสถานะ ครับ",
             "ทีมของเราตอบว่าครับ",
+            "ทีมของเราตอบว่า ครับ",
             "ทีมของเราได้คะแนน",
+            "วันนี้เราจะมาพูดถึงโยคะ",
+            "โยคะ",
+            "คำสอนบอกให้ละราคะ",
+            "ผู้พูดคนต่อไปคือคุณฮารุคะ",
+            "แผนของวันนี้พร้อมไหมคะ?",
             "พร้อมแล้วครับ เราเริ่มกันเลย",
         ],
     )
