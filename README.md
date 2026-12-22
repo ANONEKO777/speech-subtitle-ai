@@ -55,7 +55,7 @@ The app recognizes the speech of four kinds of video, and translates each kind i
 
 <!-- languages:end -->
 
-Chinese means Mandarin. Cantonese is not supported, and the language guess can call a Cantonese video Chinese. What each video language needs on your computer, the other limits and how the translations of Japanese talks were checked are in the [guide](docs/GUIDE.md#supported-languages).
+Chinese means Mandarin. Cantonese is not supported, and the language guess can call a Cantonese video Chinese. What each video language needs on your computer, the other limits and how the translations of Japanese and Chinese talks were checked are in the [guide](docs/GUIDE.md#supported-languages).
 
 ## Download and install
 

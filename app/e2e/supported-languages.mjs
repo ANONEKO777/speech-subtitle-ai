@@ -55,6 +55,8 @@ const measure = () =>
       needs: [...document.querySelectorAll('[data-testid="langs-needs-ja+en"] li')].map((li) => li.textContent),
       experimentalJa: document.querySelectorAll('[data-testid="langs-experimental-ja"] li').length,
       supportedJa: document.querySelectorAll('[data-testid="langs-supported-ja"] li').length,
+      experimentalZh: document.querySelectorAll('[data-testid="langs-experimental-zh"] li').length,
+      supportedZh: document.querySelectorAll('[data-testid="langs-supported-zh"] li').length,
       dimmed: getComputedStyle(cards[2].querySelector(".langs-list")).opacity,
     };
   }, SOURCES);
@@ -105,6 +107,7 @@ try {
       if (!mixedReady) check(Number(m.dimmed) < 1, `${where}: the lists of the mixed talk are dimmed`, `opacity ${m.dimmed}`);
       check(m.needs.length === 2 && m.needs.some((need) => need.includes("Qwen3-ASR")), `${where}: the mixed talk names two needs, a GPU and the Qwen3-ASR files`, m.needs.join(" / "));
       check(m.supportedJa === 3 && m.experimentalJa === 10, `${where}: a Japanese talk lists 3 supported and 10 experimental languages`, `${m.supportedJa} and ${m.experimentalJa}`);
+      check(m.supportedZh === 1 && m.experimentalZh === 11, `${where}: a Chinese talk lists 1 supported and 11 experimental languages`, `${m.supportedZh} and ${m.experimentalZh}`);
       await shoot(`langs-${locale}-${width}`);
     }
   }
