@@ -57,8 +57,7 @@ def test_a_chinese_video_is_translated_into_english_when_no_language_is_named() 
     assert Settings("e", "a", "v", "l", source_lang="zh").target_lang == "en"
 
 
-def test_a_chinese_video_translates_into_english_and_japanese_only() -> None:
-    assert [lang.code for lang in ZH.supported_targets()] == ["en", "ja"]
+def test_english_is_supported_and_japanese_experimental_for_a_chinese_video() -> None:
     assert ZH.experimental(JA) and not ZH.experimental(EN)
     with pytest.raises(ValueError, match="into en, ja"):
         Settings("e", "a", "v", "l", source_lang="zh", target_lang="zh-TW")

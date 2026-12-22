@@ -44,7 +44,11 @@ def test_a_mixed_talk_is_offered_only_when_the_qwen3_files_are_installed(tmp_pat
         found = sources(client)
         assert list(found) == ["en", "ja", "ja+en", "zh"]
         assert found["zh"]["available"] and found["zh"]["default_target"] == "en"
-        assert [t["code"] for t in found["zh"]["targets"]] == ["en", "ja"]
+        zh_targets = found["zh"]["targets"]
+        assert [t["code"] for t in zh_targets] == [
+            "en", "ja", "ko", "es", "fr", "de", "pt", "it", "ru", "vi", "th", "id"
+        ]  # fmt: skip
+        assert [t["code"] for t in zh_targets if not t["experimental"]] == ["en"]
         assert [found[code]["default_target"] for code in ("en", "ja", "ja+en")] == ["zh-TW"] * 3
         assert found["ja+en"]["available"] is False
         assert found["ja+en"]["reason"] == "missing_files"

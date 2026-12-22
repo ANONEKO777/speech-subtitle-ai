@@ -9,6 +9,12 @@ Chinese into Japanese has its own problem: the two share their characters, so a 
 the Chinese looks like Japanese to a check of the script alone. A Japanese sentence of any length
 has kana in it, and the kanji it writes are in the Japanese character set, so those two things are
 what the reply is checked for.
+
+The ten languages after Japanese are built on the row of each language in `wide_targets`, with the
+length limit and failure policy of `_WIDE`. The check of each target's own script rejects a Chinese
+character in a cue, so a reply that copied the Chinese fails there. Their length limits come from
+the measurements in `docs/zh-multilang-evidence.md`, and all ten are experimental: no reader of any
+has judged them.
 """
 
 from __future__ import annotations
@@ -18,7 +24,8 @@ from types import MappingProxyType
 
 from backend.core.ja_terms import JaTerm
 from backend.core.languages import Density
-from backend.core.target_routes import OnFailure, SummaryNotes, TargetRoute
+from backend.core.target_routes import OnFailure, Screen, SummaryNotes, TargetRoute
+from backend.core.wide_targets import LINE_COLUMNS, WIDE_TARGETS, Problem, WideTarget
 
 ENTRIES = (
     '{"id": 7, "zh": "[[7]]上個月，我做了一件有點[[8]]離譜的事。"} '
@@ -50,26 +57,60 @@ _MISHEARD = (
     "pick the most likely meaning."
 )
 
-_EN_RULES = "\n".join(
-    (
-        _TONE,
-        _SUBJECT,
-        "- Write English only. Never leave a Chinese character in the translation.",
+
+def _latin_script(name: str) -> str:
+    return f"- Write {name} only. Never leave a Chinese character in the translation."
+
+
+def _own_script(name: str, script: str) -> str:
+    return (
+        f"- Write {name} in {script}. Never leave a Chinese character in the translation. "
+        "Product, company and person names stay in Latin letters."
+    )
+
+
+def _names(name: str) -> str:
+    return (
         "- A Chinese person's or place's name is written in pinyin, family name first (王小明 is "
         "Wang Xiaoming, 成都 is Chengdu). A foreign name that Chinese spells by its sound or "
-        "translates is written the way English writes it, never in pinyin (特朗普 and 川普 are "
+        f"translates is written the way {name} writes it, never in pinyin (特朗普 and 川普 are "
         "Trump, 微軟 is Microsoft, 虛幻引擎 is Unreal Engine). A company, product or work with a "
-        "usual English name takes that name. The speech recognition garbles names, so take the "
-        "name the context gives, not a literal copy of the garbled sound.",
-        _LATIN_WORD,
-        _SAME_TERM,
-        _ONLY_WHAT_SAID.format(link='"in order to solve this problem" or "therefore"'),
-        "- Keep every number exactly. Convert the Chinese units correctly (三萬 is 30,000, "
-        "兩億 is 200 million) and keep decimals and percentages as spoken.",
-        "- Write plain spoken English, with contractions where a speaker would use them, and the "
-        "terms English-speaking people use in the field of the talk.",
-        _MISHEARD,
+        f"usual {name} name takes that name. The speech recognition garbles names, so take the "
+        "name the context gives, not a literal copy of the garbled sound."
     )
+
+
+def _rules(script: str, names: str, link: str, numbers: str, wording: str) -> str:
+    """The rules of a target written in letters: the Chinese speech's own, and the target's."""
+    return "\n".join(
+        (
+            _TONE,
+            _SUBJECT,
+            script,
+            names,
+            _LATIN_WORD,
+            _SAME_TERM,
+            _ONLY_WHAT_SAID.format(link=link),
+            numbers,
+            wording,
+            _MISHEARD,
+        )
+    )
+
+
+_EN_RULES = _rules(
+    _latin_script("English"),
+    _names("English"),
+    '"in order to solve this problem" or "therefore"',
+    "- Keep every number exactly. Convert the Chinese units correctly (三萬 is 30,000, "
+    "兩億 is 200 million) and keep decimals and percentages as spoken.",
+    "- Write plain spoken English, with contractions where a speaker would use them, and the "
+    "terms English-speaking people use in the field of the talk.",
+)
+_WIDE_NUMBERS = (
+    "- Keep every number exactly. Convert the Chinese units correctly (三萬 is thirty thousand, "
+    "兩億 is two hundred million), keep decimals and percentages as spoken, and write the "
+    "number the way the language writes it."
 )
 _JA_RULES = "\n".join(
     (
@@ -166,13 +207,17 @@ def _needs_script(source: str) -> bool:
     return len(_HAN.findall(source)) >= _MIN_HAN_TO_REQUIRE
 
 
-def _english_problem(text: str) -> str | None:
-    """A cue in English may hold no other script at all, which the English target checks. This
-    one is for the notes of the summary, where a name may stay in its characters but a sentence
-    left in Chinese may not."""
-    if len(found := _HAN.findall(text)) >= _MIN_HAN_OF_A_CHINESE_NOTE:
-        return f"still holds Chinese {''.join(found[:12])}; write English"
-    return None
+def _chinese_left(name: str) -> Problem:
+    """A cue in a language written in letters may hold no Chinese character at all, which the
+    target's own check sees. This one is for the notes of the summary, where a name may stay in its
+    characters but a sentence left in Chinese may not."""
+
+    def problem(text: str) -> str | None:
+        if len(found := _HAN.findall(text)) >= _MIN_HAN_OF_A_CHINESE_NOTE:
+            return f"still holds Chinese {''.join(found[:12])}; write {name}"
+        return None
+
+    return problem
 
 
 _LATIN_LETTER = re.compile("[A-Za-z]")
@@ -181,8 +226,8 @@ _KANA_PER_FOREIGN = 3
 
 
 def _english_kept_note(text: str) -> str | None:
-    """Whether a note that no reply got past `_english_problem` is still English: one that quotes
-    a title in its characters has far more Latin letters than those."""
+    """Whether a note that no reply got past `_chinese_left` is still English: one that quotes a
+    title in its characters has far more Latin letters than those."""
     if len(_LATIN_LETTER.findall(text)) < _LATIN_PER_HAN * len(_HAN.findall(text)):
         return "is mostly Chinese"
     return None
@@ -260,12 +305,17 @@ _SPACES = re.compile(r"  +")
 _SPACE_BEFORE_MARK = re.compile(r" +(?=[,.?!:;)](?:\s|$))")
 
 
-def _english_clean(text: str) -> str:
-    """Chinese marks a model carried over become English ones. A mark left standing alone, where
-    the target's own clean-up took a filler out from before it, goes back to its word."""
+def _western_marks(text: str) -> str:
+    """Chinese marks a model carried over become the marks of a language written in words."""
     if text != (plain := text.translate(_ENGLISH_PUNCTUATION)):
-        plain = _SPACES.sub(" ", plain).strip()
-    return _SPACE_BEFORE_MARK.sub("", plain)
+        return _SPACE_BEFORE_MARK.sub("", _SPACES.sub(" ", plain).strip())
+    return text
+
+
+def _english_clean(text: str) -> str:
+    """A mark left standing alone, where the target's own clean-up took a filler out from before
+    it, goes back to its word. French puts a space before some marks, so only English does this."""
+    return _SPACE_BEFORE_MARK.sub("", _western_marks(text))
 
 
 _JA_HESITATION = re.compile(
@@ -283,15 +333,19 @@ def _japanese_clean(text: str) -> str:
 
 
 _NOTES_FILE = "summarize_map_zh_to.md"
-_EN_NOTES = SummaryNotes(
-    _NOTES_FILE,
-    "- Write every field in English, never in Chinese.\n"
-    "- A product, company or tool name stays in Latin letters. A Chinese person's or place's name "
-    "is written in pinyin, and a foreign name that Chinese spells by its sound is written the way "
-    "English writes it. Take the name the context gives, not a literal copy of a garbled sound.",
-    "35 words",
-    "12 words",
-)
+
+
+def _notes_rule(name: str) -> str:
+    return (
+        f"- Write every field in {name}, never in Chinese.\n"
+        "- A product, company or tool name stays in Latin letters. A Chinese person's or place's "
+        "name is written in pinyin, and a foreign name that Chinese spells by its sound is written "
+        f"the way {name} writes it. Take the name the context gives, not a literal copy of a "
+        "garbled sound."
+    )
+
+
+_EN_NOTES = SummaryNotes(_NOTES_FILE, _notes_rule("English"), "35 words", "12 words")
 _JA_NOTES = SummaryNotes(
     _NOTES_FILE,
     "- Write every field in Japanese with kana and the kanji forms Japan writes, never in "
@@ -303,6 +357,64 @@ _JA_NOTES = SummaryNotes(
     "20 Japanese characters",
 )
 
+_LETTERS_PER_HAN = 2
+
+
+def _mostly_chinese(text: str) -> str | None:
+    """Whether a note that no reply got past `_chinese_left` is still in its own language: one that
+    quotes a title in its characters has far more letters than those."""
+    han = len(_HAN.findall(text))
+    letters = sum(char.isalpha() for char in text) - han
+    return "is mostly Chinese" if letters < _LETTERS_PER_HAN * han else None
+
+
+def _wide_route(target: WideTarget, most_per_zh_char: float, on_failure: OnFailure) -> TargetRoute:
+    name = target.name
+    left = _chinese_left(name)
+
+    def problem(text: str) -> str | None:
+        return left(text) or target.problem(text)
+
+    return TargetRoute(
+        rules=_rules(
+            _own_script(name, target.script) if target.script else _latin_script(name),
+            _names(name),
+            target.link,
+            _WIDE_NUMBERS,
+            f"- Write natural spoken {target.spoken_name}. {target.style_for('Chinese')} Use the "
+            f"terms {name}-speaking people use in the field of the talk.",
+        ),
+        leftover=_LEFTOVER,
+        example=target.example,
+        density=Density(most_per_zh_char, 8, 0.3),
+        problem=problem,
+        needs_script=_needs_script,
+        clean=_western_marks,
+        terms=_EN_NAMES,
+        notes=SummaryNotes(_NOTES_FILE, _notes_rule(name), target.point_limit, target.topic_limit),
+        on_failure=on_failure,
+        experimental=True,
+        kept_note=_mostly_chinese,
+        screen=Screen(LINE_COLUMNS, target.fonts),
+    )
+
+
+_WIDE: dict[str, tuple[float, OnFailure]] = {
+    "ko": (2.8, OnFailure.ENGLISH_PIVOT),
+    "es": (6.0, OnFailure.LEAVE_EMPTY),
+    "fr": (6.3, OnFailure.LEAVE_EMPTY),
+    "de": (6.4, OnFailure.LEAVE_EMPTY),
+    "pt": (5.7, OnFailure.LEAVE_EMPTY),
+    "it": (6.0, OnFailure.LEAVE_EMPTY),
+    "ru": (5.3, OnFailure.LEAVE_EMPTY),
+    "vi": (5.5, OnFailure.LEAVE_EMPTY),
+    "th": (4.6, OnFailure.LEAVE_EMPTY),
+    "id": (6.0, OnFailure.LEAVE_EMPTY),
+}
+"""For each target written in words, the most characters of translation per Chinese character and
+what a cue that fails every attempt gets. Korean falls back to the English route, as it does for a
+Japanese talk: its failures are Chinese characters the model keeps writing inside the Hangul."""
+
 HOME_TARGET = "en"
 ROUTES = MappingProxyType(
     {
@@ -311,7 +423,7 @@ ROUTES = MappingProxyType(
             leftover=_LEFTOVER,
             example=_EN_EXAMPLE,
             density=Density(7.4, 8, 0.3),
-            problem=_english_problem,
+            problem=_chinese_left("English"),
             needs_script=_needs_script,
             clean=_english_clean,
             terms=_EN_NAMES,
@@ -334,5 +446,6 @@ ROUTES = MappingProxyType(
             against_source=_copied_chinese,
             kept_note=_japanese_kept_note,
         ),
+        **{code: _wide_route(WIDE_TARGETS[code], *row) for code, row in _WIDE.items()},
     }
 )

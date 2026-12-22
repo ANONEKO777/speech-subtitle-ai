@@ -253,7 +253,10 @@ def test_an_item_that_names_no_target_takes_the_default_of_its_source(
         "/api/queue/items",
         json={"items": [{"path": str(chinese), "source_lang": "zh", "target_lang": "zh-TW"}]},
     )
-    assert refused.status_code == 422 and "into en, ja, not zh-TW" in refused.text
+    assert (
+        refused.status_code == 422
+        and "into en, ja, ko, es, fr, de, pt, it, ru, vi, th, id, not zh-TW" in refused.text
+    )
 
 
 def test_a_queue_saved_before_source_languages_still_loads() -> None:
