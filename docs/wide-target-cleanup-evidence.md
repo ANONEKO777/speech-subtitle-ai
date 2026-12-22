@@ -30,3 +30,35 @@ Written before the Korean runs.
   features, the clean-up empties no cue, and it changes no cue beyond a hesitation sound or
   particle at the start or end, the marks and spaces next to it, and the case of the first letter
   after a sound it took from the start of the cue.
+
+## How the Korean endings are counted
+
+Written after the runs before the change and before any run after it.
+
+- **Samples.** The Japanese and Chinese cues the three features were measured on, translated again
+  with the code of `main` at `f2d3a6b5`: `zh-talk` (153 cues) and `zh-anime` (32) of the Mandarin
+  feature, `ja` (139) of J9, and `mixed` (83, the Japanese cues only). The runner calls
+  `translate.run` with the app's route, model, seed and settings, one server at Idle priority.
+- **Failed** in G1 is a cue that is empty or shows its English fallback, as the earlier notes count
+  it. **Rejected attempts** in G2 come from the log of `ask`.
+- **Endings.** `scripts/wide_cleanup.py endings` cuts each cue into sentences at `.`, `?`, `!` and
+  `…` and reads the last word of each: *formal* (합니다), *polite* (해요), *plain* (한다, 해, 거야),
+  *open* (the cue ends inside a sentence) or *other* (not Hangul). The rate in G3 is the cues with
+  at least one plain ending over the cues that have the model's own Korean. It is a pattern on the
+  last letters, so it is approximate. The author, a language model, read the plain cues it found.
+- **Repeat runs.** The Mandarin and mixed outputs of the runs before the change are identical, cue
+  for cue, to the outputs saved by the features (153, 32 and 83 of the same cues, measured). At a
+  fixed seed the run-to-run spread is zero, so what is left to rule out is the change of any prompt
+  text shuffling the replies. That is what the two standard errors in G3 stand for.
+
+Before the change (measured):
+
+| Sample | Cues | Failed | Rejected attempts | Cues with a plain ending |
+| --- | --- | --- | --- | --- |
+| zh-talk | 153 | 4 (2.6%) | 56 | 11 of 149 |
+| zh-anime | 32 | 2 (6.3%) | 26 | 6 of 30 |
+| ja | 139 | 9 (6.5%) | 144 | 0 of 130 |
+| mixed | 83 | 4 (4.8%) | 28 | 2 of 79 |
+| all | 407 | 19 (4.7%) | 254 | 19 of 388 (4.9%) |
+
+Of the 208 sentences that end in these cues, 155 are formal, 34 polite and 19 plain.
