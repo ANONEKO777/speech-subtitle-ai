@@ -23,7 +23,7 @@ The `ffmpeg` folder holds `ffmpeg` and `ffprobe`, and the `lib` folder beside it
 
 `runtimes/whispercpp-b5454-linux-vulkan/` and `runtimes/whispercpp-b5454-linux-cpu/` hold `whisper-cli` and its ggml libraries: whisper.cpp at tag `b5454`, commit `d1be6fde11ac6e0407606b4e42fe72d34add8037`, built from source for this app with the Vulkan backend and every CPU variant of ggml. The CPU folder is the same build without `libggml-vulkan.so`. Copyright (c) 2023-2026 The ggml authors. It compiles in ggml (MIT), miniaudio (public domain or MIT-0), stb_vorbis (public domain or MIT) and, inside ggml, YaRN rope scaling from https://github.com/jquesnelle/yarn (MIT, Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng). The MIT text is the `LICENSE` file in each folder, and `BUILD.txt` records how it was built.
 
-The build used the headers and the shader compiler (glslc) of the LunarG Vulkan SDK 1.3.296.0, which are build tools; nothing of the SDK is in the app. `whisper-cli` loads the system's Vulkan loader (`libvulkan.so.1`) when it starts.
+The build used the headers and the shader compiler (glslc) of the LunarG Vulkan SDK 1.4.304.0, which are build tools; nothing of the SDK is in the app. `whisper-cli` loads the system's Vulkan loader (`libvulkan.so.1`) when it starts.
 
 ## Python backend (inside `backend/`)
 
