@@ -212,6 +212,25 @@ class TestChecks:
         assert "far longer" in refused(code, long)
         assert read(code, long[:limit].strip())
 
+    def test_the_length_limit_of_each_is_the_one_measured_for_it(self) -> None:
+        limits = {}
+        for code in TEN:
+            density = _routed(code)[1].density
+            assert density is not None
+            limits[code] = density.max_per_en_char
+        assert limits == {
+            "ko": 2.8,
+            "es": 6.0,
+            "fr": 6.3,
+            "de": 6.4,
+            "pt": 5.7,
+            "it": 6.0,
+            "ru": 5.3,
+            "vi": 5.5,
+            "th": 4.6,
+            "id": 6.0,
+        }
+
     def test_a_cue_that_fails_every_attempt_is_left_empty_and_counted(self) -> None:
         def chat(messages: Sequence[Message], temperature: float) -> str:
             return json.dumps({"translations": [{"id": 1, "text": TALK}]}, ensure_ascii=False)
