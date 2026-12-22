@@ -172,6 +172,7 @@ export function Player(props: Props) {
     onEnded: () => {
       if (props.hasNextVideo) props.onStep(1);
     },
+    onFailed: () => setUnplayable(true),
   });
 
   // a message about the lines of one language, such as "press Ctrl+Z", does not follow the switch to another
@@ -418,7 +419,6 @@ export function Player(props: Props) {
             ref={video}
             data-testid="video"
             src={convertFileSrc(videoPath)}
-            onError={() => setUnplayable(true)}
             onLoadedData={(e) => setSoundOnly(e.currentTarget.videoWidth === 0)}
             onClick={() => t.togglePlay()}
             onDoubleClick={toggleFullscreen}

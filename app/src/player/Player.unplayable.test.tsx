@@ -7,12 +7,16 @@ import { DEFAULTS } from "../settings/settings";
 import { Player } from "./Player";
 
 let pictureRate: number | null = null;
+let savedLengths: number[] = [];
 
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (p: string) => p, invoke: () => Promise.resolve(null) }));
 vi.mock("../api/backend", () => ({ openFolder: () => Promise.resolve(), pickFolder: () => Promise.resolve(null), saveExport: () => Promise.resolve(null) }));
 vi.mock("../api/library", async (orig) => ({
   ...(await orig<typeof import("../api/library")>()),
-  putPlayback: () => Promise.resolve({ positionS: 0, durationS: 0, offsetMs: 0 }),
+  putPlayback: (_backend: unknown, _id: string, change: { durationS?: number }) => {
+    if (change.durationS !== undefined) savedLengths.push(change.durationS);
+    return Promise.resolve({ positionS: 0, durationS: 0, offsetMs: 0 });
+  },
   fetchFrameRate: () => Promise.resolve(pictureRate),
   fetchThumbnail: () => Promise.resolve(null),
 }));
@@ -46,14 +50,15 @@ const props: Omit<ComponentProps<typeof Player>, "projectId" | "videoPath"> = {
   batchRequest: 0,
 };
 
-const playing = (projectId: string, videoPath: string) => (
+const playing = (projectId: string, videoPath: string, more: Partial<ComponentProps<typeof Player>> = {}) => (
   <I18nProvider initial="en">
-    <Player {...props} projectId={projectId} videoPath={videoPath} />
+    <Player {...props} {...more} projectId={projectId} videoPath={videoPath} />
   </I18nProvider>
 );
 const cannotPlay = () => fireEvent.error(screen.getByTestId("video"));
 
 beforeEach(() => {
+  savedLengths = [];
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.stubGlobal("fetch", () => Promise.resolve(new Response("null", { status: 404 })));
   HTMLVideoElement.prototype.requestVideoFrameCallback = () => 1;
@@ -81,6 +86,32 @@ describe("the notice that a file cannot be played", () => {
     expect(screen.queryByTestId("unplayable")).toBeNull();
     cannotPlay();
     expect(screen.getByTestId("unplayable").textContent).toContain("This WMV file cannot be played");
+  });
+
+  it("comes with no offer to recognize a part that the file does not have, and its guessed length is not saved", async () => {
+    const redoRange = { blocked: null, onChanged: () => undefined };
+    const loads = (seconds: number, width = 0) => {
+      const video = screen.getByTestId("video");
+      Object.defineProperty(video, "duration", { configurable: true, value: seconds });
+      Object.defineProperty(video, "videoWidth", { configurable: true, value: width });
+      fireEvent.loadedMetadata(video);
+    };
+    const view = render(playing("p1", "C:/invented/broadcast.ts", { redoRange }));
+    await act(() => Promise.resolve());
+    loads(292);
+    expect(screen.getByTestId("cue-hole").textContent).toContain("No subtitles from 0:04 to 4:52");
+    cannotPlay();
+    expect(screen.queryByTestId("cue-hole")).toBeNull();
+
+    view.rerender(playing("p2", "C:/invented/talk.mp4", { redoRange }));
+    expect(savedLengths).toEqual([]);
+    loads(60, 640);
+    expect(screen.getByTestId("cue-hole").textContent).toContain("No subtitles from 0:04 to 1:00");
+    cannotPlay();
+    expect(screen.getByTestId("unplayable")).toBeTruthy();
+    expect(screen.getByTestId("cue-hole").textContent).toContain("No subtitles from 0:04 to 1:00");
+    view.unmount();
+    expect(savedLengths).toEqual([60]);
   });
 
   it("is shown when only the sound of a video plays, and not for a file that has no picture", async () => {

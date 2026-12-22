@@ -354,8 +354,7 @@ covered the app's own features, not this list:
 - that the downloaded programs run without a Gatekeeper prompt (downloads made by the app are
   not quarantined, but this was not tried);
 - Qwen3-ASR quality and speed on Metal, and whether the Q8 model files load in this CrispASR;
-- speed and memory of any stage on a real GPU, and whether the 36 GB default can run both models at
-  once;
+- speed and memory of any stage on a real GPU;
 - the VideoToolbox quality value (`-q:v 65`) and the look of burned-in subtitles on your display;
 - the self-test on Metal: the checks only start the programs, they do not yet look for the word
   "Metal" in their output;
