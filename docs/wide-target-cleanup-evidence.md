@@ -154,3 +154,41 @@ drops the sentence of the language table and keeps its own instruction as it was
 G1 to G3 decide on all four samples together. If it fails, the Korean prompt stays as it is on
 `main`. No third wording is tried on these samples, because picking the best of many wordings on 388
 cues would pick noise.
+
+**Result: the prompt is not changed.** The first variant failed G3. The second has not been measured.
+It was started three times, and each time the run was stopped in its first sample because free memory
+fell under 8 GB, the limit for these runs. It neither passed nor failed, and an unmeasured prompt is
+not used. The Korean prompt is the one on `main`, with both instructions, and the plain endings stay
+as counted above. The `ja` sample of the first variant was stopped three times for the same reason.
+
+| Sample | Failed before | First variant | Rejected attempts before | First variant | Plain endings before | First variant |
+| --- | --- | --- | --- | --- | --- | --- |
+| zh-talk | 4 | 3 | 56 | 44 | 11 of 149 | 13 of 150 |
+| zh-anime | 2 | 2 | 26 | 25 | 6 of 30 | 9 of 30 |
+| mixed | 4 | 3 | 28 | 25 | 2 of 79 | 3 of 80 |
+| ja | 9 | not run | 144 | not run | 0 of 130 | not run |
+
+All numbers are measured. One of the 13 in `zh-talk` is a hesitation sound (음) at the end of a cue
+that the pattern takes for an ending, and without it the rate is still higher than before. The rise
+is 2.3 points, inside two standard errors (4.9 points), so the runs do not show that the first
+variant makes things worse. They show that it does not make them better. 16 of the 19 cues that were
+plain before kept a plain ending.
+
+A rewrite of the endings after the translation is not an option: it changes what a sentence says
+(있어 may be "there is" or "since there is").
+
+The second variant is kept as a patch beside the evidence (`swarm\WIDE\ko-variant-2.patch`), with the
+runner (`wide_run.py`). To decide on it, apply the patch, run the four samples into a folder and
+compare them with `python scripts/wide_cleanup.py endings swarm\WIDE\ko-before <folder>`.
+
+The English cues of a mixed talk go by the route of an English talk, which asks for "합니다/해요". A
+Korean translation of a mixed talk can hold both styles whatever is decided for the Japanese cues.
+
+## The gates
+
+| Gate | Result |
+| --- | --- |
+| G1, failed cues | Passed before the change (at most 6.5%) and by the first variant on the three samples it ran (at most 6.3%). `ja` was not run after the change. |
+| G2, retries | Passed by the first variant on three samples (0.79 to 0.96 times the number before). `ja` was not run. |
+| G3, plain endings | Failed by the first variant. The second has no result. The prompt is unchanged. |
+| G4, the clean-up | Passed: over the 4,052 saved cues, none is emptied and none changes beyond what the gate allows. |
