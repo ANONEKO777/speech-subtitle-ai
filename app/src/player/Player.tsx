@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { type CSSProperties, type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ComponentProps, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openFolder, pickFolder } from "../api/backend";
 import type { Backend, CueFailures, LanguageInfo } from "../api/client";
 import { MIXED, type ProjectSource, sourceHtmlLang } from "../api/sourceLang";
@@ -108,6 +108,7 @@ export function Player(props: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [unplayable, setUnplayable] = useState(false);
+  useLayoutEffect(() => setUnplayable(false), [videoPath]);
   const [tab, setTab] = useState<Tab>(props.openTab);
   const seenBatchRequest = useRef(props.batchRequest);
   useEffect(() => {
