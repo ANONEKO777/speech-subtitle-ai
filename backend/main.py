@@ -311,8 +311,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         metavar="DIR",
         help="folder for projects, runtimes and models "
-        "(default: $VST_USER_DATA, else %%LOCALAPPDATA%%/video-subtitle-translator on Windows "
-        "or ~/Library/Application Support/video-subtitle-translator on a Mac)",
+        "(default: $VST_USER_DATA, else %%LOCALAPPDATA%%/video-subtitle-translator on Windows, "
+        "~/Library/Application Support/video-subtitle-translator on a Mac "
+        "or ~/.local/share/video-subtitle-translator on Linux)",
     )
     parser.add_argument(
         "--projects",
