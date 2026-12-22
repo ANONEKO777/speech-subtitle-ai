@@ -167,8 +167,9 @@ class TestHesitations:
             ("fr", "Euh ? Qu'avez-vous dit ?"),
             ("fr", "Euh… ? Qu'avez-vous dit ?"),
             ("fr", "Eh… ! Le plan est prêt."),
-            ("de", "Äh : der Plan ist fertig."),
-            ("de", "Äh ; der Plan ist fertig."),
+            ("de", "Äh…: der Plan ist fertig."),
+            ("de", "Äh…; der Plan ist fertig."),
+            ("th", "อืม  ๆ แผนของวันนี้พร้อมแล้ว"),
             ("de", "Äh -"),
         ],
     )
@@ -180,9 +181,15 @@ class TestHesitations:
         reply = f"Äh… {mark} Was haben Sie gesagt?"
         assert read(JAPANESE_SOURCE, "ja", "de", "えーと？何と言いましたか。", reply) == reply
 
+    @pytest.mark.parametrize("mark", "，、。—–")
+    def test_a_full_width_comma_or_a_dash_ends_the_sound(self, mark: str) -> None:
+        reply = f"Äh{mark} der Plan ist fertig."
+        assert read(JAPANESE_SOURCE, "ja", "de", JA_UH, reply) == "Der Plan ist fertig."
+
     def test_a_dash_after_a_sound_goes_with_it_and_a_minus_sign_stays(self) -> None:
         assert zh("de", "Äh - der Plan ist fertig.") == "Der Plan ist fertig."
         assert zh("it", "Eh - il piano è pronto.") == "Il piano è pronto."
+        assert zh("th", "เอ่อ - แผนของวันนี้พร้อมแล้ว") == "แผนของวันนี้พร้อมแล้ว"
         assert zh("de", "Äh, -5 Grad sind es heute.") == "-5 Grad sind es heute."
 
     def test_a_sound_said_twice_goes_whole(self) -> None:

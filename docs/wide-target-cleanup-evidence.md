@@ -79,7 +79,8 @@ Mandarin and mixed routes share the row. A sound is taken out only when all of t
   Until an independent check found it, a space was enough for some sounds in any letter case, and
   "ЭМ поле" (the electromagnetic field) became "Поле". No saved cue has such a start.
 - No `?`, `!`, `:` or `;` follows the sound. "Euh ?" asks "what?", and without the sound the mark
-  would open the cue. A dash with spaces around it goes with the sound.
+  would open the cue. ๆ, which repeats the Thai word before it, keeps the sound too. A dash with
+  spaces around it goes with the sound.
 - Something is left. A cue that is only a sound keeps it.
 
 The next word takes the capital, unless it has its own (iPhone). The clean-up changes no prompt,
@@ -111,9 +112,10 @@ What is left is left on purpose:
 - Two Vietnamese cues start with "Ừ,", which is also "yes".
 - Words a speaker opens with (Bueno, Pues, Nun, Ну, Beh, Nah) are words and stay.
 - A sound in the middle or at the end of a cue stays. This clean-up is about the start of a cue.
-- A word can still be lost when three things meet: the speaker hesitates, the model leaves that out,
-  and the translation starts with a word that is spelled like a sound and has a mark after it. A
-  Korean list that starts "음, 양" (yin, yang) is an example. No saved cue has one.
+- A word can still be lost when the speaker hesitates and the translation starts with a word that is
+  spelled like a sound and has a mark after it, also when the sound itself stands before it. A
+  Korean list that starts "음, 양" (yin, yang) and the Russian letter name in "Эм, эм — это буква"
+  are examples. No saved cue has one.
 - The summary is not cleaned, because its lines have no source text to check against.
 
 **Real run.** The 153 cues of the Mandarin talk were translated into French again with the changed
