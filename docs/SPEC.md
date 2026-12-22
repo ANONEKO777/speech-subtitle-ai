@@ -40,7 +40,7 @@
 | 層 | 選擇 | 已否決/備援 |
 |---|---|---|
 | 桌面外殼 | Tauri 2 | Electron（已否決，僅作備援） |
-| 前端 | TypeScript + React（或 Svelte），HTML5 video | libmpv（HTML5 播不動的格式） |
+| 前端 | TypeScript + React（或 Svelte），HTML5 video | libmpv（沒有採用；播不動的格式會顯示提示，字幕仍可使用） |
 | 後端 | Python 3.11+ / FastAPI，本機 127.0.0.1 服務，以 sidecar 啟動 | — |
 | ASR 引擎 | 抽象介面 + 多實作（見 §6） | — |
 | 翻譯/摘要 LLM | OpenAI 相容 API；本地用 llama.cpp `llama-server` 或使用者的 Ollama；可選雲端金鑰 | — |
