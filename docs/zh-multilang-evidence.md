@@ -35,7 +35,7 @@ that made them is `scripts/zh_multilang.py`.
 
 ## Decision rule
 
-Written after the Korean result came in and before the nine others did. A language ships as
+The author says it wrote this after the Korean result came in and before the nine others did. The run log cannot confirm the order, because Korean to Italian ran back to back in one process (found by the verifier). The worst failure rate is 3.2 percent, so the rule held nothing back (measured). A language ships as
 experimental when its failed cues are at most 8 percent of the sample. 8 percent is twice the 4
 percent of failed Korean cues that J9 accepted for a Japanese talk (`docs/p25/ja-multilang-evidence.md`,
 finding 2). On 185 cues a true rate of 4 percent has a standard error of about 1.4 points, so a rate
@@ -68,7 +68,7 @@ numbers in the table are measured.
 
 The ratio is output characters per Chinese character (Traditional, punctuation and line breaks
 counted), over the cues that have a translation in the language. "Length" rejections were replies
-that put the words of the next cue into a short cue (cue 309, `就是這這當然可能在真正的`, is the
+that put the words of the next cue into a short cue (cue 309 is the
 usual one): the limit refused them and the retry or the split batch placed the words right.
 
 - **Every language passes the decision rule** (measured): the worst is Korean at 3.2 percent,
@@ -112,16 +112,17 @@ Microsoft JhengHei for Spanish, as for a Japanese talk. Nobody read these output
 
 ## What the automatic checks do not see
 
-A spot check of the outputs found two things the checks pass. Both counts use a regular expression
+A spot check of the outputs found three things the checks pass. The two counts use a regular expression
 written for this note, so they are approximate (measured, with a pattern that is a guess):
 
 - **Hesitation sounds carried over.** The prompt says to leave out 嗯, 呃 and 啊, and 27 of the 185
   Chinese cues start with one. A translated cue starts with a hesitation sound of the target
   language (음, Euh, Äh, Эм, อืม and the like) in 2 (Spanish) to 12 (Korean) of 185 cues. English
   has a clean-up for its own fillers; these languages have none.
-- **Thai polite particles.** The prompt says not to write ครับ or ค่ะ; 2 of 185 Thai cues have one.
+- **Thai polite particles.** The prompt says not to write ครับ or ค่ะ; 2 of 185 Thai cues have one by the author's pattern, 1 by the verifier's.
+- **Korean speech level.** The prompt asks for the polite 합니다 style. In a verifier's real run of 5 Korean cues, several used the plain style (거야, 생겼지). This was not counted on the 185 cues, and a Japanese talk into Korean has the same two prompt lines (inferred from reading the code).
 
-Neither is a reason to hold a language back on the rule above, and neither is checked by the app.
+None of these is a reason to hold a language back on the rule above, and the app checks none of them.
 
 ## Limits
 
