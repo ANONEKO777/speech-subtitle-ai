@@ -125,6 +125,7 @@ _TRANSLATION_DATA = frozenset(
         "core/term_miss.py",
         "core/translate.py",
         "core/unspaced.py",
+        "core/wide_targets.py",
         "core/zh_routes.py",
         "core/zh_script.py",
         "core/zh_tw.py",
