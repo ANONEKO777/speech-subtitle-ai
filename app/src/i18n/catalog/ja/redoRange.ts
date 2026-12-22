@@ -2,7 +2,7 @@
 import type { redoRange as en } from "../en/redoRange";
 
 export const redoRange = {
-  "redoRange.action": "一部の音声認識をやり直す",
+  "redoRange.open": "字幕に抜けや誤りがある？一部を認識し直す",
   "redoRange.title": "動画の一部の音声認識をやり直す",
   "redoRange.hint": "字幕が抜けている部分や間違っている部分を選んでください。その部分だけを、前回と同じ音声モデルと言語で認識し直します。",
   "redoRange.holes": "字幕のない部分",

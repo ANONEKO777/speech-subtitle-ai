@@ -36,6 +36,7 @@ function list(marks: boolean) {
       onSeek={() => undefined}
       onEdit={() => undefined}
       onRetranslate={() => undefined}
+      redo={null}
     />,
   );
 }

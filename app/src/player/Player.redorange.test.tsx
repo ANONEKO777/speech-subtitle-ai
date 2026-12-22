@@ -49,7 +49,7 @@ const props: ComponentProps<typeof Player> = {
 
 const video = () => screen.getByTestId("video") as HTMLVideoElement;
 const click = (id: string) => fireEvent.click(screen.getByTestId(id));
-const redo = (over: Partial<NonNullable<ComponentProps<typeof Player>["redoRange"]>> = {}) => ({ blocked: null, request: 0, onChanged: () => undefined, ...over });
+const redo = (over: Partial<NonNullable<ComponentProps<typeof Player>["redoRange"]>> = {}) => ({ blocked: null, onChanged: () => undefined, ...over });
 
 function player(over: Partial<ComponentProps<typeof Player>> = {}) {
   return (
@@ -85,34 +85,51 @@ afterEach(() => {
 });
 
 describe("recognizing a part again, from the player", () => {
-  it("opens from the export menu next to burning a part, on the hole the player was in, and closes on Escape", async () => {
+  it("opens from the row of the stretch without subtitles on exactly that stretch, and gives the focus back to the row on Escape", async () => {
     await playerAt(30, { redoRange: redo() });
-    click("export-menu");
-    expect(screen.getByTestId("export-redo-range").textContent).toBe("Recognize a part again");
-    click("export-redo-range");
+    const row = screen.getByTestId("cue-hole");
+    expect(row.textContent).toContain("No subtitles from 0:04 to 2:00, 1 min 56 s");
+    const open = screen.getByTestId("cue-hole-redo");
+    open.focus();
+    fireEvent.click(open);
     const dialog = await screen.findByTestId("redo-range");
     expect([(screen.getByTestId("rr-in") as HTMLInputElement).value, (screen.getByTestId("rr-out") as HTMLInputElement).value]).toEqual(["0:04.000", "2:00.000"]);
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.queryByTestId("redo-range")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId("export-menu"));
+    expect(document.activeElement).toBe(open);
   });
 
-  it("opens each time the count from outside goes up, as the button beside the rerun does", async () => {
-    const { rerender } = await playerAt(10, { redoRange: redo() });
-    expect(screen.queryByTestId("redo-range")).toBeNull();
-    rerender(player({ redoRange: redo({ request: 1 }) }));
-    expect(await screen.findByTestId("redo-range")).toBeTruthy();
+  it("opens from the button under the list on 30 s from where the player is, away from any hole, and gives the focus back to it", async () => {
+    await playerAt(1, { redoRange: redo() });
+    const open = screen.getByTestId("redo-range-open");
+    expect(open.textContent).toBe("Subtitles missing or wrong? Recognize a part again");
+    open.focus();
+    fireEvent.click(open);
+    const dialog = await screen.findByTestId("redo-range");
+    expect([(screen.getByTestId("rr-in") as HTMLInputElement).value, (screen.getByTestId("rr-out") as HTMLInputElement).value]).toEqual(["0:01.000", "0:31.000"]);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(document.activeElement).toBe(open);
+  });
+
+  it("is no longer in the export menu", async () => {
+    await playerAt(10, { redoRange: redo() });
+    click("export-menu");
+    expect(screen.getByTestId("export-burn-range")).toBeTruthy();
+    expect(screen.queryByTestId("export-redo-range")).toBeNull();
   });
 
   it("is not offered while something holds the video, such as a rerun of the whole of it", async () => {
-    await playerAt(10, { redoRange: redo({ blocked: "This video is being recognized again" }) });
-    click("export-menu");
-    expect((screen.getByTestId("export-redo-range") as HTMLButtonElement).disabled).toBe(true);
+    const why = "This video is being recognized again";
+    await playerAt(10, { redoRange: redo({ blocked: why }) });
+    for (const id of ["cue-hole-redo", "redo-range-open"]) {
+      const button = screen.getByTestId(id) as HTMLButtonElement;
+      expect([button.disabled, button.title]).toEqual([true, why]);
+    }
   });
 
-  it("is not in the menu of a player that cannot do it", async () => {
+  it("shows no way in on a player that cannot do it", async () => {
     await playerAt(10);
-    click("export-menu");
-    expect(screen.queryByTestId("export-redo-range")).toBeNull();
+    expect(screen.queryByTestId("cue-hole")).toBeNull();
+    expect(screen.queryByTestId("redo-range-open")).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import type { redoRange as en } from "../en/redoRange";
 
 export const redoRange = {
-  "redoRange.action": "重新辨識一段",
+  "redoRange.open": "字幕漏掉或有錯？重新辨識一段",
   "redoRange.title": "重新辨識影片的一段",
   "redoRange.hint": "選出字幕漏掉或有錯的一段。只有這一段會重新辨識，使用和之前相同的語音模型和語言。",
   "redoRange.holes": "沒有字幕的段落",

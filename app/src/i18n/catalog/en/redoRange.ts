@@ -1,5 +1,5 @@
 export const redoRange = {
-  "redoRange.action": "Recognize a part again",
+  "redoRange.open": "Subtitles missing or wrong? Recognize a part again",
   "redoRange.title": "Recognize a part of the video again",
   "redoRange.hint": "Pick a part where subtitles are missing or wrong. Only that part is recognized again, with the same speech model and language as before.",
   "redoRange.holes": "Parts without subtitles",
